@@ -1,0 +1,301 @@
+"use client";
+
+import { useState } from "react";
+import { Download, UserPlus, ChevronLeft, ChevronRight, Pencil, Ban, CheckCircle2 } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Avatar } from "@/components/ui/Avatar";
+import { Badge, StatusDot } from "@/components/ui/Badge";
+import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
+import { userAccounts as initialAccounts, accessOverview, securityActivity } from "@/lib/mock-data";
+
+const ROLE_FILTERS = ["Tous les rôles", "Scolarité", "Direction", "Enseignant", "Bureau de Classe"];
+const ROLES = ["Scolarité", "Direction", "Enseignant", "Bureau de Classe"];
+
+type Account = (typeof initialAccounts)[number];
+
+const emptyForm = { name: "", email: "", role: ROLES[0] };
+
+export default function ComptesAccesPage() {
+  const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
+  const [activeFilter, setActiveFilter] = useState(ROLE_FILTERS[0]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<Account | null>(null);
+  const [form, setForm] = useState(emptyForm);
+
+  const filteredAccounts =
+    activeFilter === "Tous les rôles"
+      ? accounts
+      : accounts.filter((account) => account.role === activeFilter);
+
+  const openCreate = () => {
+    setForm(emptyForm);
+    setCreateOpen(true);
+  };
+
+  const submitCreate = () => {
+    if (!form.name || !form.email) return;
+    setAccounts((prev) => [
+      { name: form.name, email: form.email, role: form.role, status: "actif", lastLogin: "Jamais connecté" },
+      ...prev,
+    ]);
+    setCreateOpen(false);
+  };
+
+  const openEdit = (account: Account) => {
+    setForm({ name: account.name, email: account.email, role: account.role });
+    setEditing(account);
+  };
+
+  const submitEdit = () => {
+    if (!editing) return;
+    setAccounts((prev) =>
+      prev.map((a) => (a.email === editing.email ? { ...a, name: form.name, role: form.role } : a))
+    );
+    setEditing(null);
+  };
+
+  const toggleStatus = (email: string) => {
+    setAccounts((prev) =>
+      prev.map((a) =>
+        a.email === email ? { ...a, status: a.status === "actif" ? "inactif" : "actif" } : a
+      )
+    );
+  };
+
+  return (
+    <div className="flex gap-8">
+      <div className="flex flex-1 flex-col gap-6">
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="font-display text-2xl font-medium text-ink">Gestion des Accès</h1>
+            <p className="mt-1 text-sm text-ink-muted">
+              Gérez les comptes utilisateurs, les rôles et les permissions d&apos;accès au système.
+            </p>
+          </div>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              className="flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]"
+            >
+              <Download size={16} /> Exporter
+            </button>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="flex items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent/90"
+            >
+              <UserPlus size={16} /> Nouvel Utilisateur
+            </button>
+          </div>
+        </div>
+
+        <div className="flex gap-2">
+          {ROLE_FILTERS.map((filter) => (
+            <button
+              key={filter}
+              type="button"
+              onClick={() => setActiveFilter(filter)}
+              className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                activeFilter === filter
+                  ? "bg-accent text-white"
+                  : "border border-border text-ink hover:bg-ink/[0.04]"
+              }`}
+            >
+              {filter}
+            </button>
+          ))}
+        </div>
+
+        <Card className="p-0">
+          <table className="data-table w-full text-left text-sm">
+            <thead>
+              <tr className="text-xs uppercase tracking-wide text-ink-muted">
+                <th className="px-6 pb-3 pt-6 font-medium">Utilisateur</th>
+                <th className="px-6 pb-3 pt-6 font-medium">Rôle</th>
+                <th className="px-6 pb-3 pt-6 font-medium">Statut</th>
+                <th className="px-6 pb-3 pt-6 font-medium">Dernière connexion</th>
+                <th className="px-6 pb-3 pt-6 font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredAccounts.map((account) => (
+                <tr key={account.email} className="border-t border-line">
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      <Avatar name={account.name} />
+                      <div>
+                        <p className="font-medium text-ink">{account.name}</p>
+                        <p className="text-xs text-ink-muted">{account.email}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <Badge tone="accent">{account.role}</Badge>
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className="flex items-center gap-2">
+                      <StatusDot tone={account.status === "actif" ? "success" : "neutral"} />
+                      <span className="capitalize text-ink">{account.status}</span>
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-ink-muted">{account.lastLogin}</td>
+                  <td className="px-6 py-4">
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(account)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
+                        aria-label="Modifier"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleStatus(account.email)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
+                        aria-label={account.status === "actif" ? "Désactiver" : "Réactiver"}
+                      >
+                        {account.status === "actif" ? <Ban size={14} /> : <CheckCircle2 size={14} />}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex items-center justify-between border-t border-line px-6 py-4 text-sm text-ink-muted">
+            <span>Affichage de 1 à {filteredAccounts.length} sur {accounts.length} utilisateurs</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-ink hover:bg-ink/[0.04]"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-ink hover:bg-ink/[0.04]"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <aside className="flex w-80 shrink-0 flex-col gap-6">
+        <Card>
+          <p className="mb-4 text-sm font-semibold text-ink">Aperçu des Accès</p>
+          <div className="flex flex-col gap-3">
+            {accessOverview.map((role) => (
+              <div
+                key={role.role}
+                className="flex items-center justify-between rounded-xl bg-paper px-4 py-3"
+              >
+                <span className="text-sm font-medium text-ink">{role.role}</span>
+                <span className="text-sm font-semibold text-ink">{role.count}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card>
+          <div className="mb-4 flex items-center justify-between">
+            <p className="text-sm font-semibold text-ink">Activité Sécurité</p>
+            <button type="button" className="text-sm font-medium text-accent hover:underline">
+              Voir tout
+            </button>
+          </div>
+          <ul className="flex flex-col gap-4">
+            {securityActivity.map((activity) => (
+              <li key={activity.text} className="flex gap-3">
+                <StatusDot tone={activity.tone} />
+                <div>
+                  <p className="text-sm font-medium text-ink">{activity.text}</p>
+                  <p className="text-xs text-ink-muted">{activity.meta}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </aside>
+
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Nouvel utilisateur"
+        description="Créer un compte et lui attribuer un rôle (UC0.3)."
+      >
+        <div className="flex flex-col gap-4">
+          <FormField label="Nom complet">
+            <input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className={inputClasses}
+              placeholder="Ex : Awa Ndour"
+            />
+          </FormField>
+          <FormField label="Email">
+            <input
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              className={inputClasses}
+              placeholder="prenom.nom@cfi-ciras.edu"
+            />
+          </FormField>
+          <FormField label="Rôle">
+            <select
+              value={form.role}
+              onChange={(e) => setForm({ ...form, role: e.target.value })}
+              className={inputClasses}
+            >
+              {ROLES.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </FormField>
+        </div>
+        <ModalFooter>
+          <ModalButton variant="ghost" onClick={() => setCreateOpen(false)}>
+            Annuler
+          </ModalButton>
+          <ModalButton onClick={submitCreate}>Créer le compte</ModalButton>
+        </ModalFooter>
+      </Modal>
+
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title="Modifier l'utilisateur"
+        description={editing?.email}
+      >
+        <div className="flex flex-col gap-4">
+          <FormField label="Nom complet">
+            <input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className={inputClasses}
+            />
+          </FormField>
+          <FormField label="Rôle">
+            <select
+              value={form.role}
+              onChange={(e) => setForm({ ...form, role: e.target.value })}
+              className={inputClasses}
+            >
+              {ROLES.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </FormField>
+        </div>
+        <ModalFooter>
+          <ModalButton variant="ghost" onClick={() => setEditing(null)}>
+            Annuler
+          </ModalButton>
+          <ModalButton onClick={submitEdit}>Enregistrer</ModalButton>
+        </ModalFooter>
+      </Modal>
+    </div>
+  );
+}

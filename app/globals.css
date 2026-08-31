@@ -1,0 +1,200 @@
+@import "tailwindcss";
+
+:root {
+  /* Fond et surfaces — eduKa : gris très clair, cartes blanches */
+  --color-paper: #f3f4f6;
+  --color-surface: #ffffff;
+  --color-ink: #1e2a3b;
+  --color-ink-muted: #94a1b5;
+
+  /* Teintes pleines des icônes duotone des cartes stats — dérivées du point
+     sombre de chaque dégradé, pour rester lisibles sur badge blanc. */
+  --tone-green: #1da75f;
+  --tone-blue: #2b7bd4;
+  --tone-purple: #8a3fd1;
+  --tone-orange: #f0512a;
+  --tone-teal: #16a89b;
+
+  /* Versions pastel des mêmes teintes — pour des badges/accents sur fond
+     blanc (cartes de département, listes) plutôt que les dégradés pleins
+     réservés aux tuiles stat. Évite qu'une page entière ne parle qu'en bleu. */
+  --tone-green-soft: #e3f7ec;
+  --tone-blue-soft: #e7f1fd;
+  --tone-purple-soft: #f2e9fc;
+  --tone-orange-soft: #fee9e1;
+  --tone-teal-soft: #e1f7f5;
+
+  /* Lavis à peine teinté, pour le fond entier d'une carte plutôt qu'un badge
+     ou une barre — pensé comme des chemises de dossier classées par couleur
+     dans un secrétariat, pas comme un dégradé de tuile SaaS. */
+  --tone-green-wash: #f2fbf6;
+  --tone-blue-wash: #f3f8fe;
+  --tone-purple-wash: #f9f4fd;
+  --tone-orange-wash: #fff5f1;
+  --tone-teal-wash: #f1fbfa;
+
+  /* Bleu de marque — institutionnel et vif, pas de navy sombre. */
+  --color-accent: #3b82f6;
+  --color-accent-soft: #eaf2fe;
+
+  /* Sémantique — success garde son propre vert (présent/validé), indépendant
+     de l'accent : les deux ne doivent pas partager la même teinte. */
+  --color-success: #22b96a;
+  --color-success-soft: #e6f8ee;
+  --color-danger: #f04e2a;
+  --color-danger-soft: #ffece6;
+  --color-warning: #ef8f3c;
+  --color-warning-soft: #fff2e4;
+  --color-info: #0ea5e9;
+  --color-info-soft: #e3f6fd;
+
+  --color-line: #eef0f5;
+  --color-border: #e4e7ee;
+
+  /* Dégradés des cartes statistiques */
+  --grad-green: linear-gradient(135deg, #3ed07f 0%, #1da75f 100%);
+  --grad-blue: linear-gradient(135deg, #56a8f7 0%, #2b7bd4 100%);
+  --grad-purple: linear-gradient(135deg, #b266f2 0%, #8a3fd1 100%);
+  --grad-orange: linear-gradient(135deg, #ff8a5b 0%, #f0512a 100%);
+  --grad-teal: linear-gradient(135deg, #3ecfc4 0%, #16a89b 100%);
+
+  --shadow-card: 0 4px 20px rgb(30 42 59 / 0.08);
+  --shadow-card-hover: 0 8px 28px rgb(30 42 59 / 0.12);
+  --shadow-stat: 0 10px 30px rgb(30 42 59 / 0.16);
+  --shadow-panel: 0 24px 70px rgb(30 42 59 / 0.14);
+}
+
+@theme inline {
+  --color-paper: var(--color-paper);
+  --color-surface: var(--color-surface);
+  --color-ink: var(--color-ink);
+  --color-ink-muted: var(--color-ink-muted);
+  --color-accent: var(--color-accent);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-success: var(--color-success);
+  --color-success-soft: var(--color-success-soft);
+  --color-danger: var(--color-danger);
+  --color-danger-soft: var(--color-danger-soft);
+  --color-warning: var(--color-warning);
+  --color-warning-soft: var(--color-warning-soft);
+  --color-info: var(--color-info);
+  --color-info-soft: var(--color-info-soft);
+  --color-line: var(--color-line);
+  --color-border: var(--color-border);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* Chiffres alignés partout où ils se superposent */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barre de défilement masquée — le scroll reste actif, juste invisible. */
+.scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Entrée échelonnée des grilles de cartes (stats, listes) : chaque enfant
+   direct entre avec un léger délai croissant, jusqu'à 6 éléments. */
+.stagger-in > * {
+  animation: enter 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stagger-in > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-in > *:nth-child(2) { animation-delay: 70ms; }
+.stagger-in > *:nth-child(3) { animation-delay: 140ms; }
+.stagger-in > *:nth-child(4) { animation-delay: 210ms; }
+.stagger-in > *:nth-child(5) { animation-delay: 280ms; }
+.stagger-in > *:nth-child(6) { animation-delay: 350ms; }
+
+.card-elevated {
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 200ms ease;
+}
+
+.card-elevated:hover {
+  box-shadow: var(--shadow-card-hover);
+}
+
+/* Cartes statistiques à fond dégradé — signature eduKa */
+.stat-tile {
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-stat);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+}
+
+.stat-tile:hover {
+  transform: translateY(-3px);
+}
+
+.stat-tile-foot {
+  border-top: 1px solid rgb(255 255 255 / 0.2);
+}
+
+/* Chaque teinte porte sa propre ombre — un détail qu'un template générique
+   n'a jamais (une seule ombre noire pour toutes les cartes, quelle que soit
+   leur couleur). Ici la carte projette littéralement sa propre couleur. */
+.stat-green { background: var(--grad-green); box-shadow: 0 12px 28px rgb(29 167 95 / 0.28); }
+.stat-blue { background: var(--grad-blue); box-shadow: 0 12px 28px rgb(43 123 212 / 0.28); }
+.stat-purple { background: var(--grad-purple); box-shadow: 0 12px 28px rgb(138 63 209 / 0.28); }
+.stat-orange { background: var(--grad-orange); box-shadow: 0 12px 28px rgb(240 81 42 / 0.28); }
+.stat-teal { background: var(--grad-teal); box-shadow: 0 12px 28px rgb(22 168 155 / 0.28); }
+
+.stat-green:hover { box-shadow: 0 18px 38px rgb(29 167 95 / 0.36); }
+.stat-blue:hover { box-shadow: 0 18px 38px rgb(43 123 212 / 0.36); }
+.stat-purple:hover { box-shadow: 0 18px 38px rgb(138 63 209 / 0.36); }
+.stat-orange:hover { box-shadow: 0 18px 38px rgb(240 81 42 / 0.36); }
+.stat-teal:hover { box-shadow: 0 18px 38px rgb(22 168 155 / 0.36); }
+
+.data-table tbody tr {
+  transition: background-color 140ms ease;
+}
+
+.data-table tbody tr:hover {
+  background: var(--color-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
