@@ -79,7 +79,7 @@ function ConfirmerSeanceContent() {
                 <Card
                   className={
                     active
-                      ? "border-ink bg-ink text-white"
+                      ? "border-accent bg-accent text-white"
                       : done
                       ? "opacity-50"
                       : ""
@@ -192,7 +192,7 @@ function ConfirmerSeanceContent() {
                     type="button"
                     onClick={() => setCourseType(type)}
                     className={`flex-1 py-2.5 text-sm font-medium transition-colors ${
-                      courseType === type ? "bg-ink text-white" : "text-ink-muted hover:bg-ink/[0.04]"
+                      courseType === type ? "bg-accent text-white" : "text-ink-muted hover:bg-ink/[0.04]"
                     }`}
                   >
                     {type}

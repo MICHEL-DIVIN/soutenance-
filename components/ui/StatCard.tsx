@@ -2,9 +2,9 @@ import type { LucideIcon } from "lucide-react";
 import { Card } from "./Card";
 import { DuotoneBadge } from "./DuotoneBadge";
 import { CountUp } from "./CountUp";
+import { TONE_COLORS, type TileTone } from "./ToneBadge";
 
-/** Teintes des cartes à fond dégradé — reprise directe d'eduKa. */
-export type TileTone = "green" | "blue" | "purple" | "orange" | "teal";
+export type { TileTone };
 
 const TILE_CLASS: Record<TileTone, string> = {
   green: "stat-green",
@@ -23,7 +23,7 @@ export function StatCard({
   footLabel,
   footValue,
   icon: Icon,
-  tone = "green",
+  tone = "accent",
   variant = "soft",
 }: {
   label: string;
@@ -67,15 +67,23 @@ export function StatCard({
     );
   }
 
-  const iconClasses =
-    tone === "danger" ? "bg-danger-soft text-danger" : "bg-accent-soft text-accent";
+  const namedTone = tone === "danger" || tone === "accent" ? tone : undefined;
+  const iconClasses = namedTone
+    ? namedTone === "danger"
+      ? "bg-danger-soft text-danger"
+      : "bg-accent-soft text-accent"
+    : "";
+  const iconStyle = namedTone ? undefined : TONE_COLORS[tone as TileTone];
   const valueClasses = tone === "danger" ? "text-danger" : "text-ink";
 
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</span>
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${iconClasses}`}>
+        <span
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${iconClasses}`}
+          style={iconStyle ? { background: iconStyle.bg, color: iconStyle.fg } : undefined}
+        >
           <Icon size={18} />
         </span>
       </div>

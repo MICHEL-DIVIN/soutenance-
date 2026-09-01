@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Clock, Check } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { ToneBadge } from "@/components/ui/ToneBadge";
 import { alertThresholds as initialThresholds } from "@/lib/mock-data";
 
 export function AlertThresholdsForm() {
@@ -23,15 +24,15 @@ export function AlertThresholdsForm() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold text-ink">Configuration des Seuils d&apos;Alerte</h1>
+        <h1 className="font-display text-2xl font-medium text-ink">Configuration des Seuils d&apos;Alerte</h1>
         <p className="mt-1 text-sm text-ink-muted">
           Définissez les règles de déclenchement des notifications d&apos;absence et de retard pour l&apos;administration et les parents.
         </p>
       </div>
 
       <Card className="flex flex-col gap-6">
-        <div className="flex items-center gap-2">
-          <AlertTriangle size={18} className="text-warning" />
+        <div className="flex items-center gap-3">
+          <ToneBadge icon={AlertTriangle} tone="orange" />
           <p className="text-base font-semibold text-ink">Seuils d&apos;Absence (Déclenchement Automatique)</p>
         </div>
 
@@ -43,7 +44,7 @@ export function AlertThresholdsForm() {
                 type="number"
                 value={draft.level1Consecutive}
                 onChange={(e) => setDraft({ ...draft, level1Consecutive: Number(e.target.value) })}
-                className="w-24 rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
+                className="tabular w-24 rounded-xl border border-border bg-paper px-3 py-2.5 font-display text-lg font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
               />
               <span className="text-sm text-ink-muted">absences consécutives</span>
             </div>
@@ -56,7 +57,7 @@ export function AlertThresholdsForm() {
                 type="number"
                 value={draft.level2Cumulative}
                 onChange={(e) => setDraft({ ...draft, level2Cumulative: Number(e.target.value) })}
-                className="w-24 rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
+                className="tabular w-24 rounded-xl border border-border bg-paper px-3 py-2.5 font-display text-lg font-medium text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
               />
               <span className="text-sm text-ink-muted">absences cumulées</span>
             </div>
@@ -99,8 +100,8 @@ export function AlertThresholdsForm() {
       </Card>
 
       <Card className="flex flex-col gap-6">
-        <div className="flex items-center gap-2">
-          <Clock size={18} className="text-accent" />
+        <div className="flex items-center gap-3">
+          <ToneBadge icon={Clock} tone="blue" />
           <p className="text-base font-semibold text-ink">Gestion des Retards</p>
         </div>
 

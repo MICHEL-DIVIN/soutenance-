@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Search, Clock, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
-import { Badge, StatusDot } from "@/components/ui/Badge";
+import { Badge } from "@/components/ui/Badge";
 import { LineProgressChart } from "@/components/charts/LineProgressChart";
 import { MiniCalendarCard } from "@/components/ui/MiniCalendarCard";
 import {
@@ -45,19 +45,9 @@ export default function AvancementPedagogiquePage() {
 
         <div className="grid grid-cols-[1.6fr_1fr] gap-4">
           <Card>
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-ink">Projection Globale Semestre</h2>
-                <p className="text-sm text-ink-muted">Progression Réelle vs. Prévue</p>
-              </div>
-              <div className="flex items-center gap-4 text-xs text-ink-muted">
-                <span className="flex items-center gap-1.5">
-                  <StatusDot tone="neutral" /> Réelle
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-1.5 w-3 rounded-full border border-dashed border-accent" /> Prévue
-                </span>
-              </div>
+            <div className="mb-6">
+              <h2 className="text-base font-semibold text-ink">Projection Globale Semestre</h2>
+              <p className="text-sm text-ink-muted">Progression Réelle vs. Prévue</p>
             </div>
             <LineProgressChart
               labels={semesterProgress.labels}
@@ -68,7 +58,7 @@ export default function AvancementPedagogiquePage() {
             />
           </Card>
 
-          <div className="flex flex-col gap-4">
+          <div className="stagger-in flex flex-col gap-4">
             <StatCard
               label="Heures Totales"
               value={String(semesterProgress.totalHoursDone)}

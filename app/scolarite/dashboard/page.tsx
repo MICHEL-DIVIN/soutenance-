@@ -1,4 +1,4 @@
-import { Users, ShieldCheck, FileClock, TrendingDown } from "lucide-react";
+import { Users, Fingerprint, FileClock, TrendingDown } from "lucide-react";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
@@ -33,12 +33,12 @@ export default function DashboardPage() {
           <StatCard
             variant="tile"
             tone="blue"
-            label="Comptes actifs"
-            value={dashboardStats.activeAccounts.value.toLocaleString("fr-FR")}
-            suffix={`/ ${dashboardStats.activeAccounts.total.toLocaleString("fr-FR")}`}
-            icon={ShieldCheck}
+            label="Enrôlement Biométrique"
+            value={dashboardStats.biometricEnrollment.value.toLocaleString("fr-FR")}
+            suffix={`/ ${dashboardStats.biometricEnrollment.total.toLocaleString("fr-FR")}`}
+            icon={Fingerprint}
             footLabel="En attente"
-            footValue="0"
+            footValue={String(dashboardStats.biometricEnrollment.total - dashboardStats.biometricEnrollment.value)}
           />
           <StatCard
             variant="tile"

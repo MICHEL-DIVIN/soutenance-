@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CountUp } from "@/components/ui/CountUp";
 
 type Props = {
   labels: string[];
@@ -9,6 +10,7 @@ type Props = {
   height?: number;
   showAxis?: boolean;
   annotation?: string;
+  showLegend?: boolean;
 };
 
 const WIDTH = 760;
@@ -47,6 +49,7 @@ export function LineProgressChart({
   height = 260,
   showAxis = false,
   annotation,
+  showLegend = true,
 }: Props) {
   const actualPoints = pointsFor(actual, height);
   const projectedPoints = pointsFor(projected, height);
@@ -68,32 +71,57 @@ export function LineProgressChart({
   }, [actual.join(",")]);
 
   return (
-    <div className={`flex gap-3 ${annotation ? "mt-16" : ""}`}>
-      {showAxis && (
-        <div
-          className="tabular flex flex-col justify-between py-0 text-xs text-ink-muted"
-          style={{ height }}
-        >
-          {[100, 75, 50, 25, 0].map((v) => (
-            <span key={v}>{v}%</span>
-          ))}
+    <div className="flex flex-col gap-3">
+      {showLegend && (
+        <div className="flex items-center gap-4 text-xs text-ink-muted">
+          <span className="flex items-center gap-1.5">
+            <span className="h-1.5 w-3 rounded-full bg-accent" /> Réel
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-1.5 w-3 rounded-full border border-dashed border-ink-muted" /> Prévu
+          </span>
         </div>
       )}
-      <div className="relative flex-1">
-        {annotation && (
+      <div className={`flex gap-3 ${annotation ? "mt-16" : ""}`}>
+        {showAxis && (
           <div
-            className="absolute -translate-x-1/2 -translate-y-full rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white shadow-md transition-opacity duration-500"
-            style={{
-              left: `${(lastProjected[0] / WIDTH) * 100}%`,
-              top: `${(lastProjected[1] / height) * 100 - 4}%`,
-              opacity: drawn ? 1 : 0,
-              transitionDelay: "900ms",
-            }}
+            className="tabular flex flex-col justify-between py-0 text-xs text-ink-muted"
+            style={{ height }}
           >
-            {annotation}
+            {[100, 75, 50, 25, 0].map((v) => (
+              <span key={v}>{v}%</span>
+            ))}
           </div>
         )}
-        <svg
+        <div className="relative flex-1">
+          {annotation && (
+            <div
+              className="absolute -translate-x-1/2 -translate-y-full rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white shadow-md transition-opacity duration-500"
+              style={{
+                left: `${(lastProjected[0] / WIDTH) * 100}%`,
+                top: `${(lastProjected[1] / height) * 100 - 4}%`,
+                opacity: drawn ? 1 : 0,
+                transitionDelay: "900ms",
+              }}
+            >
+              {annotation}
+            </div>
+          )}
+          {/* Valeur du dernier point « réel » toujours visible — sans elle,
+              une courbe sans axe ni légende de valeurs ne dit rien de concret
+              au lecteur tant qu'il ne survole pas le graphique. */}
+          <div
+            className="tabular pointer-events-none absolute -translate-y-1/2 translate-x-2.5 whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white shadow-md transition-opacity duration-500"
+            style={{
+              left: `${(lastActual[0] / WIDTH) * 100}%`,
+              top: `${(lastActual[1] / height) * 100}%`,
+              opacity: drawn ? 1 : 0,
+              transitionDelay: "950ms",
+            }}
+          >
+            <CountUp value={`${actual[actual.length - 1]}%`} />
+          </div>
+          <svg
           viewBox={`0 0 ${WIDTH} ${height}`}
           className="w-full"
           style={{ height }}
@@ -178,6 +206,7 @@ export function LineProgressChart({
             <span key={label}>{label}</span>
           ))}
         </div>
+      </div>
       </div>
     </div>
   );

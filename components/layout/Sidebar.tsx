@@ -78,7 +78,7 @@ export function Sidebar({ role }: { role: Role }) {
     <aside
       onMouseEnter={() => !isExpanded && setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`scrollbar-hidden fixed left-0 top-0 z-50 flex h-screen shrink-0 flex-col justify-between overflow-y-auto bg-surface py-7 transition-all duration-300 ease-in-out ${
+      className={`scrollbar-hidden fixed left-0 top-0 z-50 flex h-screen shrink-0 flex-col justify-between overflow-x-hidden overflow-y-auto bg-surface py-7 transition-all duration-300 ease-in-out ${
         showLabel ? "w-[280px] px-5" : "w-[88px] px-4"
       } ${isMobileOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
     >

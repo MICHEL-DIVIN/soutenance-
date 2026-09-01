@@ -1,22 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Building2, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, UserX, CalendarClock } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { StatCard } from "@/components/ui/StatCard";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
-import { schedulingConflicts as initialConflicts, upcomingPriorities } from "@/lib/mock-data";
+import {
+  schedulingConflicts as initialConflicts,
+  teacherExceptions as initialExceptions,
+  upcomingPriorities,
+} from "@/lib/mock-data";
 
 const TABS = ["Conflits de planification", "Exceptions"] as const;
 
 type Conflict = (typeof initialConflicts)[number];
+type Exception = (typeof initialExceptions)[number];
+
+const EXCEPTION_ICON = { Absence: UserX, Indisponibilité: CalendarClock } as const;
 
 export default function ConflitsExceptionsPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0]);
   const [conflicts, setConflicts] = useState<Conflict[]>(initialConflicts);
+  const [exceptions, setExceptions] = useState<Exception[]>(initialExceptions);
   const [resolveTarget, setResolveTarget] = useState<Conflict | null>(null);
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState(false);
   const [resolvedLog, setResolvedLog] = useState<{ title: string; note: string; at: string }[]>([]);
+
+  const acknowledgeException = (exception: Exception) => {
+    const now = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    setExceptions((prev) => prev.filter((e) => e.id !== exception.id));
+    setResolvedLog((prev) => [
+      { title: exception.teacher, note: `Exception prise en compte — ${exception.type.toLowerCase()}`, at: now },
+      ...prev,
+    ]);
+  };
 
   const openResolve = (conflict: Conflict) => {
     setResolveTarget(conflict);
@@ -44,6 +62,11 @@ export default function ConflitsExceptionsPage() {
           <p className="mt-1 text-sm text-ink-muted">
             Gérez les chevauchements d&apos;emploi du temps et les exceptions enseignants.
           </p>
+        </div>
+
+        <div className="stagger-in grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <StatCard label="Conflits actifs" value={String(conflicts.length)} icon={AlertTriangle} tone="danger" />
+          <StatCard label="Exceptions en attente" value={String(exceptions.length)} icon={UserX} tone="orange" />
         </div>
 
         <div className="flex gap-6 border-b border-line">
@@ -105,7 +128,42 @@ export default function ConflitsExceptionsPage() {
             )}
           </div>
         ) : (
-          <p className="text-sm text-ink-muted">Aucune exception en attente pour le moment.</p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {exceptions.map((exception) => {
+              const Icon = EXCEPTION_ICON[exception.type];
+              return (
+                <Card key={exception.id} className="flex flex-col gap-5">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-warning-soft text-warning">
+                        <Icon size={18} />
+                      </span>
+                      <div>
+                        <p className="font-semibold text-ink">{exception.teacher}</p>
+                        <p className="text-xs font-medium text-warning">{exception.type}</p>
+                      </div>
+                    </div>
+                    <span className="rounded-lg bg-paper px-2.5 py-1 text-xs text-ink-muted">
+                      {exception.dateRange}
+                    </span>
+                  </div>
+                  <p className="rounded-xl bg-paper px-4 py-3 text-sm text-ink-muted">{exception.reason}</p>
+                  <button
+                    type="button"
+                    onClick={() => acknowledgeException(exception)}
+                    className="w-fit rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-ink/90"
+                  >
+                    Accuser réception
+                  </button>
+                </Card>
+              );
+            })}
+            {exceptions.length === 0 && (
+              <p className="sm:col-span-2 py-8 text-center text-sm text-ink-muted">
+                Aucune exception enseignant en attente.
+              </p>
+            )}
+          </div>
         )}
       </div>
 

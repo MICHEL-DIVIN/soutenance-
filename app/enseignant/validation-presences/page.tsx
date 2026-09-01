@@ -102,7 +102,7 @@ export default function ValidationPresencesPage() {
                               disabled={approved || !!returnReason}
                               onClick={() => setPresence(validation.id, student.name, true)}
                               className={`px-4 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed ${
-                                present ? "bg-ink text-white" : "text-ink-muted hover:bg-ink/[0.04]"
+                                present ? "bg-success text-white" : "text-ink-muted hover:bg-ink/[0.04]"
                               }`}
                             >
                               Présent

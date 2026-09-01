@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Building2, Pencil, Plus, Users, GraduationCap } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { ToneBadge, TONE_COLORS, TONE_ROTATION, TONE_WASH_CLASS } from "@/components/ui/ToneBadge";
+import { ToneBadge, TONE_COLORS, TONE_ROTATION, TONE_WASH_CLASS, TONE_CARD_CLASS } from "@/components/ui/ToneBadge";
 import { Modal, FormField, inputClasses, ModalButton, ModalFooter } from "@/components/ui/Modal";
 import {
   departments as initialDepartments,
@@ -21,27 +21,34 @@ export default function DepartementsPage() {
   const [editing, setEditing] = useState<Department | null>(null);
   const [form, setForm] = useState(emptyDepartment);
   const [open, setOpen] = useState(false);
+  const [formErrors, setFormErrors] = useState<{ name?: boolean; code?: boolean }>({});
 
   const [parcoursModalFor, setParcoursModalFor] = useState<string | null>(null);
   const [parcoursForm, setParcoursForm] = useState(emptyParcours);
+  const [parcoursErrors, setParcoursErrors] = useState<{ name?: boolean; code?: boolean }>({});
 
   const [classModalFor, setClassModalFor] = useState<{ department: string; parcours: string } | null>(null);
   const [className, setClassName] = useState("");
+  const [classNameError, setClassNameError] = useState(false);
 
   const openCreate = () => {
     setEditing(null);
     setForm(emptyDepartment);
+    setFormErrors({});
     setOpen(true);
   };
 
   const openEdit = (department: Department) => {
     setEditing(department);
     setForm({ name: department.name, code: department.code });
+    setFormErrors({});
     setOpen(true);
   };
 
   const saveDepartment = () => {
-    if (!form.name.trim() || !form.code.trim()) return;
+    const nextErrors = { name: !form.name.trim(), code: !form.code.trim() };
+    setFormErrors(nextErrors);
+    if (nextErrors.name || nextErrors.code) return;
     if (editing) {
       setDepartments((current) =>
         current.map((department) =>
@@ -61,11 +68,15 @@ export default function DepartementsPage() {
 
   const openAddParcours = (departmentName: string) => {
     setParcoursForm(emptyParcours);
+    setParcoursErrors({});
     setParcoursModalFor(departmentName);
   };
 
   const saveParcours = () => {
-    if (!parcoursModalFor || !parcoursForm.name.trim() || !parcoursForm.code.trim()) return;
+    if (!parcoursModalFor) return;
+    const nextErrors = { name: !parcoursForm.name.trim(), code: !parcoursForm.code.trim() };
+    setParcoursErrors(nextErrors);
+    if (nextErrors.name || nextErrors.code) return;
     setDepartments((current) =>
       current.map((department) =>
         department.name === parcoursModalFor
@@ -84,11 +95,16 @@ export default function DepartementsPage() {
 
   const openAddClass = (departmentName: string, parcoursName: string) => {
     setClassName("");
+    setClassNameError(false);
     setClassModalFor({ department: departmentName, parcours: parcoursName });
   };
 
   const saveClass = () => {
-    if (!classModalFor || !className.trim()) return;
+    if (!classModalFor) return;
+    if (!className.trim()) {
+      setClassNameError(true);
+      return;
+    }
     setDepartments((current) =>
       current.map((department) =>
         department.name !== classModalFor.department
@@ -130,7 +146,10 @@ export default function DepartementsPage() {
           const tone = TONE_ROTATION[i % TONE_ROTATION.length];
           const toneFg = TONE_COLORS[tone].fg;
           return (
-          <Card key={department.name} className={`flex flex-col gap-5 ${TONE_WASH_CLASS[tone]}`}>
+          <Card
+            key={department.name}
+            className={`flex flex-col gap-5 rounded-[28px] ${TONE_WASH_CLASS[tone]} ${TONE_CARD_CLASS[tone]}`}
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <ToneBadge icon={Building2} tone={tone} size={20} />
@@ -220,18 +239,26 @@ export default function DepartementsPage() {
           <FormField label="Nom">
             <input
               value={form.name}
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
-              className={inputClasses}
+              onChange={(event) => {
+                setForm({ ...form, name: event.target.value });
+                if (formErrors.name) setFormErrors({ ...formErrors, name: false });
+              }}
+              className={`${inputClasses} ${formErrors.name ? "border-danger ring-1 ring-danger/30" : ""}`}
               placeholder="Ex. Génie Civil"
             />
+            {formErrors.name && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Code">
             <input
               value={form.code}
-              onChange={(event) => setForm({ ...form, code: event.target.value })}
-              className={inputClasses}
+              onChange={(event) => {
+                setForm({ ...form, code: event.target.value });
+                if (formErrors.code) setFormErrors({ ...formErrors, code: false });
+              }}
+              className={`${inputClasses} ${formErrors.code ? "border-danger ring-1 ring-danger/30" : ""}`}
               placeholder="Ex. GC"
             />
+            {formErrors.code && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
         </div>
         <ModalFooter>
@@ -252,18 +279,26 @@ export default function DepartementsPage() {
           <FormField label="Nom du parcours">
             <input
               value={parcoursForm.name}
-              onChange={(event) => setParcoursForm({ ...parcoursForm, name: event.target.value })}
-              className={inputClasses}
+              onChange={(event) => {
+                setParcoursForm({ ...parcoursForm, name: event.target.value });
+                if (parcoursErrors.name) setParcoursErrors({ ...parcoursErrors, name: false });
+              }}
+              className={`${inputClasses} ${parcoursErrors.name ? "border-danger ring-1 ring-danger/30" : ""}`}
               placeholder="Ex. Développement & Architecture Logicielle"
             />
+            {parcoursErrors.name && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Code">
             <input
               value={parcoursForm.code}
-              onChange={(event) => setParcoursForm({ ...parcoursForm, code: event.target.value })}
-              className={inputClasses}
+              onChange={(event) => {
+                setParcoursForm({ ...parcoursForm, code: event.target.value });
+                if (parcoursErrors.code) setParcoursErrors({ ...parcoursErrors, code: false });
+              }}
+              className={`${inputClasses} ${parcoursErrors.code ? "border-danger ring-1 ring-danger/30" : ""}`}
               placeholder="Ex. GL-DAL"
             />
+            {parcoursErrors.code && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
         </div>
         <ModalFooter>
@@ -283,10 +318,14 @@ export default function DepartementsPage() {
         <FormField label="Nom de la classe">
           <input
             value={className}
-            onChange={(event) => setClassName(event.target.value)}
-            className={inputClasses}
+            onChange={(event) => {
+              setClassName(event.target.value);
+              if (classNameError) setClassNameError(false);
+            }}
+            className={`${inputClasses} ${classNameError ? "border-danger ring-1 ring-danger/30" : ""}`}
             placeholder="Ex. L3 GL (C)"
           />
+          {classNameError && <p className="text-xs font-medium text-danger">Champ requis.</p>}
         </FormField>
         <ModalFooter>
           <ModalButton variant="ghost" onClick={() => setClassModalFor(null)}>

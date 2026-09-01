@@ -1,5 +1,7 @@
 import type { LucideIcon } from "lucide-react";
-import type { TileTone } from "./StatCard";
+
+/** Teintes des cartes à fond dégradé — reprise directe d'eduKa. */
+export type TileTone = "green" | "blue" | "purple" | "orange" | "teal";
 
 export const TONE_COLORS: Record<TileTone, { fg: string; bg: string }> = {
   green: { fg: "var(--tone-green)", bg: "var(--tone-green-soft)" },
@@ -19,6 +21,15 @@ export const TONE_WASH_CLASS: Record<TileTone, string> = {
   purple: "bg-[var(--tone-purple-wash)]",
   orange: "bg-[var(--tone-orange-wash)]",
   teal: "bg-[var(--tone-teal-wash)]",
+};
+
+/** Ombre teintée + léger soulèvement au survol — le relief des tuiles stat, en discret. */
+export const TONE_CARD_CLASS: Record<TileTone, string> = {
+  green: "tone-card tone-card-green",
+  blue: "tone-card tone-card-blue",
+  purple: "tone-card tone-card-purple",
+  orange: "tone-card tone-card-orange",
+  teal: "tone-card tone-card-teal",
 };
 
 export function ToneBadge({ icon: Icon, tone, size = 18 }: { icon: LucideIcon; tone: TileTone; size?: number }) {

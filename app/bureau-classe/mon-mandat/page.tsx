@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
 import { MiniCalendarCard } from "@/components/ui/MiniCalendarCard";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
-import { mandateInfo, bureauMembers } from "@/lib/mock-data";
+import { mandateInfo, bureauMembers, bureauActionHistory } from "@/lib/mock-data";
 
 const DELEGABLE_TASKS = [
   "Confirmation des séances (cahier de texte)",
@@ -25,15 +25,20 @@ type Delegation = {
 export default function MonMandatPage() {
   const [delegations, setDelegations] = useState<Delegation[]>([]);
   const [delegateOpen, setDelegateOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [form, setForm] = useState({ task: DELEGABLE_TASKS[0], to: bureauMembers[0]?.name ?? "", reason: "", period: "" });
+  const [formErrors, setFormErrors] = useState<{ reason?: boolean; period?: boolean }>({});
 
   const openDelegate = () => {
     setForm({ task: DELEGABLE_TASKS[0], to: bureauMembers[0]?.name ?? "", reason: "", period: "" });
+    setFormErrors({});
     setDelegateOpen(true);
   };
 
   const submitDelegate = () => {
-    if (!form.to || !form.reason.trim() || !form.period.trim()) return;
+    const nextErrors = { reason: !form.reason.trim(), period: !form.period.trim() };
+    setFormErrors(nextErrors);
+    if (nextErrors.reason || nextErrors.period) return;
     setDelegations((prev) => [...prev, { ...form }]);
     setDelegateOpen(false);
   };
@@ -133,15 +138,17 @@ export default function MonMandatPage() {
               </span>
             </Card>
           </button>
-          <Card className="flex items-center justify-between">
-            <div>
-              <p className="font-semibold text-ink">Historique des actions</p>
-              <p className="text-sm text-ink-muted">Consulter le registre du bureau</p>
-            </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-paper text-ink-muted">
-              <History size={18} />
-            </span>
-          </Card>
+          <button type="button" onClick={() => setHistoryOpen(true)} className="text-left">
+            <Card className="flex items-center justify-between transition-colors hover:border-ink/20">
+              <div>
+                <p className="font-semibold text-ink">Historique des actions</p>
+                <p className="text-sm text-ink-muted">Consulter le registre du bureau</p>
+              </div>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-paper text-ink-muted">
+                <History size={18} />
+              </span>
+            </Card>
+          </button>
         </div>
       </div>
 
@@ -185,18 +192,26 @@ export default function MonMandatPage() {
           <FormField label="Motif">
             <input
               value={form.reason}
-              onChange={(e) => setForm({ ...form, reason: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, reason: e.target.value });
+                if (formErrors.reason) setFormErrors({ ...formErrors, reason: false });
+              }}
               placeholder="Ex : Indisponibilité, stage, examen..."
-              className={inputClasses}
+              className={`${inputClasses} ${formErrors.reason ? "border-danger ring-1 ring-danger/30" : ""}`}
             />
+            {formErrors.reason && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Période">
             <input
               value={form.period}
-              onChange={(e) => setForm({ ...form, period: e.target.value })}
+              onChange={(e) => {
+                setForm({ ...form, period: e.target.value });
+                if (formErrors.period) setFormErrors({ ...formErrors, period: false });
+              }}
               placeholder="Ex : 20 Nov - 27 Nov 2025"
-              className={inputClasses}
+              className={`${inputClasses} ${formErrors.period ? "border-danger ring-1 ring-danger/30" : ""}`}
             />
+            {formErrors.period && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
         </div>
         <ModalFooter>
@@ -204,6 +219,29 @@ export default function MonMandatPage() {
             Annuler
           </ModalButton>
           <ModalButton onClick={submitDelegate}>Confirmer la délégation</ModalButton>
+        </ModalFooter>
+      </Modal>
+
+      <Modal
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        title="Historique des actions"
+        description="Registre des actions du bureau de classe."
+      >
+        <ul className="flex flex-col gap-4">
+          {bureauActionHistory.map((entry) => (
+            <li key={entry.text} className="flex gap-3 border-l-2 border-accent pl-3">
+              <div>
+                <p className="text-sm font-medium text-ink">{entry.text}</p>
+                <p className="text-xs text-ink-muted">{entry.meta}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <ModalFooter>
+          <ModalButton variant="ghost" onClick={() => setHistoryOpen(false)}>
+            Fermer
+          </ModalButton>
         </ModalFooter>
       </Modal>
     </div>

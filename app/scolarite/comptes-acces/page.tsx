@@ -4,12 +4,22 @@ import { useState } from "react";
 import { Download, UserPlus, ChevronLeft, ChevronRight, Pencil, Ban, CheckCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
-import { Badge, StatusDot } from "@/components/ui/Badge";
+import { Badge, StatusDot, type BadgeTone } from "@/components/ui/Badge";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
 import { userAccounts as initialAccounts, accessOverview, securityActivity } from "@/lib/mock-data";
 
 const ROLE_FILTERS = ["Tous les rôles", "Scolarité", "Direction", "Enseignant", "Bureau de Classe"];
 const ROLES = ["Scolarité", "Direction", "Enseignant", "Bureau de Classe"];
+
+// Une teinte par rôle — les quatre rôles réels de l'app, pas une liste
+// arbitraire — réutilisée à la fois dans la liste "Aperçu des Accès" et sur
+// le badge de rôle du tableau, pour que les deux racontent la même histoire.
+const ROLE_TONE: Record<string, BadgeTone> = {
+  "Scolarité": "accent",
+  "Direction": "warning",
+  "Enseignant": "success",
+  "Bureau de Classe": "info",
+};
 
 type Account = (typeof initialAccounts)[number];
 
@@ -21,6 +31,7 @@ export default function ComptesAccesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [errors, setErrors] = useState<{ name?: boolean; email?: boolean }>({});
 
   const filteredAccounts =
     activeFilter === "Tous les rôles"
@@ -29,11 +40,14 @@ export default function ComptesAccesPage() {
 
   const openCreate = () => {
     setForm(emptyForm);
+    setErrors({});
     setCreateOpen(true);
   };
 
   const submitCreate = () => {
-    if (!form.name || !form.email) return;
+    const nextErrors = { name: !form.name.trim(), email: !form.email.trim() };
+    setErrors(nextErrors);
+    if (nextErrors.name || nextErrors.email) return;
     setAccounts((prev) => [
       { name: form.name, email: form.email, role: form.role, status: "actif", lastLogin: "Jamais connecté" },
       ...prev,
@@ -43,11 +57,15 @@ export default function ComptesAccesPage() {
 
   const openEdit = (account: Account) => {
     setForm({ name: account.name, email: account.email, role: account.role });
+    setErrors({});
     setEditing(account);
   };
 
   const submitEdit = () => {
     if (!editing) return;
+    const nextErrors = { name: !form.name.trim() };
+    setErrors(nextErrors);
+    if (nextErrors.name) return;
     setAccounts((prev) =>
       prev.map((a) => (a.email === editing.email ? { ...a, name: form.name, role: form.role } : a))
     );
@@ -130,7 +148,7 @@ export default function ComptesAccesPage() {
                     </div>
                   </td>
                   <td className="px-6 py-4">
-                    <Badge tone="accent">{account.role}</Badge>
+                    <Badge tone={ROLE_TONE[account.role] ?? "neutral"}>{account.role}</Badge>
                   </td>
                   <td className="px-6 py-4">
                     <span className="flex items-center gap-2">
@@ -186,14 +204,17 @@ export default function ComptesAccesPage() {
       <aside className="flex w-80 shrink-0 flex-col gap-6">
         <Card>
           <p className="mb-4 text-sm font-semibold text-ink">Aperçu des Accès</p>
-          <div className="flex flex-col gap-3">
+          <div className="stagger-in flex flex-col gap-3">
             {accessOverview.map((role) => (
               <div
                 key={role.role}
                 className="flex items-center justify-between rounded-xl bg-paper px-4 py-3"
               >
-                <span className="text-sm font-medium text-ink">{role.role}</span>
-                <span className="text-sm font-semibold text-ink">{role.count}</span>
+                <span className="flex items-center gap-2 text-sm font-medium text-ink">
+                  <StatusDot tone={ROLE_TONE[role.role] ?? "neutral"} />
+                  {role.role}
+                </span>
+                <span className="font-display text-lg font-medium text-ink">{role.count}</span>
               </div>
             ))}
           </div>
@@ -230,18 +251,26 @@ export default function ComptesAccesPage() {
           <FormField label="Nom complet">
             <input
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className={inputClasses}
+              onChange={(e) => {
+                setForm({ ...form, name: e.target.value });
+                if (errors.name) setErrors({ ...errors, name: false });
+              }}
+              className={`${inputClasses} ${errors.name ? "border-danger ring-1 ring-danger/30" : ""}`}
               placeholder="Ex : Awa Ndour"
             />
+            {errors.name && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Email">
             <input
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className={inputClasses}
+              onChange={(e) => {
+                setForm({ ...form, email: e.target.value });
+                if (errors.email) setErrors({ ...errors, email: false });
+              }}
+              className={`${inputClasses} ${errors.email ? "border-danger ring-1 ring-danger/30" : ""}`}
               placeholder="prenom.nom@cfi-ciras.edu"
             />
+            {errors.email && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Rôle">
             <select
@@ -273,9 +302,13 @@ export default function ComptesAccesPage() {
           <FormField label="Nom complet">
             <input
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className={inputClasses}
+              onChange={(e) => {
+                setForm({ ...form, name: e.target.value });
+                if (errors.name) setErrors({ ...errors, name: false });
+              }}
+              className={`${inputClasses} ${errors.name ? "border-danger ring-1 ring-danger/30" : ""}`}
             />
+            {errors.name && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Rôle">
             <select

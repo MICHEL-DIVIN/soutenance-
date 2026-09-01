@@ -33,11 +33,15 @@ export default function AvancementPedagogiqueEnseignantPage() {
   const [chapters, setChapters] = useState<Chapter[]>(teacherEcueProgress.chapters);
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState(emptyChapter);
+  const [titleError, setTitleError] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [doneHours, setDoneHours] = useState("");
 
   const submitAdd = () => {
-    if (!form.title) return;
+    if (!form.title.trim()) {
+      setTitleError(true);
+      return;
+    }
     setChapters((prev) => [
       ...prev,
       { status: "upcoming" as const, title: form.title, detail: form.detail, planned: Number(form.planned) || 0, done: null },
@@ -93,7 +97,11 @@ export default function AvancementPedagogiqueEnseignantPage() {
               <h2 className="text-base font-semibold text-ink">Plan de Cours</h2>
               <button
                 type="button"
-                onClick={() => setAddOpen(true)}
+                onClick={() => {
+                  setForm(emptyChapter);
+                  setTitleError(false);
+                  setAddOpen(true);
+                }}
                 className="flex items-center gap-1 text-sm font-medium text-accent hover:underline"
               >
                 <Plus size={14} /> Ajouter Chapitre
@@ -169,6 +177,7 @@ export default function AvancementPedagogiqueEnseignantPage() {
               actual={teacherEcueProgress.rhythm.actual}
               projected={teacherEcueProgress.rhythm.projected}
               height={160}
+              showLegend={false}
             />
 
             <div className="flex flex-col gap-2 border-t border-line pt-4 text-sm">
@@ -238,10 +247,14 @@ export default function AvancementPedagogiqueEnseignantPage() {
           <FormField label="Titre">
             <input
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className={inputClasses}
+              onChange={(e) => {
+                setForm({ ...form, title: e.target.value });
+                if (titleError) setTitleError(false);
+              }}
+              className={`${inputClasses} ${titleError ? "border-danger ring-1 ring-danger/30" : ""}`}
               placeholder="Ex : 4. Programmation Dynamique"
             />
+            {titleError && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Détail">
             <input

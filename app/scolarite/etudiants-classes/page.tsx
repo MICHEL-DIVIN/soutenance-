@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { UserPlus, Code2, Radio, AlertTriangle } from "lucide-react";
+import { UserPlus, Code2, Radio, AlertTriangle, ClipboardList } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { ToneBadge, TONE_COLORS, TONE_ROTATION, TONE_WASH_CLASS } from "@/components/ui/ToneBadge";
+import { Badge } from "@/components/ui/Badge";
+import { ToneBadge, TONE_COLORS, TONE_ROTATION, TONE_WASH_CLASS, TONE_CARD_CLASS } from "@/components/ui/ToneBadge";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
+import { FicheEtudiantModal, type FicheStudent } from "@/components/features/FicheEtudiantModal";
 import {
   departments as initialDepartments,
   departmentClassCount,
@@ -12,14 +14,34 @@ import {
   academicOverview as initialOverview,
   incompleteOffices as initialIncompleteOffices,
   classBureaus as initialClassBureaus,
+  enrollmentList as initialEnrollmentList,
   type Department,
 } from "@/lib/mock-data";
+
+const STATUS_TONE = {
+  complet: "success",
+  "non-enrole": "neutral",
+  incomplet: "danger",
+} as const;
+
+const STATUS_LABEL = {
+  complet: "Complet",
+  "non-enrole": "Non Enrôlé",
+  incomplet: "Incomplet",
+};
 
 const DEPT_ICONS = [Code2, Radio];
 
 type Bureau = { chef: string; adjoint: string; secretaire: string };
 
-const emptyStudent = { name: "", matricule: "", department: "", className: "" };
+const emptyStudent = {
+  name: "",
+  matricule: "",
+  department: "",
+  className: "",
+  tutorName: "",
+  tutorPhone: "",
+};
 const emptyBureau: Bureau = { chef: "", adjoint: "", secretaire: "" };
 
 export default function EtudiantsClassesPage() {
@@ -27,15 +49,28 @@ export default function EtudiantsClassesPage() {
   const [overview, setOverview] = useState(initialOverview);
   const [incompleteOffices, setIncompleteOffices] = useState(initialIncompleteOffices);
   const [classBureaus, setClassBureaus] = useState<Record<string, Bureau>>(initialClassBureaus);
+  const [enrollmentList, setEnrollmentList] = useState(initialEnrollmentList);
 
   const [studentModalOpen, setStudentModalOpen] = useState(false);
   const [studentForm, setStudentForm] = useState(emptyStudent);
+  const [studentErrors, setStudentErrors] = useState<Record<string, boolean>>({});
 
   const [bureauModalFor, setBureauModalFor] = useState<string | null>(null);
   const [bureauForm, setBureauForm] = useState<Bureau>(emptyBureau);
 
+  const [rosterFor, setRosterFor] = useState<string | null>(null);
+  const [ficheFor, setFicheFor] = useState<FicheStudent | null>(null);
+
   const submitStudent = () => {
-    if (!studentForm.name || !studentForm.className) return;
+    const errors = {
+      name: !studentForm.name.trim(),
+      className: !studentForm.className,
+      tutorName: !studentForm.tutorName.trim(),
+      tutorPhone: !studentForm.tutorPhone.trim(),
+    };
+    setStudentErrors(errors);
+    if (Object.values(errors).some(Boolean)) return;
+
     setDepartments((prev) =>
       prev.map((d) =>
         d.name === studentForm.department
@@ -52,6 +87,23 @@ export default function EtudiantsClassesPage() {
       )
     );
     setOverview((prev) => ({ ...prev, totalStudents: prev.totalStudents + 1 }));
+    // Le contact tuteur saisi ci-dessus n'était auparavant validé que côté
+    // formulaire puis jeté — il est maintenant réellement rattaché à
+    // l'étudiant, seul endroit où la fiche/l'historique SMS peuvent ensuite
+    // le retrouver.
+    setEnrollmentList((prev) => [
+      ...prev,
+      {
+        matricule: studentForm.matricule || `NOUV-${prev.length + 1}`,
+        name: studentForm.name.trim(),
+        className: studentForm.className,
+        indexLeft: false,
+        indexRight: false,
+        status: "non-enrole" as const,
+        tutorName: studentForm.tutorName.trim(),
+        tutorPhone: studentForm.tutorPhone.trim(),
+      },
+    ]);
     setStudentModalOpen(false);
   };
 
@@ -82,6 +134,7 @@ export default function EtudiantsClassesPage() {
               type="button"
               onClick={() => {
                 setStudentForm(emptyStudent);
+                setStudentErrors({});
                 setStudentModalOpen(true);
               }}
               className="flex items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent/90"
@@ -97,7 +150,10 @@ export default function EtudiantsClassesPage() {
             const tone = TONE_ROTATION[i % TONE_ROTATION.length];
             const toneFg = TONE_COLORS[tone].fg;
             return (
-              <Card key={dept.name} className={`flex flex-col gap-5 ${TONE_WASH_CLASS[tone]}`}>
+              <Card
+                key={dept.name}
+                className={`flex flex-col gap-5 rounded-[28px] ${TONE_WASH_CLASS[tone]} ${TONE_CARD_CLASS[tone]}`}
+              >
                 <div className="flex items-center gap-3">
                   <ToneBadge icon={Icon} tone={tone} />
                   <div className="flex-1">
@@ -136,13 +192,22 @@ export default function EtudiantsClassesPage() {
                               <span className="text-sm text-ink">{cls.name}</span>
                               <span className="text-xs text-ink-muted">{cls.students} Étudiants</span>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => openBureau(cls.name)}
-                              className="rounded-full border border-border px-3 py-1 text-xs font-medium text-ink hover:bg-ink/[0.04]"
-                            >
-                              Bureau
-                            </button>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setRosterFor(cls.name)}
+                                className="rounded-full border border-border px-3 py-1 text-xs font-medium text-ink hover:bg-ink/[0.04]"
+                              >
+                                Étudiants
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openBureau(cls.name)}
+                                className="rounded-full border border-border px-3 py-1 text-xs font-medium text-ink hover:bg-ink/[0.04]"
+                              >
+                                Bureau
+                              </button>
+                            </div>
                           </div>
                         ))
                       ) : (
@@ -220,9 +285,13 @@ export default function EtudiantsClassesPage() {
           <FormField label="Nom complet">
             <input
               value={studentForm.name}
-              onChange={(e) => setStudentForm({ ...studentForm, name: e.target.value })}
-              className={inputClasses}
+              onChange={(e) => {
+                setStudentForm({ ...studentForm, name: e.target.value });
+                if (studentErrors.name) setStudentErrors({ ...studentErrors, name: false });
+              }}
+              className={`${inputClasses} ${studentErrors.name ? "border-danger ring-1 ring-danger/30" : ""}`}
             />
+            {studentErrors.name && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Matricule">
             <input
@@ -246,8 +315,11 @@ export default function EtudiantsClassesPage() {
           <FormField label="Classe">
             <select
               value={studentForm.className}
-              onChange={(e) => setStudentForm({ ...studentForm, className: e.target.value })}
-              className={inputClasses}
+              onChange={(e) => {
+                setStudentForm({ ...studentForm, className: e.target.value });
+                if (studentErrors.className) setStudentErrors({ ...studentErrors, className: false });
+              }}
+              className={`${inputClasses} ${studentErrors.className ? "border-danger ring-1 ring-danger/30" : ""}`}
               disabled={!studentForm.department}
             >
               <option value="">Sélectionner...</option>
@@ -258,7 +330,41 @@ export default function EtudiantsClassesPage() {
                   <option key={c.name}>{c.name}</option>
                 ))}
             </select>
+            {studentErrors.className && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
+
+          <div className="mt-1 flex flex-col gap-4 border-t border-line pt-4">
+            <div>
+              <p className="text-sm font-semibold text-ink">Contact Parent / Tuteur</p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Requis pour les notifications SMS automatiques en cas d&apos;absence.
+              </p>
+            </div>
+            <FormField label="Nom du tuteur">
+              <input
+                value={studentForm.tutorName}
+                onChange={(e) => {
+                  setStudentForm({ ...studentForm, tutorName: e.target.value });
+                  if (studentErrors.tutorName) setStudentErrors({ ...studentErrors, tutorName: false });
+                }}
+                className={`${inputClasses} ${studentErrors.tutorName ? "border-danger ring-1 ring-danger/30" : ""}`}
+              />
+              {studentErrors.tutorName && <p className="text-xs font-medium text-danger">Champ requis.</p>}
+            </FormField>
+            <FormField label="Téléphone du tuteur">
+              <input
+                type="tel"
+                value={studentForm.tutorPhone}
+                onChange={(e) => {
+                  setStudentForm({ ...studentForm, tutorPhone: e.target.value });
+                  if (studentErrors.tutorPhone) setStudentErrors({ ...studentErrors, tutorPhone: false });
+                }}
+                placeholder="Ex : +242 06 123 45 67"
+                className={`${inputClasses} ${studentErrors.tutorPhone ? "border-danger ring-1 ring-danger/30" : ""}`}
+              />
+              {studentErrors.tutorPhone && <p className="text-xs font-medium text-danger">Champ requis.</p>}
+            </FormField>
+          </div>
         </div>
         <ModalFooter>
           <ModalButton variant="ghost" onClick={() => setStudentModalOpen(false)}>
@@ -304,6 +410,46 @@ export default function EtudiantsClassesPage() {
           <ModalButton onClick={submitBureau}>Enregistrer</ModalButton>
         </ModalFooter>
       </Modal>
+
+      <Modal
+        open={rosterFor !== null}
+        onClose={() => setRosterFor(null)}
+        title="Étudiants de la classe"
+        description={rosterFor ?? undefined}
+      >
+        <div className="flex flex-col divide-y divide-line">
+          {enrollmentList
+            .filter((s) => s.className === rosterFor)
+            .map((s) => (
+              <div key={s.matricule} className="flex items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="text-sm font-medium text-ink">{s.name}</p>
+                  <p className="text-xs text-ink-muted">{s.matricule}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Badge tone={STATUS_TONE[s.status]}>{STATUS_LABEL[s.status]}</Badge>
+                  <button
+                    type="button"
+                    onClick={() => setFicheFor(s)}
+                    className="flex items-center gap-1 text-sm font-medium text-ink-muted hover:text-ink"
+                  >
+                    <ClipboardList size={14} /> Fiche
+                  </button>
+                </div>
+              </div>
+            ))}
+          {enrollmentList.filter((s) => s.className === rosterFor).length === 0 && (
+            <p className="py-4 text-center text-sm text-ink-muted">Aucun étudiant inscrit dans cette classe.</p>
+          )}
+        </div>
+        <ModalFooter>
+          <ModalButton variant="ghost" onClick={() => setRosterFor(null)}>
+            Fermer
+          </ModalButton>
+        </ModalFooter>
+      </Modal>
+
+      <FicheEtudiantModal student={ficheFor} open={ficheFor !== null} onClose={() => setFicheFor(null)} />
     </div>
   );
 }

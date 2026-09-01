@@ -66,6 +66,7 @@ export default function DirectionDashboardPage() {
             labels={ecueProgressChart.labels}
             actual={ecueProgressChart.actual}
             projected={ecueProgressChart.projected}
+            showAxis
           />
         </Card>
       </div>

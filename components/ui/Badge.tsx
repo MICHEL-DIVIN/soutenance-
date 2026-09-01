@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-type BadgeTone = "success" | "danger" | "warning" | "accent" | "info" | "neutral";
+export type BadgeTone = "success" | "danger" | "warning" | "accent" | "info" | "neutral";
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
   success: "bg-success-soft text-success",

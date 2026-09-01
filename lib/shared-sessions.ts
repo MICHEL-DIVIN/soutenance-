@@ -182,9 +182,14 @@ function persist(sessions: SharedSession[]) {
 }
 
 export function useSharedSessions() {
-  const [sessions, setSessions] = useState<SharedSession[]>(() => load());
+  // Initialisé à SEED (jamais à load()) : le rendu serveur n'a pas accès à
+  // localStorage et produit toujours SEED, donc le premier rendu client doit
+  // matcher SEED lui aussi pour éviter un mismatch d'hydratation React — la
+  // vraie valeur de localStorage n'est lue qu'après coup, dans l'effet ci-dessous.
+  const [sessions, setSessions] = useState<SharedSession[]>(SEED);
 
   useEffect(() => {
+    setSessions(load());
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) setSessions(load());
     };

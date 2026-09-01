@@ -2,7 +2,11 @@
 
 export const dashboardStats = {
   studentsEnrolled: { value: 1248, trend: "+2%" },
-  activeAccounts: { value: 1190, total: 1248 },
+  // Comptes de connexion n'existent pas pour les étudiants dans CIRAS (seuls
+  // Scolarité/Direction/Enseignant/Bureau de Classe en ont, cf. comptes-acces)
+  // — la vraie mesure « 1 étudiant = 1 profil actif » côté Scolarité est
+  // l'enrôlement biométrique, pas un compte.
+  biometricEnrollment: { value: 1190, total: 1248 },
   pendingJustifications: { value: 24, trend: "+5" },
   dailyAbsenceRate: { value: "4.2%", trend: "-0.5%" },
 };
@@ -194,88 +198,215 @@ export const biometricStats = {
   pending: 26,
 };
 
+// Le tuteur est identifié par (tutorName + tutorPhone) : Thomas Leroy et Sarah
+// Martin partagent volontairement le même couple nom/téléphone pour modéliser
+// un tuteur avec plusieurs enfants inscrits — le cas réel qui justifie une vue
+// "Tuteur" distincte de la fiche par étudiant.
 export const enrollmentList = [
   {
     matricule: "L3-2023-045",
     name: "Thomas Leroy",
+    className: "L3 GL (A)",
     indexLeft: true,
     indexRight: true,
     status: "complet" as const,
+    tutorName: "Bernard Leroy",
+    tutorPhone: "+242 06 111 22 33",
   },
   {
     matricule: "L3-2023-089",
     name: "Sarah Martin",
+    className: "L3 GL (A)",
     indexLeft: false,
     indexRight: false,
     status: "non-enrole" as const,
+    tutorName: "Bernard Leroy",
+    tutorPhone: "+242 06 111 22 33",
   },
   {
     matricule: "L3-2023-112",
     name: "Jean Dupont",
+    className: "L3 GL (B)",
     indexLeft: true,
     indexRight: false,
     status: "incomplet" as const,
+    tutorName: "Christine Dupont",
+    tutorPhone: "+242 06 222 33 44",
+  },
+  {
+    matricule: "L3-2023-118",
+    name: "Fatou Ndiaye",
+    className: "L3 GL (B)",
+    indexLeft: true,
+    indexRight: true,
+    status: "complet" as const,
+    tutorName: "Moussa Ndiaye",
+    tutorPhone: "+242 06 333 44 55",
+  },
+  {
+    matricule: "M1-2023-021",
+    name: "Aïcha Koné",
+    className: "M1 RT",
+    indexLeft: true,
+    indexRight: true,
+    status: "complet" as const,
+    tutorName: "Salimata Koné",
+    tutorPhone: "+242 06 444 55 66",
+  },
+  {
+    matricule: "M1-2023-034",
+    name: "Ibrahim Ba",
+    className: "M1 RT",
+    indexLeft: false,
+    indexRight: false,
+    status: "non-enrole" as const,
+    tutorName: "Moussa Ba",
+    tutorPhone: "+242 06 555 66 77",
   },
 ];
 
+// Modèles réutilisables pour les SMS envoyés aux tuteurs — remplacent la
+// saisie libre par un texte standard par catégorie, avec des jetons
+// remplacés à l'envoi ({etudiant}, {classe}, {date}).
+export type MessageTemplate = {
+  id: string;
+  category: "Absence" | "Retard" | "Convocation" | "Information";
+  label: string;
+  body: string;
+};
+
+export const messageTemplates: MessageTemplate[] = [
+  {
+    id: "tpl-1",
+    category: "Absence",
+    label: "Absence non justifiée",
+    body: "CFI-CIRAS : {etudiant} ({classe}) est noté(e) absent(e) le {date}. Merci de contacter la Scolarité si besoin.",
+  },
+  {
+    id: "tpl-2",
+    category: "Retard",
+    label: "Retard en cours",
+    body: "CFI-CIRAS : {etudiant} ({classe}) est arrivé(e) en retard le {date}. 3 retards équivalent à 1 absence.",
+  },
+  {
+    id: "tpl-3",
+    category: "Convocation",
+    label: "Convocation Direction",
+    body: "CFI-CIRAS : suite aux absences cumulées de {etudiant} ({classe}), une convocation est requise. Merci de contacter la Scolarité.",
+  },
+  {
+    id: "tpl-4",
+    category: "Information",
+    label: "Information générale",
+    body: "CFI-CIRAS : information concernant {etudiant} ({classe}) — merci de consulter votre espace parent pour plus de détails.",
+  },
+];
+
+export type AttendanceEntry = {
+  date: string;
+  course: string;
+  type: "CM" | "TD" | "TP" | "TPE";
+  status: "present" | "absent" | "retard" | "justifie";
+};
+
+/** Historique de présence par étudiant, clé = matricule — consultable depuis la fiche biométrique. */
+export const studentAttendanceHistory: Record<string, AttendanceEntry[]> = {
+  "L3-2023-045": [
+    { date: "2024-11-12", course: "Architecture Logicielle", type: "CM", status: "present" },
+    { date: "2024-11-08", course: "Développement Web Avancé", type: "TP", status: "present" },
+    { date: "2024-11-05", course: "Sécurité des Systèmes", type: "TD", status: "absent" },
+    { date: "2024-10-29", course: "Architecture Logicielle", type: "CM", status: "present" },
+  ],
+  "L3-2023-089": [
+    { date: "2024-11-12", course: "Architecture Logicielle", type: "CM", status: "absent" },
+    { date: "2024-11-08", course: "Développement Web Avancé", type: "TP", status: "retard" },
+    { date: "2024-10-29", course: "Architecture Logicielle", type: "CM", status: "absent" },
+  ],
+  "L3-2023-112": [
+    { date: "2024-11-11", course: "Architecture Logicielle", type: "CM", status: "present" },
+    { date: "2024-11-04", course: "Architecture Logicielle", type: "CM", status: "justifie" },
+    { date: "2024-10-28", course: "Développement Web Avancé", type: "TP", status: "present" },
+  ],
+  "L3-2023-118": [
+    { date: "2024-11-11", course: "Architecture Logicielle", type: "CM", status: "present" },
+    { date: "2024-11-04", course: "Architecture Logicielle", type: "CM", status: "present" },
+    { date: "2024-10-28", course: "Développement Web Avancé", type: "TP", status: "retard" },
+  ],
+  "M1-2023-021": [
+    { date: "2024-11-09", course: "Sécurité des Systèmes", type: "TD", status: "present" },
+    { date: "2024-11-02", course: "Sécurité des Systèmes", type: "TD", status: "present" },
+    { date: "2024-10-26", course: "Sécurité des Systèmes", type: "CM", status: "justifie" },
+  ],
+  "M1-2023-034": [
+    { date: "2024-11-09", course: "Sécurité des Systèmes", type: "TD", status: "absent" },
+    { date: "2024-11-02", course: "Sécurité des Systèmes", type: "TD", status: "absent" },
+  ],
+};
+
+// Noms alignés sur enrollmentList (empreintes-biometriques) plutôt que des
+// étudiants fictifs distincts, pour que la fiche individuelle d'un étudiant
+// puisse croiser ses justifications avec son historique de présence.
 export const justificationRequests = [
   {
     id: "ABS-2023-142",
-    student: "Marie Laurent",
-    className: "BTS SIO 1",
+    student: "Sarah Martin",
+    className: "L3 GL (A)",
     submitted: "Il y a 2h",
-    absenceDate: "12 Octobre 2023 (Matin)",
+    absenceDate: "12 Novembre 2024 (Matin)",
     reason: "Rendez-vous médical",
     attachments: 1,
   },
   {
     id: "ABS-2023-143",
-    student: "Thomas Dubois",
-    className: "Bachelor 2",
+    student: "Jean Dupont",
+    className: "L3 GL (B)",
     submitted: "Hier",
-    absenceDate: "11 Octobre 2023 (Journée)",
+    absenceDate: "4 Novembre 2024 (Journée)",
     reason: "Problème de transport",
     attachments: 1,
   },
   {
     id: "ABS-2023-144",
-    student: "Sophie Ahmed",
-    className: "Mastère 1",
+    student: "Ibrahim Ba",
+    className: "M1 RT",
     submitted: "Hier",
-    absenceDate: "11 Octobre 2023 (Après-midi)",
+    absenceDate: "9 Novembre 2024 (Après-midi)",
     reason: "Convocation officielle",
     attachments: 2,
   },
 ];
 
+// Réconcilié avec enrollmentList / studentAttendanceHistory : chaque message
+// correspond à un étudiant et une classe réels de l'app, pas à des noms
+// inventés indépendamment (même correction que justificationRequests).
 export const smsLog = [
   {
-    student: "Jean Dupont",
-    className: "Terminale S1",
-    dateTime: "12 Oct, 08:15",
+    student: "Sarah Martin",
+    className: "L3 GL (A)",
+    dateTime: "12 Nov, 08:15",
     type: "Absence",
     status: "delivre" as const,
   },
   {
-    student: "Marie Laurent",
-    className: "Première ES",
-    dateTime: "12 Oct, 08:30",
-    type: "Retard",
-    status: "en-attente" as const,
+    student: "Jean Dupont",
+    className: "L3 GL (B)",
+    dateTime: "4 Nov, 08:30",
+    type: "Absence",
+    status: "delivre" as const,
   },
   {
-    student: "Karim Benali",
-    className: "Seconde 3",
-    dateTime: "11 Oct, 14:00",
-    type: "Information",
+    student: "Ibrahim Ba",
+    className: "M1 RT",
+    dateTime: "9 Nov, 14:00",
+    type: "Absence",
     status: "echoue" as const,
   },
   {
-    student: "Sophie Martin",
-    className: "Terminale L",
-    dateTime: "11 Oct, 10:15",
-    type: "Absence",
-    status: "delivre" as const,
+    student: "Thomas Leroy",
+    className: "L3 GL (A)",
+    dateTime: "11 Nov, 10:15",
+    type: "Retard",
+    status: "en-attente" as const,
   },
 ];
 
@@ -286,25 +417,29 @@ export const deliveryOverview = {
   failedToday: 4,
 };
 
+// Bornes réelles des semestres (dates ISO), pas de simples libellés texte —
+// c'est ce qui permet au calendrier de savoir dans quel semestre se trouve
+// le mois affiché, plutôt que de porter un statut ("S1 en cours") figé à la
+// main et potentiellement faux dès que la date change.
+// holidaysCount et lastConfigured ne sont plus stockés ici : ils se dérivent
+// de calendarEvents (nombre de jours fériés déclarés, dernier ajouté) côté
+// page, pour ne jamais désynchroniser un compteur d'un événement supprimé.
 export const academicYear = {
   current: "2024 - 2025",
-  status: "S1 en cours",
-  holidaysCount: 14,
-  lastConfigured: "Pâques",
-  semester1: "15 Sep - 31 Jan",
-  semester2: "01 Fév - 30 Jui",
+  semester1: { start: "2024-09-15", end: "2025-01-31" },
+  semester2: { start: "2025-02-01", end: "2025-06-30" },
 };
 
-export type CalendarEvent = { date: string; label: string; tone: "danger" | "accent" };
+export type CalendarEvent = { id: string; date: string; label: string; type: "ferie" | "evenement" };
 
 export const calendarEvents: CalendarEvent[] = [
-  { date: "2024-11-01", label: "Toussaint", tone: "danger" },
-  { date: "2024-11-11", label: "Armistice", tone: "danger" },
-  { date: "2024-11-12", label: "Conseil de classe S1", tone: "accent" },
-  { date: "2024-12-21", label: "Vacances de Noël", tone: "accent" },
-  { date: "2025-01-01", label: "Jour de l'An", tone: "danger" },
-  { date: "2025-01-31", label: "Fin Semestre 1", tone: "accent" },
-  { date: "2025-02-01", label: "Rentrée Semestre 2", tone: "accent" },
+  { id: "cal-1", date: "2024-11-01", label: "Toussaint", type: "ferie" },
+  { id: "cal-2", date: "2024-11-11", label: "Armistice", type: "ferie" },
+  { id: "cal-3", date: "2024-11-12", label: "Conseil de classe S1", type: "evenement" },
+  { id: "cal-4", date: "2024-12-21", label: "Vacances de Noël", type: "evenement" },
+  { id: "cal-5", date: "2025-01-01", label: "Jour de l'An", type: "ferie" },
+  { id: "cal-6", date: "2025-01-31", label: "Fin Semestre 1", type: "evenement" },
+  { id: "cal-7", date: "2025-02-01", label: "Rentrée Semestre 2", type: "evenement" },
 ];
 
 export const upcomingMilestones = [
@@ -370,14 +505,27 @@ export const timetableWeek = {
 };
 
 export type TimetableSession = {
+  id: string;
   day: number;
   slot: number;
   type: "CM" | "TD" | "TP";
   title: string;
   teacher: string;
   room: string;
-  color: "accent" | "violet" | "success" | "warning";
-  conflict?: boolean;
+  // Une classe précise (le TD/TP d'une promotion donnée), ou plusieurs classes
+  // jointes par " + " pour un CM mutualisé — même convention que EcueGroup.classe
+  // dans les Affectations, pour rester cohérent entre les deux pages.
+  classe: string;
+  semester: "S1" | "S2";
+  color: "accent" | "violet" | "success";
+};
+
+// Classes réellement enseignées par département — sert à la fois de filtre
+// "Niveau" dans l'Emploi du temps et de source pour le champ Classe des
+// Affectations, pour que les deux pages parlent du même référentiel.
+export const departmentClasses: Record<string, string[]> = {
+  "Génie Logiciel": ["L3 GL", "M1 GL"],
+  "Réseaux & Télécoms": ["L2 RT", "M1 RT"],
 };
 
 // Capacité réelle des salles — une affectation de créneau qui dépasse l'effectif
@@ -392,14 +540,19 @@ export const rooms = [
   { name: "Labo Info 2", capacity: 24 },
 ];
 
+// Les créneaux reprennent les mêmes enseignants et les mêmes ECUE que les
+// Affectations Pédagogiques (teacherRoster / ecuePrograms) — l'emploi du temps
+// est la mise en séances de ce qui a été affecté, pas un référentiel séparé.
 export const timetableSessions: TimetableSession[] = [
-  { day: 0, slot: 0, type: "CM", title: "Architecture des Ordinateurs", teacher: "Dr. Koffi", room: "Amphi A", color: "accent" },
-  { day: 2, slot: 0, type: "TD", title: "Mathématiques Discrètes", teacher: "M. Sylla", room: "Salle 204", color: "violet" },
-  { day: 3, slot: 0, type: "CM", title: "Architecture des Ordinateurs", teacher: "Dr. Koffi", room: "Amphi A", color: "accent" },
-  { day: 0, slot: 1, type: "TP", title: "Programmation C++", teacher: "Mme. Diallo", room: "Labo Info 1", color: "success" },
-  { day: 1, slot: 1, type: "CM", title: "Bases de Données", teacher: "Dr. Ndoye", room: "Salle 102", color: "warning" },
-  { day: 2, slot: 1, type: "TD", title: "Bases de Données", teacher: "Dr. Ndoye", room: "Salle 102", color: "warning", conflict: true },
-  { day: 4, slot: 1, type: "TP", title: "Programmation C++", teacher: "M. Traoré", room: "Labo Info 2", color: "success" },
+  { id: "ts-1", day: 0, slot: 0, type: "CM", title: "Algorithmique Avancée", teacher: "Dr. M. Ndiaye", room: "Amphi A", classe: "L3 GL", semester: "S1", color: "accent" },
+  { id: "ts-2", day: 2, slot: 0, type: "TD", title: "Algorithmique Avancée (Groupe A)", teacher: "Mme. S. Diop", room: "Salle 204", classe: "L3 GL", semester: "S1", color: "violet" },
+  { id: "ts-3", day: 3, slot: 0, type: "TD", title: "Algorithmique Avancée (Groupe B)", teacher: "Dr. K. Sow", room: "Salle 102", classe: "L3 GL", semester: "S1", color: "violet" },
+  { id: "ts-4", day: 0, slot: 1, type: "CM", title: "Architecture Logicielle (Mutualisé)", teacher: "Prof. K. Sylla", room: "Amphi B", classe: "M1 GL + M1 RT", semester: "S1", color: "accent" },
+  { id: "ts-5", day: 1, slot: 1, type: "TP", title: "Architecture Logicielle", teacher: "Dr. M. Ndiaye", room: "Labo Info 1", classe: "M1 GL", semester: "S1", color: "success" },
+  { id: "ts-6", day: 2, slot: 1, type: "TP", title: "Architecture Logicielle", teacher: "Dr. Touré", room: "Labo Info 2", classe: "M1 RT", semester: "S1", color: "success" },
+  { id: "ts-7", day: 0, slot: 0, type: "CM", title: "Réseaux Avancés", teacher: "Dr. A. Fall", room: "Amphi A", classe: "L2 RT", semester: "S2", color: "accent" },
+  { id: "ts-8", day: 1, slot: 0, type: "TP", title: "Réseaux Avancés (Groupe 1)", teacher: "M. Fall", room: "Labo Info 1", classe: "L2 RT", semester: "S2", color: "success" },
+  { id: "ts-9", day: 2, slot: 0, type: "TP", title: "Réseaux Avancés (Groupe 2)", teacher: "Dr. Touré", room: "Labo Info 2", classe: "L2 RT", semester: "S2", color: "success" },
 ];
 
 export const schedulingConflicts = [
@@ -429,6 +582,26 @@ export const schedulingConflicts = [
 
 export const upcomingPriorities = [
   { title: "Vérifier les disponibilités enseignants", detail: "14:00 - 15:00", badge: "Aujourd'hui" },
+];
+
+// Exceptions enseignants — absences/indisponibilités déclarées qui impactent
+// l'emploi du temps déjà publié, distinctes des conflits (qui sont des
+// erreurs de planification, pas des aléas côté enseignant).
+export const teacherExceptions = [
+  {
+    id: "exc-1",
+    teacher: "Dr. M. Ndiaye",
+    type: "Absence" as const,
+    dateRange: "8 Nov, journée",
+    reason: "Congé maladie — 2 séances (GL-301) à reprogrammer.",
+  },
+  {
+    id: "exc-2",
+    teacher: "Dr. A. Fall",
+    type: "Indisponibilité" as const,
+    dateRange: "14 Nov, 08:00 - 12:00",
+    reason: "Jury de soutenance externe — TP Réseaux Avancés à décaler.",
+  },
 ];
 
 // Une ECUE réunit plusieurs groupes (CM mutualisé, TD/TP dédoublés) qui peuvent
@@ -858,6 +1031,12 @@ export const mandateInfo = {
 export const bureauMembers = [
   { name: "Ibrahim Ba", role: "Adjoint" },
   { name: "Kadiatou Diallo", role: "Secrétaire" },
+];
+
+export const bureauActionHistory = [
+  { text: "Séance confirmée — Architecture Logicielle", meta: "Amadou Fall · Hier, 16:05" },
+  { text: "Présence manuelle saisie — 32/35 présents", meta: "Ibrahim Ba · Lundi, 14:10" },
+  { text: "Incident signalé — Vidéoprojecteur HS (Salle 104)", meta: "Amadou Fall · Vendredi, 09:20" },
 ];
 
 export const bureauIncidentSessionOptions = ["Architecture Logicielle - Salle 104 (En cours)"];

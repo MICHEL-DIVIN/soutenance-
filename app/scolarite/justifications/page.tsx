@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Filter, Clock, Paperclip, ZoomIn, Download, X, Check } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Filter, Clock, Paperclip, ZoomIn, Download, X, Check, GraduationCap } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { Avatar } from "@/components/ui/Avatar";
+import { StatCard } from "@/components/ui/StatCard";
+import { StatusDot } from "@/components/ui/Badge";
 import { justificationRequests as initialRequests } from "@/lib/mock-data";
 
 export default function JustificationsPage() {
@@ -13,6 +14,8 @@ export default function JustificationsPage() {
   const [refuseError, setRefuseError] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const selected = requests.find((r) => r.id === selectedId);
+  const totalAttachments = useMemo(() => requests.reduce((sum, r) => sum + r.attachments, 0), [requests]);
+  const classesConcerned = useMemo(() => new Set(requests.map((r) => r.className)).size, [requests]);
 
   const advance = (message: string) => {
     if (!selectedId) return;
@@ -50,15 +53,24 @@ export default function JustificationsPage() {
         </button>
       </div>
 
+      {requests.length > 0 && (
+        <div className="stagger-in grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard label="En attente" value={String(requests.length)} icon={Clock} tone="blue" />
+          <StatCard label="Documents joints" value={String(totalAttachments)} icon={Paperclip} tone="purple" />
+          <StatCard label="Classes concernées" value={String(classesConcerned)} icon={GraduationCap} tone="teal" />
+        </div>
+      )}
+
       {requests.length === 0 ? (
         <Card className="py-12 text-center text-sm text-ink-muted">
           Aucune demande de justification en attente.
         </Card>
       ) : (
         <div className="grid grid-cols-[1.4fr_1fr] gap-4">
-          <div className="flex flex-col gap-4">
+          <div className="stagger-in flex flex-col gap-4">
             {requests.map((request) => {
               const active = request.id === selectedId;
+              const overnight = /hier|jour/i.test(request.submitted);
               return (
                 <button
                   key={request.id}
@@ -68,24 +80,25 @@ export default function JustificationsPage() {
                 >
                   <Card
                     className={`flex flex-col gap-4 transition-colors ${
-                      active ? "border-accent ring-1 ring-accent" : "hover:border-ink/20"
+                      active ? "ring-1 ring-accent" : "hover:border-ink/30"
                     }`}
                   >
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <Avatar name={request.student} />
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-baseline gap-3">
+                        <span className="font-display text-xl font-medium text-ink-muted/50">
+                          {request.id.split("-").pop()}
+                        </span>
                         <div>
-                          <p className="font-semibold text-ink">{request.student}</p>
-                          <p className="text-xs text-ink-muted">
-                            {request.className} - Réf : {request.id}
-                          </p>
+                          <p className="font-display text-base font-medium text-ink">{request.student}</p>
+                          <p className="text-xs text-ink-muted">{request.className}</p>
                         </div>
                       </div>
-                      <span className="flex items-center gap-1 rounded-full bg-paper px-3 py-1 text-xs text-ink-muted">
-                        <Clock size={12} /> {request.submitted}
+                      <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+                        <StatusDot tone={overnight ? "warning" : "neutral"} />
+                        {request.submitted}
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div className="grid grid-cols-2 gap-4 border-t border-line pt-3.5 text-sm">
                       <div>
                         <p className="text-xs text-ink-muted">Date d&apos;absence</p>
                         <p className="text-ink">{request.absenceDate}</p>

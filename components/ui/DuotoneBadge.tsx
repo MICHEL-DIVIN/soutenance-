@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { TileTone } from "./StatCard";
+import type { TileTone } from "./ToneBadge";
 
 const TONE_VAR: Record<TileTone, string> = {
   green: "var(--tone-green)",

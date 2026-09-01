@@ -113,8 +113,7 @@ export const DIRECTION_USER: CurrentUser = {
 export const ENSEIGNANT_NAV_GROUPS: NavGroup[] = [
   {
     label: "Principal",
-    // Pas encore d'écran fourni pour cette entrée — affichée mais non navigable.
-    items: [{ label: "Dashboard", icon: LayoutGrid }],
+    items: [{ label: "Dashboard", href: "/enseignant/dashboard", icon: LayoutGrid }],
   },
   {
     label: "Enseignement",

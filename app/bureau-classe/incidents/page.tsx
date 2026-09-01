@@ -4,6 +4,17 @@ import { useState } from "react";
 import { Megaphone, Send, History, Filter, CalendarClock, Info } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+
+// La sévérité est un signal, pas un simple filtre neutre — chaque niveau
+// porte la même teinte que son statut équivalent ailleurs dans l'app
+// (Faible = success, Critique = danger), pas un bleu générique de sélection.
+// Classes écrites en toutes lettres (pas interpolées) pour que Tailwind les
+// détecte au build.
+const SEVERITY_CLASSES = {
+  Faible: "bg-success-soft text-success",
+  Moyen: "bg-warning-soft text-warning",
+  Critique: "bg-danger-soft text-danger",
+} as const;
 import {
   bureauIncidentSessionOptions,
   bureauIncidentTypeOptions,
@@ -27,6 +38,7 @@ export default function BureauIncidentsPage() {
   const [newTime, setNewTime] = useState("");
   const [motif, setMotif] = useState("");
   const [exceptionSent, setExceptionSent] = useState(false);
+  const [exceptionError, setExceptionError] = useState(false);
 
   const submitIncident = () => {
     if (!description.trim()) return;
@@ -40,7 +52,11 @@ export default function BureauIncidentsPage() {
   };
 
   const submitException = () => {
-    if (!newRoom && !newTime) return;
+    if (!newRoom && !newTime) {
+      setExceptionError(true);
+      return;
+    }
+    setExceptionError(false);
     setExceptionSent(true);
     setTimeout(() => setExceptionSent(false), 2500);
     setNewRoom("");
@@ -117,7 +133,7 @@ export default function BureauIncidentsPage() {
                     onClick={() => setSeverity(level)}
                     className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                       severity === level
-                        ? "bg-accent-soft text-accent"
+                        ? SEVERITY_CLASSES[level]
                         : "border border-border text-ink-muted hover:bg-ink/[0.04]"
                     }`}
                   >
@@ -216,9 +232,14 @@ export default function BureauIncidentsPage() {
               <label className="text-xs text-ink-muted">Nouvelle Salle</label>
               <input
                 value={newRoom}
-                onChange={(e) => setNewRoom(e.target.value)}
+                onChange={(e) => {
+                  setNewRoom(e.target.value);
+                  if (exceptionError) setExceptionError(false);
+                }}
                 placeholder="Ex: 201"
-                className="mt-1 w-full rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted"
+                className={`mt-1 w-full rounded-xl border bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted ${
+                  exceptionError ? "border-danger ring-1 ring-danger/30" : "border-border"
+                }`}
               />
             </div>
             <div>
@@ -226,11 +247,19 @@ export default function BureauIncidentsPage() {
               <input
                 type="time"
                 value={newTime}
-                onChange={(e) => setNewTime(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink"
+                onChange={(e) => {
+                  setNewTime(e.target.value);
+                  if (exceptionError) setExceptionError(false);
+                }}
+                className={`mt-1 w-full rounded-xl border bg-paper px-3 py-2.5 text-sm text-ink ${
+                  exceptionError ? "border-danger ring-1 ring-danger/30" : "border-border"
+                }`}
               />
             </div>
           </div>
+          {exceptionError && (
+            <p className="text-xs font-medium text-danger">Indiquez une nouvelle salle ou une nouvelle heure.</p>
+          )}
 
           <div>
             <label className="text-xs text-ink-muted">Motif</label>

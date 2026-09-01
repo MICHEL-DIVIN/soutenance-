@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Users, GraduationCap, ArrowRightLeft, Check, AlertTriangle, Archive, UserPlus, Plus } from "lucide-react";
+import { Users, GraduationCap, ArrowRightLeft, Check, AlertTriangle, Archive, UserPlus, Plus, Pencil, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
@@ -52,9 +52,20 @@ export default function AffectationsPage() {
   const [semester, setSemester] = useState<(typeof SEMESTERS)[number]>("Tous");
   const [year, setYear] = useState<(typeof academicYears)[number]>(academicYears[0]);
 
-  const [reassignOpen, setReassignOpen] = useState(false);
-  const [reassignTarget, setReassignTarget] = useState<{ ecueCode: string; groupLabel: string } | null>(null);
-  const [newTeacher, setNewTeacher] = useState("");
+  const [editGroupOpen, setEditGroupOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<{ ecueCode: string; originalLabel: string } | null>(null);
+  const [editForm, setEditForm] = useState({
+    label: "",
+    type: GROUP_TYPES[0] as EcueGroup["type"],
+    teacher: "",
+    studentsCount: "",
+    hours: "",
+  });
+  const [deleteGroupTarget, setDeleteGroupTarget] = useState<{ ecueCode: string; label: string } | null>(null);
+  const [deleteTeacherTarget, setDeleteTeacherTarget] = useState<string | null>(null);
+  const [editErrors, setEditErrors] = useState<{ label?: boolean; teacher?: boolean }>({});
+  const [teacherErrors, setTeacherErrors] = useState<{ name?: boolean; duplicate?: boolean }>({});
+  const [groupErrors, setGroupErrors] = useState<{ label?: boolean; teacher?: boolean }>({});
 
   const [detailTeacher, setDetailTeacher] = useState<string | null>(null);
 
@@ -95,37 +106,82 @@ export default function AffectationsPage() {
     ecue.groups.map((group) => ({ ecue, group }))
   );
 
-  const openReassign = (ecueCode: string, groupLabel: string, currentTeacher: string) => {
-    setReassignTarget({ ecueCode, groupLabel });
-    setNewTeacher(currentTeacher);
-    setReassignOpen(true);
+  const openEditGroup = (ecueCode: string, group: EcueGroup) => {
+    setEditTarget({ ecueCode, originalLabel: group.label });
+    setEditForm({
+      label: group.label,
+      type: group.type,
+      teacher: group.teacher,
+      studentsCount: String(group.studentsCount),
+      hours: String(group.hours),
+    });
+    setEditErrors({});
+    setEditGroupOpen(true);
   };
 
-  const confirmReassign = () => {
-    if (!reassignTarget || !newTeacher) return;
+  const confirmEditGroup = () => {
+    if (!editTarget) return;
+    const nextErrors = { label: !editForm.label.trim(), teacher: !editForm.teacher };
+    setEditErrors(nextErrors);
+    if (nextErrors.label || nextErrors.teacher) return;
     setEcuePrograms((prev) =>
       prev.map((e) =>
-        e.code === reassignTarget.ecueCode
+        e.code === editTarget.ecueCode
           ? {
               ...e,
               groups: e.groups.map((g) =>
-                g.label === reassignTarget.groupLabel ? { ...g, teacher: newTeacher } : g
+                g.label === editTarget.originalLabel
+                  ? {
+                      ...g,
+                      label: editForm.label.trim(),
+                      type: editForm.type,
+                      teacher: editForm.teacher,
+                      studentsCount: Number(editForm.studentsCount) || 0,
+                      hours: Number(editForm.hours) || 0,
+                    }
+                  : g
               ),
             }
           : e
       )
     );
-    setReassignOpen(false);
+    setEditGroupOpen(false);
+  };
+
+  const confirmDeleteGroup = () => {
+    if (!deleteGroupTarget) return;
+    setEcuePrograms((prev) =>
+      prev.map((e) =>
+        e.code === deleteGroupTarget.ecueCode
+          ? { ...e, groups: e.groups.filter((g) => g.label !== deleteGroupTarget.label) }
+          : e
+      )
+    );
+    setDeleteGroupTarget(null);
+  };
+
+  const confirmDeleteTeacher = () => {
+    if (!deleteTeacherTarget) return;
+    setTeacherRoster((prev) => prev.filter((t) => t.name !== deleteTeacherTarget));
+    setDeleteTeacherTarget(null);
   };
 
   const openAddTeacher = () => {
     setTeacherForm(emptyTeacherForm);
+    setTeacherErrors({});
     setAddTeacherOpen(true);
   };
 
   const submitAddTeacher = () => {
-    if (!teacherForm.name.trim()) return;
-    if (teacherRoster.some((t) => t.name === teacherForm.name.trim())) return;
+    if (!teacherForm.name.trim()) {
+      setTeacherErrors({ name: true });
+      return;
+    }
+    if (teacherRoster.some((t) => t.name === teacherForm.name.trim())) {
+      setTeacherErrors({ duplicate: true });
+      return;
+    }
+    setTeacherErrors({});
     setTeacherRoster((prev) => [
       ...prev,
       {
@@ -141,11 +197,15 @@ export default function AffectationsPage() {
   const openAddGroup = () => {
     const firstEcue = ecuePrograms[0];
     setGroupForm({ ...emptyGroupForm, ecueCode: firstEcue?.code ?? "", classe: firstEcue?.classes[0] ?? "" });
+    setGroupErrors({});
     setAddGroupOpen(true);
   };
 
   const submitAddGroup = () => {
-    if (!groupForm.ecueCode || !groupForm.classe || !groupForm.label.trim() || !groupForm.teacher) return;
+    if (!groupForm.ecueCode || !groupForm.classe) return;
+    const nextErrors = { label: !groupForm.label.trim(), teacher: !groupForm.teacher };
+    setGroupErrors(nextErrors);
+    if (nextErrors.label || nextErrors.teacher) return;
     setEcuePrograms((prev) =>
       prev.map((e) =>
         e.code === groupForm.ecueCode
@@ -172,17 +232,15 @@ export default function AffectationsPage() {
   const groupFormEcue = ecuePrograms.find((e) => e.code === groupForm.ecueCode);
   const groupFormRoster = groupFormEcue ? teacherRoster.filter((t) => t.department === groupFormEcue.department) : teacherRoster;
 
-  const targetEcue = ecuePrograms.find((e) => e.code === reassignTarget?.ecueCode);
+  const targetEcue = ecuePrograms.find((e) => e.code === editTarget?.ecueCode);
   const roster = targetEcue ? teacherRoster.filter((t) => t.department === targetEcue.department) : teacherRoster;
-  const candidate = teacherRoster.find((t) => t.name === newTeacher);
-  const candidateProjectedHours =
-    candidate && targetEcue
-      ? workload.find((w) => w.name === candidate.name)!.hours -
-        (targetEcue.groups.find((g) => g.label === reassignTarget?.groupLabel)?.teacher === candidate.name
-          ? targetEcue.groups.find((g) => g.label === reassignTarget?.groupLabel)!.hours
-          : 0) +
-        (targetEcue.groups.find((g) => g.label === reassignTarget?.groupLabel)?.hours ?? 0)
-      : 0;
+  const originalGroup = targetEcue?.groups.find((g) => g.label === editTarget?.originalLabel);
+  const candidate = teacherRoster.find((t) => t.name === editForm.teacher);
+  const candidateProjectedHours = candidate
+    ? workload.find((w) => w.name === candidate.name)!.hours -
+      (originalGroup?.teacher === candidate.name ? originalGroup.hours : 0) +
+      (Number(editForm.hours) || 0)
+    : 0;
 
   const noTeacherGroups = ecuePrograms.reduce(
     (sum, e) => sum + e.groups.filter((g) => !g.teacher || g.teacher === "À assigner").length,
@@ -223,7 +281,7 @@ export default function AffectationsPage() {
                 type="button"
                 onClick={() => setYear(y)}
                 className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition-colors ${
-                  year === y ? "bg-ink text-white" : "border border-border text-ink-muted hover:bg-ink/[0.04]"
+                  year === y ? "bg-accent text-white" : "border border-border text-ink-muted hover:bg-ink/[0.04]"
                 }`}
               >
                 {y !== academicYears[0] && <Archive size={12} />}
@@ -303,7 +361,7 @@ export default function AffectationsPage() {
         </>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="stagger-in grid grid-cols-3 gap-4">
             <StatCard label="ECUE Programmées" value={String(ecuePrograms.length)} icon={GraduationCap} />
             <StatCard label="Enseignants Mobilisés" value={String(workload.filter((t) => t.groupCount > 0).length)} icon={Users} />
             <StatCard label="Groupes Sans Enseignant" value={String(noTeacherGroups)} icon={ArrowRightLeft} tone="danger" />
@@ -336,7 +394,7 @@ export default function AffectationsPage() {
                       onClick={() => setSemester(s)}
                       className={`rounded-full px-3 py-2 text-xs font-medium transition-colors ${
                         semester === s
-                          ? "bg-ink text-white"
+                          ? "bg-accent text-white"
                           : "border border-border text-ink-muted hover:bg-ink/[0.04]"
                       }`}
                     >
@@ -380,13 +438,23 @@ export default function AffectationsPage() {
                           </Badge>
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openReassign(ecue.code, group.label, group.teacher)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-ink hover:bg-ink/[0.04]"
-                          >
-                            <ArrowRightLeft size={12} /> Réaffecter
-                          </button>
+                          <div className="inline-flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEditGroup(ecue.code, group)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-ink hover:bg-ink/[0.04]"
+                            >
+                              <Pencil size={12} /> Modifier
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteGroupTarget({ ecueCode: ecue.code, label: group.label })}
+                              aria-label="Supprimer le groupe"
+                              className="inline-flex items-center justify-center rounded-full border border-border p-1.5 text-danger hover:bg-danger-soft"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -406,11 +474,13 @@ export default function AffectationsPage() {
               <p className="text-sm font-semibold text-ink">Charge par Enseignant</p>
               <div className="flex flex-col gap-3">
                 {workload.map((t) => (
-                  <button
+                  <div
                     key={t.name}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setDetailTeacher(t.name)}
-                    className="rounded-xl border border-border bg-paper p-3 text-left transition-colors hover:border-accent/40"
+                    onKeyDown={(e) => e.key === "Enter" && setDetailTeacher(t.name)}
+                    className="cursor-pointer rounded-xl border border-border bg-paper p-3 text-left transition-colors hover:border-accent/40"
                   >
                     <div className="flex items-center justify-between">
                       <div>
@@ -419,13 +489,32 @@ export default function AffectationsPage() {
                           {t.department} · {t.statut}
                         </p>
                       </div>
-                      <div className="text-right">
-                        <p className={`text-sm font-semibold ${t.overloaded ? "text-danger" : "text-ink"}`}>
-                          {t.hours}h <span className="font-normal text-ink-muted">/ {t.serviceDu}h</span>
-                        </p>
-                        <p className="text-xs text-ink-muted">
-                          {t.groupCount} groupe{t.groupCount > 1 ? "s" : ""}
-                        </p>
+                      <div className="flex items-start gap-2">
+                        <div className="text-right">
+                          <p className={`text-sm font-semibold ${t.overloaded ? "text-danger" : "text-ink"}`}>
+                            {t.hours}h <span className="font-normal text-ink-muted">/ {t.serviceDu}h</span>
+                          </p>
+                          <p className="text-xs text-ink-muted">
+                            {t.groupCount} groupe{t.groupCount > 1 ? "s" : ""}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={t.groupCount > 0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (t.groupCount === 0) setDeleteTeacherTarget(t.name);
+                          }}
+                          title={
+                            t.groupCount > 0
+                              ? "Réaffectez ou supprimez ses groupes avant de retirer cet enseignant."
+                              : "Retirer cet enseignant"
+                          }
+                          aria-label="Supprimer l'enseignant"
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-danger-soft hover:text-danger disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
+                        >
+                          <Trash2 size={12} />
+                        </button>
                       </div>
                     </div>
                     <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-border">
@@ -439,7 +528,7 @@ export default function AffectationsPage() {
                         <AlertTriangle size={12} /> Dépasse le service dû de {(t.hours - t.serviceDu).toFixed(1)}h
                       </p>
                     )}
-                  </button>
+                  </div>
                 ))}
               </div>
             </Card>
@@ -448,27 +537,78 @@ export default function AffectationsPage() {
       )}
 
       <Modal
-        open={reassignOpen}
-        onClose={() => setReassignOpen(false)}
-        title="Réaffecter l'enseignant"
-        description={
-          targetEcue && reassignTarget
-            ? `${targetEcue.name} · ${reassignTarget.groupLabel}`
-            : undefined
-        }
+        open={editGroupOpen}
+        onClose={() => setEditGroupOpen(false)}
+        title="Modifier le groupe"
+        description={targetEcue ? `${targetEcue.name} · ${targetEcue.code}` : undefined}
       >
-        <FormField label="Enseignant">
-          <select value={newTeacher} onChange={(e) => setNewTeacher(e.target.value)} className={inputClasses}>
-            {!roster.some((t) => t.name === newTeacher) && newTeacher && (
-              <option value={newTeacher}>{newTeacher}</option>
-            )}
-            {roster.map((t) => (
-              <option key={t.name} value={t.name}>
-                {t.name} ({t.statut})
-              </option>
-            ))}
-          </select>
-        </FormField>
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            <FormField label="Libellé du groupe">
+              <input
+                value={editForm.label}
+                onChange={(e) => {
+                  setEditForm({ ...editForm, label: e.target.value });
+                  if (editErrors.label) setEditErrors({ ...editErrors, label: false });
+                }}
+                className={`${inputClasses} ${editErrors.label ? "border-danger ring-1 ring-danger/30" : ""}`}
+              />
+              {editErrors.label && <p className="text-xs font-medium text-danger">Champ requis.</p>}
+            </FormField>
+            <FormField label="Type">
+              <select
+                value={editForm.type}
+                onChange={(e) => setEditForm({ ...editForm, type: e.target.value as EcueGroup["type"] })}
+                className={inputClasses}
+              >
+                {GROUP_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
+          <FormField label="Enseignant">
+            <select
+              value={editForm.teacher}
+              onChange={(e) => {
+                setEditForm({ ...editForm, teacher: e.target.value });
+                if (editErrors.teacher) setEditErrors({ ...editErrors, teacher: false });
+              }}
+              className={`${inputClasses} ${editErrors.teacher ? "border-danger ring-1 ring-danger/30" : ""}`}
+            >
+              {!roster.some((t) => t.name === editForm.teacher) && editForm.teacher && (
+                <option value={editForm.teacher}>{editForm.teacher}</option>
+              )}
+              <option value="">Sélectionner...</option>
+              {roster.map((t) => (
+                <option key={t.name} value={t.name}>
+                  {t.name} ({t.statut})
+                </option>
+              ))}
+            </select>
+            {editErrors.teacher && <p className="text-xs font-medium text-danger">Champ requis.</p>}
+          </FormField>
+          <div className="grid grid-cols-2 gap-4">
+            <FormField label="Effectif">
+              <input
+                type="number"
+                value={editForm.studentsCount}
+                onChange={(e) => setEditForm({ ...editForm, studentsCount: e.target.value })}
+                className={inputClasses}
+              />
+            </FormField>
+            <FormField label="Heures">
+              <input
+                type="number"
+                value={editForm.hours}
+                onChange={(e) => setEditForm({ ...editForm, hours: e.target.value })}
+                className={inputClasses}
+              />
+            </FormField>
+          </div>
+        </div>
         {candidate && candidateProjectedHours > candidate.serviceDu && (
           <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-danger">
             <AlertTriangle size={12} />
@@ -477,10 +617,49 @@ export default function AffectationsPage() {
           </p>
         )}
         <ModalFooter>
-          <ModalButton variant="ghost" onClick={() => setReassignOpen(false)}>
+          <ModalButton variant="ghost" onClick={() => setEditGroupOpen(false)}>
             Annuler
           </ModalButton>
-          <ModalButton onClick={confirmReassign}>Confirmer l&apos;affectation</ModalButton>
+          <ModalButton onClick={confirmEditGroup}>Enregistrer</ModalButton>
+        </ModalFooter>
+      </Modal>
+
+      <Modal
+        open={deleteGroupTarget !== null}
+        onClose={() => setDeleteGroupTarget(null)}
+        title="Supprimer ce groupe ?"
+        description={deleteGroupTarget?.label}
+      >
+        <p className="text-sm text-ink-muted">
+          Le groupe et son affectation enseignant seront définitivement retirés de l&apos;ECUE.
+        </p>
+        <ModalFooter>
+          <ModalButton variant="ghost" onClick={() => setDeleteGroupTarget(null)}>
+            Annuler
+          </ModalButton>
+          <ModalButton variant="danger" onClick={confirmDeleteGroup}>
+            Supprimer
+          </ModalButton>
+        </ModalFooter>
+      </Modal>
+
+      <Modal
+        open={deleteTeacherTarget !== null}
+        onClose={() => setDeleteTeacherTarget(null)}
+        title="Retirer cet enseignant ?"
+        description={deleteTeacherTarget ?? undefined}
+      >
+        <p className="text-sm text-ink-muted">
+          Il ne pourra plus être sélectionné pour une nouvelle affectation. Cette action est possible
+          uniquement s&apos;il n&apos;a plus aucun groupe en charge.
+        </p>
+        <ModalFooter>
+          <ModalButton variant="ghost" onClick={() => setDeleteTeacherTarget(null)}>
+            Annuler
+          </ModalButton>
+          <ModalButton variant="danger" onClick={confirmDeleteTeacher}>
+            Retirer
+          </ModalButton>
         </ModalFooter>
       </Modal>
 
@@ -552,10 +731,19 @@ export default function AffectationsPage() {
           <FormField label="Nom">
             <input
               value={teacherForm.name}
-              onChange={(e) => setTeacherForm({ ...teacherForm, name: e.target.value })}
+              onChange={(e) => {
+                setTeacherForm({ ...teacherForm, name: e.target.value });
+                if (teacherErrors.name || teacherErrors.duplicate) setTeacherErrors({});
+              }}
               placeholder="Ex : Dr. A. Kane"
-              className={inputClasses}
+              className={`${inputClasses} ${
+                teacherErrors.name || teacherErrors.duplicate ? "border-danger ring-1 ring-danger/30" : ""
+              }`}
             />
+            {teacherErrors.name && <p className="text-xs font-medium text-danger">Champ requis.</p>}
+            {teacherErrors.duplicate && (
+              <p className="text-xs font-medium text-danger">Un enseignant porte déjà ce nom.</p>
+            )}
           </FormField>
           <FormField label="Département">
             <select
@@ -661,16 +849,23 @@ export default function AffectationsPage() {
           <FormField label="Libellé du groupe">
             <input
               value={groupForm.label}
-              onChange={(e) => setGroupForm({ ...groupForm, label: e.target.value })}
+              onChange={(e) => {
+                setGroupForm({ ...groupForm, label: e.target.value });
+                if (groupErrors.label) setGroupErrors({ ...groupErrors, label: false });
+              }}
               placeholder="Ex : TD Groupe C"
-              className={inputClasses}
+              className={`${inputClasses} ${groupErrors.label ? "border-danger ring-1 ring-danger/30" : ""}`}
             />
+            {groupErrors.label && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Enseignant">
             <select
               value={groupForm.teacher}
-              onChange={(e) => setGroupForm({ ...groupForm, teacher: e.target.value })}
-              className={inputClasses}
+              onChange={(e) => {
+                setGroupForm({ ...groupForm, teacher: e.target.value });
+                if (groupErrors.teacher) setGroupErrors({ ...groupErrors, teacher: false });
+              }}
+              className={`${inputClasses} ${groupErrors.teacher ? "border-danger ring-1 ring-danger/30" : ""}`}
             >
               <option value="">Sélectionner...</option>
               {groupFormRoster.map((t) => (
@@ -679,6 +874,7 @@ export default function AffectationsPage() {
                 </option>
               ))}
             </select>
+            {groupErrors.teacher && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <div className="grid grid-cols-2 gap-4">
             <FormField label="Effectif">

@@ -31,11 +31,11 @@ export function Modal({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-accent/25 backdrop-blur-[3px]"
+        className="modal-backdrop-enter absolute inset-0 bg-accent/25 backdrop-blur-[3px]"
         onClick={onClose}
       />
       <div
-        className={`scrollbar-hidden relative z-10 w-full ${width} max-h-[85vh] overflow-y-auto rounded-2xl bg-surface p-6 shadow-xl`}
+        className={`modal-panel-enter scrollbar-hidden relative z-10 w-full ${width} max-h-[85vh] overflow-y-auto rounded-2xl bg-surface p-6 shadow-xl`}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -79,21 +79,19 @@ export function ModalFooter({ children }: { children: React.ReactNode }) {
   return <div className="mt-6 flex justify-end gap-3 border-t border-line pt-5">{children}</div>;
 }
 
+const MODAL_BUTTON_CLASSES = {
+  primary: "rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent/90",
+  ghost: "rounded-full border border-border px-5 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]",
+  danger: "rounded-full bg-danger px-5 py-2.5 text-sm font-medium text-white hover:bg-danger/90",
+};
+
 export function ModalButton({
   children,
   variant = "primary",
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" }) {
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" }) {
   return (
-    <button
-      type="button"
-      {...props}
-      className={
-        variant === "primary"
-          ? "rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent/90"
-          : "rounded-full border border-border px-5 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]"
-      }
-    >
+    <button type="button" {...props} className={MODAL_BUTTON_CLASSES[variant]}>
       {children}
     </button>
   );

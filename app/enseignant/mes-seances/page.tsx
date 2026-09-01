@@ -91,7 +91,7 @@ export default function MesSeancesPage() {
                 type="button"
                 onClick={() => setFilter(f)}
                 className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-                  filter === f ? "bg-ink text-white" : "border border-border text-ink-muted hover:bg-ink/[0.04]"
+                  filter === f ? "bg-accent text-white" : "border border-border text-ink-muted hover:bg-ink/[0.04]"
                 }`}
               >
                 {f}
@@ -268,7 +268,7 @@ export default function MesSeancesPage() {
                         type="button"
                         onClick={() => setCourseType(type)}
                         className={`flex-1 py-2 text-sm font-medium transition-colors ${
-                          courseType === type ? "bg-ink text-white" : "text-ink-muted hover:bg-ink/[0.04]"
+                          courseType === type ? "bg-accent text-white" : "text-ink-muted hover:bg-ink/[0.04]"
                         }`}
                       >
                         {type}

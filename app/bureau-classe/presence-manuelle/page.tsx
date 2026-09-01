@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Save, Clock, User, MapPin } from "lucide-react";
+import { Save, Clock, User, MapPin, Users, CheckCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { StatCard } from "@/components/ui/StatCard";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import {
@@ -17,6 +18,7 @@ export default function PresenceManuellePage() {
     Object.fromEntries(manualAttendanceStudents.map((s) => [s.matricule, s.present]))
   );
   const [justSaved, setJustSaved] = useState(false);
+  const presentCount = Object.values(presence).filter(Boolean).length;
 
   const save = () => {
     setJustSaved(true);
@@ -37,6 +39,11 @@ export default function PresenceManuellePage() {
               <option>{manualAttendanceSessionLabel}</option>
             </select>
           </div>
+        </div>
+
+        <div className="stagger-in grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <StatCard label="Étudiants inscrits" value={String(manualAttendanceStudents.length)} icon={Users} tone="blue" />
+          <StatCard label="Marqués présents" value={String(presentCount)} icon={CheckCircle2} tone="green" />
         </div>
 
         <Card className="p-0">
@@ -98,7 +105,7 @@ export default function PresenceManuellePage() {
                         student.isSelf
                           ? "cursor-not-allowed bg-border"
                           : presence[student.matricule]
-                          ? "bg-ink"
+                          ? "bg-success"
                           : "bg-border"
                       }`}
                     >

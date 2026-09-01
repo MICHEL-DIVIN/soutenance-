@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, Plus, ChevronLeft, ChevronRight, GraduationCap, CalendarOff, SlidersHorizontal, Flag, Plane } from "lucide-react";
+import { Download, Plus, ChevronLeft, ChevronRight, GraduationCap, CalendarOff, SlidersHorizontal, Flag, Plane, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { MiniMonthGrid } from "@/components/ui/MiniMonthGrid";
+import { ToneBadge, TONE_COLORS } from "@/components/ui/ToneBadge";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
 import {
   academicYear as initialAcademicYear,
@@ -26,12 +27,36 @@ import {
   WEEKDAY_LABELS_FULL,
 } from "@/lib/calendar";
 
-const EVENT_TYPES = ["Jour Férié National", "Événement Interne"] as const;
+const EVENT_TYPE_LABELS: Record<CalendarEvent["type"], string> = {
+  ferie: "Jour Férié National",
+  evenement: "Événement Interne",
+};
+const EVENT_TONE: Record<CalendarEvent["type"], BadgeTone> = { ferie: "danger", evenement: "accent" };
 const VIEW_MODES = ["mois", "semaine", "annee"] as const;
 type ViewMode = (typeof VIEW_MODES)[number];
 const VIEW_LABELS: Record<ViewMode, string> = { mois: "Mois", semaine: "Semaine", annee: "Année" };
 
-const emptyHoliday = { date: "", type: EVENT_TYPES[0] as string, suspend: true };
+type SemesterRange = { start: string; end: string };
+
+/** Le statut d'un jour vis-à-vis du découpage semestriel — dérivé des vraies
+ * bornes de dates (comparaison de chaînes ISO, valide car YYYY-MM-DD trie
+ * chronologiquement), jamais d'un statut figé à la main. */
+function semesterStatus(
+  date: Date,
+  year: { semester1: SemesterRange; semester2: SemesterRange }
+): { label: string; tone: BadgeTone } {
+  const iso = toISODate(date);
+  if (iso >= year.semester1.start && iso <= year.semester1.end) return { label: "Semestre 1", tone: "accent" };
+  if (iso >= year.semester2.start && iso <= year.semester2.end) return { label: "Semestre 2", tone: "info" };
+  return { label: "Hors semestre", tone: "neutral" };
+}
+
+function statusBadgeLabel(status: ReturnType<typeof semesterStatus>): string {
+  return status.label === "Hors semestre" ? status.label : `${status.label} en cours`;
+}
+
+const emptyHoliday = { date: "", type: "ferie" as CalendarEvent["type"], suspend: true };
+const emptyEventForm = { date: "", label: "", type: "evenement" as CalendarEvent["type"] };
 
 export default function CalendrierAcademiquePage() {
   const [academicYear, setAcademicYear] = useState(initialAcademicYear);
@@ -43,7 +68,10 @@ export default function CalendrierAcademiquePage() {
 
   const [holiday, setHoliday] = useState(emptyHoliday);
   const [eventModalOpen, setEventModalOpen] = useState(false);
-  const [eventForm, setEventForm] = useState({ date: "", label: "" });
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [eventForm, setEventForm] = useState(emptyEventForm);
+  const [deleteTarget, setDeleteTarget] = useState<CalendarEvent | null>(null);
+  const [eventErrors, setEventErrors] = useState<{ date?: boolean; label?: boolean }>({});
   const [semesterModalOpen, setSemesterModalOpen] = useState(false);
   const [semesterForm, setSemesterForm] = useState({
     semester1: academicYear.semester1,
@@ -60,6 +88,15 @@ export default function CalendrierAcademiquePage() {
     return map;
   }, [calendarEvents]);
 
+  const holidaysCount = useMemo(() => calendarEvents.filter((e) => e.type === "ferie").length, [calendarEvents]);
+  const lastFerie = useMemo(
+    () => [...calendarEvents].reverse().find((e) => e.type === "ferie"),
+    [calendarEvents]
+  );
+
+  const currentStatus = semesterStatus(today, academicYear);
+  const viewedStatus = semesterStatus(cursor, academicYear);
+
   const monthCells = useMemo(() => getMonthMatrix(cursor), [cursor]);
   const weekDays = useMemo(() => getWeekDays(cursor), [cursor]);
 
@@ -70,30 +107,51 @@ export default function CalendrierAcademiquePage() {
   const goToday = () => setCursor(new Date());
 
   const openEventModal = () => {
-    setEventForm({ date: toISODate(viewMode === "annee" ? today : cursor), label: "" });
+    setEditingEventId(null);
+    setEventForm({ ...emptyEventForm, date: toISODate(viewMode === "annee" ? today : cursor) });
+    setEventErrors({});
+    setEventModalOpen(true);
+  };
+
+  const openEditEvent = (event: CalendarEvent) => {
+    setEditingEventId(event.id);
+    setEventForm({ date: event.date, label: event.label, type: event.type });
+    setEventErrors({});
     setEventModalOpen(true);
   };
 
   const applyHoliday = () => {
     if (!holiday.date) return;
-    const isFerie = holiday.type === EVENT_TYPES[0];
     setCalendarEvents((prev) => [
       ...prev,
-      { date: holiday.date, label: isFerie ? "Férié" : "Événement", tone: isFerie ? "danger" : "accent" },
+      {
+        id: crypto.randomUUID(),
+        date: holiday.date,
+        label: holiday.type === "ferie" ? "Férié" : "Événement",
+        type: holiday.type,
+      },
     ]);
-    if (isFerie) {
-      setAcademicYear((prev) => ({
-        ...prev,
-        holidaysCount: prev.holidaysCount + 1,
-        lastConfigured: formatDateFR(holiday.date),
-      }));
-    }
     setHoliday(emptyHoliday);
   };
 
   const submitEvent = () => {
-    if (!eventForm.date || !eventForm.label) return;
-    setCalendarEvents((prev) => [...prev, { date: eventForm.date, label: eventForm.label, tone: "accent" }]);
+    const nextErrors = { date: !eventForm.date, label: !eventForm.label.trim() };
+    setEventErrors(nextErrors);
+    if (nextErrors.date || nextErrors.label) return;
+    setCalendarEvents((prev) =>
+      editingEventId
+        ? prev.map((e) =>
+            e.id === editingEventId ? { ...e, date: eventForm.date, label: eventForm.label.trim(), type: eventForm.type } : e
+          )
+        : [...prev, { id: crypto.randomUUID(), date: eventForm.date, label: eventForm.label.trim(), type: eventForm.type }]
+    );
+    setEventModalOpen(false);
+  };
+
+  const confirmDeleteEvent = () => {
+    if (!deleteTarget) return;
+    setCalendarEvents((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+    setDeleteTarget(null);
     setEventModalOpen(false);
   };
 
@@ -138,20 +196,22 @@ export default function CalendrierAcademiquePage() {
               <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 Année en cours
               </span>
-              <GraduationCap size={18} className="text-accent" />
+              <ToneBadge icon={GraduationCap} tone="blue" size={16} />
             </div>
             <p className="font-display text-2xl font-medium text-ink">{academicYear.current}</p>
-            <Badge tone="accent">{academicYear.status}</Badge>
+            <Badge tone={currentStatus.tone}>{statusBadgeLabel(currentStatus)}</Badge>
           </Card>
           <Card className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 Jours fériés (année)
               </span>
-              <CalendarOff size={18} className="text-accent" />
+              <ToneBadge icon={CalendarOff} tone="orange" size={16} />
             </div>
-            <p className="font-display text-2xl font-medium text-ink">{academicYear.holidaysCount}</p>
-            <p className="text-sm text-ink-muted">Dernier configuré : {academicYear.lastConfigured}</p>
+            <p className="font-display text-2xl font-medium text-ink">{holidaysCount}</p>
+            <p className="text-sm text-ink-muted">
+              Dernier ajouté : {lastFerie ? lastFerie.label : "—"}
+            </p>
           </Card>
           <Card className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
@@ -173,13 +233,13 @@ export default function CalendrierAcademiquePage() {
             <div className="flex items-center justify-between text-sm">
               <span className="text-ink">Semestre 1</span>
               <span className="rounded-lg bg-paper px-2 py-1 text-xs text-ink-muted">
-                {academicYear.semester1}
+                {formatDateFR(academicYear.semester1.start)} → {formatDateFR(academicYear.semester1.end)}
               </span>
             </div>
             <div className="flex items-center justify-between text-sm">
               <span className="text-ink">Semestre 2</span>
               <span className="rounded-lg bg-paper px-2 py-1 text-xs text-ink-muted">
-                {academicYear.semester2}
+                {formatDateFR(academicYear.semester2.start)} → {formatDateFR(academicYear.semester2.end)}
               </span>
             </div>
           </Card>
@@ -212,6 +272,7 @@ export default function CalendrierAcademiquePage() {
               >
                 Aujourd&apos;hui
               </button>
+              {viewMode !== "annee" && <Badge tone={viewedStatus.tone}>{viewedStatus.label}</Badge>}
             </div>
             <div className="flex gap-1 rounded-full border border-border p-1 text-xs">
               {VIEW_MODES.map((mode) => (
@@ -262,10 +323,10 @@ export default function CalendrierAcademiquePage() {
                       {cell.date.getDate()}
                     </span>
                     <div className="mt-1 flex flex-col gap-1">
-                      {dayEvents.slice(0, 2).map((ev, idx) => (
-                        <Badge key={idx} tone={ev.tone}>
-                          {ev.label}
-                        </Badge>
+                      {dayEvents.slice(0, 2).map((ev) => (
+                        <button key={ev.id} type="button" onClick={() => openEditEvent(ev)} className="w-fit text-left">
+                          <Badge tone={EVENT_TONE[ev.type]}>{ev.label}</Badge>
+                        </button>
                       ))}
                       {dayEvents.length > 2 && (
                         <span className="text-[11px] text-ink-muted">+{dayEvents.length - 2} autre(s)</span>
@@ -298,10 +359,10 @@ export default function CalendrierAcademiquePage() {
                       </span>
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      {dayEvents.map((ev, idx) => (
-                        <Badge key={idx} tone={ev.tone}>
-                          {ev.label}
-                        </Badge>
+                      {dayEvents.map((ev) => (
+                        <button key={ev.id} type="button" onClick={() => openEditEvent(ev)} className="w-fit text-left">
+                          <Badge tone={EVENT_TONE[ev.type]}>{ev.label}</Badge>
+                        </button>
                       ))}
                       {dayEvents.length === 0 && <span className="text-xs text-ink-muted/50">—</span>}
                     </div>
@@ -355,11 +416,13 @@ export default function CalendrierAcademiquePage() {
               <label className="text-xs text-ink-muted">Type d&apos;événement</label>
               <select
                 value={holiday.type}
-                onChange={(e) => setHoliday({ ...holiday, type: e.target.value })}
+                onChange={(e) => setHoliday({ ...holiday, type: e.target.value as CalendarEvent["type"] })}
                 className={`mt-1 ${inputClasses}`}
               >
-                {EVENT_TYPES.map((t) => (
-                  <option key={t}>{t}</option>
+                {(Object.keys(EVENT_TYPE_LABELS) as CalendarEvent["type"][]).map((t) => (
+                  <option key={t} value={t}>
+                    {EVENT_TYPE_LABELS[t]}
+                  </option>
                 ))}
               </select>
             </div>
@@ -391,9 +454,14 @@ export default function CalendrierAcademiquePage() {
         <Card>
           <p className="mb-4 text-sm font-semibold text-ink">Prochains Jalons</p>
           <ul className="flex flex-col gap-4">
-            {upcomingMilestones.map((milestone, i) => (
+            {upcomingMilestones.map((milestone, i) => {
+              const { fg, bg } = TONE_COLORS[i === 0 ? "orange" : "teal"];
+              return (
               <li key={milestone.title} className="flex gap-3">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <span
+                  className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                  style={{ background: bg, color: fg }}
+                >
                   {i === 0 ? <Flag size={14} /> : <Plane size={14} />}
                 </span>
                 <div>
@@ -402,7 +470,8 @@ export default function CalendrierAcademiquePage() {
                   {milestone.note && <p className="mt-1 text-xs text-ink-muted">{milestone.note}</p>}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </Card>
       </aside>
@@ -410,32 +479,82 @@ export default function CalendrierAcademiquePage() {
       <Modal
         open={eventModalOpen}
         onClose={() => setEventModalOpen(false)}
-        title="Nouvel événement"
-        description="Ajouter un événement au calendrier."
+        title={editingEventId ? "Modifier l'événement" : "Nouvel événement"}
+        description={editingEventId ? undefined : "Ajouter un événement au calendrier."}
       >
         <div className="flex flex-col gap-4">
           <FormField label="Date">
             <input
               type="date"
               value={eventForm.date}
-              onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })}
-              className={inputClasses}
+              onChange={(e) => {
+                setEventForm({ ...eventForm, date: e.target.value });
+                if (eventErrors.date) setEventErrors({ ...eventErrors, date: false });
+              }}
+              className={`${inputClasses} ${eventErrors.date ? "border-danger ring-1 ring-danger/30" : ""}`}
             />
+            {eventErrors.date && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Libellé">
             <input
               value={eventForm.label}
-              onChange={(e) => setEventForm({ ...eventForm, label: e.target.value })}
-              className={inputClasses}
+              onChange={(e) => {
+                setEventForm({ ...eventForm, label: e.target.value });
+                if (eventErrors.label) setEventErrors({ ...eventErrors, label: false });
+              }}
+              className={`${inputClasses} ${eventErrors.label ? "border-danger ring-1 ring-danger/30" : ""}`}
               placeholder="Ex : Conseil de classe"
             />
+            {eventErrors.label && <p className="text-xs font-medium text-danger">Champ requis.</p>}
+          </FormField>
+          <FormField label="Type">
+            <select
+              value={eventForm.type}
+              onChange={(e) => setEventForm({ ...eventForm, type: e.target.value as CalendarEvent["type"] })}
+              className={inputClasses}
+            >
+              {(Object.keys(EVENT_TYPE_LABELS) as CalendarEvent["type"][]).map((t) => (
+                <option key={t} value={t}>
+                  {EVENT_TYPE_LABELS[t]}
+                </option>
+              ))}
+            </select>
           </FormField>
         </div>
         <ModalFooter>
+          {editingEventId ? (
+            <button
+              type="button"
+              onClick={() => {
+                const target = calendarEvents.find((e) => e.id === editingEventId);
+                if (target) setDeleteTarget(target);
+              }}
+              className="mr-auto flex items-center gap-1.5 rounded-full border border-border px-4 py-2.5 text-sm font-medium text-danger hover:bg-danger-soft"
+            >
+              <Trash2 size={14} /> Supprimer
+            </button>
+          ) : null}
           <ModalButton variant="ghost" onClick={() => setEventModalOpen(false)}>
             Annuler
           </ModalButton>
-          <ModalButton onClick={submitEvent}>Ajouter</ModalButton>
+          <ModalButton onClick={submitEvent}>{editingEventId ? "Enregistrer" : "Ajouter"}</ModalButton>
+        </ModalFooter>
+      </Modal>
+
+      <Modal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title="Supprimer cet événement ?"
+        description={deleteTarget ? `${deleteTarget.label} · ${formatDateFR(deleteTarget.date)}` : undefined}
+      >
+        <p className="text-sm text-ink-muted">Cette action retire définitivement l&apos;événement du calendrier.</p>
+        <ModalFooter>
+          <ModalButton variant="ghost" onClick={() => setDeleteTarget(null)}>
+            Annuler
+          </ModalButton>
+          <ModalButton variant="danger" onClick={confirmDeleteEvent}>
+            Supprimer
+          </ModalButton>
         </ModalFooter>
       </Modal>
 
@@ -443,22 +562,59 @@ export default function CalendrierAcademiquePage() {
         open={semesterModalOpen}
         onClose={() => setSemesterModalOpen(false)}
         title="Configuration des semestres"
+        description="Les bornes définissent quel mois appartient à quel semestre sur le calendrier."
       >
         <div className="flex flex-col gap-4">
-          <FormField label="Semestre 1">
-            <input
-              value={semesterForm.semester1}
-              onChange={(e) => setSemesterForm({ ...semesterForm, semester1: e.target.value })}
-              className={inputClasses}
-            />
-          </FormField>
-          <FormField label="Semestre 2">
-            <input
-              value={semesterForm.semester2}
-              onChange={(e) => setSemesterForm({ ...semesterForm, semester2: e.target.value })}
-              className={inputClasses}
-            />
-          </FormField>
+          <div>
+            <p className="mb-2 text-sm font-semibold text-ink">Semestre 1</p>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Début">
+                <input
+                  type="date"
+                  value={semesterForm.semester1.start}
+                  onChange={(e) =>
+                    setSemesterForm({ ...semesterForm, semester1: { ...semesterForm.semester1, start: e.target.value } })
+                  }
+                  className={inputClasses}
+                />
+              </FormField>
+              <FormField label="Fin">
+                <input
+                  type="date"
+                  value={semesterForm.semester1.end}
+                  onChange={(e) =>
+                    setSemesterForm({ ...semesterForm, semester1: { ...semesterForm.semester1, end: e.target.value } })
+                  }
+                  className={inputClasses}
+                />
+              </FormField>
+            </div>
+          </div>
+          <div>
+            <p className="mb-2 text-sm font-semibold text-ink">Semestre 2</p>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Début">
+                <input
+                  type="date"
+                  value={semesterForm.semester2.start}
+                  onChange={(e) =>
+                    setSemesterForm({ ...semesterForm, semester2: { ...semesterForm.semester2, start: e.target.value } })
+                  }
+                  className={inputClasses}
+                />
+              </FormField>
+              <FormField label="Fin">
+                <input
+                  type="date"
+                  value={semesterForm.semester2.end}
+                  onChange={(e) =>
+                    setSemesterForm({ ...semesterForm, semester2: { ...semesterForm.semester2, end: e.target.value } })
+                  }
+                  className={inputClasses}
+                />
+              </FormField>
+            </div>
+          </div>
         </div>
         <ModalFooter>
           <ModalButton variant="ghost" onClick={() => setSemesterModalOpen(false)}>

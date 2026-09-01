@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { Download, FileSpreadsheet } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Download, FileSpreadsheet, BookOpen, Clock, TrendingUp } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { StatCard } from "@/components/ui/StatCard";
 import { Avatar } from "@/components/ui/Avatar";
+import { ToneBadge, TONE_ROTATION } from "@/components/ui/ToneBadge";
 import { hoursTracking } from "@/lib/mock-data";
 
 const TABS = ["Matrices d'heures", "Rapports par entité"] as const;
@@ -11,8 +13,33 @@ const TABS = ["Matrices d'heures", "Rapports par entité"] as const;
 export default function MatricesRapportsPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0]);
 
+  const totalPlanned = useMemo(() => hoursTracking.reduce((sum, r) => sum + r.planned, 0), []);
+  const avgProgress = useMemo(
+    () => Math.round(hoursTracking.reduce((sum, r) => sum + r.progress, 0) / hoursTracking.length),
+    []
+  );
+
+  const byTeacher = useMemo(() => {
+    const map = new Map<string, { planned: number; done: number; remaining: number; ecues: string[] }>();
+    for (const row of hoursTracking) {
+      const entry = map.get(row.teacher) ?? { planned: 0, done: 0, remaining: 0, ecues: [] };
+      entry.planned += row.planned;
+      entry.done += row.done;
+      entry.remaining += row.remaining;
+      entry.ecues.push(row.ecue);
+      map.set(row.teacher, entry);
+    }
+    return Array.from(map.entries()).map(([teacher, data]) => ({ teacher, ...data }));
+  }, []);
+
   return (
     <div className="flex flex-col gap-6">
+      <div className="stagger-in grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard label="ECUE suivies" value={String(hoursTracking.length)} icon={BookOpen} tone="blue" />
+        <StatCard label="Heures planifiées" value={String(totalPlanned)} suffix="h" icon={Clock} tone="purple" />
+        <StatCard label="Progression moyenne" value={String(avgProgress)} suffix="%" icon={TrendingUp} tone="teal" />
+      </div>
+
       <div className="flex gap-6 border-b border-line">
         {TABS.map((t) => (
           <button
@@ -32,7 +59,7 @@ export default function MatricesRapportsPage() {
         <Card>
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-ink">Suivi des Heures par ECUE</h2>
+              <h2 className="font-display text-xl font-medium text-ink">Suivi des Heures par ECUE</h2>
               <p className="mt-1 text-sm text-ink-muted">
                 Vue détaillée de la planification et de l&apos;exécution des volumes horaires.
               </p>
@@ -114,7 +141,33 @@ export default function MatricesRapportsPage() {
           </table>
         </Card>
       ) : (
-        <p className="text-sm text-ink-muted">Aucun rapport par entité disponible pour le moment.</p>
+        <div className="stagger-in grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {byTeacher.map((entry, i) => {
+            const tone = TONE_ROTATION[i % TONE_ROTATION.length];
+            const rate = entry.planned ? Math.round((entry.done / entry.planned) * 100) : 0;
+            return (
+              <Card key={entry.teacher} className="flex flex-col gap-4">
+                <div className="flex items-center gap-3">
+                  <ToneBadge icon={BookOpen} tone={tone} />
+                  <div>
+                    <p className="text-sm font-semibold text-ink">{entry.teacher}</p>
+                    <p className="text-xs text-ink-muted">
+                      {entry.ecues.length} ECUE{entry.ecues.length > 1 ? "s" : ""}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="font-display text-2xl font-medium text-ink">{entry.done}h</span>
+                  <span className="text-sm text-ink-muted">/ {entry.planned}h réalisées</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper">
+                  <div className="h-full rounded-full bg-accent" style={{ width: `${rate}%` }} />
+                </div>
+                <p className="text-xs text-ink-muted">{entry.remaining}h restantes sur {entry.ecues.join(", ")}</p>
+              </Card>
+            );
+          })}
+        </div>
       )}
     </div>
   );

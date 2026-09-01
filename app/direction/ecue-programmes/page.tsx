@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Filter, Download, Plus, X, PlusCircle, Check } from "lucide-react";
+import { Filter, Download, Plus, X, PlusCircle, Check, BookOpen, GraduationCap, Clock } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
 import { ecuePrograms as initialEcuePrograms, type ClassProgress } from "@/lib/mock-data";
@@ -180,6 +181,23 @@ export default function EcueProgrammesPage() {
         </button>
       </div>
 
+      <div className="stagger-in grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard label="ECUE actifs" value={String(filtered.length)} icon={BookOpen} tone="blue" />
+        <StatCard
+          label="Crédits cumulés"
+          value={String(filtered.reduce((sum, e) => sum + e.credits, 0))}
+          icon={GraduationCap}
+          tone="purple"
+        />
+        <StatCard
+          label="Heures programmées"
+          value={String(filtered.reduce((sum, e) => sum + e.hours, 0))}
+          suffix="h"
+          icon={Clock}
+          tone="teal"
+        />
+      </div>
+
       <div className="grid grid-cols-[1.4fr_1fr] gap-4">
         <Card className="p-0">
           <div className="flex items-center justify-between px-6 pt-6">
@@ -281,7 +299,7 @@ export default function EcueProgrammesPage() {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{selected.code}</p>
-                <h2 className="text-lg font-semibold text-ink">{selected.name}</h2>
+                <h2 className="font-display text-xl font-medium text-ink">{selected.name}</h2>
                 <p className="mt-1 text-sm text-ink-muted">
                   Responsable : {selected.teacher} · {selected.hours} Heures
                   {selected.classes.length > 1 && " · Mutualisée entre plusieurs classes"}
@@ -311,7 +329,7 @@ export default function EcueProgrammesPage() {
                         onClick={() => setSelectedClasse(c)}
                         className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                           selectedClasse === c
-                            ? "bg-ink text-white"
+                            ? "bg-accent text-white"
                             : "border border-border text-ink-muted hover:bg-ink/[0.04]"
                         }`}
                       >
