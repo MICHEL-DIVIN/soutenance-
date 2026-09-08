@@ -78,15 +78,26 @@ export function Sidebar({ role }: { role: Role }) {
     <aside
       onMouseEnter={() => !isExpanded && setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`scrollbar-hidden fixed left-0 top-0 z-50 flex h-screen shrink-0 flex-col justify-between overflow-x-hidden overflow-y-auto bg-surface py-7 transition-all duration-300 ease-in-out ${
-        showLabel ? "w-[280px] px-5" : "w-[88px] px-4"
+      className={`print:hidden scrollbar-hidden fixed left-0 top-0 z-50 flex h-screen shrink-0 flex-col justify-between overflow-x-hidden overflow-y-auto bg-surface py-7 transition-all duration-300 ease-in-out ${
+        showLabel ? "w-[236px] px-5" : "w-[88px] px-4"
       } ${isMobileOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
     >
       <div className="flex flex-col gap-8">
         <Link href="/" className="relative flex items-center gap-2 px-1 py-2">
-          <ScanMotif className="pointer-events-none absolute -left-6 -top-10 h-36 w-36 text-accent/[0.07]" />
-          <span className="relative font-display text-2xl font-medium tracking-tight text-accent">
-            {showLabel ? "CIRAS" : "C"}
+          <ScanMotif
+            className={`pointer-events-none absolute text-accent/[0.07] transition-all duration-300 ease-in-out ${
+              collapsed ? "-left-4 -top-4 h-16 w-16" : "-left-2 -top-6 h-28 w-28"
+            }`}
+          />
+          <span className="relative font-display text-2xl font-semibold tracking-tight">
+            {showLabel ? (
+              <>
+                <span className="text-ink">edu</span>
+                <span className="text-accent">Ka</span>
+              </>
+            ) : (
+              <span className="text-accent">e</span>
+            )}
           </span>
         </Link>
 

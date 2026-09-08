@@ -1,25 +1,50 @@
 "use client";
 
 import { useState } from "react";
-import { Filter, Download, Users, MapPin, ChevronRight, Check, Circle, AlertTriangle, PenLine, Link2 } from "lucide-react";
+import { Download, Users, MapPin, ChevronRight, ChevronLeft, Check, Circle, AlertTriangle, PenLine, Link2, Pencil } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge, StatusDot } from "@/components/ui/Badge";
 import { MiniCalendarCard } from "@/components/ui/MiniCalendarCard";
-import { parseAttendance, useSharedSessions, type FicheChapter } from "@/lib/shared-sessions";
+import {
+  parseAttendance,
+  useSharedSessions,
+  sessionArchive,
+  TODAY_ISO,
+  type FicheChapter,
+} from "@/lib/shared-sessions";
 import { ENSEIGNANT_USER } from "@/lib/nav-config";
+import { downloadCSV } from "@/lib/csv";
 import { institutEvents, teacherActivity } from "@/lib/mock-data";
+
+function formatDayLabel(iso: string): string {
+  const label = new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
 
 const FILTERS = ["Toutes", "À venir", "En attente", "Validées"] as const;
 const COURSE_TYPES = ["CM", "TD", "TP", "TPE"] as const;
 
 export default function MesSeancesPage() {
-  const { sessions, submitFiche, approveFiche } = useSharedSessions();
+  const { sessions: liveSessions, submitFiche, approveFiche } = useSharedSessions();
+  const allSessions = [...liveSessions, ...sessionArchive];
+  const distinctDates = Array.from(new Set(allSessions.map((s) => s.date))).sort();
+
+  const [viewDate, setViewDate] = useState(TODAY_ISO);
+  const dateIndex = distinctDates.indexOf(viewDate);
+  const isToday = viewDate === TODAY_ISO;
+  const daySessions = allSessions.filter((s) => s.date === viewDate).sort((a, b) => a.time.localeCompare(b.time));
+
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("Toutes");
-  const firstOpenId = sessions.find((s) => s.ficheStatus === "non-effectuee")?.id ?? null;
-  const initialSession = sessions.find((s) => s.id === firstOpenId) ?? sessions[0];
+  const firstOpenId = isToday ? daySessions.find((s) => s.ficheStatus === "non-effectuee")?.id ?? null : null;
+  const initialSession = daySessions.find((s) => s.id === firstOpenId) ?? daySessions[0];
   const [selectedId, setSelectedId] = useState<string | null>(initialSession?.id ?? null);
   const [substituting, setSubstituting] = useState(false);
-  const selected = sessions.find((s) => s.id === selectedId) ?? initialSession;
+  const [editing, setEditing] = useState(false);
+  const selected = daySessions.find((s) => s.id === selectedId) ?? initialSession;
 
   const [courseType, setCourseType] = useState<(typeof COURSE_TYPES)[number]>(initialSession?.defaultType ?? "TP");
   const [chapters, setChapters] = useState<FicheChapter[]>(initialSession?.defaultChapters ?? []);
@@ -28,7 +53,16 @@ export default function MesSeancesPage() {
   const [resource, setResource] = useState("");
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
 
-  const selectSession = (session: (typeof sessions)[number]) => {
+  const changeDay = (delta: number) => {
+    const next = distinctDates[dateIndex + delta];
+    if (!next) return;
+    setViewDate(next);
+    setSelectedId(null);
+    setSubstituting(false);
+    setEditing(false);
+  };
+
+  const selectSession = (session: (typeof allSessions)[number]) => {
     setSelectedId(session.id);
     setCourseType(session.defaultType);
     setChapters(session.defaultChapters);
@@ -36,10 +70,22 @@ export default function MesSeancesPage() {
     setActualEnd(session.endTime);
     setResource("");
     setSubstituting(false);
+    setEditing(false);
     setAttendanceError(null);
   };
 
-  const status = (s: (typeof sessions)[number]): "validee" | "en-attente" | "a-venir" => {
+  const startEdit = () => {
+    if (!selected?.fiche) return;
+    setEditing(true);
+    setCourseType(selected.fiche.courseType);
+    setChapters(selected.fiche.chapters);
+    setStudentsPresent(String(selected.fiche.studentsPresent));
+    setActualEnd(selected.fiche.actualEnd);
+    setResource(selected.fiche.resource);
+    setAttendanceError(null);
+  };
+
+  const status = (s: (typeof allSessions)[number]): "validee" | "en-attente" | "a-venir" => {
     if (s.fiche?.approval.status === "validee") return "validee";
     if (s.fiche?.approval.status === "en-attente") return "en-attente";
     if (s.id === firstOpenId) return "en-attente";
@@ -49,7 +95,7 @@ export default function MesSeancesPage() {
   const STATUS_TONE = { validee: "success", "en-attente": "warning", "a-venir": "neutral" } as const;
   const STATUS_LABEL = { validee: "Validée", "en-attente": "En attente", "a-venir": "À venir" };
 
-  const matches = (s: (typeof sessions)[number]) => {
+  const matches = (s: (typeof allSessions)[number]) => {
     const st = status(s);
     if (filter === "Toutes") return true;
     if (filter === "À venir") return st === "a-venir";
@@ -57,34 +103,75 @@ export default function MesSeancesPage() {
     return st === "validee";
   };
 
+  const exportSessions = () => {
+    downloadCSV(
+      "mes-seances",
+      ["Date", "Heure", "Titre", "Type", "Groupe", "Salle", "Statut"],
+      daySessions.filter(matches).map((s) => [s.date, s.time, s.title, s.defaultType, s.group, s.room, STATUS_LABEL[status(s)]])
+    );
+  };
+
   const confirmAsSubstitute = () => {
     if (!selected) return;
-    const attendance = parseAttendance(studentsPresent, 35);
+    const attendance = parseAttendance(studentsPresent, selected.groupSize);
     if (attendance === null) {
-      setAttendanceError("Indiquez un nombre entier compris entre 0 et 35.");
+      setAttendanceError(`Indiquez un nombre entier compris entre 0 et ${selected.groupSize}.`);
       return;
     }
     submitFiche(selected.id, "Enseignant", ENSEIGNANT_USER.name, {
       courseType,
       studentsPresent: attendance,
-      studentsTotal: 35,
+      studentsTotal: selected.groupSize,
       actualEnd,
       chapters,
       remarks: "",
       resource,
     });
     setSubstituting(false);
+    setEditing(false);
   };
 
   return (
     <div className="flex flex-col gap-6 2xl:flex-row 2xl:items-start">
-      <div className="flex flex-1 flex-col gap-6 xl:flex-row xl:items-start">
-      <div className="flex flex-1 flex-col gap-6">
-        <div className="flex items-center gap-3">
-          <span className="rounded-full bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent">
-            Aujourd&apos;hui
-          </span>
-          <div className="flex gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-6 xl:flex-row xl:items-start">
+      <div className="min-w-0 flex flex-1 flex-col gap-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => changeDay(-1)}
+              disabled={dateIndex <= 0}
+              aria-label="Jour précédent"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-ink-muted hover:bg-ink/[0.04] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <span className="rounded-full bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent">
+              {isToday ? "Aujourd'hui" : formatDayLabel(viewDate)}
+            </span>
+            <button
+              type="button"
+              onClick={() => changeDay(1)}
+              disabled={dateIndex === -1 || dateIndex >= distinctDates.length - 1}
+              aria-label="Jour suivant"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-ink-muted hover:bg-ink/[0.04] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight size={14} />
+            </button>
+            {!isToday && (
+              <button
+                type="button"
+                onClick={() => {
+                  setViewDate(TODAY_ISO);
+                  setSelectedId(null);
+                }}
+                className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-ink hover:bg-ink/[0.04]"
+              >
+                Aujourd&apos;hui
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
             {FILTERS.map((f) => (
               <button
                 key={f}
@@ -101,12 +188,7 @@ export default function MesSeancesPage() {
           <div className="ml-auto flex gap-2">
             <button
               type="button"
-              className="flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-medium text-ink hover:bg-ink/[0.04]"
-            >
-              <Filter size={14} /> Filtres
-            </button>
-            <button
-              type="button"
+              onClick={exportSessions}
               className="flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-medium text-ink hover:bg-ink/[0.04]"
             >
               <Download size={14} /> Exporter
@@ -115,7 +197,10 @@ export default function MesSeancesPage() {
         </div>
 
         <div className="flex flex-col gap-3">
-          {sessions.map((session) => {
+          {daySessions.length === 0 && (
+            <p className="rounded-xl bg-paper p-6 text-center text-sm text-ink-muted">Aucune séance ce jour-là.</p>
+          )}
+          {daySessions.map((session) => {
             if (!matches(session)) return null;
             const active = session.id === selectedId;
             const st = status(session);
@@ -130,8 +215,8 @@ export default function MesSeancesPage() {
                     {session.time}
                     <span className="text-xs font-normal text-ink-muted">{session.endTime}</span>
                   </div>
-                  <div className="flex-1">
-                    <p className="font-semibold text-ink">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-ink" title={`${session.title} (${session.defaultType})`}>
                       {session.title} ({session.defaultType})
                     </p>
                     <p className="mt-1 flex items-center gap-3 text-xs text-ink-muted">
@@ -153,14 +238,25 @@ export default function MesSeancesPage() {
       </div>
 
       <Card className="flex w-full flex-col gap-5 xl:w-96 xl:shrink-0">
-        {!selected ? null : selected.ficheStatus === "effectuee" ? (
+        {!selected ? null : selected.ficheStatus === "effectuee" && !editing ? (
           <>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Fiche de cours</p>
-              <h2 className="text-lg font-semibold text-ink">{selected.title}</h2>
-              <p className="text-sm text-ink-muted">
-                {selected.group} · {selected.room}
-              </p>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Fiche de cours</p>
+                <h2 className="text-lg font-semibold text-ink">{selected.title}</h2>
+                <p className="text-sm text-ink-muted">
+                  {selected.group} · {selected.room}
+                </p>
+              </div>
+              {isToday && (
+                <button
+                  type="button"
+                  onClick={startEdit}
+                  className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-ink hover:bg-ink/[0.04]"
+                >
+                  <Pencil size={12} /> Modifier
+                </button>
+              )}
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-success-soft px-3 py-2 text-sm text-success">
               <Check size={16} />
@@ -231,7 +327,7 @@ export default function MesSeancesPage() {
               </Badge>
             ) : null}
           </>
-        ) : selected.id === firstOpenId ? (
+        ) : editing || selected.id === firstOpenId ? (
           <>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Fiche de cours</p>
@@ -241,7 +337,7 @@ export default function MesSeancesPage() {
               </p>
             </div>
 
-            {!substituting ? (
+            {!substituting && !editing ? (
               <div className="flex flex-col gap-3 rounded-xl bg-warning-soft p-4 text-sm text-warning">
                 <p className="flex items-center gap-2 font-medium">
                   <AlertTriangle size={16} /> Aucune fiche soumise par le Bureau de Classe.
@@ -325,7 +421,7 @@ export default function MesSeancesPage() {
                       <input
                         type="number"
                         min="0"
-                        max="35"
+                        max={selected.groupSize}
                         value={studentsPresent}
                         onChange={(e) => {
                           setStudentsPresent(e.target.value);
@@ -360,7 +456,10 @@ export default function MesSeancesPage() {
                 <div className="mt-auto flex gap-2">
                   <button
                     type="button"
-                    onClick={() => setSubstituting(false)}
+                    onClick={() => {
+                      setSubstituting(false);
+                      setEditing(false);
+                    }}
                     className="rounded-full border border-border px-4 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]"
                   >
                     Annuler
@@ -370,7 +469,7 @@ export default function MesSeancesPage() {
                     onClick={confirmAsSubstitute}
                     className="flex-1 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-ink/90"
                   >
-                    Valider la séance
+                    {editing ? "Enregistrer les modifications" : "Valider la séance"}
                   </button>
                 </div>
               </>
@@ -393,7 +492,7 @@ export default function MesSeancesPage() {
       </Card>
       </div>
 
-      <aside className="flex w-full flex-col gap-6 2xl:w-72 2xl:shrink-0">
+      <aside className="grid w-full shrink-0 grid-cols-1 gap-6 md:grid-cols-3 2xl:flex 2xl:w-72 2xl:flex-col">
         <MiniCalendarCard />
 
         <Card>

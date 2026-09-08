@@ -11,15 +11,21 @@ type Props = {
   showAxis?: boolean;
   annotation?: string;
   showLegend?: boolean;
+  /** Échelle haute de l'axe Y — 100 pour un pourcentage, ou la valeur max
+   * réelle des séries pour une grandeur absolue (heures, effectifs...). */
+  max?: number;
+  /** Suffixe affiché après chaque valeur (axe, infobulles, badge) — "%" par
+   * défaut, ou " h" / autre unité pour une grandeur non pourcentage. */
+  unit?: string;
 };
 
 const WIDTH = 760;
 
-function pointsFor(values: number[], height: number) {
+function pointsFor(values: number[], height: number, max: number) {
   const step = WIDTH / (values.length - 1);
   return values.map((v, i) => {
     const x = i * step;
-    const y = height - (v / 100) * height;
+    const y = height - (v / max) * height;
     return [x, y] as const;
   });
 }
@@ -50,12 +56,14 @@ export function LineProgressChart({
   showAxis = false,
   annotation,
   showLegend = true,
+  max = 100,
+  unit = "%",
 }: Props) {
-  const actualPoints = pointsFor(actual, height);
-  const projectedPoints = pointsFor(projected, height);
+  const actualPoints = pointsFor(actual, height, max);
+  const projectedPoints = pointsFor(projected, height, max);
   const lastActual = actualPoints[actualPoints.length - 1];
   const lastProjected = projectedPoints[projectedPoints.length - 1];
-  const gridLines = [0, 25, 50, 75, 100];
+  const gridLines = [0, max / 4, max / 2, (max * 3) / 4, max];
 
   // La courbe « actual » se dessine du premier point au dernier au montage,
   // au lieu d'apparaître déjà tracée.
@@ -69,6 +77,18 @@ export function LineProgressChart({
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actual.join(",")]);
+
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const hovered = hoverIndex !== null;
+  const hoverActual = hovered ? actualPoints[hoverIndex] : null;
+  const hoverProjected = hovered ? projectedPoints[hoverIndex] : null;
+
+  const handleMove = (e: React.MouseEvent<SVGRectElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = ((e.clientX - rect.left) / rect.width) * WIDTH;
+    const step = WIDTH / (actual.length - 1);
+    setHoverIndex(Math.min(actual.length - 1, Math.max(0, Math.round(relX / step))));
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -88,15 +108,15 @@ export function LineProgressChart({
             className="tabular flex flex-col justify-between py-0 text-xs text-ink-muted"
             style={{ height }}
           >
-            {[100, 75, 50, 25, 0].map((v) => (
-              <span key={v}>{v}%</span>
+            {[...gridLines].reverse().map((v) => (
+              <span key={v}>{v}{unit}</span>
             ))}
           </div>
         )}
         <div className="relative flex-1">
-          {annotation && (
+          {!hovered && annotation && (
             <div
-              className="absolute -translate-x-1/2 -translate-y-full rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white shadow-md transition-opacity duration-500"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white shadow-md transition-opacity duration-500"
               style={{
                 left: `${(lastProjected[0] / WIDTH) * 100}%`,
                 top: `${(lastProjected[1] / height) * 100 - 4}%`,
@@ -109,33 +129,51 @@ export function LineProgressChart({
           )}
           {/* Valeur du dernier point « réel » toujours visible — sans elle,
               une courbe sans axe ni légende de valeurs ne dit rien de concret
-              au lecteur tant qu'il ne survole pas le graphique. */}
-          <div
-            className="tabular pointer-events-none absolute -translate-y-1/2 translate-x-2.5 whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white shadow-md transition-opacity duration-500"
-            style={{
-              left: `${(lastActual[0] / WIDTH) * 100}%`,
-              top: `${(lastActual[1] / height) * 100}%`,
-              opacity: drawn ? 1 : 0,
-              transitionDelay: "950ms",
-            }}
-          >
-            <CountUp value={`${actual[actual.length - 1]}%`} />
-          </div>
+              au lecteur tant qu'il ne survole pas le graphique. Remplacée par
+              l'infobulle de survol dès que le curseur est sur le graphique. */}
+          {!hovered && (
+            <div
+              className="tabular pointer-events-none absolute -translate-y-1/2 translate-x-2.5 whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white shadow-md transition-opacity duration-500"
+              style={{
+                left: `${(lastActual[0] / WIDTH) * 100}%`,
+                top: `${(lastActual[1] / height) * 100}%`,
+                opacity: drawn ? 1 : 0,
+                transitionDelay: "950ms",
+              }}
+            >
+              <CountUp value={`${actual[actual.length - 1]}${unit}`} />
+            </div>
+          )}
+          {hovered && hoverActual && (
+            <div
+              className="tabular pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+12px)] whitespace-nowrap rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white shadow-lg"
+              style={{
+                left: `${(hoverActual[0] / WIDTH) * 100}%`,
+                top: `${(hoverActual[1] / height) * 100}%`,
+              }}
+            >
+              {labels[hoverIndex]} — {actual[hoverIndex]}{unit}
+              {projected[hoverIndex] !== undefined && (
+                <span className="ml-1.5 font-normal text-white/60">vs {projected[hoverIndex]}{unit} prévu</span>
+              )}
+            </div>
+          )}
           <svg
           viewBox={`0 0 ${WIDTH} ${height}`}
-          className="w-full"
+          className="w-full cursor-crosshair"
           style={{ height }}
           preserveAspectRatio="none"
         >
           <defs>
             <linearGradient id="areaFade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
+              <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.3" />
+              <stop offset="60%" stopColor="var(--color-accent)" stopOpacity="0.05" />
+              <stop offset="100%" stopColor="var(--color-ink-muted)" stopOpacity="0.08" />
             </linearGradient>
           </defs>
 
           {gridLines.map((v) => {
-            const y = height - (v / 100) * height;
+            const y = height - (v / max) * height;
             return (
               <line
                 key={v}
@@ -199,6 +237,59 @@ export function LineProgressChart({
             strokeWidth={3}
             vectorEffect="non-scaling-stroke"
             style={{ opacity: drawn ? 1 : 0, transition: "opacity 400ms ease", transitionDelay: "900ms" }}
+          />
+
+          {hovered && hoverActual && hoverProjected && (
+            <g>
+              <line
+                x1={hoverActual[0]}
+                y1={0}
+                x2={hoverActual[0]}
+                y2={height}
+                stroke="var(--color-ink-muted)"
+                strokeWidth={1}
+                strokeDasharray="4 4"
+                vectorEffect="non-scaling-stroke"
+              />
+              <circle
+                cx={hoverProjected[0]}
+                cy={hoverProjected[1]}
+                r={4}
+                fill="var(--color-surface)"
+                stroke="var(--color-ink-muted)"
+                strokeWidth={2}
+                vectorEffect="non-scaling-stroke"
+              />
+              <circle
+                cx={hoverActual[0]}
+                cy={hoverActual[1]}
+                r={6}
+                fill="var(--color-accent)"
+                fillOpacity={0.2}
+              />
+              <circle
+                cx={hoverActual[0]}
+                cy={hoverActual[1]}
+                r={4}
+                fill="var(--color-surface)"
+                stroke="var(--color-accent)"
+                strokeWidth={3}
+                vectorEffect="non-scaling-stroke"
+              />
+            </g>
+          )}
+
+          {/* Zone de capture du survol — transparente, posée au-dessus de tout
+              le reste pour détecter la position du curseur sur toute la largeur
+              du graphique, y compris là où rien n'est peint (pas de fill par défaut). */}
+          <rect
+            x={0}
+            y={0}
+            width={WIDTH}
+            height={height}
+            fill="transparent"
+            onMouseMove={handleMove}
+            onMouseLeave={() => setHoverIndex(null)}
           />
         </svg>
         <div className="tabular mt-3 flex justify-between text-xs text-ink-muted">

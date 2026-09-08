@@ -2,7 +2,10 @@
 // bibliothèque externe, réutilisés par la page Calendrier Académique et par
 // les mini-calendriers embarqués dans les autres écrans.
 
+import type { BadgeTone } from "@/components/ui/Badge";
+
 export type CalendarCell = { date: Date; inMonth: boolean };
+type SemesterRange = { start: string; end: string };
 
 export const WEEKDAY_LABELS_SHORT = ["L", "M", "M", "J", "V", "S", "D"];
 export const WEEKDAY_LABELS_FULL = ["LUN", "MAR", "MER", "JEU", "VEN", "SAM", "DIM"];
@@ -24,6 +27,27 @@ export function formatDateFR(iso: string): string {
 
 export function isSameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+/** Le statut d'une date vis-à-vis du découpage semestriel — dérivé des vraies
+ * bornes de dates (comparaison de chaînes ISO, valide car YYYY-MM-DD trie
+ * chronologiquement), jamais d'un statut ou d'un libellé figé à la main.
+ * Unique source pour "quel semestre sommes-nous" — le calendrier académique
+ * et l'avancement pédagogique s'en servaient chacun à leur façon avant,
+ * ce qui a produit deux libellés différents (voire une mauvaise année) pour
+ * la même période réelle. */
+export function semesterStatus(
+  date: Date,
+  year: { semester1: SemesterRange; semester2: SemesterRange }
+): { label: string; tone: BadgeTone } {
+  const iso = toISODate(date);
+  if (iso >= year.semester1.start && iso <= year.semester1.end) return { label: "Semestre 1", tone: "accent" };
+  if (iso >= year.semester2.start && iso <= year.semester2.end) return { label: "Semestre 2", tone: "info" };
+  return { label: "Hors semestre", tone: "neutral" };
+}
+
+export function statusBadgeLabel(status: ReturnType<typeof semesterStatus>): string {
+  return status.label === "Hors semestre" ? status.label : `${status.label} en cours`;
 }
 
 export function startOfMonth(date: Date): Date {

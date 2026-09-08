@@ -6,17 +6,20 @@ import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge, StatusDot } from "@/components/ui/Badge";
 import { MiniCalendarCard } from "@/components/ui/MiniCalendarCard";
-import { useSharedSessions } from "@/lib/shared-sessions";
+import { useSharedSessions, sessionArchive, computeEcueProgress, GL301_CHAPTERS } from "@/lib/shared-sessions";
+import { useSharedIncidents } from "@/lib/shared-incidents";
 import { ENSEIGNANT_USER } from "@/lib/nav-config";
-import { teacherEcueProgress, incidentHistory, institutEvents, teacherActivity } from "@/lib/mock-data";
+import { teacherEcueProgress, institutEvents, teacherActivity } from "@/lib/mock-data";
 
 const STATUS_TONE = { validee: "success", "en-attente": "warning", "a-venir": "neutral" } as const;
 const STATUS_LABEL = { validee: "Validée", "en-attente": "À signer", "a-venir": "À venir" };
 
 export default function EnseignantDashboardPage() {
   const { sessions } = useSharedSessions();
+  const { incidents } = useSharedIncidents();
   const pendingValidation = sessions.filter((s) => s.fiche?.approval.status === "en-attente").length;
-  const openIncidents = incidentHistory.filter((i) => i.status === "ouvert").length;
+  const openIncidents = incidents.filter((i) => i.source === "Enseignant" && i.status === "ouvert").length;
+  const { globalProgress } = computeEcueProgress(GL301_CHAPTERS, [...sessions, ...sessionArchive], teacherEcueProgress.code);
 
   return (
     <div className="flex flex-col gap-8 xl:flex-row">
@@ -46,7 +49,7 @@ export default function EnseignantDashboardPage() {
             variant="tile"
             tone="green"
             label="Progression ECUE"
-            value={`${teacherEcueProgress.globalProgress}%`}
+            value={`${globalProgress}%`}
             icon={TrendingUp}
             footLabel="Cours"
             footValue={teacherEcueProgress.code}

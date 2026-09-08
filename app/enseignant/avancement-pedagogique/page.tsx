@@ -1,17 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CircleDot, Circle, Pencil, Plus, AlertTriangle } from "lucide-react";
+import { Check, CircleDot, Circle, Plus, AlertTriangle, BookOpen } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { LineProgressChart } from "@/components/charts/LineProgressChart";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
 import {
+  useSharedSessions,
+  sessionArchive,
+  computeEcueProgress,
+  GL301_CHAPTERS,
+} from "@/lib/shared-sessions";
+import {
   teacherEcueProgress,
   teacherUpcomingSessions,
   teacherEcueActivity,
+  semesterLabel,
+  academicYears,
 } from "@/lib/mock-data";
+import { useSharedEcuePrograms } from "@/lib/shared-ecue";
 
 const STATUS_ICON = {
   done: <Check size={14} className="text-success" />,
@@ -21,44 +30,62 @@ const STATUS_ICON = {
 
 const emptyChapter = { title: "", detail: "", planned: "" };
 
-type Chapter = {
-  status: "done" | "current" | "upcoming";
-  title: string;
-  detail: string;
-  planned: number;
-  done: number | null;
-};
-
 export default function AvancementPedagogiqueEnseignantPage() {
-  const [chapters, setChapters] = useState<Chapter[]>(teacherEcueProgress.chapters);
+  // Les chapitres réellement couverts et leurs heures faites viennent des
+  // fiches du cahier de texte effectivement soumises (aujourd'hui + archive) —
+  // plus une donnée à corriger à la main ici, cocher une sous-section dans
+  // "Mes Séances" fait directement avancer ces chiffres.
+  const { sessions } = useSharedSessions();
+  const allSessions = [...sessions, ...sessionArchive];
+  const { chapters: computedChapters, globalProgress } = computeEcueProgress(
+    GL301_CHAPTERS,
+    allSessions,
+    teacherEcueProgress.code
+  );
+
+  // "Ajouter Chapitre" écrit réellement dans le syllabus partagé de l'ECUE
+  // (visible depuis Direction > ECUE & Programmes) plutôt que dans une liste
+  // locale perdue à la navigation — les chapitres déjà suivis par le calcul
+  // de progression ci-dessus (GL301_CHAPTERS) ne sont pas dupliqués ici.
+  const { ecuePrograms, update: setEcuePrograms } = useSharedEcuePrograms();
+  const ecue = ecuePrograms.find((e) => e.code === teacherEcueProgress.code);
+  // Le badge de retard suit le vrai rythme (heures/semaine actuel vs requis)
+  // plutôt qu'un texte "Léger Retard" toujours affiché quelle que soit la
+  // progression réelle.
+  const isBehind = teacherEcueProgress.rhythm.current < teacherEcueProgress.rhythm.required;
+  const extraChapters = (ecue?.syllabus ?? [])
+    .filter((c) => !GL301_CHAPTERS.some((g) => g.title === c.title))
+    .map((c) => ({ status: "upcoming" as const, title: c.title, detail: c.description, planned: c.hours, done: 0 }));
+  const chapters = [...computedChapters, ...extraChapters];
+
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState(emptyChapter);
   const [titleError, setTitleError] = useState(false);
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [doneHours, setDoneHours] = useState("");
 
   const submitAdd = () => {
     if (!form.title.trim()) {
       setTitleError(true);
       return;
     }
-    setChapters((prev) => [
-      ...prev,
-      { status: "upcoming" as const, title: form.title, detail: form.detail, planned: Number(form.planned) || 0, done: null },
-    ]);
+    setEcuePrograms((prev) =>
+      prev.map((e) =>
+        e.code === teacherEcueProgress.code
+          ? {
+              ...e,
+              syllabus: [
+                ...e.syllabus,
+                { title: form.title, hours: Number(form.planned) || 0, description: form.detail },
+              ],
+              progress: e.progress.map((p) => ({
+                ...p,
+                doneHours: { ...p.doneHours, [form.title]: 0 },
+              })),
+            }
+          : e
+      )
+    );
     setForm(emptyChapter);
     setAddOpen(false);
-  };
-
-  const openEditHours = (index: number) => {
-    setEditingIndex(index);
-    setDoneHours(String(chapters[index].done ?? 0));
-  };
-
-  const submitHours = () => {
-    if (editingIndex === null) return;
-    setChapters((prev) => prev.map((c, i) => (i === editingIndex ? { ...c, done: Number(doneHours) || 0 } : c)));
-    setEditingIndex(null);
   };
 
   return (
@@ -68,10 +95,13 @@ export default function AvancementPedagogiqueEnseignantPage() {
           <div>
             <div className="mb-2 flex items-center gap-2">
               <Badge tone="accent">ECUE Actif</Badge>
-              <span className="text-xs text-ink-muted">{teacherEcueProgress.semester}</span>
+              <span className="text-xs text-ink-muted">
+                {ecue ? semesterLabel(ecue.classes[0], ecue.semester) : teacherEcueProgress.semester} •{" "}
+                {academicYears[0]}
+              </span>
             </div>
             <h1 className="text-xl font-semibold text-ink">
-              {teacherEcueProgress.code} {teacherEcueProgress.name}
+              {teacherEcueProgress.code} {ecue?.name ?? teacherEcueProgress.name}
             </h1>
           </div>
           <div className="flex items-center gap-4">
@@ -80,11 +110,11 @@ export default function AvancementPedagogiqueEnseignantPage() {
               <DonutChart
                 size={88}
                 strokeWidth={9}
-                centerValue={`${teacherEcueProgress.globalProgress}%`}
+                centerValue={`${globalProgress}%`}
                 centerLabel=""
                 segments={[
-                  { value: teacherEcueProgress.globalProgress, color: "var(--color-ink)" },
-                  { value: 100 - teacherEcueProgress.globalProgress, color: "var(--color-border)" },
+                  { value: globalProgress, color: "var(--color-ink)" },
+                  { value: 100 - globalProgress, color: "var(--color-border)" },
                 ]}
               />
             </div>
@@ -94,7 +124,12 @@ export default function AvancementPedagogiqueEnseignantPage() {
         <div className="grid grid-cols-[1.4fr_1fr] gap-4">
           <Card className="p-0">
             <div className="flex items-center justify-between px-6 pt-6">
-              <h2 className="text-base font-semibold text-ink">Plan de Cours</h2>
+              <div>
+                <h2 className="text-base font-semibold text-ink">Plan de Cours</h2>
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-muted">
+                  <BookOpen size={12} /> Heures réalisées calculées depuis le cahier de texte (Mes Séances)
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -102,7 +137,7 @@ export default function AvancementPedagogiqueEnseignantPage() {
                   setTitleError(false);
                   setAddOpen(true);
                 }}
-                className="flex items-center gap-1 text-sm font-medium text-accent hover:underline"
+                 className="flex items-center gap-1 text-sm font-medium text-accent hover:underline"
               >
                 <Plus size={14} /> Ajouter Chapitre
               </button>
@@ -120,7 +155,7 @@ export default function AvancementPedagogiqueEnseignantPage() {
                 {chapters.map((chapter, i) => (
                   <tr
                     key={`${chapter.title}-${i}`}
-                    className={`border-t border-line ${chapter.status === "current" ? "bg-accent-soft/40" : ""}`}
+                                         className={`border-t border-line ${chapter.status === "current" ? "bg-accent-soft/40" : ""}`}
                   >
                     <td className="py-4 pl-6">{STATUS_ICON[chapter.status]}</td>
                     <td className="py-4">
@@ -134,25 +169,10 @@ export default function AvancementPedagogiqueEnseignantPage() {
                       <p className="text-xs text-ink-muted">{chapter.detail}</p>
                     </td>
                     <td className="py-4 text-right text-ink">{chapter.planned}</td>
-                    <td className="py-4 pr-6">
-                      <div className="flex items-center justify-end gap-2">
-                        <span
-                          className={
-                            chapter.status === "done"
-                              ? "font-medium text-success"
-                              : chapter.done === null
-                              ? "text-ink-muted"
-                              : "text-ink"
-                          }
-                        >
-                          {chapter.done ?? "-"}
-                        </span>
-                        {chapter.status === "current" && (
-                          <button type="button" onClick={() => openEditHours(i)} aria-label="Modifier les heures réalisées">
-                            <Pencil size={12} className="text-ink-muted hover:text-ink" />
-                          </button>
-                        )}
-                      </div>
+                    <td className="py-4 pr-6 text-right">
+                      <span className={chapter.status === "done" ? "font-medium text-success" : "text-ink"}>
+                        {chapter.done}
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -167,8 +187,20 @@ export default function AvancementPedagogiqueEnseignantPage() {
                 <h2 className="text-base font-semibold text-ink">Projection &amp; Rythme</h2>
                 <p className="text-xs text-ink-muted">Analyse de régression linéaire</p>
               </div>
-              <span className="flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning">
-                <AlertTriangle size={12} /> Léger Retard
+              <span
+                className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
+                  isBehind ? "bg-warning-soft text-warning" : "bg-success-soft text-success"
+                }`}
+              >
+                {isBehind ? (
+                  <>
+                    <AlertTriangle size={12} /> Léger Retard
+                  </>
+                ) : (
+                  <>
+                    <Check size={12} /> Dans les Temps
+                  </>
+                )}
               </span>
             </div>
 
@@ -195,7 +227,9 @@ export default function AvancementPedagogiqueEnseignantPage() {
               </div>
               <div className="mt-2 flex items-center justify-between border-t border-line pt-3">
                 <span className="text-ink-muted">Fin Estimée :</span>
-                <span className="font-semibold text-danger">{teacherEcueProgress.rhythm.endEstimate}</span>
+                <span className={`font-semibold ${isBehind ? "text-danger" : "text-ink"}`}>
+                  {teacherEcueProgress.rhythm.endEstimate}
+                </span>
               </div>
             </div>
           </Card>
@@ -210,7 +244,7 @@ export default function AvancementPedagogiqueEnseignantPage() {
               <div
                 key={session.title + session.date}
                 className={`flex gap-3 rounded-xl border-l-2 p-3 ${
-                  session.active ? "border-accent bg-accent-soft/50" : "border-line bg-paper"
+                   session.active ? "border-accent bg-accent-soft/50" : "border-line bg-paper"
                 }`}
               >
                 <div className="flex w-11 shrink-0 flex-col items-center text-ink">
@@ -277,23 +311,6 @@ export default function AvancementPedagogiqueEnseignantPage() {
             Annuler
           </ModalButton>
           <ModalButton onClick={submitAdd}>Ajouter</ModalButton>
-        </ModalFooter>
-      </Modal>
-
-      <Modal open={editingIndex !== null} onClose={() => setEditingIndex(null)} title="Heures réalisées">
-        <FormField label="Heures réalisées">
-          <input
-            type="number"
-            value={doneHours}
-            onChange={(e) => setDoneHours(e.target.value)}
-            className={inputClasses}
-          />
-        </FormField>
-        <ModalFooter>
-          <ModalButton variant="ghost" onClick={() => setEditingIndex(null)}>
-            Annuler
-          </ModalButton>
-          <ModalButton onClick={submitHours}>Enregistrer</ModalButton>
         </ModalFooter>
       </Modal>
     </div>

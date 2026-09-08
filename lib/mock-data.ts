@@ -2,7 +2,7 @@
 
 export const dashboardStats = {
   studentsEnrolled: { value: 1248, trend: "+2%" },
-  // Comptes de connexion n'existent pas pour les étudiants dans CIRAS (seuls
+  // Comptes de connexion n'existent pas pour les étudiants dans eduKa (seuls
   // Scolarité/Direction/Enseignant/Bureau de Classe en ont, cf. comptes-acces)
   // — la vraie mesure « 1 étudiant = 1 profil actif » côté Scolarité est
   // l'enrôlement biométrique, pas un compte.
@@ -25,23 +25,6 @@ export const todayStatus = {
   justified: 32,
   unjustified: 10,
 };
-
-export const pendingJustificationRequests = [
-  {
-    id: "ABS-2023-142",
-    student: "Lucas Martin",
-    className: "BTS SIO 1",
-    absenceDate: "23 Oct 2023",
-    reason: "Médical",
-  },
-  {
-    id: "ABS-2023-141",
-    student: "Emma Dubois",
-    className: "Licence Pro 3",
-    absenceDate: "22 Oct 2023",
-    reason: "Transport",
-  },
-];
 
 export const upcomingEvents = [
   {
@@ -71,12 +54,80 @@ export const recentActivity = [
   },
 ];
 
+// Organisation LMD (Licence-Master-Doctorat) : chaque classe porte un niveau
+// structuré, indépendant de son nom libre (qui reste un identifiant lisible,
+// ex. "L3 GL (A)") — c'est ce niveau qui alimente le sélecteur de création,
+// les filtres réels et la répartition par cycle, pas un parsing du nom.
+export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2" | "D1" | "D2" | "D3";
+export type Cycle = "Licence" | "Master" | "Doctorat";
+
+export const NIVEAUX: Niveau[] = ["L1", "L2", "L3", "M1", "M2", "D1", "D2", "D3"];
+
+export const NIVEAU_CYCLE: Record<Niveau, Cycle> = {
+  L1: "Licence",
+  L2: "Licence",
+  L3: "Licence",
+  M1: "Master",
+  M2: "Master",
+  D1: "Doctorat",
+  D2: "Doctorat",
+  D3: "Doctorat",
+};
+
+export const NIVEAU_LABEL: Record<Niveau, string> = {
+  L1: "L1 — Licence 1re année",
+  L2: "L2 — Licence 2e année",
+  L3: "L3 — Licence 3e année",
+  M1: "M1 — Master 1re année",
+  M2: "M2 — Master 2e année",
+  D1: "D1 — Doctorat 1re année",
+  D2: "D2 — Doctorat 2e année",
+  D3: "D3 — Doctorat 3e année",
+};
+
+/** Extrait un niveau LMD (préfixe L/M/D + chiffre) d'un identifiant de classe
+ * en texte libre (ex. "L3 GL" → "L3") — pour les référentiels de classes qui
+ * ne portent pas encore de champ niveau structuré (Emploi du Temps, ECUE),
+ * plutôt que de dupliquer un second champ niveau à ces endroits. */
+export function parseNiveau(label: string): Niveau | undefined {
+  const code = label.trim().toUpperCase().match(/^([LMD][1-3])\b/)?.[1];
+  return code && (NIVEAUX as string[]).includes(code) ? (code as Niveau) : undefined;
+}
+
+// Le "S1"/"S2" que portent ECUE, séances et affectations désigne le premier ou
+// second semestre de l'année en cours — un repère de calendrier partagé au même
+// moment par tous les niveaux. Mais la numérotation LMD réelle est continue sur
+// tout le cursus (L1 = S1/S2, L2 = S3/S4, L3 = S5/S6, M1 = S7/S8, M2 = S9/S10) :
+// une classe de L3 en "S1" de son année est en réalité en S5. Le Doctorat n'est
+// volontairement pas numéroté ici — il ne suit pas ce découpage semestriel/ECTS.
+export const NIVEAU_SEMESTERS: Partial<Record<Niveau, [number, number]>> = {
+  L1: [1, 2],
+  L2: [3, 4],
+  L3: [5, 6],
+  M1: [7, 8],
+  M2: [9, 10],
+};
+
+export function absoluteSemester(niveau: Niveau | undefined, half: "S1" | "S2"): number | undefined {
+  const pair = niveau && NIVEAU_SEMESTERS[niveau];
+  return pair ? pair[half === "S1" ? 0 : 1] : undefined;
+}
+
+/** Libellé combinant le repère d'année (S1/S2) et le vrai numéro LMD qui en
+ * découle pour ce niveau, ex. "S1 (S5)" pour une classe de L3 — accepte soit
+ * un niveau déjà résolu, soit un identifiant de classe en texte libre. */
+export function semesterLabel(niveauOrClasse: Niveau | string, half: "S1" | "S2"): string {
+  const niveau = (NIVEAUX as string[]).includes(niveauOrClasse) ? (niveauOrClasse as Niveau) : parseNiveau(niveauOrClasse);
+  const abs = absoluteSemester(niveau, half);
+  return abs ? `${half} (S${abs})` : half;
+}
+
 // Un département se décline en parcours (filières), chacun portant ses propres
 // classes/promotions — hiérarchie Département > Parcours > Classe, alignée sur
 // l'organisation réelle d'une direction des études (elle définit la structure ;
 // la Scolarité ne fait qu'y inscrire des étudiants, cf. lib/calendar.ts pour le
 // même principe appliqué aux dates).
-export type ParcoursClass = { name: string; students: number };
+export type ParcoursClass = { name: string; niveau: Niveau; students: number };
 export type Parcours = { name: string; code: string; classes: ParcoursClass[] };
 export type Department = { name: string; code: string; attendance: string; parcours: Parcours[] };
 
@@ -90,9 +141,18 @@ export const departments: Department[] = [
         name: "Développement & Architecture Logicielle",
         code: "GL-DAL",
         classes: [
-          { name: "L3 GL (A)", students: 32 },
-          { name: "L3 GL (B)", students: 28 },
+          { name: "L3 GL (A)", niveau: "L3", students: 32 },
+          { name: "L3 GL (B)", niveau: "L3", students: 28 },
         ],
+      },
+      {
+        // M1 GL est déjà référencée par l'ECUE GL-401 (mutualisée avec M1 RT,
+        // groupe TP à 40 étudiants) et par l'Emploi du Temps — elle n'avait
+        // simplement jamais été rattachée à un parcours réel côté structure
+        // académique, effectif repris du groupe TP existant plutôt qu'inventé.
+        name: "Architecture & Ingénierie Logicielle",
+        code: "GL-AIL",
+        classes: [{ name: "M1 GL", niveau: "M1", students: 40 }],
       },
     ],
   },
@@ -104,11 +164,25 @@ export const departments: Department[] = [
       {
         name: "Administration Réseaux & Cybersécurité",
         code: "RT-ARC",
-        classes: [{ name: "M1 RT", students: 25 }],
+        classes: [{ name: "M1 RT", niveau: "M1", students: 25 }],
       },
     ],
   },
 ];
+
+/** Répartition des effectifs par cycle LMD (Licence/Master/Doctorat), toutes
+ * classes confondues — source de la vue "par cycle" sur Départements. */
+export function cycleBreakdown(depts: Department[]): Record<Cycle, number> {
+  const counts: Record<Cycle, number> = { Licence: 0, Master: 0, Doctorat: 0 };
+  for (const department of depts) {
+    for (const parcours of department.parcours) {
+      for (const cls of parcours.classes) {
+        counts[NIVEAU_CYCLE[cls.niveau]] += cls.students;
+      }
+    }
+  }
+  return counts;
+}
 
 export function departmentClassCount(department: Department): number {
   return department.parcours.reduce((sum, p) => sum + p.classes.length, 0);
@@ -122,6 +196,17 @@ export const academicOverview = {
   totalDepartments: 5,
   totalClasses: 18,
   totalStudents: 450,
+};
+
+// Flux mensuel (pas un cumul) : nouvelles inscriptions et désistements du
+// mois même, pas un total qui roule — ça fluctue réellement d'un mois à
+// l'autre (pic en septembre/janvier aux rentrées, creux en cours d'année),
+// contrairement à un total cumulé qui ne peut que croître. Le total actuel
+// (academicOverview.totalStudents) reste affiché ailleurs sur la page.
+export const enrollmentTrend = {
+  labels: ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept."],
+  newEnrollments: [58, 22, 15, 28, 19, 12, 24, 35, 62],
+  withdrawals: [6, 9, 4, 11, 7, 5, 8, 6, 10],
 };
 
 export const incompleteOffices = [
@@ -138,28 +223,28 @@ export const classBureaus: Record<string, { chef: string; adjoint: string; secre
 export const userAccounts = [
   {
     name: "Marie Dubois",
-    email: "m.dubois@cfi-ciras.edu",
+    email: "m.dubois@eduka.edu",
     role: "Scolarité",
     status: "actif" as const,
     lastLogin: "Aujourd'hui, 08:42",
   },
   {
     name: "Alain Lambert",
-    email: "a.lambert@cfi-ciras.edu",
+    email: "a.lambert@eduka.edu",
     role: "Direction",
     status: "actif" as const,
     lastLogin: "Hier, 17:30",
   },
   {
     name: "Sophie Martin",
-    email: "s.martin@cfi-ciras.edu",
+    email: "s.martin@eduka.edu",
     role: "Enseignant",
     status: "inactif" as const,
     lastLogin: "Il y a 3 jours",
   },
   {
     name: "Lucas Kone",
-    email: "l.kone@etu.cfi-ciras.edu",
+    email: "l.kone@etu.eduka.edu",
     role: "Bureau de Classe",
     status: "actif" as const,
     lastLogin: "Aujourd'hui, 07:15",
@@ -244,6 +329,26 @@ export const enrollmentList = [
     tutorPhone: "+242 06 333 44 55",
   },
   {
+    matricule: "M1-2023-058",
+    name: "Grâce Mbemba",
+    className: "M1 GL",
+    indexLeft: true,
+    indexRight: true,
+    status: "complet" as const,
+    tutorName: "Alphonse Mbemba",
+    tutorPhone: "+242 06 666 77 88",
+  },
+  {
+    matricule: "M1-2023-067",
+    name: "David Okemba",
+    className: "M1 GL",
+    indexLeft: false,
+    indexRight: false,
+    status: "non-enrole" as const,
+    tutorName: "Pauline Okemba",
+    tutorPhone: "+242 06 777 88 99",
+  },
+  {
     matricule: "M1-2023-021",
     name: "Aïcha Koné",
     className: "M1 RT",
@@ -265,6 +370,25 @@ export const enrollmentList = [
   },
 ];
 
+/** Retire le suffixe de section ("(A)", "(B)"...) d'un nom de classe précis
+ * pour retrouver le niveau/groupe global auquel il appartient, ex.
+ * "L3 GL (A)" → "L3 GL" — les séances (Emploi du Temps, cahier de texte)
+ * ne portent que ce niveau global, pas la section précise. */
+function classBase(className: string): string {
+  return className.replace(/\s*\([^)]*\)\s*$/, "").trim();
+}
+
+/** Étudiants réellement inscrits correspondant au groupe d'une séance (ex.
+ * "L3 GL" retrouve les inscrits de "L3 GL (A)" et "L3 GL (B)") — la feuille
+ * de présence nominative n'invente jamais de noms, elle peut simplement
+ * revenir vide pour un groupe qui n'a pas d'inscrits réels en base. Prend le
+ * référentiel d'inscrits en paramètre (source partagée, cf. shared-enrollment.ts)
+ * plutôt que de lire enrollmentList en dur, pour rester à jour avec les
+ * inscriptions faites depuis Étudiants & Classes. */
+export function rosterForClass<T extends { className: string }>(group: string, roster: T[]): T[] {
+  return roster.filter((e) => e.className === group || classBase(e.className) === group);
+}
+
 // Modèles réutilisables pour les SMS envoyés aux tuteurs — remplacent la
 // saisie libre par un texte standard par catégorie, avec des jetons
 // remplacés à l'envoi ({etudiant}, {classe}, {date}).
@@ -280,25 +404,25 @@ export const messageTemplates: MessageTemplate[] = [
     id: "tpl-1",
     category: "Absence",
     label: "Absence non justifiée",
-    body: "CFI-CIRAS : {etudiant} ({classe}) est noté(e) absent(e) le {date}. Merci de contacter la Scolarité si besoin.",
+    body: "eduKa : {etudiant} ({classe}) est noté(e) absent(e) le {date}. Merci de contacter la Scolarité si besoin.",
   },
   {
     id: "tpl-2",
     category: "Retard",
     label: "Retard en cours",
-    body: "CFI-CIRAS : {etudiant} ({classe}) est arrivé(e) en retard le {date}. 3 retards équivalent à 1 absence.",
+    body: "eduKa : {etudiant} ({classe}) est arrivé(e) en retard le {date}. 3 retards équivalent à 1 absence.",
   },
   {
     id: "tpl-3",
     category: "Convocation",
     label: "Convocation Direction",
-    body: "CFI-CIRAS : suite aux absences cumulées de {etudiant} ({classe}), une convocation est requise. Merci de contacter la Scolarité.",
+    body: "eduKa : suite aux absences cumulées de {etudiant} ({classe}), une convocation est requise. Merci de contacter la Scolarité.",
   },
   {
     id: "tpl-4",
     category: "Information",
     label: "Information générale",
-    body: "CFI-CIRAS : information concernant {etudiant} ({classe}) — merci de consulter votre espace parent pour plus de détails.",
+    body: "eduKa : information concernant {etudiant} ({classe}) — merci de consulter votre espace parent pour plus de détails.",
   },
 ];
 
@@ -464,17 +588,15 @@ export const alertThresholds = {
 
 // --- Direction Pédagogique ---
 
-export const directionDashboardStats = {
-  activeEcue: 42,
-  plannedSessions: 128,
-  conflicts: 3,
-  ecueAtRisk: 5,
-};
 
-export const ecueProgressChart = {
+// Heures enseignées par semaine (pas un cumul) : fluctue naturellement d'une
+// semaine à l'autre (Sem 3 = semaine allégée), contrairement à un pourcentage
+// d'avancement qui ne peut que croître — c'est justement ce qui permet à la
+// courbe d'onduler sans mentir sur ce qu'elle représente.
+export const weeklyTeachingLoad = {
   labels: ["Sem 1", "Sem 2", "Sem 3", "Sem 4", "Sem 5", "Sem 6"],
-  actual: [8, 22, 34, 44, 52, 55],
-  projected: [16, 32, 48, 64, 80, 96],
+  actual: [18, 23, 11, 21, 25, 17],
+  projected: [20, 20, 12, 22, 22, 20],
 };
 
 export const directionEvents = [
@@ -518,6 +640,11 @@ export type TimetableSession = {
   classe: string;
   semester: "S1" | "S2";
   color: "accent" | "violet" | "success";
+  // Rattache le créneau à une année académique réelle (même référentiel que
+  // academicYears, cf. Affectations) — sans ce champ, l'Emploi du Temps ne
+  // pouvait représenter qu'une seule version de S1/S2, sans possibilité de
+  // préparer l'année suivante à l'avance ni de consulter les années passées.
+  academicYear: string;
 };
 
 // Classes réellement enseignées par département — sert à la fois de filtre
@@ -544,15 +671,23 @@ export const rooms = [
 // Affectations Pédagogiques (teacherRoster / ecuePrograms) — l'emploi du temps
 // est la mise en séances de ce qui a été affecté, pas un référentiel séparé.
 export const timetableSessions: TimetableSession[] = [
-  { id: "ts-1", day: 0, slot: 0, type: "CM", title: "Algorithmique Avancée", teacher: "Dr. M. Ndiaye", room: "Amphi A", classe: "L3 GL", semester: "S1", color: "accent" },
-  { id: "ts-2", day: 2, slot: 0, type: "TD", title: "Algorithmique Avancée (Groupe A)", teacher: "Mme. S. Diop", room: "Salle 204", classe: "L3 GL", semester: "S1", color: "violet" },
-  { id: "ts-3", day: 3, slot: 0, type: "TD", title: "Algorithmique Avancée (Groupe B)", teacher: "Dr. K. Sow", room: "Salle 102", classe: "L3 GL", semester: "S1", color: "violet" },
-  { id: "ts-4", day: 0, slot: 1, type: "CM", title: "Architecture Logicielle (Mutualisé)", teacher: "Prof. K. Sylla", room: "Amphi B", classe: "M1 GL + M1 RT", semester: "S1", color: "accent" },
-  { id: "ts-5", day: 1, slot: 1, type: "TP", title: "Architecture Logicielle", teacher: "Dr. M. Ndiaye", room: "Labo Info 1", classe: "M1 GL", semester: "S1", color: "success" },
-  { id: "ts-6", day: 2, slot: 1, type: "TP", title: "Architecture Logicielle", teacher: "Dr. Touré", room: "Labo Info 2", classe: "M1 RT", semester: "S1", color: "success" },
-  { id: "ts-7", day: 0, slot: 0, type: "CM", title: "Réseaux Avancés", teacher: "Dr. A. Fall", room: "Amphi A", classe: "L2 RT", semester: "S2", color: "accent" },
-  { id: "ts-8", day: 1, slot: 0, type: "TP", title: "Réseaux Avancés (Groupe 1)", teacher: "M. Fall", room: "Labo Info 1", classe: "L2 RT", semester: "S2", color: "success" },
-  { id: "ts-9", day: 2, slot: 0, type: "TP", title: "Réseaux Avancés (Groupe 2)", teacher: "Dr. Touré", room: "Labo Info 2", classe: "L2 RT", semester: "S2", color: "success" },
+  { id: "ts-1", day: 0, slot: 0, type: "CM", title: "Algorithmique Avancée", teacher: "Dr. M. Ndiaye", room: "Amphi A", classe: "L3 GL", semester: "S1", color: "accent", academicYear: "2024-2025" },
+  { id: "ts-2", day: 2, slot: 0, type: "TD", title: "Algorithmique Avancée (Groupe A)", teacher: "Mme. S. Diop", room: "Salle 204", classe: "L3 GL", semester: "S1", color: "violet", academicYear: "2024-2025" },
+  { id: "ts-3", day: 3, slot: 0, type: "TD", title: "Algorithmique Avancée (Groupe B)", teacher: "Dr. K. Sow", room: "Salle 102", classe: "L3 GL", semester: "S1", color: "violet", academicYear: "2024-2025" },
+  { id: "ts-4", day: 0, slot: 1, type: "CM", title: "Architecture Logicielle (Mutualisé)", teacher: "Prof. K. Sylla", room: "Amphi B", classe: "M1 GL + M1 RT", semester: "S1", color: "accent", academicYear: "2024-2025" },
+  { id: "ts-5", day: 1, slot: 1, type: "TP", title: "Architecture Logicielle", teacher: "Dr. M. Ndiaye", room: "Labo Info 1", classe: "M1 GL", semester: "S1", color: "success", academicYear: "2024-2025" },
+  { id: "ts-6", day: 2, slot: 1, type: "TP", title: "Architecture Logicielle", teacher: "Dr. Touré", room: "Labo Info 2", classe: "M1 RT", semester: "S1", color: "success", academicYear: "2024-2025" },
+  { id: "ts-7", day: 0, slot: 0, type: "CM", title: "Réseaux Avancés", teacher: "Dr. A. Fall", room: "Amphi A", classe: "L2 RT", semester: "S2", color: "accent", academicYear: "2024-2025" },
+  { id: "ts-8", day: 1, slot: 0, type: "TP", title: "Réseaux Avancés (Groupe 1)", teacher: "M. Fall", room: "Labo Info 1", classe: "L2 RT", semester: "S2", color: "success", academicYear: "2024-2025" },
+  { id: "ts-9", day: 2, slot: 0, type: "TP", title: "Réseaux Avancés (Groupe 2)", teacher: "Dr. Touré", room: "Labo Info 2", classe: "L2 RT", semester: "S2", color: "success", academicYear: "2024-2025" },
+
+  // Année archivée — reprend les mêmes ECUE/enseignants que
+  // ecueProgramsArchive["2023-2024"] (GL-301/GL-401/RT-210), pas une
+  // nouvelle donnée inventée, pour que l'Emploi du Temps consulté en lecture
+  // seule raconte la même histoire que les Affectations de cette année-là.
+  { id: "ts-archive-1", day: 0, slot: 0, type: "CM", title: "Algorithmique Avancée", teacher: "Dr. M. Ndiaye", room: "Amphi A", classe: "L3 GL", semester: "S1", color: "accent", academicYear: "2023-2024" },
+  { id: "ts-archive-2", day: 0, slot: 1, type: "CM", title: "Architecture Logicielle", teacher: "Prof. K. Sylla", room: "Amphi B", classe: "M1 GL", semester: "S1", color: "accent", academicYear: "2023-2024" },
+  { id: "ts-archive-3", day: 1, slot: 0, type: "CM", title: "Réseaux Avancés", teacher: "Dr. A. Fall", room: "Amphi A", classe: "L2 RT", semester: "S2", color: "accent", academicYear: "2023-2024" },
 ];
 
 export const schedulingConflicts = [
@@ -732,7 +867,10 @@ export const teacherRoster = [
 
 // Vue historique par année académique : les années passées sont consultables
 // mais figées (archive), seule l'année en cours est éditable par la Direction.
-export const academicYears = ["2024-2025", "2023-2024"] as const;
+// Le premier élément est toujours dérivé de academicYear.current (déclaré
+// plus haut) — jamais un second libellé écrit à la main, qui a fini par
+// diverger (espaces différents, jusqu'à une année différente ailleurs).
+export const academicYears = [academicYear.current.replace(/\s*-\s*/, "-"), "2023-2024"] as const;
 
 export const ecueProgramsArchive: Record<string, { code: string; name: string; department: string; teacher: string; level: string; semester: "S1" | "S2"; credits: number; hours: number; doneHours: number }[]> = {
   "2023-2024": [
@@ -742,45 +880,10 @@ export const ecueProgramsArchive: Record<string, { code: string; name: string; d
   ],
 };
 
-export const hoursTracking = [
-  {
-    ecue: "Architecture Logicielle Avancée",
-    code: "GL-M1-S1",
-    teacher: "Dr. Touré",
-    planned: 45,
-    done: 30,
-    remaining: 15,
-    progress: 66,
-  },
-  {
-    ecue: "Sécurité des Systèmes",
-    code: "RT-L3-S5",
-    teacher: "Prof. Ndiaye",
-    planned: 60,
-    done: 15,
-    remaining: 45,
-    progress: 25,
-  },
-  {
-    ecue: "Algorithmique Distribuée",
-    code: "GL-M2-S3",
-    teacher: "M. Fall",
-    planned: 30,
-    done: 30,
-    remaining: 0,
-    progress: 100,
-  },
-];
-
 export const semesterProgress = {
   labels: ["Sep", "Oct", "Nov", "Dec", "Jan"],
   actual: [10, 32, 48, 58, 68],
   projected: [15, 38, 58, 78, 95],
-  projectedEndDate: "15 Juin 2026",
-  totalHoursDone: 450,
-  totalHoursPlanned: 600,
-  hoursLate: 24,
-  hoursLateSubjects: 3,
 };
 
 export const pedagogicalAlerts = [
@@ -807,12 +910,6 @@ export const pedagogicalActivity = [
   },
 ];
 
-export const ecueDetails = [
-  { ecue: "Algorithmique Avancée", teacher: "Dr. M. Ndiaye", planned: 45, done: 32, status: "en-cours" as const },
-  { ecue: "Bases de Données Réparties", teacher: "Prof. A. Fall", planned: 30, done: 30, status: "complete" as const },
-  { ecue: "Systèmes d'Exploitation", teacher: "Mme. S. Diop", planned: 60, done: 40, status: "en-retard" as const },
-  { ecue: "Génie Logiciel", teacher: "Dr. K. Sow", planned: 45, done: 15, status: "en-cours" as const },
-];
 
 // --- Enseignant ---
 
@@ -833,11 +930,6 @@ export const urgencyLevels = [
   { value: "faible", label: "Faible", detail: "Non bloquant", tone: "success" as const },
   { value: "moyen", label: "Moyen", detail: "Gênant", tone: "warning" as const },
   { value: "eleve", label: "Élevé", detail: "Bloquant", tone: "danger" as const },
-];
-
-export const incidentHistory = [
-  { date: "Aujourd'hui, 09:45", type: "Vidéoprojecteur HS", room: "Amphi B", status: "ouvert" as const },
-  { date: "12 Nov 2023", type: "Panne de climatisation", room: "Salle 302", status: "traite" as const },
 ];
 
 export const plannedInterventions = [
@@ -903,16 +995,14 @@ export const teacherActivity = [
   { text: 'Validation de la séance "Réseaux (CM)" effectuée.', meta: "Ven 13 Oct, 16:30" },
 ];
 
+// `chapters`/`globalProgress` ne sont plus stockés ici : ils sont calculés en
+// direct depuis le cahier de texte via computeEcueProgress (lib/shared-sessions.ts)
+// partout où ils sont affichés (avancement-pédagogique, dashboard enseignant) —
+// une seule source de vérité, jamais deux nombres qui pourraient diverger.
 export const teacherEcueProgress = {
   code: "GL-301",
   name: "Algorithmie Avancée",
   semester: "Semestre 2 • 2023-2024",
-  globalProgress: 68,
-  chapters: [
-    { status: "done" as const, title: "1. Complexité Algorithmique", detail: "Notations O, Omega, Theta", planned: 4.5, done: 4.5 },
-    { status: "current" as const, title: "2. Structures de Données Avancées", detail: "Arbres AVL, Graphes, Tas", planned: 9, done: 6 },
-    { status: "upcoming" as const, title: "3. Algorithmes sur les Graphes", detail: "Dijkstra, Bellman-Ford, A*", planned: 6, done: null },
-  ],
   rhythm: {
     labels: ["Sem 1", "Sem 4", "Aujourd'hui", "Fin Prévue"],
     actual: [8, 38, 55, 55],
@@ -933,44 +1023,9 @@ export const teacherEcueActivity = [
   { text: "Présences validées", meta: "Séance TD GL-301 (23/25 présents) · Hier, 16:30" },
 ];
 
-export const attendanceValidations = [
-  {
-    id: "v1",
-    status: "a-valider" as const,
-    dateRange: "Hier, 14:00 - 17:00",
-    title: "L3 GL - Algorithmique Avancée",
-    submittedBy: "Bureau de Classe (Amadou Fall)",
-    presentCount: 32,
-    total: 35,
-    students: [
-      { name: "Mamadou Diop", present: true },
-      { name: "Fatou Sy", present: false },
-      { name: "Ibrahim Ba", present: true },
-    ],
-  },
-  {
-    id: "v2",
-    status: "verrouille" as const,
-    dateRange: "Ce matin, 08:00 - 10:00",
-    title: "M1 GL - Architecture Logicielle",
-    submittedBy: "Vous-même",
-    presentCount: 0,
-    total: 0,
-    students: [],
-  },
-];
-
-export const weeklyAttendanceRate = 94;
-
 // --- Bureau de Classe ---
 
 export const bureauGreeting = { firstName: "Amadou", className: "L3 Génie Logiciel" };
-
-export const bureauStats = {
-  sessionsToConfirm: 3,
-  manualAttendancePending: 12,
-  openIncidents: 1,
-};
 
 export const todaySchedule = [
   { time: "08:00", endTime: "10:00", title: "Algorithme", room: "Salle B102", status: "confirmee" as const },
@@ -1043,27 +1098,4 @@ export const bureauIncidentSessionOptions = ["Architecture Logicielle - Salle 10
 export const bureauIncidentTypeOptions = ["Matériel défaillant", "Salle indisponible", "Autre"];
 export const bureauSeverityLevels = ["Faible", "Moyen", "Critique"] as const;
 
-export const bureauIncidentHistory = [
-  { date: "12 Nov, 09:15", type: "Absence non justifiée", room: "Amphi A", status: "traite" as const },
-  { date: "14 Nov, 14:30", type: "Matériel défaillant", room: "Salle 104", status: "ouvert" as const },
-  { date: "02 Nov, 10:00", type: "Conflit horaire", room: "Labo C", status: "traite" as const },
-];
-
 export const planningExceptionSessions = ["Bases de Données (Jeu 14:00)"];
-
-export const manualAttendanceSessionLabel = "Algorithme L3 GL - Hier (14:00 - 16:00)";
-
-export const manualAttendanceStudents = [
-  { matricule: "L3GL-2023-042", name: "Amadou Fall", isSelf: true, present: false },
-  { matricule: "L3GL-2023-018", name: "Mamadou Diop", isSelf: false, present: true },
-  { matricule: "L3GL-2023-088", name: "Fatou Sy", isSelf: false, present: false },
-];
-
-export const manualAttendanceSessionDetails = {
-  time: "14:00 - 16:00",
-  date: "29 Oct 2023",
-  teacher: "Dr. Niang",
-  teacherRole: "Enseignant titulaire",
-  room: "Amphi B",
-  location: "Campus Principal",
-};

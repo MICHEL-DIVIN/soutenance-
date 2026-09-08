@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Megaphone, Send, History, Filter, CalendarClock, Info } from "lucide-react";
+import { Megaphone, Send, History, CalendarClock, Info } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { Select } from "@/components/ui/Select";
 
 // La sévérité est un signal, pas un simple filtre neutre — chaque niveau
 // porte la même teinte que son statut équivalent ailleurs dans l'app
@@ -19,20 +20,24 @@ import {
   bureauIncidentSessionOptions,
   bureauIncidentTypeOptions,
   bureauSeverityLevels,
-  bureauIncidentHistory as initialHistory,
   planningExceptionSessions,
+  mandateInfo,
 } from "@/lib/mock-data";
+import { useSharedScheduleRequests } from "@/lib/shared-schedule-requests";
+import { useSharedIncidents } from "@/lib/shared-incidents";
 
 export default function BureauIncidentsPage() {
+  const { incidents, update: setIncidents } = useSharedIncidents();
+  const history = incidents.filter((i) => i.source === "Bureau de Classe");
   const [severity, setSeverity] = useState<(typeof bureauSeverityLevels)[number]>("Moyen");
   const [session, setSession] = useState(bureauIncidentSessionOptions[0]);
   const [type, setType] = useState(bureauIncidentTypeOptions[0]);
   const [description, setDescription] = useState(
     "Vidéoprojecteur HS. Câble HDMI semble endommagé, aucune source détectée."
   );
-  const [history, setHistory] = useState(initialHistory);
   const [justSent, setJustSent] = useState(false);
 
+  const { update: setScheduleRequests } = useSharedScheduleRequests();
   const [exceptionSession, setExceptionSession] = useState(planningExceptionSessions[0]);
   const [newRoom, setNewRoom] = useState("");
   const [newTime, setNewTime] = useState("");
@@ -42,8 +47,16 @@ export default function BureauIncidentsPage() {
 
   const submitIncident = () => {
     if (!description.trim()) return;
-    setHistory((prev) => [
-      { date: "Aujourd'hui, à l'instant", type, room: session.split(" - ")[0], status: "ouvert" as const },
+    setIncidents((prev) => [
+      {
+        id: crypto.randomUUID(),
+        date: "Aujourd'hui, à l'instant",
+        type,
+        room: session.split(" - ")[0],
+        status: "ouvert" as const,
+        source: "Bureau de Classe" as const,
+        reportedBy: mandateInfo.name,
+      },
       ...prev,
     ]);
     setDescription("");
@@ -57,6 +70,18 @@ export default function BureauIncidentsPage() {
       return;
     }
     setExceptionError(false);
+    const now = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    setScheduleRequests((prev) => [
+      {
+        id: crypto.randomUUID(),
+        session: exceptionSession,
+        newRoom,
+        newTime,
+        motif,
+        requestedAt: now,
+      },
+      ...prev,
+    ]);
     setExceptionSent(true);
     setTimeout(() => setExceptionSent(false), 2500);
     setNewRoom("");
@@ -88,27 +113,21 @@ export default function BureauIncidentsPage() {
           <div className="grid grid-cols-2 gap-6">
             <div>
               <label className="text-sm text-ink">Séance concernée</label>
-              <select
+              <Select
+                className="mt-2"
                 value={session}
-                onChange={(e) => setSession(e.target.value)}
-                className="mt-2 w-full rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
-              >
-                {bureauIncidentSessionOptions.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
+                onChange={setSession}
+                options={bureauIncidentSessionOptions.map((option) => ({ value: option, label: option }))}
+              />
             </div>
             <div>
               <label className="text-sm text-ink">Type d&apos;incident</label>
-              <select
+              <Select
+                className="mt-2"
                 value={type}
-                onChange={(e) => setType(e.target.value)}
-                className="mt-2 w-full rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
-              >
-                {bureauIncidentTypeOptions.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
+                onChange={setType}
+                options={bureauIncidentTypeOptions.map((option) => ({ value: option, label: option }))}
+              />
             </div>
           </div>
 
@@ -163,9 +182,6 @@ export default function BureauIncidentsPage() {
               </span>
               <h2 className="text-base font-semibold text-ink">Historique de mes signalements</h2>
             </div>
-            <button type="button" className="text-ink-muted hover:text-ink">
-              <Filter size={16} />
-            </button>
           </div>
           <table className="data-table mt-6 w-full text-left text-sm">
             <thead>
@@ -177,8 +193,8 @@ export default function BureauIncidentsPage() {
               </tr>
             </thead>
             <tbody>
-              {history.map((row, i) => (
-                <tr key={i} className="border-t border-line">
+              {history.map((row) => (
+                <tr key={row.id} className="border-t border-line">
                   <td className="px-6 py-4 text-ink">{row.date}</td>
                   <td className="px-6 py-4 font-medium text-ink">{row.type}</td>
                   <td className="px-6 py-4 text-ink-muted">{row.room}</td>
@@ -191,11 +207,6 @@ export default function BureauIncidentsPage() {
               ))}
             </tbody>
           </table>
-          <div className="py-4 text-center">
-            <button type="button" className="text-sm font-medium text-accent hover:underline">
-              Voir tout l&apos;historique
-            </button>
-          </div>
         </Card>
       </div>
 
@@ -216,15 +227,12 @@ export default function BureauIncidentsPage() {
 
           <div>
             <label className="text-xs text-ink-muted">Séance cible</label>
-            <select
+            <Select
+              className="mt-1"
               value={exceptionSession}
-              onChange={(e) => setExceptionSession(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink"
-            >
-              {planningExceptionSessions.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
+              onChange={setExceptionSession}
+              options={planningExceptionSessions.map((option) => ({ value: option, label: option }))}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">

@@ -4,34 +4,41 @@ import { useState } from "react";
 import { Search, Clock, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, StatusDot } from "@/components/ui/Badge";
 import { LineProgressChart } from "@/components/charts/LineProgressChart";
 import { MiniCalendarCard } from "@/components/ui/MiniCalendarCard";
-import {
-  semesterProgress,
-  ecueDetails,
-  pedagogicalAlerts,
-  pedagogicalActivity,
-} from "@/lib/mock-data";
+import { semesterProgress, pedagogicalAlerts, pedagogicalActivity, academicYear } from "@/lib/mock-data";
+import { useSharedEcuePrograms, ecueDoneHours, ecueStatus } from "@/lib/shared-ecue";
+import { semesterStatus } from "@/lib/calendar";
 
 const STATUS_TONE = {
   "en-cours": "accent",
   complete: "success",
-  "en-retard": "danger",
 } as const;
 
 const STATUS_LABEL = {
   "en-cours": "En Cours",
   complete: "Complété",
-  "en-retard": "En Retard",
 };
 
 export default function AvancementPedagogiquePage() {
+  const { ecuePrograms } = useSharedEcuePrograms();
   const [query, setQuery] = useState("");
 
-  const filtered = ecueDetails.filter((row) =>
-    row.ecue.toLowerCase().includes(query.toLowerCase())
-  );
+  const filtered = ecuePrograms.filter((e) => e.name.toLowerCase().includes(query.toLowerCase()));
+
+  // Remplace les totaux figés de semesterProgress par la somme réelle des
+  // heures faites/prévues sur tous les ECUE (même source que le tableau
+  // "Détails par ECUE" juste en dessous) — les deux ne pouvaient auparavant
+  // pas se contredire moins facilement puisqu'ils venaient de deux endroits.
+  const totalHoursDone = ecuePrograms.reduce((sum, e) => sum + ecueDoneHours(e), 0);
+  const totalHoursPlanned = ecuePrograms.reduce((sum, e) => sum + e.hours, 0);
+  const unfinishedCount = ecuePrograms.filter((e) => ecueStatus(e) !== "complete").length;
+  const projectedEndDate = new Date(`${academicYear.semester2.end}T00:00:00`).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
   return (
     <div className="flex gap-8">
@@ -39,7 +46,8 @@ export default function AvancementPedagogiquePage() {
         <div>
           <h1 className="font-display text-2xl font-medium text-ink">Avancement Pédagogique Global</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Suivi de la progression des cours pour le Semestre 1 - 2025/2026
+            Suivi de la progression des cours pour le {semesterStatus(new Date(), academicYear).label} -{" "}
+            {academicYear.current}
           </p>
         </div>
 
@@ -54,23 +62,23 @@ export default function AvancementPedagogiquePage() {
               actual={semesterProgress.actual}
               projected={semesterProgress.projected}
               showAxis
-              annotation={`Fin de semestre projetée : ${semesterProgress.projectedEndDate}`}
+              annotation={`Fin de semestre : ${projectedEndDate}`}
             />
           </Card>
 
           <div className="stagger-in flex flex-col gap-4">
             <StatCard
               label="Heures Totales"
-              value={String(semesterProgress.totalHoursDone)}
-              suffix={`/ ${semesterProgress.totalHoursPlanned}`}
+              value={String(totalHoursDone)}
+              suffix={`/ ${totalHoursPlanned}`}
               icon={Clock}
             />
             <StatCard
-              label="Heures en Retard"
-              value={`${semesterProgress.hoursLate}h`}
-              suffix={`Réparties sur ${semesterProgress.hoursLateSubjects} matières`}
+              label="Heures Restantes"
+              value={`${Math.max(0, totalHoursPlanned - totalHoursDone)}h`}
+              suffix={`Sur ${unfinishedCount} ECUE non terminés`}
               icon={AlertTriangle}
-              tone="danger"
+              tone={unfinishedCount > 0 ? "danger" : "green"}
             />
           </div>
         </div>
@@ -100,17 +108,30 @@ export default function AvancementPedagogiquePage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((row) => (
-                <tr key={row.ecue} className="border-t border-line">
-                  <td className="px-6 py-4 font-medium text-ink">{row.ecue}</td>
-                  <td className="px-6 py-4 text-ink-muted">{row.teacher}</td>
-                  <td className="px-6 py-4 text-right text-ink">{row.planned}h</td>
-                  <td className="px-6 py-4 text-right text-ink">{row.done}h</td>
-                  <td className="px-6 py-4">
-                    <Badge tone={STATUS_TONE[row.status]}>{STATUS_LABEL[row.status]}</Badge>
+              {filtered.map((ecue) => {
+                const status = ecueStatus(ecue);
+                return (
+                  <tr key={ecue.code} className="border-t border-line">
+                    <td className="px-6 py-4">
+                      <p className="font-medium text-ink">{ecue.name}</p>
+                      <p className="text-xs text-ink-muted">{ecue.code}</p>
+                    </td>
+                    <td className="px-6 py-4 text-ink-muted">{ecue.teacher}</td>
+                    <td className="px-6 py-4 text-right text-ink">{ecue.hours}h</td>
+                    <td className="px-6 py-4 text-right text-ink">{ecueDoneHours(ecue)}h</td>
+                    <td className="px-6 py-4">
+                      <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
+                    </td>
+                  </tr>
+                );
+              })}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-6 py-8 text-center text-sm text-ink-muted">
+                    Aucun ECUE pour ce filtre.
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </Card>
@@ -141,7 +162,7 @@ export default function AvancementPedagogiquePage() {
           <ul className="flex flex-col gap-4">
             {pedagogicalActivity.map((activity) => (
               <li key={activity.text} className="flex gap-3">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink-muted" />
+                <StatusDot tone="accent" />
                 <div>
                   <p className="text-sm font-medium text-ink">{activity.text}</p>
                   <p className="text-xs text-ink-muted">{activity.meta}</p>

@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Filter, Clock, Paperclip, ZoomIn, Download, X, Check, GraduationCap } from "lucide-react";
+import { Filter, Clock, Paperclip, X, Check, GraduationCap, FileText, School } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusDot } from "@/components/ui/Badge";
+import { Modal } from "@/components/ui/Modal";
 import { justificationRequests as initialRequests } from "@/lib/mock-data";
+
+const ALL_CLASSES = "Toutes les classes";
 
 export default function JustificationsPage() {
   const [requests, setRequests] = useState(initialRequests);
@@ -13,9 +16,14 @@ export default function JustificationsPage() {
   const [comment, setComment] = useState("");
   const [refuseError, setRefuseError] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [classFilter, setClassFilter] = useState(ALL_CLASSES);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [viewingAttachment, setViewingAttachment] = useState<{ request: (typeof initialRequests)[number]; page: number } | null>(null);
   const selected = requests.find((r) => r.id === selectedId);
   const totalAttachments = useMemo(() => requests.reduce((sum, r) => sum + r.attachments, 0), [requests]);
   const classesConcerned = useMemo(() => new Set(requests.map((r) => r.className)).size, [requests]);
+  const classOptions = useMemo(() => [ALL_CLASSES, ...new Set(requests.map((r) => r.className))], [requests]);
+  const visibleRequests = classFilter === ALL_CLASSES ? requests : requests.filter((r) => r.className === classFilter);
 
   const advance = (message: string) => {
     if (!selectedId) return;
@@ -45,12 +53,36 @@ export default function JustificationsPage() {
           <h1 className="font-display text-2xl font-medium text-ink">Justifications en Attente</h1>
           <p className="mt-1 text-sm text-ink-muted">Examen et validation des motifs d&apos;absence.</p>
         </div>
-        <button
-          type="button"
-          className="flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]"
-        >
-          <Filter size={16} /> Filtrer
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setFilterOpen((v) => !v)}
+            className={`flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-medium hover:bg-ink/[0.04] ${
+              classFilter !== ALL_CLASSES ? "border-accent text-accent" : "border-border text-ink"
+            }`}
+          >
+            <Filter size={16} /> {classFilter === ALL_CLASSES ? "Filtrer" : classFilter}
+          </button>
+          {filterOpen && (
+            <div className="absolute right-0 top-full z-10 mt-2 w-56 rounded-2xl border border-border bg-surface p-2 shadow-lg">
+              {classOptions.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    setClassFilter(c);
+                    setFilterOpen(false);
+                  }}
+                  className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${
+                    classFilter === c ? "bg-accent-soft text-accent" : "text-ink hover:bg-paper"
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {requests.length > 0 && (
@@ -68,7 +100,12 @@ export default function JustificationsPage() {
       ) : (
         <div className="grid grid-cols-[1.4fr_1fr] gap-4">
           <div className="stagger-in flex flex-col gap-4">
-            {requests.map((request) => {
+            {visibleRequests.length === 0 && (
+              <Card className="py-8 text-center text-sm text-ink-muted">
+                Aucune demande pour {classFilter}.
+              </Card>
+            )}
+            {visibleRequests.map((request) => {
               const active = request.id === selectedId;
               const overnight = /hier|jour/i.test(request.submitted);
               return (
@@ -128,26 +165,23 @@ export default function JustificationsPage() {
                 </p>
               </div>
 
-              <div className="relative flex flex-1 items-end justify-center rounded-xl bg-paper p-4">
-                <div className="w-full space-y-2 opacity-40">
-                  <div className="h-4 w-1/2 rounded bg-ink-muted/30" />
-                  <div className="h-3 w-3/4 rounded bg-ink-muted/20" />
-                  <div className="h-3 w-2/3 rounded bg-ink-muted/20" />
-                  <div className="h-3 w-1/2 rounded bg-ink-muted/20" />
-                </div>
-                <div className="absolute bottom-3 right-3 flex gap-2">
-                  <button
-                    type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-surface text-ink-muted shadow hover:text-ink"
-                  >
-                    <ZoomIn size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-surface text-ink-muted shadow hover:text-ink"
-                  >
-                    <Download size={14} />
-                  </button>
+              <div>
+                <p className="mb-2 text-xs text-ink-muted">
+                  {selected.attachments} document{selected.attachments > 1 ? "s" : ""} joint
+                  {selected.attachments > 1 ? "s" : ""}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {Array.from({ length: selected.attachments }).map((_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setViewingAttachment({ request: selected, page: i + 1 })}
+                      className="flex w-24 flex-col items-center gap-1.5 rounded-xl border border-border bg-paper p-3 text-center hover:border-accent/40 hover:bg-accent-soft"
+                    >
+                      <FileText size={20} className="text-ink-muted" />
+                      <span className="text-[11px] font-medium text-ink">Pièce {i + 1}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -200,6 +234,48 @@ export default function JustificationsPage() {
           {feedback}
         </p>
       )}
+
+      <Modal
+        open={viewingAttachment !== null}
+        onClose={() => setViewingAttachment(null)}
+        title={viewingAttachment ? `Pièce ${viewingAttachment.page} — ${viewingAttachment.request.id}` : "Pièce jointe"}
+        description={viewingAttachment?.request.student}
+      >
+        {viewingAttachment && (
+          <div className="rounded-2xl border border-border bg-paper p-6">
+            <div className="mb-4 flex items-center gap-2 border-b border-line pb-4">
+              <School size={18} className="text-accent" />
+              <p className="font-display text-sm font-medium text-ink">Justificatif d&apos;absence — eduKa</p>
+            </div>
+            <div className="flex flex-col gap-3 text-sm text-ink">
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Étudiant</span>
+                <span className="font-medium">{viewingAttachment.request.student}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Classe</span>
+                <span className="font-medium">{viewingAttachment.request.className}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Absence</span>
+                <span className="font-medium">{viewingAttachment.request.absenceDate}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Motif déclaré</span>
+                <span className="font-medium">{viewingAttachment.request.reason}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-muted">Soumis</span>
+                <span className="font-medium">{viewingAttachment.request.submitted}</span>
+              </div>
+            </div>
+            <p className="mt-6 border-t border-line pt-4 text-xs text-ink-muted">
+              Pièce {viewingAttachment.page} sur {viewingAttachment.request.attachments} jointe à la demande{" "}
+              {viewingAttachment.request.id}.
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { MiniMonthGrid } from "@/components/ui/MiniMonthGrid";
 import { ToneBadge, TONE_COLORS } from "@/components/ui/ToneBadge";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
 import {
   academicYear as initialAcademicYear,
   calendarEvents as initialCalendarEvents,
@@ -23,6 +24,8 @@ import {
   getMonthMatrix,
   getWeekDays,
   isSameDay,
+  semesterStatus,
+  statusBadgeLabel,
   toISODate,
   WEEKDAY_LABELS_FULL,
 } from "@/lib/calendar";
@@ -35,25 +38,6 @@ const EVENT_TONE: Record<CalendarEvent["type"], BadgeTone> = { ferie: "danger", 
 const VIEW_MODES = ["mois", "semaine", "annee"] as const;
 type ViewMode = (typeof VIEW_MODES)[number];
 const VIEW_LABELS: Record<ViewMode, string> = { mois: "Mois", semaine: "Semaine", annee: "Année" };
-
-type SemesterRange = { start: string; end: string };
-
-/** Le statut d'un jour vis-à-vis du découpage semestriel — dérivé des vraies
- * bornes de dates (comparaison de chaînes ISO, valide car YYYY-MM-DD trie
- * chronologiquement), jamais d'un statut figé à la main. */
-function semesterStatus(
-  date: Date,
-  year: { semester1: SemesterRange; semester2: SemesterRange }
-): { label: string; tone: BadgeTone } {
-  const iso = toISODate(date);
-  if (iso >= year.semester1.start && iso <= year.semester1.end) return { label: "Semestre 1", tone: "accent" };
-  if (iso >= year.semester2.start && iso <= year.semester2.end) return { label: "Semestre 2", tone: "info" };
-  return { label: "Hors semestre", tone: "neutral" };
-}
-
-function statusBadgeLabel(status: ReturnType<typeof semesterStatus>): string {
-  return status.label === "Hors semestre" ? status.label : `${status.label} en cours`;
-}
 
 const emptyHoliday = { date: "", type: "ferie" as CalendarEvent["type"], suspend: true };
 const emptyEventForm = { date: "", label: "", type: "evenement" as CalendarEvent["type"] };
@@ -176,6 +160,7 @@ export default function CalendrierAcademiquePage() {
           <div className="flex gap-3">
             <button
               type="button"
+              onClick={() => window.print()}
               className="flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]"
             >
               <Download size={16} /> Exporter PDF
@@ -414,17 +399,15 @@ export default function CalendrierAcademiquePage() {
             </div>
             <div>
               <label className="text-xs text-ink-muted">Type d&apos;événement</label>
-              <select
+              <Select
+                className="mt-1"
                 value={holiday.type}
-                onChange={(e) => setHoliday({ ...holiday, type: e.target.value as CalendarEvent["type"] })}
-                className={`mt-1 ${inputClasses}`}
-              >
-                {(Object.keys(EVENT_TYPE_LABELS) as CalendarEvent["type"][]).map((t) => (
-                  <option key={t} value={t}>
-                    {EVENT_TYPE_LABELS[t]}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setHoliday({ ...holiday, type: v as CalendarEvent["type"] })}
+                options={(Object.keys(EVENT_TYPE_LABELS) as CalendarEvent["type"][]).map((t) => ({
+                  value: t,
+                  label: EVENT_TYPE_LABELS[t],
+                }))}
+              />
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-ink">Suspendre les cours ?</span>
@@ -508,17 +491,14 @@ export default function CalendrierAcademiquePage() {
             {eventErrors.label && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Type">
-            <select
+            <Select
               value={eventForm.type}
-              onChange={(e) => setEventForm({ ...eventForm, type: e.target.value as CalendarEvent["type"] })}
-              className={inputClasses}
-            >
-              {(Object.keys(EVENT_TYPE_LABELS) as CalendarEvent["type"][]).map((t) => (
-                <option key={t} value={t}>
-                  {EVENT_TYPE_LABELS[t]}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setEventForm({ ...eventForm, type: v as CalendarEvent["type"] })}
+              options={(Object.keys(EVENT_TYPE_LABELS) as CalendarEvent["type"][]).map((t) => ({
+                value: t,
+                label: EVENT_TYPE_LABELS[t],
+              }))}
+            />
           </FormField>
         </div>
         <ModalFooter>

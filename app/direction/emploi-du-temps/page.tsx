@@ -2,17 +2,24 @@
 
 import { useMemo, useState } from "react";
 import { Fragment } from "react";
-import { Plus, User, MapPin, Pencil, Trash2, AlertTriangle, Building2, Users } from "lucide-react";
+import { Plus, User, MapPin, Pencil, Trash2, AlertTriangle, Building2, Users, Archive } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
 import {
   timetableWeek,
   timetableSessions as initialSessions,
   rooms,
-  teacherRoster,
   departmentClasses,
+  parseNiveau,
+  semesterLabel,
+  NIVEAUX,
+  academicYears,
   type TimetableSession,
+  type Niveau,
 } from "@/lib/mock-data";
+import { useSharedEcuePrograms } from "@/lib/shared-ecue";
+import { useSharedTeachers } from "@/lib/shared-teachers";
 
 const REAL_DEPARTMENTS = ["Génie Logiciel", "Réseaux & Télécoms"];
 const DEPARTMENTS = ["Tous", ...REAL_DEPARTMENTS];
@@ -42,10 +49,14 @@ const emptyForm = {
 };
 
 export default function EmploiDuTempsPage() {
+  const { ecuePrograms } = useSharedEcuePrograms();
+  const { teachers: teacherRoster } = useSharedTeachers();
   const [sessions, setSessions] = useState<TimetableSession[]>(initialSessions);
   const [semester, setSemester] = useState<(typeof SEMESTERS)[number]>("S1");
   const [department, setDepartment] = useState<(typeof DEPARTMENTS)[number]>("Tous");
-  const [classe, setClasse] = useState("Tous");
+  const [niveau, setNiveau] = useState<"Tous" | Niveau>("Tous");
+  const [year, setYear] = useState<(typeof academicYears)[number]>(academicYears[0]);
+  const isArchived = year !== academicYears[0];
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -60,33 +71,40 @@ export default function EmploiDuTempsPage() {
   const totalWeeklySlots = timetableWeek.days.length * timetableWeek.slots.length;
   const roomSessions = (roomName: string) =>
     sessions
-      .filter((s) => s.room === roomName && s.semester === semester)
+      .filter((s) => s.room === roomName && s.semester === semester && s.academicYear === year)
       .sort((a, b) => a.day - b.day || a.slot - b.slot);
 
-  const niveauOptions =
-    department === "Tous"
-      ? Object.values(departmentClasses).flat()
-      : [...departmentClasses[department], departmentClasses[department].join(" + ")];
+  // Niveaux LMD réellement représentés parmi les classes de la filière visible
+  // (extraits du référentiel de classes via parseNiveau, pas une liste figée).
+  const niveauOptions = useMemo(() => {
+    const pool = department === "Tous" ? Object.values(departmentClasses).flat() : departmentClasses[department];
+    const present = new Set(pool.map(parseNiveau).filter((n): n is Niveau => !!n));
+    return NIVEAUX.filter((n) => present.has(n));
+  }, [department]);
 
   const visibleSessions = useMemo(
     () =>
       sessions.filter((s) => {
-        if (s.semester !== semester) return false;
+        if (s.semester !== semester || s.academicYear !== year) return false;
         const classTokens = s.classe.split(" + ");
         if (department !== "Tous") {
           const deptClasses = departmentClasses[department];
           if (!classTokens.some((c) => deptClasses.includes(c))) return false;
         }
-        if (classe !== "Tous" && !classTokens.includes(classe)) return false;
+        if (niveau !== "Tous" && !classTokens.some((c) => parseNiveau(c) === niveau)) return false;
         return true;
       }),
-    [sessions, semester, department, classe]
+    [sessions, semester, department, niveau, year]
   );
 
   const sessionsAt = (day: number, slot: number) =>
     visibleSessions.filter((s) => s.day === day && s.slot === slot);
 
   const roster = teacherRoster.filter((t) => t.department === form.department);
+  // Intitulé choisi dans le vrai catalogue ECUE (Programmes ECUE / Affectations)
+  // plutôt que du texte libre — filtré sur la filière et le semestre affichés,
+  // pour ne proposer que des ECUE qui existent réellement à ce moment-là.
+  const ecueOptions = ecuePrograms.filter((e) => e.department === form.department && e.semester === semester);
 
   const resetForm = (overrides: Partial<typeof emptyForm> = {}) => {
     const dept = overrides.department ?? REAL_DEPARTMENTS[0];
@@ -140,7 +158,7 @@ export default function EmploiDuTempsPage() {
 
     const classTokens = form.classe.split(" + ");
     const others = sessions.filter(
-      (s) => s.id !== editingId && s.semester === semester && s.day === day && s.slot === slot
+      (s) => s.id !== editingId && s.semester === semester && s.academicYear === year && s.day === day && s.slot === slot
     );
 
     const roomTaken = others.find((s) => s.room === form.room);
@@ -178,6 +196,7 @@ export default function EmploiDuTempsPage() {
       room: form.room,
       classe: form.classe,
       semester,
+      academicYear: year,
       color: COLOR_BY_TYPE[form.type],
     };
 
@@ -199,6 +218,21 @@ export default function EmploiDuTempsPage() {
         <Card className="flex flex-col gap-0 px-5 py-3">
           <span className="text-sm font-semibold text-ink">{timetableWeek.label}</span>
         </Card>
+        <div className="flex gap-2">
+          {academicYears.map((y) => (
+            <button
+              key={y}
+              type="button"
+              onClick={() => setYear(y)}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition-colors ${
+                year === y ? "bg-accent text-white" : "border border-border text-ink-muted hover:bg-ink/[0.04]"
+              }`}
+            >
+              {y !== academicYears[0] && <Archive size={12} />}
+              {y}
+            </button>
+          ))}
+        </div>
         <div className="flex gap-1 rounded-full border border-border bg-surface p-1 text-sm">
           {SEMESTERS.map((s) => (
             <button
@@ -213,32 +247,24 @@ export default function EmploiDuTempsPage() {
             </button>
           ))}
         </div>
-        <select
+        <Select
+          variant="pill"
           value={department}
-          onChange={(e) => {
-            setDepartment(e.target.value);
-            setClasse("Tous");
+          onChange={(v) => {
+            setDepartment(v);
+            setNiveau("Tous");
           }}
-          className="rounded-full border border-border bg-surface px-4 py-2.5 text-sm text-ink"
-        >
-          {DEPARTMENTS.map((d) => (
-            <option key={d} value={d}>
-              {d === "Tous" ? "Filière : Toutes" : `Filière : ${d}`}
-            </option>
-          ))}
-        </select>
-        <select
-          value={classe}
-          onChange={(e) => setClasse(e.target.value)}
-          className="rounded-full border border-border bg-surface px-4 py-2.5 text-sm text-ink"
-        >
-          <option value="Tous">Niveau : Tous</option>
-          {niveauOptions.map((c) => (
-            <option key={c} value={c}>
-              Niveau : {c}
-            </option>
-          ))}
-        </select>
+          options={DEPARTMENTS.map((d) => ({ value: d, label: d === "Tous" ? "Filière : Toutes" : `Filière : ${d}` }))}
+        />
+        <Select
+          variant="pill"
+          value={niveau}
+          onChange={(v) => setNiveau(v as "Tous" | Niveau)}
+          options={[
+            { value: "Tous", label: "Niveau : Tous" },
+            ...niveauOptions.map((n) => ({ value: n, label: `Niveau : ${n}` })),
+          ]}
+        />
         <button
           type="button"
           onClick={() => setRoomsModalOpen(true)}
@@ -246,14 +272,26 @@ export default function EmploiDuTempsPage() {
         >
           <Building2 size={16} /> Salles
         </button>
-        <button
-          type="button"
-          onClick={openGeneral}
-          className="flex items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent/90"
-        >
-          <Plus size={16} /> Nouveau Créneau
-        </button>
+        {!isArchived && (
+          <button
+            type="button"
+            onClick={openGeneral}
+            className="flex items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent/90"
+          >
+            <Plus size={16} /> Nouveau Créneau
+          </button>
+        )}
       </div>
+
+      {isArchived && (
+        <Card className="flex items-center gap-3 border-warning/30 bg-warning-soft/40">
+          <Archive size={16} className="text-warning" />
+          <p className="text-sm text-ink">
+            Année <span className="font-semibold">{year}</span> archivée — lecture seule. Les créneaux sont
+            figés à la clôture de l&apos;année.
+          </p>
+        </Card>
+      )}
 
       <Card className="scrollbar-hidden overflow-x-auto p-0">
         <div className="grid min-w-[900px] grid-cols-[100px_repeat(5,1fr)]">
@@ -293,40 +331,44 @@ export default function EmploiDuTempsPage() {
                     {cellSessions.map((session) => (
                       <div
                         key={session.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => openEdit(session)}
-                        onKeyDown={(e) => e.key === "Enter" && openEdit(session)}
-                        className={`group flex flex-1 cursor-pointer flex-col gap-1 rounded-xl border p-3 text-left ${COLOR_CLASSES[session.color]}`}
+                        role={isArchived ? undefined : "button"}
+                        tabIndex={isArchived ? undefined : 0}
+                        onClick={() => !isArchived && openEdit(session)}
+                        onKeyDown={(e) => !isArchived && e.key === "Enter" && openEdit(session)}
+                        className={`group flex flex-1 flex-col gap-1 rounded-xl border p-3 text-left ${
+                          isArchived ? "" : "cursor-pointer"
+                        } ${COLOR_CLASSES[session.color]}`}
                       >
                         <div className="flex items-start justify-between gap-1">
                           <span className="w-fit rounded-md bg-white/60 px-1.5 py-0.5 text-[10px] font-semibold uppercase">
                             {session.type}
                           </span>
-                          <div className="flex shrink-0 gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openEdit(session);
-                              }}
-                              aria-label="Modifier"
-                              className="flex h-6 w-6 items-center justify-center rounded-full bg-white/70 hover:bg-white"
-                            >
-                              <Pencil size={11} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteTarget(session);
-                              }}
-                              aria-label="Supprimer"
-                              className="flex h-6 w-6 items-center justify-center rounded-full bg-white/70 hover:bg-white"
-                            >
-                              <Trash2 size={11} />
-                            </button>
-                          </div>
+                          {!isArchived && (
+                            <div className="flex shrink-0 gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openEdit(session);
+                                }}
+                                aria-label="Modifier"
+                                className="flex h-6 w-6 items-center justify-center rounded-full bg-white/70 hover:bg-white"
+                              >
+                                <Pencil size={11} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeleteTarget(session);
+                                }}
+                                aria-label="Supprimer"
+                                className="flex h-6 w-6 items-center justify-center rounded-full bg-white/70 hover:bg-white"
+                              >
+                                <Trash2 size={11} />
+                              </button>
+                            </div>
+                          )}
                         </div>
                         <p className="text-sm font-semibold">{session.title}</p>
                         <p className="flex items-center gap-1 text-xs opacity-80">
@@ -335,16 +377,20 @@ export default function EmploiDuTempsPage() {
                         <p className="flex items-center gap-1 text-xs opacity-80">
                           <MapPin size={11} /> {session.room}
                         </p>
-                        <p className="text-xs font-medium opacity-70">{session.classe}</p>
+                        <p className="text-xs font-medium opacity-70">
+                          {session.classe} · {semesterLabel(session.classe.split(" + ")[0], session.semester)}
+                        </p>
                       </div>
                     ))}
-                    <button
-                      type="button"
-                      onClick={() => openForCell(dayIndex, slotIndex)}
-                      className="flex min-h-10 flex-1 items-center justify-center rounded-xl border border-dashed border-line text-ink-muted/50 hover:border-accent/40 hover:text-accent"
-                    >
-                      <Plus size={16} />
-                    </button>
+                    {!isArchived && (
+                      <button
+                        type="button"
+                        onClick={() => openForCell(dayIndex, slotIndex)}
+                        className="flex min-h-10 flex-1 items-center justify-center rounded-xl border border-dashed border-line text-ink-muted/50 hover:border-accent/40 hover:text-accent"
+                      >
+                        <Plus size={16} />
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -363,114 +409,79 @@ export default function EmploiDuTempsPage() {
           {!locked && (
             <>
               <FormField label="Jour">
-                <select
-                  value={form.day}
-                  onChange={(e) => setForm({ ...form, day: e.target.value })}
-                  className={inputClasses}
-                >
-                  {timetableWeek.days.map((d, i) => (
-                    <option key={d.label} value={i}>
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  value={String(form.day)}
+                  onChange={(v) => setForm({ ...form, day: v })}
+                  options={timetableWeek.days.map((d, i) => ({ value: String(i), label: d.label }))}
+                />
               </FormField>
               <FormField label="Plage horaire">
-                <select
-                  value={form.slot}
-                  onChange={(e) => setForm({ ...form, slot: e.target.value })}
-                  className={inputClasses}
-                >
-                  {timetableWeek.slots.map((s, i) => (
-                    <option key={s} value={i}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  value={String(form.slot)}
+                  onChange={(v) => setForm({ ...form, slot: v })}
+                  options={timetableWeek.slots.map((s, i) => ({ value: String(i), label: s }))}
+                />
               </FormField>
             </>
           )}
           <FormField label="Type de cours">
-            <select
+            <Select
               value={form.type}
-              onChange={(e) => setForm({ ...form, type: e.target.value as TimetableSession["type"] })}
-              className={inputClasses}
-            >
-              {COURSE_TYPES.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label="Filière">
-            <select
-              value={form.department}
-              onChange={(e) => {
-                const dept = e.target.value;
-                setForm({ ...form, department: dept, classe: departmentClasses[dept][0], teacher: "" });
-              }}
-              className={inputClasses}
-            >
-              {REAL_DEPARTMENTS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label="Intitulé">
-            <input
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className={`${inputClasses} col-span-2`}
-              placeholder="Ex : Réseaux Avancés"
+              onChange={(v) => setForm({ ...form, type: v as TimetableSession["type"] })}
+              options={COURSE_TYPES.map((t) => ({ value: t, label: t }))}
             />
           </FormField>
+          <FormField label="Filière">
+            <Select
+              value={form.department}
+              onChange={(v) => {
+                setForm({ ...form, department: v, classe: departmentClasses[v][0], teacher: "", title: "" });
+              }}
+              options={REAL_DEPARTMENTS.map((d) => ({ value: d, label: d }))}
+            />
+          </FormField>
+          <FormField label="Intitulé (ECUE)">
+            <div className="col-span-2">
+              <Select
+                value={form.title}
+                onChange={(v) => setForm({ ...form, title: v })}
+                placeholder={ecueOptions.length ? "Sélectionner un ECUE..." : "Aucun ECUE pour cette filière/semestre"}
+                disabled={ecueOptions.length === 0}
+                options={ecueOptions.map((e) => ({ value: e.name, label: `${e.name} (${e.code})` }))}
+              />
+            </div>
+          </FormField>
           <FormField label="Classe">
-            <select
+            <Select
               value={form.classe}
-              onChange={(e) => setForm({ ...form, classe: e.target.value })}
-              className={inputClasses}
-            >
-              {!departmentClasses[form.department].includes(form.classe) &&
-                form.classe !== departmentClasses[form.department].join(" + ") && (
-                  <option value={form.classe}>{form.classe} (mutualisé)</option>
-                )}
-              {departmentClasses[form.department].map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-              <option value={departmentClasses[form.department].join(" + ")}>
-                Toutes (CM mutualisé)
-              </option>
-            </select>
+              onChange={(v) => setForm({ ...form, classe: v })}
+              options={[
+                ...(!departmentClasses[form.department].includes(form.classe) &&
+                form.classe !== departmentClasses[form.department].join(" + ")
+                  ? [{ value: form.classe, label: `${form.classe} (mutualisé)` }]
+                  : []),
+                ...departmentClasses[form.department].map((c) => ({ value: c, label: c })),
+                {
+                  value: departmentClasses[form.department].join(" + "),
+                  label: "Toutes (CM mutualisé)",
+                },
+              ]}
+            />
           </FormField>
           <FormField label="Enseignant">
-            <select
+            <Select
               value={form.teacher}
-              onChange={(e) => setForm({ ...form, teacher: e.target.value })}
-              className={inputClasses}
-            >
-              <option value="">Sélectionner...</option>
-              {roster.map((t) => (
-                <option key={t.name} value={t.name}>
-                  {t.name} ({t.statut})
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setForm({ ...form, teacher: v })}
+              placeholder="Sélectionner..."
+              options={roster.map((t) => ({ value: t.name, label: `${t.name} (${t.statut})` }))}
+            />
           </FormField>
           <FormField label="Salle">
-            <select
+            <Select
               value={form.room}
-              onChange={(e) => setForm({ ...form, room: e.target.value })}
-              className={inputClasses}
-            >
-              {rooms.map((r) => (
-                <option key={r.name} value={r.name}>
-                  {r.name} ({r.capacity} places)
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setForm({ ...form, room: v })}
+              options={rooms.map((r) => ({ value: r.name, label: `${r.name} (${r.capacity} places)` }))}
+            />
           </FormField>
           <FormField label="Effectif prévu">
             <input
@@ -587,7 +598,8 @@ export default function EmploiDuTempsPage() {
                     <div>
                       <p className="font-medium text-ink">{s.title}</p>
                       <p className="text-xs text-ink-muted">
-                        {timetableWeek.days[s.day].label} · {timetableWeek.slots[s.slot]} · {s.classe}
+                        {timetableWeek.days[s.day].label} · {timetableWeek.slots[s.slot]} · {s.classe} ·{" "}
+                        {semesterLabel(s.classe.split(" + ")[0], s.semester)}
                       </p>
                     </div>
                     <div className="text-right">

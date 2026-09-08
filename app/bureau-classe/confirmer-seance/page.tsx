@@ -2,12 +2,27 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { PenLine, Users, Clock, Check, Circle, UserCheck2, Link2 } from "lucide-react";
+import { PenLine, Users, Clock, Check, Circle, UserCheck2, Link2, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge, StatusDot } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
-import { parseAttendance, useSharedSessions, type FicheChapter } from "@/lib/shared-sessions";
+import {
+  parseAttendance,
+  useSharedSessions,
+  sessionArchive,
+  TODAY_ISO,
+  type FicheChapter,
+} from "@/lib/shared-sessions";
 import { mandateInfo, recentScans } from "@/lib/mock-data";
+
+function formatDayLabel(iso: string): string {
+  const label = new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
 
 const COURSE_TYPES = ["CM", "TD", "TP", "TPE"] as const;
 
@@ -20,14 +35,23 @@ export default function ConfirmerSeancePage() {
 }
 
 function ConfirmerSeanceContent() {
-  const { sessions, submitFiche } = useSharedSessions();
+  const { sessions: liveSessions, submitFiche } = useSharedSessions();
+  const allSessions = [...liveSessions, ...sessionArchive];
+  const distinctDates = Array.from(new Set(allSessions.map((s) => s.date))).sort();
+
+  const [viewDate, setViewDate] = useState(TODAY_ISO);
+  const dateIndex = distinctDates.indexOf(viewDate);
+  const isToday = viewDate === TODAY_ISO;
+  const daySessions = allSessions.filter((s) => s.date === viewDate).sort((a, b) => a.time.localeCompare(b.time));
+
   const searchParams = useSearchParams();
   const requestedId = searchParams.get("session");
   const initialSession =
-    sessions.find((s) => s.id === requestedId) ?? sessions.find((s) => s.ficheStatus === "non-effectuee") ?? sessions[0];
+    daySessions.find((s) => s.id === requestedId) ?? daySessions.find((s) => s.ficheStatus === "non-effectuee") ?? daySessions[0];
   const [selectedId, setSelectedId] = useState<string | null>(initialSession?.id ?? null);
-  const selected = sessions.find((s) => s.id === selectedId) ?? initialSession;
+  const selected = daySessions.find((s) => s.id === selectedId) ?? initialSession;
 
+  const [editing, setEditing] = useState(false);
   const [courseType, setCourseType] = useState<(typeof COURSE_TYPES)[number]>(initialSession?.defaultType ?? "TP");
   const [chapters, setChapters] = useState<FicheChapter[]>(initialSession?.defaultChapters ?? []);
   const [studentsPresent, setStudentsPresent] = useState("");
@@ -36,7 +60,15 @@ function ConfirmerSeanceContent() {
   const [resource, setResource] = useState("");
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
 
-  const selectSession = (session: (typeof sessions)[number]) => {
+  const changeDay = (delta: number) => {
+    const next = distinctDates[dateIndex + delta];
+    if (!next) return;
+    setViewDate(next);
+    setSelectedId(null);
+    setEditing(false);
+  };
+
+  const selectSession = (session: (typeof allSessions)[number]) => {
     setSelectedId(session.id);
     setCourseType(session.defaultType);
     setChapters(session.defaultChapters);
@@ -45,33 +77,85 @@ function ConfirmerSeanceContent() {
     setRemarks("");
     setResource("");
     setAttendanceError(null);
+    setEditing(false);
+  };
+
+  const startEdit = () => {
+    if (!selected?.fiche) return;
+    setEditing(true);
+    setCourseType(selected.fiche.courseType);
+    setChapters(selected.fiche.chapters);
+    setStudentsPresent(String(selected.fiche.studentsPresent));
+    setActualEnd(selected.fiche.actualEnd);
+    setRemarks(selected.fiche.remarks);
+    setResource(selected.fiche.resource);
+    setAttendanceError(null);
   };
 
   const confirm = () => {
     if (!selected) return;
-    const attendance = parseAttendance(studentsPresent, 35);
+    const attendance = parseAttendance(studentsPresent, selected.groupSize);
     if (attendance === null) {
-      setAttendanceError("Indiquez un nombre entier compris entre 0 et 35.");
+      setAttendanceError(`Indiquez un nombre entier compris entre 0 et ${selected.groupSize}.`);
       return;
     }
     submitFiche(selected.id, "Bureau de Classe", mandateInfo.name, {
       courseType,
       studentsPresent: attendance,
-      studentsTotal: 35,
+      studentsTotal: selected.groupSize,
       actualEnd,
       chapters,
       remarks,
       resource,
     });
+    setEditing(false);
   };
 
   return (
     <div className="flex gap-8">
       <div className="flex flex-1 flex-col gap-6">
-        <h1 className="font-display text-2xl font-medium text-ink">Confirmer la Séance</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="font-display text-2xl font-medium text-ink">Confirmer la Séance</h1>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => changeDay(-1)}
+              disabled={dateIndex <= 0}
+              aria-label="Jour précédent"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-ink-muted hover:bg-ink/[0.04] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="min-w-40 text-center text-sm font-medium text-ink">
+              {isToday ? "Aujourd'hui" : formatDayLabel(viewDate)}
+            </span>
+            <button
+              type="button"
+              onClick={() => changeDay(1)}
+              disabled={dateIndex === -1 || dateIndex >= distinctDates.length - 1}
+              aria-label="Jour suivant"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-ink-muted hover:bg-ink/[0.04] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight size={16} />
+            </button>
+            {!isToday && (
+              <button
+                type="button"
+                onClick={() => {
+                  setViewDate(TODAY_ISO);
+                  setSelectedId(null);
+                  setEditing(false);
+                }}
+                className="ml-1 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-ink hover:bg-ink/[0.04]"
+              >
+                Aujourd&apos;hui
+              </button>
+            )}
+          </div>
+        </div>
 
         <div className="grid grid-cols-3 gap-4">
-          {sessions.map((session) => {
+          {daySessions.map((session) => {
             const done = session.ficheStatus === "effectuee";
             const active = session.id === selectedId;
             return (
@@ -86,7 +170,7 @@ function ConfirmerSeanceContent() {
                   }
                 >
                   <p className={`text-xs font-medium ${active ? "text-white/70" : "text-ink-muted"}`}>
-                    Aujourd&apos;hui, {session.time}
+                    {isToday ? "Aujourd'hui" : formatDayLabel(session.date)}, {session.time}
                   </p>
                   <p className={`mt-1 text-lg font-semibold ${done && !active ? "text-ink line-through" : active ? "text-white" : "text-ink"}`}>
                     {session.title}
@@ -98,24 +182,40 @@ function ConfirmerSeanceContent() {
               </button>
             );
           })}
+          {daySessions.length === 0 && (
+            <p className="col-span-3 rounded-xl bg-paper p-6 text-center text-sm text-ink-muted">
+              Aucune séance ce jour-là.
+            </p>
+          )}
         </div>
 
-        {selected && selected.ficheStatus === "effectuee" ? (
+        {selected && selected.ficheStatus === "effectuee" && !editing ? (
           <Card className="flex flex-col gap-5 border-t-4 border-t-success">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-success-soft text-success">
-                <Check size={18} />
-              </span>
-              <div>
-                <h2 className="text-lg font-semibold text-ink">
-                  Fiche déjà soumise : {selected.title} ({selected.group})
-                </h2>
-                <p className="text-sm text-ink-muted">
-                  Remplie par <strong>{selected.filledBy?.name}</strong>
-                  {selected.filledBy?.role === "Enseignant" && " — à titre de remplacement (R3 bis)"} à{" "}
-                  {selected.filledBy?.at}.
-                </p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                  <Check size={18} />
+                </span>
+                <div>
+                  <h2 className="text-lg font-semibold text-ink">
+                    Fiche déjà soumise : {selected.title} ({selected.group})
+                  </h2>
+                  <p className="text-sm text-ink-muted">
+                    Remplie par <strong>{selected.filledBy?.name}</strong>
+                    {selected.filledBy?.role === "Enseignant" && " — à titre de remplacement (R3 bis)"} à{" "}
+                    {selected.filledBy?.at}.
+                  </p>
+                </div>
               </div>
+              {isToday && (
+                <button
+                  type="button"
+                  onClick={startEdit}
+                  className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-ink hover:bg-ink/[0.04]"
+                >
+                  <Pencil size={12} /> Modifier
+                </button>
+              )}
             </div>
             {selected.fiche?.approval.status === "en-attente" ? (
               <Badge tone="warning">En attente de signature du professeur</Badge>
@@ -251,7 +351,7 @@ function ConfirmerSeanceContent() {
                   <input
                     type="number"
                     min="0"
-                    max="35"
+                    max={selected.groupSize}
                     value={studentsPresent}
                     onChange={(e) => {
                       setStudentsPresent(e.target.value);
@@ -260,7 +360,7 @@ function ConfirmerSeanceContent() {
                     placeholder="0"
                     className="w-full bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
                   />
-                  <span className="text-xs text-ink-muted">/ 35</span>
+                  <span className="text-xs text-ink-muted">/ {selected.groupSize}</span>
                 </div>
                 {attendanceError ? <p className="mt-1 text-xs text-danger">{attendanceError}</p> : null}
               </div>
@@ -304,13 +404,24 @@ function ConfirmerSeanceContent() {
               />
             </div>
 
-            <button
-              type="button"
-              onClick={confirm}
-              className="flex w-fit items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink/90"
-            >
-              <Check size={16} /> Confirmer la séance
-            </button>
+            <div className="flex gap-2">
+              {editing && (
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  className="rounded-full border border-border px-5 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]"
+                >
+                  Annuler
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={confirm}
+                className="flex w-fit items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink/90"
+              >
+                <Check size={16} /> {editing ? "Enregistrer les modifications" : "Confirmer la séance"}
+              </button>
+            </div>
           </Card>
         ) : null}
       </div>
@@ -318,10 +429,10 @@ function ConfirmerSeanceContent() {
       <aside className="flex w-80 shrink-0 flex-col gap-6">
         <Card>
           <p className="mb-4 text-sm font-semibold uppercase tracking-wide text-ink-muted">
-            Prochaines séances (aujourd&apos;hui)
+            {isToday ? "Séances (aujourd'hui)" : `Séances — ${formatDayLabel(viewDate)}`}
           </p>
           <div className="flex flex-col gap-3">
-            {sessions.map((session) => {
+            {daySessions.map((session) => {
               const done = session.ficheStatus === "effectuee";
               return (
                 <div
@@ -369,9 +480,6 @@ function ConfirmerSeanceContent() {
               </div>
             ))}
           </div>
-          <button type="button" className="mt-4 w-full text-center text-sm font-medium text-accent hover:underline">
-            Voir tous les scans
-          </button>
         </Card>
       </aside>
     </div>

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
 import { MiniCalendarCard } from "@/components/ui/MiniCalendarCard";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
 import { mandateInfo, bureauMembers, bureauActionHistory } from "@/lib/mock-data";
 
 const DELEGABLE_TASKS = [
@@ -164,30 +165,18 @@ export default function MonMandatPage() {
       >
         <div className="flex flex-col gap-4">
           <FormField label="Tâche à déléguer">
-            <select
+            <Select
               value={form.task}
-              onChange={(e) => setForm({ ...form, task: e.target.value })}
-              className={inputClasses}
-            >
-              {DELEGABLE_TASKS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setForm({ ...form, task: v })}
+              options={DELEGABLE_TASKS.map((t) => ({ value: t, label: t }))}
+            />
           </FormField>
           <FormField label="Délégué à">
-            <select
+            <Select
               value={form.to}
-              onChange={(e) => setForm({ ...form, to: e.target.value })}
-              className={inputClasses}
-            >
-              {bureauMembers.map((m) => (
-                <option key={m.name} value={m.name}>
-                  {m.name} ({m.role})
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setForm({ ...form, to: v })}
+              options={bureauMembers.map((m) => ({ value: m.name, label: `${m.name} (${m.role})` }))}
+            />
           </FormField>
           <FormField label="Motif">
             <input

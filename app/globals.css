@@ -33,9 +33,11 @@
   --tone-orange-wash: #fff5f1;
   --tone-teal-wash: #f1fbfa;
 
-  /* Bleu de marque — institutionnel et vif, pas de navy sombre. */
-  --color-accent: #3b82f6;
-  --color-accent-soft: #eaf2fe;
+  /* Accent vert — couleur primaire de référence pour eduKa.
+     Utilisé partout comme couleur principale/accent (boutons, états actifs,
+     badges, bordures, etc.). */
+  --color-accent: #22c55e;
+  --color-accent-soft: #ecfdf5;
 
   /* Sémantique — success garde son propre vert (présent/validé), indépendant
      de l'accent : les deux ne doivent pas partager la même teinte. */
@@ -45,8 +47,8 @@
   --color-danger-soft: #ffece6;
   --color-warning: #ef8f3c;
   --color-warning-soft: #fff2e4;
-  --color-info: #0ea5e9;
-  --color-info-soft: #e3f6fd;
+  --color-info: #16a34a;
+  --color-info-soft: #dcfce7;
 
   --color-line: #eef0f5;
   --color-border: #e4e7ee;
@@ -81,9 +83,9 @@
   --color-info-soft: var(--color-info-soft);
   --color-line: var(--color-line);
   --color-border: var(--color-border);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-primary);
   --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-display);
+  --font-display: var(--font-primary);
 }
 
 body {
@@ -167,6 +169,19 @@ body {
   animation: modal-panel-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Panneau des menus déroulants personnalisés (components/ui/Select.tsx) —
+   même famille que les modales, en plus bref puisqu'il s'ouvre/referme
+   beaucoup plus souvent. */
+@keyframes select-panel-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.select-panel-enter {
+  transform-origin: top;
+  animation: select-panel-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Entrée échelonnée des grilles de cartes (stats, listes) : chaque enfant
    direct entre avec un léger délai croissant, jusqu'à 6 éléments. */
 .stagger-in > * {
@@ -180,13 +195,10 @@ body {
 .stagger-in > *:nth-child(5) { animation-delay: 280ms; }
 .stagger-in > *:nth-child(6) { animation-delay: 350ms; }
 
+/* Cartes statiques — pas de surbrillance ni de soulèvement au survol,
+   comme eduKa : la carte est une surface d'information, pas un contrôle. */
 .card-elevated {
   box-shadow: var(--shadow-card);
-  transition: box-shadow 200ms ease;
-}
-
-.card-elevated:hover {
-  box-shadow: var(--shadow-card-hover);
 }
 
 /* Cartes statistiques à fond dégradé — signature eduKa */
@@ -194,11 +206,6 @@ body {
   position: relative;
   overflow: hidden;
   box-shadow: var(--shadow-stat);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
-}
-
-.stat-tile:hover {
-  transform: translateY(-3px);
 }
 
 .stat-tile-foot {
@@ -214,35 +221,15 @@ body {
 .stat-orange { background: var(--grad-orange); box-shadow: 0 12px 28px rgb(240 81 42 / 0.28); }
 .stat-teal { background: var(--grad-teal); box-shadow: 0 12px 28px rgb(22 168 155 / 0.28); }
 
-.stat-green:hover { box-shadow: 0 18px 38px rgb(29 167 95 / 0.36); }
-.stat-blue:hover { box-shadow: 0 18px 38px rgb(43 123 212 / 0.36); }
-.stat-purple:hover { box-shadow: 0 18px 38px rgb(138 63 209 / 0.36); }
-.stat-orange:hover { box-shadow: 0 18px 38px rgb(240 81 42 / 0.36); }
-.stat-teal:hover { box-shadow: 0 18px 38px rgb(22 168 155 / 0.36); }
-
-/* Même principe d'ombre teintée que les tuiles stat, en plus discret — pour
-   les cartes à lavis pastel (départements, etc.) : elles se soulèvent
-   légèrement et projettent leur propre couleur plutôt qu'une ombre grise
-   plate identique pour toutes. */
-.tone-card {
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
-}
-
-.tone-card:hover {
-  transform: translateY(-4px);
-}
-
+/* Même principe d'ombre teintée que les tuiles stat — pour les cartes à
+   lavis pastel (départements, etc.) : chacune projette sa propre couleur
+   plutôt qu'une ombre grise plate identique pour toutes, sans réagir au
+   survol (voir .card-elevated ci-dessus). */
 .tone-card-green { box-shadow: 0 16px 34px rgb(29 167 95 / 0.16); }
 .tone-card-blue { box-shadow: 0 16px 34px rgb(43 123 212 / 0.16); }
 .tone-card-purple { box-shadow: 0 16px 34px rgb(138 63 209 / 0.16); }
 .tone-card-orange { box-shadow: 0 16px 34px rgb(240 81 42 / 0.16); }
 .tone-card-teal { box-shadow: 0 16px 34px rgb(22 168 155 / 0.16); }
-
-.tone-card-green:hover { box-shadow: 0 24px 46px rgb(29 167 95 / 0.24); }
-.tone-card-blue:hover { box-shadow: 0 24px 46px rgb(43 123 212 / 0.24); }
-.tone-card-purple:hover { box-shadow: 0 24px 46px rgb(138 63 209 / 0.24); }
-.tone-card-orange:hover { box-shadow: 0 24px 46px rgb(240 81 42 / 0.24); }
-.tone-card-teal:hover { box-shadow: 0 24px 46px rgb(22 168 155 / 0.24); }
 
 .data-table tbody tr {
   transition: background-color 140ms ease;

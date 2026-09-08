@@ -6,6 +6,8 @@ import { Card } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge, StatusDot, type BadgeTone } from "@/components/ui/Badge";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
+import { downloadCSV } from "@/lib/csv";
 import { userAccounts as initialAccounts, accessOverview, securityActivity } from "@/lib/mock-data";
 
 const ROLE_FILTERS = ["Tous les rôles", "Scolarité", "Direction", "Enseignant", "Bureau de Classe"];
@@ -32,6 +34,13 @@ export default function ComptesAccesPage() {
   const [editing, setEditing] = useState<Account | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState<{ name?: boolean; email?: boolean }>({});
+  const [deactivateTarget, setDeactivateTarget] = useState<Account | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const notify = (message: string) => {
+    setFeedback(message);
+    setTimeout(() => setFeedback(null), 3000);
+  };
 
   const filteredAccounts =
     activeFilter === "Tous les rôles"
@@ -53,6 +62,7 @@ export default function ComptesAccesPage() {
       ...prev,
     ]);
     setCreateOpen(false);
+    notify(`Compte créé pour ${form.name}.`);
   };
 
   const openEdit = (account: Account) => {
@@ -70,14 +80,29 @@ export default function ComptesAccesPage() {
       prev.map((a) => (a.email === editing.email ? { ...a, name: form.name, role: form.role } : a))
     );
     setEditing(null);
+    notify(`Compte de ${form.name} modifié.`);
   };
 
-  const toggleStatus = (email: string) => {
-    setAccounts((prev) =>
-      prev.map((a) =>
-        a.email === email ? { ...a, status: a.status === "actif" ? "inactif" : "actif" } : a
-      )
+  const exportAccounts = () => {
+    downloadCSV(
+      "comptes-utilisateurs",
+      ["Nom", "Email", "Rôle", "Statut", "Dernière connexion"],
+      filteredAccounts.map((a) => [a.name, a.email, a.role, a.status, a.lastLogin])
     );
+  };
+
+  const reactivate = (account: Account) => {
+    setAccounts((prev) => prev.map((a) => (a.email === account.email ? { ...a, status: "actif" } : a)));
+    notify(`Compte de ${account.name} réactivé.`);
+  };
+
+  const confirmDeactivate = () => {
+    if (!deactivateTarget) return;
+    setAccounts((prev) =>
+      prev.map((a) => (a.email === deactivateTarget.email ? { ...a, status: "inactif" } : a))
+    );
+    notify(`Compte de ${deactivateTarget.name} désactivé.`);
+    setDeactivateTarget(null);
   };
 
   return (
@@ -93,6 +118,7 @@ export default function ComptesAccesPage() {
           <div className="flex gap-3">
             <button
               type="button"
+              onClick={exportAccounts}
               className="flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]"
             >
               <Download size={16} /> Exporter
@@ -169,7 +195,9 @@ export default function ComptesAccesPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => toggleStatus(account.email)}
+                        onClick={() =>
+                          account.status === "actif" ? setDeactivateTarget(account) : reactivate(account)
+                        }
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
                         aria-label={account.status === "actif" ? "Désactiver" : "Réactiver"}
                       >
@@ -186,13 +214,17 @@ export default function ComptesAccesPage() {
             <div className="flex gap-2">
               <button
                 type="button"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-ink hover:bg-ink/[0.04]"
+                disabled
+                aria-label="Page précédente"
+                className="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg border border-border text-ink-muted/40"
               >
                 <ChevronLeft size={16} />
               </button>
               <button
                 type="button"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-ink hover:bg-ink/[0.04]"
+                disabled
+                aria-label="Page suivante"
+                className="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg border border-border text-ink-muted/40"
               >
                 <ChevronRight size={16} />
               </button>
@@ -221,12 +253,7 @@ export default function ComptesAccesPage() {
         </Card>
 
         <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <p className="text-sm font-semibold text-ink">Activité Sécurité</p>
-            <button type="button" className="text-sm font-medium text-accent hover:underline">
-              Voir tout
-            </button>
-          </div>
+          <p className="mb-4 text-sm font-semibold text-ink">Activité Sécurité</p>
           <ul className="flex flex-col gap-4">
             {securityActivity.map((activity) => (
               <li key={activity.text} className="flex gap-3">
@@ -268,20 +295,16 @@ export default function ComptesAccesPage() {
                 if (errors.email) setErrors({ ...errors, email: false });
               }}
               className={`${inputClasses} ${errors.email ? "border-danger ring-1 ring-danger/30" : ""}`}
-              placeholder="prenom.nom@cfi-ciras.edu"
+              placeholder="prenom.nom@eduka.edu"
             />
             {errors.email && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Rôle">
-            <select
+            <Select
               value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value })}
-              className={inputClasses}
-            >
-              {ROLES.map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </select>
+              onChange={(v) => setForm({ ...form, role: v })}
+              options={ROLES.map((r) => ({ value: r, label: r }))}
+            />
           </FormField>
         </div>
         <ModalFooter>
@@ -311,15 +334,11 @@ export default function ComptesAccesPage() {
             {errors.name && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Rôle">
-            <select
+            <Select
               value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value })}
-              className={inputClasses}
-            >
-              {ROLES.map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </select>
+              onChange={(v) => setForm({ ...form, role: v })}
+              options={ROLES.map((r) => ({ value: r, label: r }))}
+            />
           </FormField>
         </div>
         <ModalFooter>
@@ -329,6 +348,31 @@ export default function ComptesAccesPage() {
           <ModalButton onClick={submitEdit}>Enregistrer</ModalButton>
         </ModalFooter>
       </Modal>
+
+      <Modal
+        open={deactivateTarget !== null}
+        onClose={() => setDeactivateTarget(null)}
+        title="Désactiver ce compte ?"
+        description={deactivateTarget ? `${deactivateTarget.name} — ${deactivateTarget.email}` : undefined}
+      >
+        <p className="text-sm text-ink-muted">
+          Le compte ne pourra plus se connecter tant qu&apos;il n&apos;aura pas été réactivé.
+        </p>
+        <ModalFooter>
+          <ModalButton variant="ghost" onClick={() => setDeactivateTarget(null)}>
+            Annuler
+          </ModalButton>
+          <ModalButton variant="danger" onClick={confirmDeactivate}>
+            Désactiver
+          </ModalButton>
+        </ModalFooter>
+      </Modal>
+
+      {feedback && (
+        <p className="fixed bottom-6 right-6 z-50 rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-xl">
+          {feedback}
+        </p>
+      )}
     </div>
   );
 }

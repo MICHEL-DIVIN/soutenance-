@@ -1,18 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Send, History, Wrench, Phone } from "lucide-react";
+import { AlertTriangle, Send, History, Wrench } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { Select } from "@/components/ui/Select";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import {
   incidentSessionOptions,
   incidentTypeOptions,
   urgencyLevels,
-  incidentHistory as initialHistory,
   plannedInterventions,
   technicalContacts,
 } from "@/lib/mock-data";
+import { useSharedIncidents } from "@/lib/shared-incidents";
+import { ENSEIGNANT_USER } from "@/lib/nav-config";
 
 const TONE_SELECTED: Record<string, string> = {
   success: "border-success bg-success-soft",
@@ -21,19 +23,28 @@ const TONE_SELECTED: Record<string, string> = {
 };
 
 export default function IncidentsPage() {
+  const { incidents, update: setIncidents } = useSharedIncidents();
+  const history = incidents.filter((i) => i.source === "Enseignant");
   const [urgency, setUrgency] = useState("moyen");
   const [session, setSession] = useState("");
   const [type, setType] = useState("");
   const [description, setDescription] = useState("");
-  const [history, setHistory] = useState(initialHistory);
   const [justSent, setJustSent] = useState(false);
 
   const canSubmit = session !== "" && type !== "" && description.trim() !== "";
 
   const submit = () => {
     if (!canSubmit) return;
-    setHistory((prev) => [
-      { date: "Aujourd'hui, à l'instant", type, room: session.split(" - ")[0], status: "ouvert" as const },
+    setIncidents((prev) => [
+      {
+        id: crypto.randomUUID(),
+        date: "Aujourd'hui, à l'instant",
+        type,
+        room: session.split(" - ")[0],
+        status: "ouvert" as const,
+        source: "Enseignant" as const,
+        reportedBy: ENSEIGNANT_USER.name,
+      },
       ...prev,
     ]);
     setSession("");
@@ -57,29 +68,23 @@ export default function IncidentsPage() {
         <div className="grid grid-cols-2 gap-6">
           <div>
             <label className="text-sm text-ink">Session Concernée</label>
-            <select
+            <Select
+              className="mt-2"
               value={session}
-              onChange={(e) => setSession(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
-            >
-              <option value="">Sélectionnez une session...</option>
-              {incidentSessionOptions.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
+              onChange={setSession}
+              placeholder="Sélectionnez une session..."
+              options={incidentSessionOptions.map((option) => ({ value: option, label: option }))}
+            />
           </div>
           <div>
             <label className="text-sm text-ink">Type d&apos;incident</label>
-            <select
+            <Select
+              className="mt-2"
               value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
-            >
-              <option value="">Sélectionnez un type...</option>
-              {incidentTypeOptions.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
+              onChange={setType}
+              placeholder="Sélectionnez un type..."
+              options={incidentTypeOptions.map((option) => ({ value: option, label: option }))}
+            />
           </div>
         </div>
 
@@ -136,9 +141,6 @@ export default function IncidentsPage() {
             </span>
             <h2 className="text-base font-semibold text-ink">Historique de mes rapports</h2>
           </div>
-          <button type="button" className="text-sm font-medium text-accent hover:underline">
-            Voir tout
-          </button>
         </div>
         <table className="data-table mt-6 w-full text-left text-sm">
           <thead>
@@ -150,8 +152,8 @@ export default function IncidentsPage() {
             </tr>
           </thead>
           <tbody>
-            {history.map((row, i) => (
-              <tr key={`${row.type}-${i}`} className="border-t border-line">
+            {history.map((row) => (
+              <tr key={row.id} className="border-t border-line">
                 <td className="px-6 py-4 text-ink">{row.date}</td>
                 <td className="px-6 py-4 font-medium text-ink">{row.type}</td>
                 <td className="px-6 py-4 text-ink-muted">{row.room}</td>
@@ -200,12 +202,6 @@ export default function IncidentsPage() {
                   <p className="text-sm font-medium text-ink">{contact.name}</p>
                   <p className="text-xs text-ink-muted">{contact.detail}</p>
                 </div>
-                <button
-                  type="button"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
-                >
-                  <Phone size={15} />
-                </button>
               </div>
             ))}
           </div>

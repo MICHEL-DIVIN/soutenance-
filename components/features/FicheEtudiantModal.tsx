@@ -73,6 +73,7 @@ export function FicheEtudiantModal({
       onClose={onClose}
       title="Fiche Étudiant"
       description={student ? `${student.name} · ${student.matricule}` : undefined}
+      width="max-w-2xl"
     >
       {student && (
         <div className="flex flex-col gap-5">

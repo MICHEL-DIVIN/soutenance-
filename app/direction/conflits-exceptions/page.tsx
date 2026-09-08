@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Building2, CheckCircle2, UserX, CalendarClock } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, UserX, CalendarClock, Send } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
@@ -10,6 +10,7 @@ import {
   teacherExceptions as initialExceptions,
   upcomingPriorities,
 } from "@/lib/mock-data";
+import { useSharedScheduleRequests } from "@/lib/shared-schedule-requests";
 
 const TABS = ["Conflits de planification", "Exceptions"] as const;
 
@@ -26,6 +27,11 @@ export default function ConflitsExceptionsPage() {
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState(false);
   const [resolvedLog, setResolvedLog] = useState<{ title: string; note: string; at: string }[]>([]);
+  const { requests: scheduleRequests, update: setScheduleRequests } = useSharedScheduleRequests();
+
+  const dismissScheduleRequest = (id: string) => {
+    setScheduleRequests((prev) => prev.filter((r) => r.id !== id));
+  };
 
   const acknowledgeException = (exception: Exception) => {
     const now = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -168,6 +174,40 @@ export default function ConflitsExceptionsPage() {
       </div>
 
       <aside className="flex w-full shrink-0 flex-col gap-6 lg:w-80">
+        {scheduleRequests.length > 0 && (
+          <Card className="border-accent/30 bg-accent-soft/40">
+            <div className="mb-4 flex items-center gap-2">
+              <Send size={14} className="text-accent" />
+              <p className="text-sm font-semibold text-ink">
+                Demandes de Bureau de Classe ({scheduleRequests.length})
+              </p>
+            </div>
+            <div className="flex flex-col gap-3">
+              {scheduleRequests.map((r) => (
+                <div key={r.id} className="rounded-xl border border-border bg-surface p-3">
+                  <p className="text-sm font-medium text-ink">{r.session}</p>
+                  <p className="text-xs text-ink-muted">
+                    {r.newRoom && `Nouvelle salle : ${r.newRoom}`}
+                    {r.newRoom && r.newTime && " · "}
+                    {r.newTime && `Nouvelle heure : ${r.newTime}`}
+                  </p>
+                  {r.motif && <p className="mt-1 text-xs text-ink-muted">Motif : {r.motif}</p>}
+                  <div className="mt-2 flex items-center justify-between">
+                    <span className="text-xs text-ink-muted">{r.requestedAt}</span>
+                    <button
+                      type="button"
+                      onClick={() => dismissScheduleRequest(r.id)}
+                      className="text-xs font-medium text-accent hover:underline"
+                    >
+                      Traitée
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
         <Card>
           <p className="mb-4 text-sm font-semibold text-ink">Priorités à Venir</p>
           <div className="flex flex-col gap-3">

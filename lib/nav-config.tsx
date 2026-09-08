@@ -126,8 +126,13 @@ export const ENSEIGNANT_NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+// Le nom doit correspondre à un enseignant réellement affecté dans
+// teacherRoster/ecuePrograms (Direction > Affectations / ECUE & Programmes) —
+// "Dr. El Amrani" n'existait dans aucun des deux, ce qui faisait que
+// l'avancement pédagogique vu côté Enseignant et les données vues côté
+// Direction pour le même ECUE (GL-301) ne parlaient pas de la même personne.
 export const ENSEIGNANT_USER: CurrentUser = {
-  name: "Dr. El Amrani",
+  name: "Dr. M. Ndiaye",
   role: "Enseignant",
 };
 

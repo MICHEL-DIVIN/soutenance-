@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CountUp } from "@/components/ui/CountUp";
 
-type Segment = { value: number; color: string };
+type Segment = { value: number; color: string; label?: string };
 
 const MIN_FRACTION = 0.035; // toute part non nulle reste visible (>= 3.5% du cercle)
 const GAP_PX = 3; // léger espace entre les segments plutôt que des jointures brutes
@@ -35,12 +35,16 @@ export function DonutChart({
   strokeWidth?: number;
 }) {
   const [drawn, setDrawn] = useState(false);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
 
   useEffect(() => {
     // Les anneaux se dessinent depuis zéro plutôt que d'apparaître déjà pleins.
     const id = requestAnimationFrame(() => setDrawn(true));
     return () => cancelAnimationFrame(id);
   }, []);
+
+  const hovered = hoverIndex !== null;
+  const hoveredSegment = hovered ? segments[hoverIndex] : null;
 
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -72,23 +76,37 @@ export function DonutChart({
             strokeDasharray={drawn ? `${segment.visibleLength} ${circumference - segment.visibleLength}` : `0 ${circumference}`}
             strokeDashoffset={segment.dashOffset}
             strokeLinecap="round"
+            onMouseEnter={() => segment.label && setHoverIndex(i)}
+            onMouseLeave={() => setHoverIndex(null)}
             style={{
-              transition: "stroke-dasharray 800ms cubic-bezier(0.22, 1, 0.36, 1)",
-              transitionDelay: `${i * 120}ms`,
+              cursor: segment.label ? "pointer" : undefined,
+              opacity: hovered && hoverIndex !== i ? 0.35 : 1,
+              transition: `stroke-dasharray 800ms cubic-bezier(0.22, 1, 0.36, 1) ${i * 120}ms, opacity 200ms ease`,
             }}
           />
         ))}
       </svg>
       <div
-        className="absolute inset-0 flex flex-col items-center justify-center transition-all duration-500"
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center transition-all duration-500"
         style={{ opacity: drawn ? 1 : 0, transform: drawn ? "scale(1)" : "scale(0.85)", transitionDelay: "300ms" }}
       >
-        <span className="tabular font-display text-3xl font-medium text-ink">
-          <CountUp value={centerValue} />
-        </span>
-        <span className="text-xs uppercase tracking-wide text-ink-muted">
-          {centerLabel}
-        </span>
+        {hoveredSegment ? (
+          <>
+            <span className="tabular font-display text-3xl font-medium text-ink">
+              <CountUp value={String(hoveredSegment.value)} />
+            </span>
+            <span className="text-xs uppercase tracking-wide text-ink-muted">{hoveredSegment.label}</span>
+          </>
+        ) : (
+          <>
+            <span className="tabular font-display text-3xl font-medium text-ink">
+              <CountUp value={centerValue} />
+            </span>
+            <span className="text-xs uppercase tracking-wide text-ink-muted">
+              {centerLabel}
+            </span>
+          </>
+        )}
       </div>
     </div>
   );

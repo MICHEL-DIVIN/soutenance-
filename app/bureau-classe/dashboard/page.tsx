@@ -7,15 +7,20 @@ import { StatCard } from "@/components/ui/StatCard";
 import { Badge, StatusDot } from "@/components/ui/Badge";
 import { MiniCalendarCard } from "@/components/ui/MiniCalendarCard";
 import { useSharedSessions } from "@/lib/shared-sessions";
+import { useSharedIncidents } from "@/lib/shared-incidents";
 import {
   bureauGreeting,
-  bureauStats,
   bureauUpcomingEvents,
   bureauRecentActivity,
 } from "@/lib/mock-data";
 
 export default function BureauDashboardPage() {
   const { sessions } = useSharedSessions();
+  const { incidents } = useSharedIncidents();
+  const bureauIncidents = incidents.filter((i) => i.source === "Bureau de Classe");
+  const sessionsToConfirm = sessions.filter((s) => s.ficheStatus === "non-effectuee").length;
+  const manualAttendancePending = sessions.filter((s) => !s.attendees || s.attendees.length === 0).length;
+  const openIncidents = bureauIncidents.filter((i) => i.status === "ouvert").length;
 
   return (
     <div className="flex flex-col gap-8 xl:flex-row">
@@ -29,28 +34,28 @@ export default function BureauDashboardPage() {
             variant="tile"
             tone="green"
             label="Séances à confirmer"
-            value={String(bureauStats.sessionsToConfirm)}
+            value={String(sessionsToConfirm)}
             icon={CalendarClock}
             footLabel="Aujourd'hui"
-            footValue="3 restantes"
+            footValue={`${sessions.length} séance${sessions.length > 1 ? "s" : ""}`}
           />
           <StatCard
             variant="tile"
             tone="blue"
             label="Présences manuelles"
-            value={String(bureauStats.manualAttendancePending)}
+            value={String(manualAttendancePending)}
             icon={UserCheck}
-            footLabel="À valider"
-            footValue="+4"
+            footLabel="Non saisies"
+            footValue={`Sur ${sessions.length}`}
           />
           <StatCard
             variant="tile"
             tone="orange"
             label="Incidents ouverts"
-            value={String(bureauStats.openIncidents)}
+            value={String(openIncidents)}
             icon={AlertTriangle}
-            footLabel="Cette semaine"
-            footValue="−1"
+            footLabel="Total"
+            footValue={String(bureauIncidents.length)}
           />
         </div>
 

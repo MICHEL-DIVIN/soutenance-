@@ -11,7 +11,7 @@ import {
   dashboardStats,
   weeklyAttendance,
   todayStatus,
-  pendingJustificationRequests,
+  justificationRequests,
   upcomingEvents,
   recentActivity,
 } from "@/lib/mock-data";
@@ -68,35 +68,39 @@ export default function DashboardPage() {
             <WeeklyAttendanceChart data={weeklyAttendance} />
           </Card>
 
-          <Card className="flex flex-col items-center gap-6">
-            <h2 className="self-start text-base font-semibold text-ink">Statut du Jour</h2>
-            <DonutChart
-              centerValue={`${todayStatus.presentRate}%`}
-              centerLabel="Présents"
-              segments={[
-                { value: todayStatus.present, color: "var(--color-success)" },
-                { value: todayStatus.justified, color: "var(--color-info)" },
-                { value: todayStatus.unjustified, color: "var(--color-danger)" },
-              ]}
-            />
-            <div className="flex w-full flex-col gap-3 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-ink-muted">
-                  <StatusDot tone="success" /> Présent
-                </span>
-                <span className="font-semibold text-ink">{todayStatus.present}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-ink-muted">
-                  <StatusDot tone="info" /> Justifié
-                </span>
-                <span className="font-semibold text-ink">{todayStatus.justified}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-ink-muted">
-                  <StatusDot tone="danger" /> Injustifié
-                </span>
-                <span className="font-semibold text-ink">{todayStatus.unjustified}</span>
+          <Card className="flex flex-col gap-6">
+            <h2 className="text-base font-semibold text-ink">Statut du Jour</h2>
+            <div className="flex items-center gap-6">
+              <DonutChart
+                size={136}
+                strokeWidth={15}
+                centerValue={`${todayStatus.presentRate}%`}
+                centerLabel="Présents"
+                segments={[
+                  { value: todayStatus.present, color: "var(--color-success)", label: "Présent" },
+                  { value: todayStatus.justified, color: "var(--color-info)", label: "Justifié" },
+                  { value: todayStatus.unjustified, color: "var(--color-danger)", label: "Injustifié" },
+                ]}
+              />
+              <div className="flex flex-1 flex-col gap-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-ink-muted">
+                    <StatusDot tone="success" /> Présent
+                  </span>
+                  <span className="font-semibold text-ink">{todayStatus.present}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-ink-muted">
+                    <StatusDot tone="info" /> Justifié
+                  </span>
+                  <span className="font-semibold text-ink">{todayStatus.justified}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-ink-muted">
+                    <StatusDot tone="danger" /> Injustifié
+                  </span>
+                  <span className="font-semibold text-ink">{todayStatus.unjustified}</span>
+                </div>
               </div>
             </div>
           </Card>
@@ -126,7 +130,7 @@ export default function DashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {pendingJustificationRequests.map((request) => (
+              {justificationRequests.map((request) => (
                 <tr key={request.id} className="border-t border-line">
                   <td className="py-4">
                     <div className="flex items-center gap-3">

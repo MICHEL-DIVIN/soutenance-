@@ -4,11 +4,15 @@ import { useMemo, useState } from "react";
 import { Download, Check, AlertCircle, Circle, ClipboardList, Users, Fingerprint, ShieldAlert } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, StatusDot } from "@/components/ui/Badge";
+import { Avatar } from "@/components/ui/Avatar";
 import { FingerprintScanModal } from "@/components/ui/FingerprintScanModal";
 import { FicheEtudiantModal } from "@/components/features/FicheEtudiantModal";
 import { TONE_COLORS } from "@/components/ui/ToneBadge";
-import { enrollmentList } from "@/lib/mock-data";
+import { Select } from "@/components/ui/Select";
+import { downloadCSV } from "@/lib/csv";
+import { recentScans } from "@/lib/mock-data";
+import { useSharedEnrollment, type Enrollment } from "@/lib/shared-enrollment";
 
 const TABS = ["Tous", "Enrôlés", "En attente"] as const;
 
@@ -24,18 +28,19 @@ const STATUS_LABEL = {
   incomplet: "Incomplet",
 };
 
-type Student = (typeof enrollmentList)[number];
+type Student = Enrollment;
 
 export default function EmpreintesBiometriquesPage() {
-  const classes = useMemo(() => Array.from(new Set(enrollmentList.map((r) => r.className))), []);
+  const { enrollment: rows, update: setRows } = useSharedEnrollment();
+  const classes = useMemo(() => Array.from(new Set(rows.map((r) => r.className))), [rows]);
 
   const [selectedClass, setSelectedClass] = useState(classes[0]);
+  const effectiveClass = classes.includes(selectedClass) ? selectedClass : classes[0];
   const [tab, setTab] = useState<(typeof TABS)[number]>("En attente");
-  const [rows, setRows] = useState(enrollmentList);
   const [ficheFor, setFicheFor] = useState<Student | null>(null);
   const [scanningFor, setScanningFor] = useState<Student | null>(null);
 
-  const classRows = rows.filter((r) => r.className === selectedClass);
+  const classRows = rows.filter((r) => r.className === effectiveClass);
   const filtered = classRows.filter((row) => {
     if (tab === "Tous") return true;
     if (tab === "Enrôlés") return row.status === "complet";
@@ -53,6 +58,14 @@ export default function EmpreintesBiometriquesPage() {
     );
   };
 
+  const exportReport = () => {
+    downloadCSV(
+      `enrolement-biometrique-${effectiveClass}`,
+      ["Matricule", "Nom", "Classe", "Statut", "Index gauche", "Index droit"],
+      filtered.map((r) => [r.matricule, r.name, r.className, STATUS_LABEL[r.status], r.indexLeft ? "Oui" : "Non", r.indexRight ? "Oui" : "Non"])
+    );
+  };
+
   const deactivate = (matricule: string) => {
     setRows((prev) =>
       prev.map((r) =>
@@ -62,7 +75,8 @@ export default function EmpreintesBiometriquesPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
+    <div className="flex flex-1 flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-medium text-ink">Gestion Biométrique</h1>
@@ -71,17 +85,15 @@ export default function EmpreintesBiometriquesPage() {
           </p>
         </div>
         <div className="flex gap-3">
-          <select
-            value={selectedClass}
-            onChange={(e) => setSelectedClass(e.target.value)}
-            className="rounded-full border border-border bg-surface px-4 py-2.5 text-sm text-ink"
-          >
-            {classes.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+          <Select
+            variant="pill"
+            value={effectiveClass}
+            onChange={setSelectedClass}
+            options={classes.map((c) => ({ value: c, label: c }))}
+          />
           <button
             type="button"
+            onClick={exportReport}
             className="flex items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent/90"
           >
             <Download size={16} /> Rapport
@@ -119,7 +131,7 @@ export default function EmpreintesBiometriquesPage() {
         <div className="flex items-center justify-between px-6 pt-6">
           <div>
             <p className="text-base font-semibold text-ink">Liste d&apos;Enrôlement</p>
-            <p className="text-sm text-ink-muted">{selectedClass}</p>
+            <p className="text-sm text-ink-muted">{effectiveClass}</p>
           </div>
           <div className="flex gap-2">
             {TABS.map((t) => (
@@ -218,7 +230,7 @@ export default function EmpreintesBiometriquesPage() {
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-6 py-8 text-center text-sm text-ink-muted">
-                    Aucun étudiant dans cette catégorie pour {selectedClass}.
+                    Aucun étudiant dans cette catégorie pour {effectiveClass}.
                   </td>
                 </tr>
               )}
@@ -232,6 +244,25 @@ export default function EmpreintesBiometriquesPage() {
           </span>
         </div>
       </Card>
+    </div>
+
+      <aside className="flex w-full shrink-0 flex-col gap-6 xl:w-80">
+        <Card>
+          <p className="mb-4 text-sm font-semibold text-ink">Scans Récents</p>
+          <div className="flex flex-col gap-3">
+            {recentScans.map((scan) => (
+              <div key={scan.name} className="flex items-center gap-3">
+                <Avatar name={scan.name} size="sm" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-ink">{scan.name}</p>
+                  <p className={`text-xs ${scan.ok ? "text-ink-muted" : "font-medium text-danger"}`}>{scan.detail}</p>
+                </div>
+                <StatusDot tone={scan.ok ? "success" : "danger"} />
+              </div>
+            ))}
+          </div>
+        </Card>
+      </aside>
 
       <FicheEtudiantModal student={ficheFor} open={ficheFor !== null} onClose={() => setFicheFor(null)} />
 

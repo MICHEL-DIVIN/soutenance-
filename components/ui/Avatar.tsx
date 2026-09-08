@@ -28,7 +28,7 @@ export function Avatar({
 
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${dimension} ${toneFor(
+      className={`flex shrink-0 items-center justify-center rounded-full font-semibold ring-2 ring-white ${dimension} ${toneFor(
         initials
       )}`}
     >

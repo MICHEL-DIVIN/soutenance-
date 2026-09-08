@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import {
-  Filter,
   Download,
   ChevronLeft,
   ChevronRight,
@@ -23,13 +22,15 @@ import { StatCard } from "@/components/ui/StatCard";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge, StatusDot, type BadgeTone } from "@/components/ui/Badge";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
+import { downloadCSV } from "@/lib/csv";
 import {
   smsLog as initialSmsLog,
   deliveryOverview as initialDeliveryOverview,
-  enrollmentList,
   messageTemplates as initialTemplates,
   type MessageTemplate,
 } from "@/lib/mock-data";
+import { useSharedEnrollment } from "@/lib/shared-enrollment";
 
 const STATUS_TONE = {
   delivre: "success",
@@ -44,6 +45,8 @@ const STATUS_LABEL = {
 };
 
 const TABS = ["Registre SMS", "Tuteurs", "Modèles de Messages"] as const;
+const ALL_TYPES = "Tous les types";
+const ALL_STATUSES = "Tous les statuts";
 
 const TEMPLATE_CATEGORIES: MessageTemplate["category"][] = ["Absence", "Retard", "Convocation", "Information"];
 const TEMPLATE_TONE: Record<MessageTemplate["category"], BadgeTone> = {
@@ -57,9 +60,12 @@ const emptyTemplateForm = { category: TEMPLATE_CATEGORIES[0], label: "", body: "
 
 export default function HistoriqueNotificationsPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0]);
+  const { enrollment: enrollmentList } = useSharedEnrollment();
   const [smsLog, setSmsLog] = useState(initialSmsLog);
   const [deliveryOverview, setDeliveryOverview] = useState(initialDeliveryOverview);
   const [justRetried, setJustRetried] = useState(false);
+  const [typeFilter, setTypeFilter] = useState(ALL_TYPES);
+  const [statusFilter, setStatusFilter] = useState(ALL_STATUSES);
 
   const [guardianFor, setGuardianFor] = useState<string | null>(null);
 
@@ -73,6 +79,19 @@ export default function HistoriqueNotificationsPage() {
   const failedCount = smsLog.filter((e) => e.status === "echoue").length;
   const deliveredCount = smsLog.filter((e) => e.status === "delivre").length;
   const pendingCount = smsLog.filter((e) => e.status === "en-attente").length;
+
+  const typeOptions = [ALL_TYPES, ...new Set(smsLog.map((e) => e.type))];
+  const visibleSmsLog = smsLog.filter(
+    (e) => (typeFilter === ALL_TYPES || e.type === typeFilter) && (statusFilter === ALL_STATUSES || e.status === statusFilter)
+  );
+
+  const exportLog = () => {
+    downloadCSV(
+      "registre-sms",
+      ["Étudiant", "Classe", "Date & Heure", "Type", "Statut"],
+      visibleSmsLog.map((e) => [e.student, e.className, e.dateTime, e.type, STATUS_LABEL[e.status]])
+    );
+  };
 
   const retryFailed = () => {
     if (failedCount === 0) return;
@@ -98,7 +117,7 @@ export default function HistoriqueNotificationsPage() {
       map.set(key, entry);
     }
     return Array.from(map.values());
-  }, []);
+  }, [enrollmentList]);
 
   const guardianDetail = guardians.find((g) => g.key === guardianFor);
   const guardianMessages = guardianDetail
@@ -177,27 +196,27 @@ export default function HistoriqueNotificationsPage() {
         <>
         <div className="flex items-center justify-between">
           <div className="flex gap-2">
-            <button
-              type="button"
-              className="flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]"
-            >
-              <Filter size={16} /> Filtres
-            </button>
-            <button
-              type="button"
-              className="rounded-full border border-border px-4 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]"
-            >
-              Tous les types
-            </button>
-            <button
-              type="button"
-              className="rounded-full border border-border px-4 py-2.5 text-sm font-medium text-ink hover:bg-ink/[0.04]"
-            >
-              Tous les statuts
-            </button>
+            <Select
+              variant="pill"
+              value={typeFilter}
+              onChange={setTypeFilter}
+              options={typeOptions.map((t) => ({ value: t, label: t }))}
+            />
+            <Select
+              variant="pill"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: ALL_STATUSES, label: ALL_STATUSES },
+                { value: "delivre", label: STATUS_LABEL.delivre },
+                { value: "en-attente", label: STATUS_LABEL["en-attente"] },
+                { value: "echoue", label: STATUS_LABEL.echoue },
+              ]}
+            />
           </div>
           <button
             type="button"
+            onClick={exportLog}
             className="flex items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent/90"
           >
             <Download size={16} /> Exporter Log
@@ -219,7 +238,7 @@ export default function HistoriqueNotificationsPage() {
               </tr>
             </thead>
             <tbody>
-              {smsLog.map((entry, i) => (
+              {visibleSmsLog.map((entry, i) => (
                 <tr key={i} className="border-t border-line">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
@@ -244,20 +263,31 @@ export default function HistoriqueNotificationsPage() {
                   </td>
                 </tr>
               ))}
+              {visibleSmsLog.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-6 py-8 text-center text-sm text-ink-muted">
+                    Aucun message ne correspond à ces filtres.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
           <div className="flex items-center justify-between border-t border-line px-6 py-4 text-sm text-ink-muted">
-            <span>Affichage 1-{smsLog.length} sur {smsLog.length}</span>
+            <span>Affichage 1-{visibleSmsLog.length} sur {smsLog.length}</span>
             <div className="flex gap-2">
               <button
                 type="button"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-ink hover:bg-ink/[0.04]"
+                disabled
+                aria-label="Page précédente"
+                className="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg border border-border text-ink-muted/40"
               >
                 <ChevronLeft size={16} />
               </button>
               <button
                 type="button"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-ink hover:bg-ink/[0.04]"
+                disabled
+                aria-label="Page suivante"
+                className="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg border border-border text-ink-muted/40"
               >
                 <ChevronRight size={16} />
               </button>
@@ -443,19 +473,11 @@ export default function HistoriqueNotificationsPage() {
       >
         <div className="flex flex-col gap-4">
           <FormField label="Catégorie">
-            <select
+            <Select
               value={templateForm.category}
-              onChange={(e) =>
-                setTemplateForm({ ...templateForm, category: e.target.value as MessageTemplate["category"] })
-              }
-              className={inputClasses}
-            >
-              {TEMPLATE_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setTemplateForm({ ...templateForm, category: v as MessageTemplate["category"] })}
+              options={TEMPLATE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+            />
           </FormField>
           <FormField label="Nom du modèle">
             <input
@@ -478,7 +500,7 @@ export default function HistoriqueNotificationsPage() {
                 if (templateErrors.body) setTemplateErrors({ ...templateErrors, body: false });
               }}
               className={`${inputClasses} ${templateErrors.body ? "border-danger ring-1 ring-danger/30" : ""}`}
-              placeholder="CFI-CIRAS : {etudiant} ({classe})..."
+              placeholder="eduKa : {etudiant} ({classe})..."
             />
             {templateErrors.body && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>

@@ -1,28 +1,47 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, Clock, Check } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, Clock, Check, Mail, MessageSquare, Smartphone } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { ToneBadge } from "@/components/ui/ToneBadge";
+import { Select } from "@/components/ui/Select";
 import { alertThresholds as initialThresholds } from "@/lib/mock-data";
+import { useSharedAlertThresholds } from "@/lib/shared-alert-thresholds";
 
 export function AlertThresholdsForm() {
-  const [saved, setSaved] = useState(initialThresholds);
+  const { thresholds: saved, save: persistThresholds } = useSharedAlertThresholds();
   const [draft, setDraft] = useState(initialThresholds);
   const [justSaved, setJustSaved] = useState(false);
+
+  // Resynchronise le brouillon sur la politique réellement enregistrée dès
+  // qu'elle change — au premier rendu (avant hydratation depuis localStorage)
+  // ou après un enregistrement fait depuis l'autre route qui monte ce même
+  // formulaire (Direction et Scolarité partagent maintenant une seule politique).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDraft(saved);
+  }, [saved]);
 
   const dirty = JSON.stringify(saved) !== JSON.stringify(draft);
 
   const save = () => {
-    setSaved(draft);
+    persistThresholds(draft);
     setJustSaved(true);
     setTimeout(() => setJustSaved(false), 2000);
   };
 
   const cancel = () => setDraft(saved);
 
+  const activeChannels = [
+    draft.channels.email && { label: "Email", icon: Mail },
+    draft.channels.sms && { label: "SMS", icon: MessageSquare },
+    draft.channels.mobileApp && { label: "App Mobile", icon: Smartphone },
+  ].filter(Boolean) as { label: string; icon: typeof Mail }[];
+
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
+    <div className="flex max-w-3xl flex-1 flex-col gap-6">
       <div>
         <h1 className="font-display text-2xl font-medium text-ink">Configuration des Seuils d&apos;Alerte</h1>
         <p className="mt-1 text-sm text-ink-muted">
@@ -108,26 +127,30 @@ export function AlertThresholdsForm() {
         <div className="grid grid-cols-2 gap-6">
           <div>
             <label className="text-sm text-ink">Tolérance de Retard (Minutes)</label>
-            <select
-              value={draft.lateTolerance}
-              onChange={(e) => setDraft({ ...draft, lateTolerance: e.target.value })}
-              className="mt-2 w-full rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
-            >
-              <option>5 minutes</option>
-              <option>10 minutes</option>
-              <option>15 minutes</option>
-            </select>
+            <div className="mt-2">
+              <Select
+                value={draft.lateTolerance}
+                onChange={(v) => setDraft({ ...draft, lateTolerance: v })}
+                options={[
+                  { value: "5 minutes", label: "5 minutes" },
+                  { value: "10 minutes", label: "10 minutes" },
+                  { value: "15 minutes", label: "15 minutes" },
+                ]}
+              />
+            </div>
           </div>
           <div>
             <label className="text-sm text-ink">Conversion en Absence</label>
-            <select
-              value={draft.lateConversion}
-              onChange={(e) => setDraft({ ...draft, lateConversion: e.target.value })}
-              className="mt-2 w-full rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/30"
-            >
-              <option>Après 3 retards = 1 absence</option>
-              <option>Après 5 retards = 1 absence</option>
-            </select>
+            <div className="mt-2">
+              <Select
+                value={draft.lateConversion}
+                onChange={(v) => setDraft({ ...draft, lateConversion: v })}
+                options={[
+                  { value: "Après 3 retards = 1 absence", label: "Après 3 retards = 1 absence" },
+                  { value: "Après 5 retards = 1 absence", label: "Après 5 retards = 1 absence" },
+                ]}
+              />
+            </div>
           </div>
         </div>
       </Card>
@@ -155,6 +178,47 @@ export function AlertThresholdsForm() {
           Enregistrer les Paramètres
         </button>
       </div>
+    </div>
+
+      <aside className="flex w-full shrink-0 flex-col gap-6 xl:w-80">
+        <Card className={dirty ? "border-accent/40" : ""}>
+          <p className="mb-4 text-sm font-semibold text-ink">Aperçu de la Règle{dirty && " (non enregistrée)"}</p>
+          <div className="flex flex-col gap-4 text-sm">
+            <div>
+              <p className="text-ink">
+                Alerte à l&apos;étudiant et au parent dès <strong>{draft.level1Consecutive}</strong> absences
+                consécutives.
+              </p>
+            </div>
+            <div className="border-t border-line pt-4">
+              <p className="text-ink">
+                Convocation (copie Direction) à partir de <strong>{draft.level2Cumulative}</strong> absences
+                cumulées.
+              </p>
+            </div>
+            <div className="border-t border-line pt-4">
+              <p className="text-ink">
+                Un retard de plus de <strong>{draft.lateTolerance}</strong> est toléré ; {draft.lateConversion.toLowerCase()}.
+              </p>
+            </div>
+            <div className="border-t border-line pt-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                Canaux actifs
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {activeChannels.map((c) => (
+                  <Badge key={c.label} tone="accent">
+                    <c.icon size={12} /> {c.label}
+                  </Badge>
+                ))}
+                {activeChannels.length === 0 && (
+                  <span className="text-xs text-ink-muted">Aucun canal actif — les alertes ne seront pas envoyées.</span>
+                )}
+              </div>
+            </div>
+          </div>
+        </Card>
+      </aside>
     </div>
   );
 }

@@ -6,21 +6,21 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
 import {
-  ecuePrograms as initialEcuePrograms,
-  teacherRoster as initialTeacherRoster,
   academicYears,
   ecueProgramsArchive,
+  semesterLabel,
   type EcueGroup,
 } from "@/lib/mock-data";
+import { useSharedEcuePrograms, type Ecue } from "@/lib/shared-ecue";
+import { useSharedTeachers } from "@/lib/shared-teachers";
 
 const REAL_DEPARTMENTS = ["Génie Logiciel", "Réseaux & Télécoms"];
 const DEPARTMENTS = ["Tous", ...REAL_DEPARTMENTS];
 const SEMESTERS = ["Tous", "S1", "S2"] as const;
 const GROUP_TYPES: EcueGroup["type"][] = ["CM", "TD", "TP"];
 const STATUTS = ["Permanent", "Vacataire"] as const;
-
-type Ecue = (typeof initialEcuePrograms)[number];
 
 const emptyTeacherForm = { name: "", department: REAL_DEPARTMENTS[0], statut: STATUTS[0] as (typeof STATUTS)[number], serviceDu: "192" };
 const emptyGroupForm = { ecueCode: "", classe: "", type: GROUP_TYPES[0] as EcueGroup["type"], label: "", teacher: "", studentsCount: "", hours: "" };
@@ -47,7 +47,7 @@ function classStatus(ecue: Ecue, classe: string) {
 }
 
 export default function AffectationsPage() {
-  const [ecuePrograms, setEcuePrograms] = useState<Ecue[]>(initialEcuePrograms);
+  const { ecuePrograms, update: setEcuePrograms } = useSharedEcuePrograms();
   const [department, setDepartment] = useState<(typeof DEPARTMENTS)[number]>("Tous");
   const [semester, setSemester] = useState<(typeof SEMESTERS)[number]>("Tous");
   const [year, setYear] = useState<(typeof academicYears)[number]>(academicYears[0]);
@@ -69,7 +69,7 @@ export default function AffectationsPage() {
 
   const [detailTeacher, setDetailTeacher] = useState<string | null>(null);
 
-  const [teacherRoster, setTeacherRoster] = useState(initialTeacherRoster);
+  const { teachers: teacherRoster, update: setTeacherRoster } = useSharedTeachers();
   const [addTeacherOpen, setAddTeacherOpen] = useState(false);
   const [teacherForm, setTeacherForm] = useState(emptyTeacherForm);
 
@@ -341,7 +341,7 @@ export default function AffectationsPage() {
                     <td className="px-6 py-4">
                       <Badge tone="neutral">{e.level}</Badge>
                     </td>
-                    <td className="px-6 py-4 text-ink-muted">{e.semester}</td>
+                    <td className="px-6 py-4 text-ink-muted">{semesterLabel(e.level, e.semester)}</td>
                     <td className="px-6 py-4 text-ink">{e.teacher}</td>
                     <td className="px-6 py-4 text-right text-ink">
                       {e.doneHours}h / {e.hours}h
@@ -429,7 +429,9 @@ export default function AffectationsPage() {
                           <Badge tone="neutral">{group.type}</Badge>{" "}
                           <span className="text-ink-muted">{group.label}</span>
                         </td>
-                        <td className="px-6 py-4 text-ink-muted">{ecue.semester}</td>
+                        <td className="px-6 py-4 text-ink-muted">
+                          {semesterLabel(classeLabel.split(" + ")[0], ecue.semester)}
+                        </td>
                         <td className="px-6 py-4 text-ink">{group.teacher || "À assigner"}</td>
                         <td className="px-6 py-4">
                           <Badge tone={status.tone}>
@@ -556,38 +558,29 @@ export default function AffectationsPage() {
               {editErrors.label && <p className="text-xs font-medium text-danger">Champ requis.</p>}
             </FormField>
             <FormField label="Type">
-              <select
+              <Select
                 value={editForm.type}
-                onChange={(e) => setEditForm({ ...editForm, type: e.target.value as EcueGroup["type"] })}
-                className={inputClasses}
-              >
-                {GROUP_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setEditForm({ ...editForm, type: v as EcueGroup["type"] })}
+                options={GROUP_TYPES.map((t) => ({ value: t, label: t }))}
+              />
             </FormField>
           </div>
           <FormField label="Enseignant">
-            <select
+            <Select
               value={editForm.teacher}
-              onChange={(e) => {
-                setEditForm({ ...editForm, teacher: e.target.value });
+              onChange={(v) => {
+                setEditForm({ ...editForm, teacher: v });
                 if (editErrors.teacher) setEditErrors({ ...editErrors, teacher: false });
               }}
-              className={`${inputClasses} ${editErrors.teacher ? "border-danger ring-1 ring-danger/30" : ""}`}
-            >
-              {!roster.some((t) => t.name === editForm.teacher) && editForm.teacher && (
-                <option value={editForm.teacher}>{editForm.teacher}</option>
-              )}
-              <option value="">Sélectionner...</option>
-              {roster.map((t) => (
-                <option key={t.name} value={t.name}>
-                  {t.name} ({t.statut})
-                </option>
-              ))}
-            </select>
+              error={editErrors.teacher}
+              options={[
+                ...(!roster.some((t) => t.name === editForm.teacher) && editForm.teacher
+                  ? [{ value: editForm.teacher, label: editForm.teacher }]
+                  : []),
+                ...roster.map((t) => ({ value: t.name, label: `${t.name} (${t.statut})` })),
+              ]}
+              placeholder="Sélectionner..."
+            />
             {editErrors.teacher && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <div className="grid grid-cols-2 gap-4">
@@ -702,7 +695,7 @@ export default function AffectationsPage() {
                       {a.ecueName} <span className="text-ink-muted">· {a.group.label}</span>
                     </p>
                     <p className="text-xs text-ink-muted">
-                      {a.level} · {a.semester} · {a.ecueCode}
+                      {a.level} · {semesterLabel(a.level, a.semester)} · {a.ecueCode}
                     </p>
                   </div>
                 </div>
@@ -746,36 +739,24 @@ export default function AffectationsPage() {
             )}
           </FormField>
           <FormField label="Département">
-            <select
+            <Select
               value={teacherForm.department}
-              onChange={(e) => setTeacherForm({ ...teacherForm, department: e.target.value })}
-              className={inputClasses}
-            >
-              {REAL_DEPARTMENTS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setTeacherForm({ ...teacherForm, department: v })}
+              options={REAL_DEPARTMENTS.map((d) => ({ value: d, label: d }))}
+            />
           </FormField>
           <FormField label="Statut">
-            <select
+            <Select
               value={teacherForm.statut}
-              onChange={(e) =>
+              onChange={(v) =>
                 setTeacherForm({
                   ...teacherForm,
-                  statut: e.target.value as (typeof STATUTS)[number],
-                  serviceDu: e.target.value === "Permanent" ? "192" : "96",
+                  statut: v as (typeof STATUTS)[number],
+                  serviceDu: v === "Permanent" ? "192" : "96",
                 })
               }
-              className={inputClasses}
-            >
-              {STATUTS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+              options={STATUTS.map((s) => ({ value: s, label: s }))}
+            />
           </FormField>
           <FormField label="Service dû (heures/an)">
             <input
@@ -802,48 +783,37 @@ export default function AffectationsPage() {
       >
         <div className="flex flex-col gap-4">
           <FormField label="ECUE">
-            <select
+            <Select
               value={groupForm.ecueCode}
-              onChange={(e) => {
-                const ecue = ecuePrograms.find((x) => x.code === e.target.value);
-                setGroupForm({ ...groupForm, ecueCode: e.target.value, teacher: "", classe: ecue?.classes[0] ?? "" });
+              onChange={(v) => {
+                const ecue = ecuePrograms.find((x) => x.code === v);
+                setGroupForm({ ...groupForm, ecueCode: v, teacher: "", classe: ecue?.classes[0] ?? "" });
               }}
-              className={inputClasses}
-            >
-              {ecuePrograms.map((e) => (
-                <option key={e.code} value={e.code}>
-                  {e.name} · {e.code} ({e.classes.join(" + ")})
-                </option>
-              ))}
-            </select>
+              options={ecuePrograms.map((e) => ({
+                value: e.code,
+                label: `${e.name} · ${e.code} (${e.classes.join(" + ")})`,
+              }))}
+            />
           </FormField>
           <div className="grid grid-cols-2 gap-4">
             <FormField label="Type">
-              <select
+              <Select
                 value={groupForm.type}
-                onChange={(e) => setGroupForm({ ...groupForm, type: e.target.value as EcueGroup["type"] })}
-                className={inputClasses}
-              >
-                {GROUP_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setGroupForm({ ...groupForm, type: v as EcueGroup["type"] })}
+                options={GROUP_TYPES.map((t) => ({ value: t, label: t }))}
+              />
             </FormField>
             <FormField label="Classe">
-              <select
+              <Select
                 value={groupForm.classe}
-                onChange={(e) => setGroupForm({ ...groupForm, classe: e.target.value })}
-                className={inputClasses}
-              >
-                {(groupFormEcue?.classes ?? []).map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-                {(groupFormEcue?.classes.length ?? 0) > 1 && <option value="Toutes">Toutes (CM mutualisé)</option>}
-              </select>
+                onChange={(v) => setGroupForm({ ...groupForm, classe: v })}
+                options={[
+                  ...(groupFormEcue?.classes ?? []).map((c) => ({ value: c, label: c })),
+                  ...((groupFormEcue?.classes.length ?? 0) > 1
+                    ? [{ value: "Toutes", label: "Toutes (CM mutualisé)" }]
+                    : []),
+                ]}
+              />
             </FormField>
           </div>
           <FormField label="Libellé du groupe">
@@ -859,21 +829,16 @@ export default function AffectationsPage() {
             {groupErrors.label && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <FormField label="Enseignant">
-            <select
+            <Select
               value={groupForm.teacher}
-              onChange={(e) => {
-                setGroupForm({ ...groupForm, teacher: e.target.value });
+              onChange={(v) => {
+                setGroupForm({ ...groupForm, teacher: v });
                 if (groupErrors.teacher) setGroupErrors({ ...groupErrors, teacher: false });
               }}
-              className={`${inputClasses} ${groupErrors.teacher ? "border-danger ring-1 ring-danger/30" : ""}`}
-            >
-              <option value="">Sélectionner...</option>
-              {groupFormRoster.map((t) => (
-                <option key={t.name} value={t.name}>
-                  {t.name} ({t.statut})
-                </option>
-              ))}
-            </select>
+              error={groupErrors.teacher}
+              placeholder="Sélectionner..."
+              options={groupFormRoster.map((t) => ({ value: t.name, label: `${t.name} (${t.statut})` }))}
+            />
             {groupErrors.teacher && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
           <div className="grid grid-cols-2 gap-4">

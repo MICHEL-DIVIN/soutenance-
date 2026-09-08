@@ -4,19 +4,22 @@ import { useState } from "react";
 import { UserPlus, Code2, Radio, AlertTriangle, ClipboardList } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { ToneBadge, TONE_COLORS, TONE_ROTATION, TONE_WASH_CLASS, TONE_CARD_CLASS } from "@/components/ui/ToneBadge";
+import { ToneBadge, TONE_COLORS, TONE_ROTATION } from "@/components/ui/ToneBadge";
 import { Modal, FormField, inputClasses, ModalFooter, ModalButton } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
 import { FicheEtudiantModal, type FicheStudent } from "@/components/features/FicheEtudiantModal";
+import { DonutChart } from "@/components/charts/DonutChart";
+import { EnrollmentTrendChart } from "@/components/charts/EnrollmentTrendChart";
 import {
-  departments as initialDepartments,
   departmentClassCount,
   departmentStudentCount,
   academicOverview as initialOverview,
   incompleteOffices as initialIncompleteOffices,
   classBureaus as initialClassBureaus,
-  enrollmentList as initialEnrollmentList,
-  type Department,
+  enrollmentTrend,
 } from "@/lib/mock-data";
+import { useSharedDepartments } from "@/lib/shared-departments";
+import { useSharedEnrollment } from "@/lib/shared-enrollment";
 
 const STATUS_TONE = {
   complet: "success",
@@ -34,9 +37,19 @@ const DEPT_ICONS = [Code2, Radio];
 
 type Bureau = { chef: string; adjoint: string; secretaire: string };
 
+/** Matricule toujours généré, jamais saisi — niveau extrait de la classe +
+ * préfixe du département + année + numéro séquentiel, aligné sur le format
+ * existant (ex. "L3GL-2026-004"). */
+function generateMatricule(className: string, deptCode: string, existingCount: number): string {
+  const level = className.match(/^[A-Z]+\d/)?.[0] ?? "ET";
+  const deptPrefix = deptCode.split(" ")[0] ?? "";
+  const year = new Date().getFullYear();
+  const seq = String(existingCount + 1).padStart(3, "0");
+  return `${level}${deptPrefix}-${year}-${seq}`;
+}
+
 const emptyStudent = {
   name: "",
-  matricule: "",
   department: "",
   className: "",
   tutorName: "",
@@ -45,11 +58,11 @@ const emptyStudent = {
 const emptyBureau: Bureau = { chef: "", adjoint: "", secretaire: "" };
 
 export default function EtudiantsClassesPage() {
-  const [departments, setDepartments] = useState<Department[]>(initialDepartments);
+  const { departments, update: setDepartments } = useSharedDepartments();
+  const { enrollment: enrollmentList, update: setEnrollmentList } = useSharedEnrollment();
   const [overview, setOverview] = useState(initialOverview);
   const [incompleteOffices, setIncompleteOffices] = useState(initialIncompleteOffices);
   const [classBureaus, setClassBureaus] = useState<Record<string, Bureau>>(initialClassBureaus);
-  const [enrollmentList, setEnrollmentList] = useState(initialEnrollmentList);
 
   const [studentModalOpen, setStudentModalOpen] = useState(false);
   const [studentForm, setStudentForm] = useState(emptyStudent);
@@ -94,7 +107,11 @@ export default function EtudiantsClassesPage() {
     setEnrollmentList((prev) => [
       ...prev,
       {
-        matricule: studentForm.matricule || `NOUV-${prev.length + 1}`,
+        matricule: generateMatricule(
+          studentForm.className,
+          departments.find((d) => d.name === studentForm.department)?.code ?? "",
+          prev.length
+        ),
         name: studentForm.name.trim(),
         className: studentForm.className,
         indexLeft: false,
@@ -152,7 +169,7 @@ export default function EtudiantsClassesPage() {
             return (
               <Card
                 key={dept.name}
-                className={`flex flex-col gap-5 rounded-[28px] ${TONE_WASH_CLASS[tone]} ${TONE_CARD_CLASS[tone]}`}
+                className="flex flex-col gap-5 rounded-[28px]"
               >
                 <div className="flex items-center gap-3">
                   <ToneBadge icon={Icon} tone={tone} />
@@ -162,21 +179,27 @@ export default function EtudiantsClassesPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <p className="text-xl font-semibold text-ink">{departmentClassCount(dept)}</p>
-                    <p className="text-xs uppercase tracking-wide text-ink-muted">Classes</p>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-1 flex-col gap-4">
+                    <div>
+                      <p className="text-xl font-semibold text-ink">{departmentClassCount(dept)}</p>
+                      <p className="text-xs uppercase tracking-wide text-ink-muted">Classes</p>
+                    </div>
+                    <div>
+                      <p className="text-xl font-semibold text-ink">{departmentStudentCount(dept)}</p>
+                      <p className="text-xs uppercase tracking-wide text-ink-muted">Étudiants</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xl font-semibold text-ink">{departmentStudentCount(dept)}</p>
-                    <p className="text-xs uppercase tracking-wide text-ink-muted">Étudiants</p>
-                  </div>
-                  <div>
-                    <p className="font-display text-2xl font-medium leading-none" style={{ color: toneFg }}>
-                      {dept.attendance}
-                    </p>
-                    <p className="text-xs uppercase tracking-wide text-ink-muted">Assiduité</p>
-                  </div>
+                  <DonutChart
+                    size={92}
+                    strokeWidth={9}
+                    centerValue={dept.attendance}
+                    centerLabel="Assiduité"
+                    segments={[
+                      { value: parseInt(dept.attendance, 10), color: toneFg },
+                      { value: 100 - parseInt(dept.attendance, 10), color: "var(--color-border)" },
+                    ]}
+                  />
                 </div>
 
                 <div className="flex flex-col gap-3 border-t border-line pt-4">
@@ -225,6 +248,22 @@ export default function EtudiantsClassesPage() {
             );
           })}
         </div>
+
+        <Card>
+          <div className="mb-6 flex items-center justify-between">
+            <h2 className="text-base font-semibold text-ink">Évolution des Inscriptions</h2>
+            <span className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-ink-muted">
+              Cette Année
+            </span>
+          </div>
+          <EnrollmentTrendChart
+            labels={enrollmentTrend.labels}
+            series={[
+              { label: "Nouvelles inscriptions", values: enrollmentTrend.newEnrollments, color: "var(--color-accent)" },
+              { label: "Désistements", values: enrollmentTrend.withdrawals, color: "var(--tone-orange)" },
+            ]}
+          />
+        </Card>
       </div>
 
       <aside className="flex w-full shrink-0 flex-col gap-6 lg:w-80">
@@ -243,6 +282,21 @@ export default function EtudiantsClassesPage() {
               <span className="text-ink-muted">Total Étudiants</span>
               <span className="font-semibold text-ink">{overview.totalStudents}</span>
             </div>
+          </div>
+        </Card>
+
+        <Card>
+          <p className="mb-4 text-sm font-semibold text-ink">Dernières Inscriptions</p>
+          <div className="flex flex-col divide-y divide-line">
+            {[...enrollmentList].reverse().slice(0, 4).map((student) => (
+              <div key={student.matricule} className="flex items-center justify-between gap-3 py-2.5 text-sm first:pt-0 last:pb-0">
+                <div>
+                  <p className="font-medium text-ink">{student.name}</p>
+                  <p className="text-xs text-ink-muted">{student.className}</p>
+                </div>
+                <Badge tone={STATUS_TONE[student.status]}>{STATUS_LABEL[student.status]}</Badge>
+              </div>
+            ))}
           </div>
         </Card>
 
@@ -293,44 +347,43 @@ export default function EtudiantsClassesPage() {
             />
             {studentErrors.name && <p className="text-xs font-medium text-danger">Champ requis.</p>}
           </FormField>
-          <FormField label="Matricule">
-            <input
-              value={studentForm.matricule}
-              onChange={(e) => setStudentForm({ ...studentForm, matricule: e.target.value })}
-              className={inputClasses}
+          <FormField label="Département">
+            <Select
+              value={studentForm.department}
+              onChange={(v) => setStudentForm({ ...studentForm, department: v, className: "" })}
+              placeholder="Sélectionner..."
+              options={departments.map((d) => ({ value: d.name, label: d.name }))}
             />
           </FormField>
-          <FormField label="Département">
-            <select
-              value={studentForm.department}
-              onChange={(e) => setStudentForm({ ...studentForm, department: e.target.value, className: "" })}
-              className={inputClasses}
-            >
-              <option value="">Sélectionner...</option>
-              {departments.map((d) => (
-                <option key={d.name}>{d.name}</option>
-              ))}
-            </select>
-          </FormField>
           <FormField label="Classe">
-            <select
+            <Select
               value={studentForm.className}
-              onChange={(e) => {
-                setStudentForm({ ...studentForm, className: e.target.value });
+              onChange={(v) => {
+                setStudentForm({ ...studentForm, className: v });
                 if (studentErrors.className) setStudentErrors({ ...studentErrors, className: false });
               }}
-              className={`${inputClasses} ${studentErrors.className ? "border-danger ring-1 ring-danger/30" : ""}`}
+              error={studentErrors.className}
               disabled={!studentForm.department}
-            >
-              <option value="">Sélectionner...</option>
-              {departments
-                .find((d) => d.name === studentForm.department)
-                ?.parcours.flatMap((p) => p.classes)
-                .map((c) => (
-                  <option key={c.name}>{c.name}</option>
-                ))}
-            </select>
+              placeholder="Sélectionner..."
+              options={
+                departments
+                  .find((d) => d.name === studentForm.department)
+                  ?.parcours.flatMap((p) => p.classes)
+                  .map((c) => ({ value: c.name, label: c.name })) ?? []
+              }
+            />
             {studentErrors.className && <p className="text-xs font-medium text-danger">Champ requis.</p>}
+          </FormField>
+          <FormField label="Matricule (généré automatiquement)">
+            <p className={`${inputClasses} tabular text-ink-muted`}>
+              {studentForm.className
+                ? generateMatricule(
+                    studentForm.className,
+                    departments.find((d) => d.name === studentForm.department)?.code ?? "",
+                    enrollmentList.length
+                  )
+                : "— choisir une classe —"}
+            </p>
           </FormField>
 
           <div className="mt-1 flex flex-col gap-4 border-t border-line pt-4">
@@ -416,6 +469,7 @@ export default function EtudiantsClassesPage() {
         onClose={() => setRosterFor(null)}
         title="Étudiants de la classe"
         description={rosterFor ?? undefined}
+        width="max-w-2xl"
       >
         <div className="flex flex-col divide-y divide-line">
           {enrollmentList
