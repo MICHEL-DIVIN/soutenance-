@@ -1,12 +1,12 @@
+import { ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { X } from "lucide-react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { radius } from "@/theme/layout";
-import { fontFamily, fontSize } from "@/theme/typography";
+import { fontFamily } from "@/theme/typography";
 
-// Contenu statique (aide, confidentialité, à propos) — pas de backend pour
-// servir de vraies pages CMS, un texte honnête et générique plutôt qu'un
-// écran vide ou une fausse donnée dynamique.
+// Feuille du bas pour les contenus statiques (aide, confidentialité, à propos)
+// et les petits choix (photo, justificatif).
 export function InfoModal({
   visible,
   title,
@@ -16,46 +16,54 @@ export function InfoModal({
   visible: boolean;
   title: string;
   onClose: () => void;
-  children: string;
+  children: ReactNode;
 }) {
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={styles.sheet} onPress={() => {}}>
+          <View style={styles.grabber} />
           <View style={styles.header}>
             <Text style={styles.title}>{title}</Text>
-            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fermer">
-              <X size={20} color={colors.ink} />
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fermer" style={styles.close}>
+              <Ionicons name="close" size={20} color={colors.ink} />
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.body}>
-            <Text style={styles.text}>{children}</Text>
+            {typeof children === "string" ? <Text style={styles.text}>{children}</Text> : children}
           </ScrollView>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.4)", justifyContent: "flex-end" },
+  backdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.45)", justifyContent: "flex-end" },
   sheet: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    maxHeight: "70%",
-    paddingTop: 18,
+    borderTopLeftRadius: radius.xl + 4,
+    borderTopRightRadius: radius.xl + 4,
+    maxHeight: "75%",
+    paddingTop: 10,
   },
+  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: 8 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 20,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    paddingBottom: 12,
   },
-  title: { fontFamily: fontFamily.bodyBold, fontSize: fontSize.lg, color: colors.ink },
-  body: { padding: 20 },
-  text: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.inkMuted, lineHeight: 21 },
+  title: { fontFamily: fontFamily.bodyBold, fontSize: 19, color: colors.ink },
+  close: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  body: { paddingHorizontal: 20, paddingBottom: 36 },
+  text: { fontFamily: fontFamily.body, fontSize: 14.5, color: colors.inkSecondary, lineHeight: 22 },
 });

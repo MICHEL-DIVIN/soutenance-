@@ -1,42 +1,44 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ReactNode } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { BackButton } from "@/components/EduIcons";
 import { colors } from "@/theme/colors";
-import { fontFamily, fontSize } from "@/theme/typography";
+import { fontFamily } from "@/theme/typography";
 
-export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+export function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace("/(tabs)/accueil");
+}
+
+/** En-tête d'écran : bouton retour optionnel, titre, sous-titre, action à droite. */
+export function ScreenHeader({
+  title,
+  subtitle,
+  back = false,
+  right,
+}: {
+  title: string;
+  subtitle?: string;
+  back?: boolean;
+  right?: ReactNode;
+}) {
   return (
     <View style={styles.row}>
-      <Pressable
-        onPress={() => router.back()}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel="Retour"
-        style={styles.back}
-      >
-        <ChevronLeft size={22} color={colors.ink} />
-      </Pressable>
+      {back && <BackButton onPress={goBack} />}
       <View style={styles.textWrap}>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
         {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
       </View>
+      {right}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 20 },
-  back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 18 },
   textWrap: { flex: 1 },
-  title: { fontFamily: fontFamily.displaySemiBold, fontSize: fontSize.xl, color: colors.ink },
-  subtitle: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.inkMuted, marginTop: 1 },
+  title: { fontFamily: fontFamily.bodyBold, fontSize: 26, color: colors.ink, letterSpacing: -0.4 },
+  subtitle: { fontFamily: fontFamily.body, fontSize: 14, color: colors.inkSecondary, marginTop: 2 },
 });

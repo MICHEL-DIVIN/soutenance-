@@ -1,0 +1,245 @@
+import { useState } from "react";
+import { Image, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { AttendanceStatus } from "@/lib/history";
+import { EduArrow } from "@/components/EduIcons";
+import { STATUS_TONE } from "@/components/StatusPill";
+import { rateTone } from "@/components/SubjectGrid";
+import { colors } from "@/theme/colors";
+import { fontFamily } from "@/theme/typography";
+
+// Cartes 2 et 3 du carrousel de l'accueil, sur fond blanc : le contenu à
+// gauche, l'illustration détourée en bas à droite qui déborde des bords (la
+// carte, arrondie et overflow hidden, masque ses coupures), comme la carte
+// bleue de la séance.
+export const HOME_CARD_HEIGHT = 176;
+
+const IMG_ATTENDANCE = require("../assets/images/hero_student_attendance.png");
+const IMG_ATTENDANCE_RATIO = 900 / 647;
+const IMG_JUSTIFY = require("../assets/images/hero_student_justification.png");
+const IMG_JUSTIFY_RATIO = 900 / 655;
+const IMG_BLEED = 18;
+/** Illustration dimensionnée d'après la largeur réelle de la carte (le web
+ * ignore une largeur en % sur une image en position absolue). */
+function Illustration({ source, ratio, cardWidth }: { source: number; ratio: number; cardWidth: number }) {
+  if (cardWidth === 0) return null;
+  const width = Math.round(cardWidth * 0.6);
+  return (
+    <Image
+      source={source}
+      style={[styles.illustration, { width, height: Math.round(width / ratio) }]}
+      resizeMode="contain"
+    />
+  );
+}
+
+function useCardWidth() {
+  const [width, setWidth] = useState(0);
+  return [width, (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)] as const;
+}
+
+/** Nombre de points du rail : ce qui tient à côté de l'illustration. */
+const RAIL_DOTS = 8;
+
+export function AttendanceRailCard({
+  semester,
+  rate,
+  sessions,
+  recent,
+  onPress,
+}: {
+  semester: string;
+  rate: number | null;
+  sessions: number;
+  /** Statuts des dernières séances, de la plus ancienne à la plus récente. */
+  recent: AttendanceStatus[];
+  onPress: () => void;
+}) {
+  const tone = rateTone(rate);
+  const verdict = rate === null ? "Pas encore de séance" : rate >= 95 ? "Excellent" : rate >= 80 ? "Bon rythme" : "À surveiller";
+  const dots = recent.slice(-RAIL_DOTS);
+  const [cardWidth, onLayout] = useCardWidth();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onLayout={onLayout}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
+      <Illustration source={IMG_ATTENDANCE} ratio={IMG_ATTENDANCE_RATIO} cardWidth={cardWidth} />
+
+      <View style={styles.textCol}>
+        <Text style={styles.eyebrow}>Assiduité {semester}</Text>
+        <View style={styles.bigRow}>
+          <Text style={styles.big}>{rate === null ? "—" : `${rate}%`}</Text>
+          <View style={[styles.verdict, { backgroundColor: tone.bg }]}>
+            <Text style={[styles.verdictText, { color: tone.fg }]} numberOfLines={1}>
+              {verdict}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={styles.railLabel} numberOfLines={1}>
+          {dots.length > 0 ? `${sessions} séance${sessions > 1 ? "s" : ""} · dernières :` : "Aucune séance passée"}
+        </Text>
+        <View style={styles.rail}>
+          <View style={styles.railLine} />
+          {dots.map((s, i) => {
+            const last = i === dots.length - 1;
+            return (
+              <View
+                key={i}
+                style={[
+                  styles.railDot,
+                  { backgroundColor: STATUS_TONE[s].dot },
+                  last && [styles.railDotLast, { borderColor: STATUS_TONE[s].bg }],
+                ]}
+              />
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.link}>
+        <Text style={styles.linkText}>Mes présences</Text>
+        <EduArrow size={16} color={colors.primary} />
+      </View>
+    </Pressable>
+  );
+}
+
+export function JustifyFrameCard({
+  count,
+  items,
+  onPress,
+}: {
+  count: number;
+  items: { subject: string; when: string }[];
+  onPress: () => void;
+}) {
+  const none = count === 0;
+  const [cardWidth, onLayout] = useCardWidth();
+  return (
+    <Pressable
+      onPress={onPress}
+      onLayout={onLayout}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
+      <Illustration source={IMG_JUSTIFY} ratio={IMG_JUSTIFY_RATIO} cardWidth={cardWidth} />
+
+      <View style={styles.textCol}>
+        <Text style={[styles.eyebrow, { color: colors.primary }]}>Justifications</Text>
+        <View style={styles.justifyRow}>
+          <View style={styles.frame}>
+            <View style={[styles.corner, styles.cTL]} />
+            <View style={[styles.corner, styles.cTR]} />
+            <View style={[styles.corner, styles.cBR]} />
+            <View style={[styles.corner, styles.cBL]} />
+            {none ? (
+              <Ionicons name="checkmark" size={26} color={colors.primary} />
+            ) : (
+              <Text style={styles.frameCount}>{count}</Text>
+            )}
+          </View>
+          <Text style={styles.justifyTitle} numberOfLines={2}>
+            {none ? "Rien à justifier" : `absence${count > 1 ? "s" : ""} à justifier`}
+          </Text>
+        </View>
+        {none ? (
+          <Text style={styles.muted} numberOfLines={1}>
+            Absences couvertes
+          </Text>
+        ) : (
+          items.slice(0, 1).map((it, i) => (
+            <View key={i} style={styles.absRow}>
+              <View style={styles.absDot} />
+              <Text style={styles.absText} numberOfLines={1}>
+                {it.subject} · {it.when}
+              </Text>
+            </View>
+          ))
+        )}
+      </View>
+
+      <View style={styles.solidBtn}>
+        <Text style={styles.solidBtnText}>{none ? "Mes demandes" : "Justifier"}</Text>
+        <EduArrow size={15} color={colors.white} strokeWidth={2.5} />
+      </View>
+    </Pressable>
+  );
+}
+
+const FRAME = 50;
+const CORNER = 14;
+
+const styles = StyleSheet.create({
+  card: {
+    flex: 1,
+    minHeight: HOME_CARD_HEIGHT,
+    borderRadius: 20,
+    padding: 16,
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    overflow: "hidden",
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  pressed: { opacity: 0.94 },
+  // Illustration détourée, grande, calée en bas à droite et débordante.
+  illustration: { position: "absolute", right: -IMG_BLEED, bottom: -IMG_BLEED },
+  // Colonne de contenu : s'arrête avant le personnage.
+  textCol: { width: "58%" },
+  eyebrow: {
+    fontFamily: fontFamily.bodyBold,
+    fontSize: 11,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: colors.inkMuted,
+  },
+  bigRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 8, marginTop: 2 },
+  big: { fontFamily: fontFamily.display, fontSize: 34, color: colors.ink, letterSpacing: -1 },
+  verdict: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  verdictText: { fontFamily: fontFamily.bodySemiBold, fontSize: 11.5 },
+  railLabel: { fontFamily: fontFamily.bodyMedium, fontSize: 12, color: colors.inkMuted, marginTop: 8, marginBottom: 4 },
+  rail: { height: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  railLine: { position: "absolute", left: 4, right: 4, height: 2, backgroundColor: colors.border, borderRadius: 1 },
+  railDot: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.surface },
+  railDotLast: { width: 18, height: 18, borderRadius: 9, borderWidth: 4 },
+  muted: { fontFamily: fontFamily.body, fontSize: 12.5, color: colors.inkSecondary, marginTop: 6 },
+  link: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: colors.surface,
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  linkText: { fontFamily: fontFamily.bodySemiBold, fontSize: 13.5, color: colors.primary },
+
+  justifyRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8 },
+  frame: { width: FRAME, height: FRAME, alignItems: "center", justifyContent: "center" },
+  corner: { position: "absolute", width: CORNER, height: CORNER, borderColor: colors.primary },
+  cTL: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 10 },
+  cTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 10 },
+  cBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 10 },
+  cBL: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 10 },
+  frameCount: { fontFamily: fontFamily.display, fontSize: 26, color: colors.primary, letterSpacing: -1 },
+  justifyTitle: { flex: 1, fontFamily: fontFamily.bodyBold, fontSize: 15, lineHeight: 19, color: colors.ink },
+  absRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+  absDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.danger },
+  absText: { flex: 1, fontFamily: fontFamily.bodyMedium, fontSize: 12.5, color: colors.ink },
+  solidBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  solidBtnText: { fontFamily: fontFamily.bodySemiBold, fontSize: 13, color: colors.white },
+});

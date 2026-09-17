@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { classBase } from "@/data/students";
-import { timetableSessions, TimetableSession } from "@/data/timetable";
+import { isoDate, minutesOfDay, templateDay } from "@/lib/academic";
+import { sessionConcerns, slots, timetableSessions, TimetableSession } from "@/data/timetable";
 
-// Même pattern singleton + AsyncStorage que lib/session.ts et
-// lib/justifications.ts — cohérent avec l'esprit useSharedX() du web.
+// Même pattern singleton + AsyncStorage que lib/session.ts. Un scan vaut pour
+// UNE occurrence datée d'une séance (séance ts-1 du lundi 14), plus pour la
+// séance "en général" comme dans la première version.
 const STORAGE_KEY = "eduka-etudiant:attendance";
 
-// Format du QR affiché en salle : "EDUKA-SEANCE:<id de la séance>", le même
-// id que dans data/timetable.ts — pas un jeton opaque, pour rester lisible
-// et débogable, cohérent avec le reste de l'app qui ne cache jamais ses
-// identifiants réels.
+// Format du QR affiché en salle : "EDUKA-SEANCE:<id de la séance>".
 const QR_PREFIX = "EDUKA-SEANCE:";
 
 export type AttendanceRecord = {
   sessionId: string;
   matricule: string;
+  /** Date de l'occurrence (YYYY-MM-DD). */
+  date: string;
   scannedAt: string;
 };
 
@@ -31,7 +31,17 @@ AsyncStorage.getItem(STORAGE_KEY)
   .then((raw) => {
     if (raw) {
       try {
-        current = JSON.parse(raw);
+        const parsed = JSON.parse(raw) as Partial<AttendanceRecord>[];
+        // Les scans de la première version n'avaient pas de date :
+        // on les rattache au jour du scan plutôt que de les perdre.
+        current = parsed
+          .filter((r) => r.sessionId && r.matricule && r.scannedAt)
+          .map((r) => ({
+            sessionId: r.sessionId!,
+            matricule: r.matricule!,
+            scannedAt: r.scannedAt!,
+            date: r.date ?? isoDate(new Date(r.scannedAt!)),
+          }));
       } catch {
         // JSON corrompu : on repart d'une liste vide plutôt que de planter.
       }
@@ -54,32 +64,29 @@ export function buildSessionQrPayload(sessionId: string) {
   return `${QR_PREFIX}${sessionId}`;
 }
 
+export type ScanRefusal = "format" | "inconnue" | "autre-classe" | "pas-aujourdhui" | "terminee" | "deja-validee";
+
 export type ScanOutcome =
   | { ok: true; session: TimetableSession }
-  | { ok: false; reason: "format" | "inconnue" | "autre-classe" | "deja-validee" };
+  | { ok: false; reason: ScanRefusal };
 
-/** Logique pure (aucune dépendance caméra) : décode le contenu d'un QR et
- * détermine si l'étudiant peut valider sa présence sur la séance visée.
- * Séparée du composant scanner pour rester testable sans matériel caméra. */
+/** Logique pure (aucune dépendance caméra) : décode un QR et décide si
+ * l'étudiant peut valider sa présence à la séance du jour visée. */
 export function evaluateScan(
   raw: string,
   studentClassName: string,
-  alreadyValidatedIds: string[]
+  alreadyScannedToday: string[],
+  now: Date
 ): ScanOutcome {
   if (!raw.startsWith(QR_PREFIX)) return { ok: false, reason: "format" };
   const sessionId = raw.slice(QR_PREFIX.length);
   const session = timetableSessions.find((s) => s.id === sessionId);
   if (!session) return { ok: false, reason: "inconnue" };
-
-  const base = classBase(studentClassName);
-  const belongsToClass = session.classe
-    .split("+")
-    .map((c) => c.trim())
-    .includes(base);
-  if (!belongsToClass) return { ok: false, reason: "autre-classe" };
-
-  if (alreadyValidatedIds.includes(sessionId)) return { ok: false, reason: "deja-validee" };
-
+  if (!sessionConcerns(session, studentClassName)) return { ok: false, reason: "autre-classe" };
+  if (templateDay(now) !== session.day) return { ok: false, reason: "pas-aujourdhui" };
+  const minutes = minutesOfDay(now);
+  if (minutes >= slots[session.slot].end) return { ok: false, reason: "terminee" };
+  if (alreadyScannedToday.includes(sessionId)) return { ok: false, reason: "deja-validee" };
   return { ok: true, session };
 }
 
@@ -88,28 +95,41 @@ export function useAttendance(matricule: string | null) {
 
   useEffect(() => {
     listeners.push(setList);
+    setList(current);
     return () => {
       listeners = listeners.filter((listener) => listener !== setList);
     };
   }, []);
 
-  const mine = matricule ? list.filter((a) => a.matricule === matricule) : [];
-  const validatedSessionIds = mine.map((a) => a.sessionId);
+  const records = useMemo(
+    () => (matricule ? list.filter((a) => a.matricule === matricule) : []),
+    [list, matricule]
+  );
 
   const validate = useCallback(
     (raw: string, studentClassName: string): ScanOutcome => {
       if (!matricule) return { ok: false, reason: "format" };
-      const outcome = evaluateScan(raw, studentClassName, validatedSessionIds);
+      const now = new Date();
+      const today = isoDate(now);
+      const scannedToday = current
+        .filter((r) => r.matricule === matricule && r.date === today)
+        .map((r) => r.sessionId);
+      const outcome = evaluateScan(raw, studentClassName, scannedToday, now);
       if (outcome.ok) {
         persist([
           ...current,
-          { sessionId: outcome.session.id, matricule, scannedAt: new Date().toISOString() },
+          {
+            sessionId: outcome.session.id,
+            matricule,
+            date: today,
+            scannedAt: now.toISOString(),
+          },
         ]);
       }
       return outcome;
     },
-    [matricule, validatedSessionIds]
+    [matricule]
   );
 
-  return { records: mine, validatedSessionIds, validate, hydrated };
+  return { records, validate, hydrated };
 }

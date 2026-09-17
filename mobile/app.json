@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#EFF6FF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -38,6 +38,13 @@
         {
           "photosPermission": "eduKa a besoin d'accéder à vos photos pour joindre un document ou changer votre photo de profil.",
           "cameraPermission": "eduKa a besoin de la caméra pour photographier un document ou votre photo de profil."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "eduKa utilise le micro pour la recherche vocale.",
+          "speechRecognitionPermission": "eduKa utilise la reconnaissance vocale pour rechercher une séance ou une matière."
         }
       ]
     ]

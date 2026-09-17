@@ -1,202 +1,261 @@
 import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { NativeScrollEvent, NativeSyntheticEvent, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import {
-  Bell,
-  CalendarClock,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  FileText,
-  IdCard,
-  QrCode,
-  User,
-} from "lucide-react-native";
 import { useSession } from "@/lib/session";
-import { useAttendance } from "@/lib/attendance";
-import { useJustifications } from "@/lib/justifications";
+import { useAvatar } from "@/lib/avatar";
+import {
+  attendanceRate,
+  filterByPeriod,
+  Period,
+  STATUS_LABEL,
+  upcomingOccurrences,
+  useHistory,
+} from "@/lib/history";
+import { addDays, formatShortDate, isoDate, relativeDayLabel, semesterOf, weekdayLong } from "@/lib/academic";
 import { HomeHeader } from "@/components/HomeHeader";
-import { DayChips } from "@/components/DayChips";
-import { HeroCarousel, HeroSlide } from "@/components/HeroCarousel";
+import { HERO_ACCENTS, HERO_GRADIENTS, HeroCarousel, HeroSlide } from "@/components/HeroCarousel";
 import { SearchBar } from "@/components/SearchBar";
 import { SectionHeader } from "@/components/SectionHeader";
-import { QuickAccessGrid, QuickAccessItem } from "@/components/QuickAccessGrid";
-import { classBase } from "@/data/students";
-import { dayLabels, slotLabels, timetableSessions } from "@/data/timetable";
-import { notifications } from "@/data/notifications";
+import { SubjectGrid } from "@/components/SubjectGrid";
+import { AttendanceRailCard, JustifyFrameCard } from "@/components/HomeCards";
+import { AttendanceList } from "@/components/AttendanceRow";
+import { EmptyState } from "@/components/EmptyState";
+import { useNotifications } from "@/lib/notifications";
+import { sessionsForClass, slotLabel } from "@/data/timetable";
+import { subjectByCode } from "@/data/subjects";
 import { colors } from "@/theme/colors";
-import { radius, shadowCard } from "@/theme/layout";
-import { fontFamily, fontSize } from "@/theme/typography";
+import { SCREEN_PADDING } from "@/theme/layout";
+import { fontFamily } from "@/theme/typography";
 
-const REAL_WEEKDAY_TO_TEMPLATE: Record<number, number> = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4 };
-const TODAY_TEMPLATE_DAY = REAL_WEEKDAY_TO_TEMPLATE[new Date().getDay()] ?? 0;
+function normalize(s: string) {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+}
 
 export default function AccueilScreen() {
   const { student } = useSession();
-  const { validatedSessionIds } = useAttendance(student?.matricule ?? null);
-  const { justifications } = useJustifications(student?.matricule ?? null);
-  const [selectedDay, setSelectedDay] = useState(TODAY_TEMPLATE_DAY);
+  const { uri: photoUri } = useAvatar(student?.matricule ?? null);
+  const { history, now, records } = useHistory(student);
   const [query, setQuery] = useState("");
+  const [scrolled, setScrolled] = useState(false);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const { unreadCount } = useNotifications(student);
 
-  const base = student ? classBase(student.className) : "";
-  const mySessions = useMemo(
-    () =>
-      timetableSessions
-        .filter((s) => s.classe.split("+").map((c) => c.trim()).includes(base))
-        .sort((a, b) => a.day - b.day || a.slot - b.slot),
-    [base]
-  );
+  const classSubjects = useMemo(() => {
+    if (!student) return [];
+    const codes = [...new Set(sessionsForClass(student.className).map((s) => s.subject))];
+    return codes.map(subjectByCode);
+  }, [student]);
 
   if (!student) return null;
 
-  const pendingJustifications = justifications.filter((j) => j.status === "en_attente").length;
-  const unreadNotifications = notifications.filter((n) => n.matricule === student.matricule).length;
-  const todaySessions = mySessions.filter((s) => s.day === TODAY_TEMPLATE_DAY);
+  const period: Period = semesterOf(now) ?? "S1";
+  const periodHistory = filterByPeriod(history, period, now);
+  const subjectRates = classSubjects.map((subject) => ({
+    subject,
+    rate: attendanceRate(periodHistory.filter((e) => e.subject.code === subject.code)),
+  }));
 
-  const searchResults = query.trim()
-    ? mySessions.filter((s) =>
-        [s.title, s.teacher, s.room].some((f) => f.toLowerCase().includes(query.trim().toLowerCase()))
-      )
-    : null;
-  const daySessions = mySessions.filter((s) => s.day === selectedDay);
+  const today = isoDate(now);
+  const pendingSync = records.filter((r) => r.date <= today).length;
 
-  const heroSlides: HeroSlide[] = [
-    {
-      id: "identite",
-      kicker: "Carte étudiant",
-      title: student.name,
-      subtitle: `${student.matricule} · ${student.className}`,
-      ctaLabel: "Voir mon profil",
-      icon: IdCard,
-      gradient: ["#12C48B", "#0B7A54"],
-      onPress: () => router.push("/(tabs)/profil"),
-    },
-    {
-      id: "emploi",
-      kicker: "Aujourd'hui",
-      title: todaySessions[0]?.title ?? "Pas de séance aujourd'hui",
-      subtitle: todaySessions[0] ? `${slotLabels[todaySessions[0].slot]} · ${todaySessions[0].room}` : "Profitez-en pour souffler",
-      ctaLabel: "Voir l'emploi du temps",
-      icon: CalendarClock,
-      gradient: ["#2FB6D9", "#1C7A94"],
-      onPress: () => router.push("/(tabs)/emploi-du-temps"),
-    },
-    {
-      id: "justifications",
-      kicker: "Absences",
-      title: pendingJustifications > 0 ? `${pendingJustifications} en attente` : "Aucune en attente",
-      subtitle: "Suivi de vos justifications",
-      ctaLabel: "Justifier une absence",
-      icon: FileText,
-      gradient: ["#F0A02E", "#C97812"],
-      onPress: () => router.push("/(tabs)/justifications"),
-    },
-  ];
+  const syncBadge =
+    pendingSync > 0
+      ? {
+          icon: "sync" as const,
+          label: `${pendingSync} présence(s) en attente de synchronisation`,
+          onPress: () => router.push("/(tabs)/presences"),
+        }
+      : undefined;
 
-  const quickAccess: QuickAccessItem[] = [
-    {
-      id: "emploi",
-      label: "Emploi du temps",
-      icon: CalendarDays,
-      onPress: () => router.push("/(tabs)/emploi-du-temps"),
-      gradient: ["#CDEFFA", "#8FD8F0"],
-      iconColor: "#1C7A94",
-    },
-    {
-      id: "justif",
-      label: "Justifications",
-      icon: FileText,
-      onPress: () => router.push("/(tabs)/justifications"),
-      gradient: ["#FCE4C2", "#F5C179"],
-      iconColor: "#C97812",
-    },
-    {
-      id: "scanner",
-      label: "Scanner",
-      icon: QrCode,
-      onPress: () => router.push("/(tabs)/scanner"),
-      gradient: [colors.accentSoft, "#8FE6C0"],
-      iconColor: colors.accent,
-    },
-    {
-      id: "notif",
-      label: "Notifications",
-      icon: Bell,
-      onPress: () => router.push("/notifications"),
-      gradient: ["#FBD8DE", "#F2A6B4"],
-      iconColor: "#C23A56",
-    },
-    {
-      id: "calendrier",
-      label: "Calendrier",
-      icon: CalendarDays,
+  const IMG_BOOKS = require("../../assets/images/hero_student_laptop.png");
+  const IMG_BOOKS_RATIO = 900 / 627; // dimensions réelles du PNG, image paysage
+
+  // Carte 1 (bleue) : séance en cours, sinon prochaine séance.
+  const occ = upcomingOccurrences(student, now, 1)[0];
+  const heroSlides: HeroSlide[] = [];
+  if (occ) {
+    const ongoing = occ.start <= now && now < occ.end;
+    const scanned = records.some((r) => r.sessionId === occ.session.id && r.date === isoDate(occ.date));
+    const tomorrow = isoDate(addDays(now, 1)) === isoDate(occ.date);
+    const dayLabel =
+      isoDate(occ.date) === today ? "Aujourd'hui" : tomorrow ? "Demain" : `${weekdayLong(occ.date)} ${formatShortDate(occ.date)}`;
+    heroSlides.push({
+      id: "seance",
+      kicker: ongoing ? `Séance en cours • ${slotLabel(occ.session.slot)}` : `${dayLabel} • ${slotLabel(occ.session.slot)}`,
+      title: occ.session.title,
+      subtitle: `${occ.session.room} — ${occ.session.teacher}`,
+      ctaLabel: ongoing ? (scanned ? "Présence envoyée" : "Scanner mon code") : "Emploi du temps",
+      ctaIcon: ongoing && scanned ? "checkmark-circle" : undefined,
+      onPress: ongoing
+        ? () => router.push(scanned ? "/(tabs)/presences" : "/(tabs)/scanner")
+        : () => router.push("/(tabs)/emploi-du-temps"),
+      image: IMG_BOOKS,
+      imageRatio: IMG_BOOKS_RATIO,
+      gradient: HERO_GRADIENTS.blue,
+      accent: HERO_ACCENTS.blue,
+      badge: syncBadge,
+    });
+  } else {
+    heroSlides.push({
+      id: "seance",
+      kicker: "Emploi du temps",
+      title: "Aucune séance prévue",
+      subtitle: "Rien au programme ces deux prochaines semaines",
+      ctaLabel: "Calendrier",
       onPress: () => router.push("/calendrier"),
-      gradient: ["#E1DBFB", "#BBADF5"],
-      iconColor: "#6D4FD1",
-    },
-    {
-      id: "profil",
-      label: "Profil",
-      icon: User,
-      onPress: () => router.push("/(tabs)/profil"),
-      gradient: [colors.accentSoft, "#8FE6C0"],
-      iconColor: colors.accent,
-    },
-  ];
+      image: IMG_BOOKS,
+      imageRatio: IMG_BOOKS_RATIO,
+      gradient: HERO_GRADIENTS.blue,
+      accent: HERO_ACCENTS.blue,
+      badge: syncBadge,
+    });
+  }
 
-  const listToShow = searchResults ?? daySessions;
+  // Carte 2 : assiduité du semestre, lue sur le rail des dernières séances.
+  const currentSem = semesterOf(now) ?? "S1";
+  const semHistory = filterByPeriod(history, currentSem, now);
+  const semRate = attendanceRate(semHistory);
+  heroSlides.push({
+    id: "assiduite",
+    accent: colors.success,
+    content: (
+      <AttendanceRailCard
+        semester={currentSem}
+        rate={semRate}
+        sessions={semHistory.length}
+        recent={semHistory.slice(0, 12).map((e) => e.status).reverse()}
+        onPress={() => router.push("/(tabs)/presences")}
+      />
+    ),
+  });
+
+  // Carte 3 : absences restant à justifier, cadrées par les coins du scanner.
+  const toJustify = semHistory.filter((e) => e.status === "absent" && !e.justification);
+  heroSlides.push({
+    id: "justifier",
+    accent: colors.primary,
+    content: (
+      <JustifyFrameCard
+        count={toJustify.length}
+        items={toJustify.map((e) => ({ subject: e.subject.name, when: relativeDayLabel(e.date, now) }))}
+        onPress={() =>
+          toJustify.length > 0
+            ? router.push({
+                pathname: "/justifications",
+                params: {
+                  occurrence: toJustify[0].key,
+                  label: `${formatShortDate(toJustify[0].date)} · ${slotLabel(toJustify[0].session.slot)} — ${toJustify[0].subject.name}`,
+                },
+              })
+            : router.push("/justifications")
+        }
+      />
+    ),
+  });
+
+  const q = normalize(query.trim());
+  const searching = q.length > 0;
+  const historyResults = searching
+    ? history.filter((e) =>
+        [
+          e.session.title,
+          e.subject.name,
+          e.session.teacher,
+          e.session.room,
+          formatShortDate(e.date),
+          relativeDayLabel(e.date, now),
+          weekdayLong(e.date),
+          STATUS_LABEL[e.status],
+        ].some((f) => normalize(f).includes(q))
+      )
+    : [];
+  const recent = periodHistory.slice(0, 5);
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <HomeHeader student={student} unreadCount={unreadNotifications} onPressNotif={() => router.push("/notifications")} />
-
-        <DayChips selected={selectedDay} onSelect={setSelectedDay} />
-
-        <View style={styles.section}>
-          <HeroCarousel slides={heroSlides} />
+      <HomeHeader
+        student={student}
+        photoUri={photoUri}
+        unreadCount={unreadCount}
+        scrolled={scrolled}
+        onPressAvatar={() => router.push("/(tabs)/profil")}
+        onPressNotif={() => router.push("/notifications")}
+      />
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          const y = e.nativeEvent.contentOffset.y > 0;
+          if (y !== scrolled) setScrolled(y);
+        }}
+      >
+        <View style={styles.hero}>
+          <HeroCarousel slides={heroSlides} onActiveChange={setHeroIndex} />
         </View>
 
-        <View style={styles.section}>
-          <SearchBar value={query} onChangeText={setQuery} />
+        <View style={styles.search}>
+          <SearchBar value={query} onChangeText={setQuery} accent={heroSlides[heroIndex]?.id === "assiduite" ? colors.success : colors.primary} />
         </View>
 
-        {!query && (
+        {searching ? (
           <View style={styles.section}>
-            <SectionHeader title="Accès rapide" />
-            <QuickAccessGrid items={quickAccess} />
+            <SectionHeader title="Résultats" />
+            {historyResults.length === 0 ? (
+              <EmptyState
+                icon="search-outline"
+                title="Aucun résultat"
+                text="Essayez un nom de matière, d'enseignant, une salle ou une date (ex. « 12 sept. »)."
+              />
+            ) : (
+              <>
+                <Text style={styles.resultCount}>
+                  {historyResults.length} séance{historyResults.length > 1 ? "s" : ""} dans votre historique
+                </Text>
+                <AttendanceList
+                  entries={historyResults.slice(0, 20)}
+                  now={now}
+                  onPressEntry={(e) => router.push({ pathname: "/(tabs)/presences", params: { matiere: e.subject.code } })}
+                />
+              </>
+            )}
           </View>
-        )}
-
-        <View style={styles.section}>
-          <SectionHeader title={searchResults ? "Résultats" : `Séances — ${dayLabels[selectedDay]}`} />
-          {listToShow.length === 0 ? (
-            <View style={[styles.emptyCard, shadowCard]}>
-              <Text style={styles.emptyText}>
-                {searchResults ? "Aucune séance ne correspond." : "Aucune séance ce jour-là."}
-              </Text>
+        ) : (
+          <>
+            <View style={styles.section}>
+              <SectionHeader title="Mes matières" />
+              <SubjectGrid
+                items={subjectRates}
+                onPress={(s) => router.push({ pathname: "/(tabs)/presences", params: { matiere: s.code } })}
+              />
             </View>
-          ) : (
-            listToShow.map((s) => {
-              const present = validatedSessionIds.includes(s.id);
-              return (
-                <View key={s.id} style={[styles.sessionCard, shadowCard]}>
-                  <View style={styles.sessionIcon}>
-                    <Clock size={18} color={colors.accent} />
-                  </View>
-                  <View style={styles.sessionBody}>
-                    <Text style={styles.sessionTitle}>{s.title}</Text>
-                    <Text style={styles.sessionMeta}>
-                      {dayLabels[s.day]} · {slotLabels[s.slot]} · {s.room}
-                    </Text>
-                  </View>
-                  {present && <CheckCircle2 size={18} color={colors.success} />}
-                </View>
-              );
-            })
-          )}
-        </View>
+
+            <View style={styles.section}>
+              <SectionHeader
+                title="Dernières séances"
+                onAction={recent.length > 0 ? () => router.push("/(tabs)/presences") : undefined}
+              />
+              {recent.length === 0 ? (
+                <EmptyState
+                  icon="time-outline"
+                  title={period === "S2" && semesterOf(now) !== "S2" ? "Le semestre 2 n'a pas encore commencé" : "Aucune séance passée sur cette période"}
+                  text="Vos présences apparaîtront ici au fil des séances."
+                />
+              ) : (
+                <AttendanceList
+                  entries={recent}
+                  now={now}
+                  onPressEntry={(e) => router.push({ pathname: "/(tabs)/presences", params: { matiere: e.subject.code } })}
+                />
+              )}
+            </View>
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -204,36 +263,9 @@ export default function AccueilScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.paper },
-  container: { padding: 20, paddingBottom: 40 },
-  section: { marginTop: 20 },
-  emptyCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  emptyText: { fontFamily: fontFamily.body, fontSize: fontSize.sm, color: colors.inkMuted },
-  sessionCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: 14,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  sessionIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.accentSoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sessionBody: { flex: 1 },
-  sessionTitle: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.sm, color: colors.ink },
-  sessionMeta: { fontFamily: fontFamily.body, fontSize: fontSize.xs, color: colors.inkMuted, marginTop: 1 },
+  container: { paddingHorizontal: SCREEN_PADDING, paddingTop: 4, paddingBottom: 72 },
+  hero: { marginTop: 8 },
+  search: { marginTop: 16 },
+  section: { marginTop: 24 },
+  resultCount: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkMuted, marginBottom: 10 },
 });

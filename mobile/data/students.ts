@@ -1,8 +1,8 @@
 // Miroir fidèle de enrollmentList (d:/archive/edutrack/lib/mock-data.ts) —
 // mêmes étudiants, mêmes matricules, mêmes classes. Le seul champ ajouté est
-// `pin`, qui n'existe pas côté web : il n'y a aucun mécanisme de connexion
-// dans eduKa aujourd'hui, ce PIN mock à 4 chiffres est ce qui permet un vrai
-// flux "se connecter" ici, sans prétendre à une vraie sécurité.
+// `pin`, qui n'existe pas côté web — vestige de l'ancien écran de connexion
+// (retiré : l'app s'ouvre directement sur l'étudiant par défaut, cf.
+// lib/session.ts), conservé pour ne pas altérer le jeu de données.
 export type Student = {
   matricule: string;
   name: string;

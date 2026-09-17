@@ -1,32 +1,49 @@
-// Neutres repris du web eduKa (app/globals.css) pour la continuité entre les
-// deux apps. L'accent vert, lui, est repris directement de GestionBiblio
-// (D:/archive/GestionBiblio/apps/mobile) — c'est le vert qui se voit
-// réellement à l'écran là-bas (constants/Colors.ts: colors.success/colors.free,
-// utilisé sur les coches de validation, les badges "disponible"), pas le vert
-// forêt sombre (BRAND_PALETTE.green) qui n'apparaît qu'en dégradé de fond et
-// jamais en aplat — un premier essai ici l'avait pris à tort comme référence,
-// d'où le rendu trop sombre signalé.
+// Palette de la refonte (maquette "Bonjour, Sophie") : bleu vif en identité,
+// repris de la vraie palette de BILINKS-MOBILE (constants/Colors.ts :
+// primary #2563EB, secondary #EFF6FF, neutres slate), sur un fond gris-bleu
+// très clair. Les statuts de présence ont chacun un couple texte/fond
+// pastel, comme les pilules "Présent / Absent / En attente de sync".
 export const colors = {
-  ink: "#1E2A3B",
-  inkMuted: "#94A1B5",
-  paper: "#F3F4F6",
+  ink: "#0F172A",
+  inkSecondary: "#475569",
+  inkMuted: "#94A3B8",
+  paper: "#F4F6FB",
   surface: "#FFFFFF",
   surfaceMuted: "#F1F5F9",
-  border: "#E4E7EE",
-  borderLight: "#E5E7EB",
-  line: "#EEF0F5",
+  border: "#E2E8F0",
+  borderLight: "#EEF2F7",
+  line: "#F1F5F9",
 
-  accent: "#10B981",
-  accentSoft: "#D1FAE5",
+  primary: "#2563EB",
+  primaryDark: "#1D4ED8",
+  primaryLight: "#60A5FA",
+  primarySoft: "#EFF6FF",
+  primarySoftStrong: "#DBEAFE",
 
-  success: "#0D9488",
-  successSoft: "#E1F4F2",
-  danger: "#DC3545",
-  dangerSoft: "#FBE3E6",
-  warning: "#F0A202",
-  warningSoft: "#FDF0DA",
+  success: "#10B981",
+  successInk: "#047857",
+  successSoft: "#D1FAE5",
+  danger: "#EF4444",
+  dangerInk: "#B91C1C",
+  dangerSoft: "#FEE2E2",
+  warning: "#F59E0B",
+  warningInk: "#92400E",
+  warningSoft: "#FEF3C7",
+  violet: "#8B5CF6",
+  violetSoft: "#EDE9FE",
 
   white: "#FFFFFF",
 } as const;
 
-export type AppColors = typeof colors;
+/** Teintes des tuiles matière : cercle pastel + icône soutenue. */
+export const tints = {
+  blue: { bg: "#DBEAFE", fg: "#2563EB" },
+  purple: { bg: "#F3E8FF", fg: "#9333EA" },
+  green: { bg: "#DCFCE7", fg: "#16A34A" },
+  pink: { bg: "#FCE7F3", fg: "#DB2777" },
+  orange: { bg: "#FFEDD5", fg: "#EA580C" },
+  teal: { bg: "#CCFBF1", fg: "#0D9488" },
+  indigo: { bg: "#E0E7FF", fg: "#4F46E5" },
+} as const;
+
+export type TintKey = keyof typeof tints;

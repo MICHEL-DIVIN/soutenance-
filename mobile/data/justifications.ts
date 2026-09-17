@@ -21,6 +21,9 @@ export type Justification = {
   // reprennent une pièce jointe déjà comptée côté web avant que ce champ
   // n'existe, pas de vraie image à afficher pour celles-là).
   attachmentUri?: string;
+  // Occurrence datée justifiée ("<id séance>@YYYY-MM-DD"), quand la demande
+  // part d'une absence de l'historique de présence.
+  occurrenceKey?: string;
   status: JustificationStatus;
 };
 

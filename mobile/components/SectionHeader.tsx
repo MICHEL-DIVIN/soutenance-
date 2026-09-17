@@ -1,24 +1,23 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/theme/colors";
-import { fontFamily, fontSize } from "@/theme/typography";
+import { fontFamily } from "@/theme/typography";
 
-// Même recette que components/ui/SectionHeader.tsx dans GestionBiblio :
-// titre en gras + lien "Voir tout" optionnel aligné à droite.
+// Titre de section en gras + lien "Voir tout" (ui/SectionHeader de BILINKS-MOBILE).
 export function SectionHeader({
   title,
-  onVoirTout,
-  voirToutLabel = "Voir tout",
+  actionLabel = "Voir tout",
+  onAction,
 }: {
   title: string;
-  onVoirTout?: () => void;
-  voirToutLabel?: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
   return (
     <View style={styles.row}>
       <Text style={styles.title}>{title}</Text>
-      {onVoirTout && (
-        <Pressable onPress={onVoirTout} hitSlop={8}>
-          <Text style={styles.link}>{voirToutLabel}</Text>
+      {onAction && (
+        <Pressable onPress={onAction} hitSlop={8}>
+          <Text style={styles.link}>{actionLabel}</Text>
         </Pressable>
       )}
     </View>
@@ -27,6 +26,6 @@ export function SectionHeader({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
-  title: { fontFamily: fontFamily.bodyBold, fontSize: fontSize.lg, color: colors.ink },
-  link: { fontFamily: fontFamily.bodySemiBold, fontSize: fontSize.sm, color: colors.accent },
+  title: { fontFamily: fontFamily.bodyBold, fontSize: 18, color: colors.ink, letterSpacing: -0.3 },
+  link: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.primary },
 });

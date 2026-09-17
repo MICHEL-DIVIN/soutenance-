@@ -1,0 +1,97 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Subject } from "@/data/subjects";
+import { colors, tints } from "@/theme/colors";
+import { radius } from "@/theme/layout";
+import { fontFamily } from "@/theme/typography";
+
+export type SubjectRate = { subject: Subject; rate: number | null };
+
+/** ≥95 % vert, 80-94 % bleu, en dessous orange — code couleur de la maquette. */
+export function rateTone(rate: number | null) {
+  if (rate === null) return { bg: colors.surfaceMuted, fg: colors.inkMuted, bar: colors.border };
+  if (rate >= 95) return { bg: colors.successSoft, fg: colors.successInk, bar: colors.success };
+  if (rate >= 80) return { bg: colors.primarySoftStrong, fg: colors.primaryDark, bar: colors.primary };
+  return { bg: colors.warningSoft, fg: colors.warningInk, bar: colors.warning };
+}
+
+// Grille "Mes matières" : 3 colonnes, cercle pastel + icône, libellé dessous,
+// plus le taux d'assiduité réel de la période en pastille.
+export function SubjectGrid({ items, onPress }: { items: SubjectRate[]; onPress: (s: Subject) => void }) {
+  return (
+    <View style={styles.grid}>
+      {items.map(({ subject, rate }) => {
+        const tint = tints[subject.tint];
+        const tone = rateTone(rate);
+        return (
+          <Pressable
+            key={subject.code}
+            onPress={() => onPress(subject)}
+            accessibilityRole="button"
+            accessibilityLabel={`${subject.name}, ${rate === null ? "aucune séance" : `${rate} % de présence`}`}
+            style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
+          >
+            <View style={styles.iconArea}>
+              <View style={[styles.circle, { backgroundColor: tint.bg }]}>
+                <Ionicons name={subject.icon} size={24} color={tint.fg} />
+              </View>
+              <View style={[styles.rate, { backgroundColor: tone.bg }]}>
+                <Text style={[styles.rateText, { color: tone.fg }]}>{rate === null ? "—" : `${rate}%`}</Text>
+              </View>
+            </View>
+            {/* Android coupe un mot trop long au milieu ("Algorithmiqu/e") :
+                on réduit plutôt la police pour qu'il tienne entier. */}
+            <Text style={styles.label} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} textBreakStrategy="simple">
+              {subject.short}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // Cellule blanche bordée, ombre très légère, bordure bleue à l'appui.
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
+  cell: {
+    width: "31.5%",
+    minHeight: 128,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#F1F5F9",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+    paddingTop: 14,
+    paddingBottom: 12,
+    paddingHorizontal: 4,
+    alignItems: "center",
+  },
+  pressed: { borderColor: colors.primary, opacity: 0.92, transform: [{ scale: 0.98 }] },
+  iconArea: { width: 96, alignItems: "center" },
+  circle: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
+  rate: {
+    position: "absolute",
+    top: -8,
+    right: -4,
+    borderRadius: radius.full,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 2,
+    borderColor: colors.surface,
+  },
+  rateText: { fontFamily: fontFamily.bodySemiBold, fontSize: 12.5 },
+  label: {
+    fontFamily: fontFamily.bodyMedium,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.ink,
+    textAlign: "center",
+    marginTop: 10,
+    alignSelf: "stretch",
+  },
+});

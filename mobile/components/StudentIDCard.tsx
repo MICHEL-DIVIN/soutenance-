@@ -1,127 +1,86 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { Camera, GraduationCap } from "lucide-react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Student } from "@/data/students";
-import { radius } from "@/theme/layout";
-import { fontFamily, fontSize } from "@/theme/typography";
+import { Avatar } from "@/components/Avatar";
+import { colors } from "@/theme/colors";
+import { radius, shadowFloat } from "@/theme/layout";
+import { fontFamily } from "@/theme/typography";
 
-// L'élément signature de l'app : une carte d'étudiant numérique, pas une
-// simple tuile de couleur. Elle reprend le geste du web (identité vérifiée
-// par empreinte, cf. empreintes-biometriques) sous une forme propre au
-// mobile — la bande de traits façon code-barres en bas de carte, plutôt
-// qu'un motif d'empreinte déjà utilisé puis écarté à l'écran de connexion.
-const BARCODE_WIDTHS = [3, 1, 2, 1, 4, 1, 2, 3, 1, 1, 2, 4, 1, 3, 2, 1, 1, 4, 2, 1, 3, 1, 2, 1];
+// Carte étudiant numérique, en bleu uni (même
+// bleu que la carte "Séance en cours" de l'accueil).
+const BARCODE = [3, 1, 2, 1, 4, 1, 2, 3, 1, 1, 2, 4, 1, 3, 2, 1, 1, 4, 2, 1, 3, 1, 2, 1, 3, 2, 1, 4];
 
 export function StudentIDCard({
   student,
   photoUri,
+  academicYear,
   onEditPhoto,
 }: {
   student: Student;
   photoUri?: string | null;
+  academicYear: string;
   onEditPhoto?: () => void;
 }) {
-  const initials = student.name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
   return (
-    <LinearGradient
-      colors={["#12C48B", "#0B7A54"]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.card}
-    >
-      <View style={styles.topRow}>
-        <Text style={styles.eyebrow}>CARTE ÉTUDIANT</Text>
-        <GraduationCap size={18} color="rgba(255,255,255,0.85)" />
-      </View>
+    <View style={[styles.shadow, shadowFloat]}>
+      <View style={[styles.card, { backgroundColor: colors.primary }]}>
+        <View style={styles.topRow}>
+          <Text style={styles.eyebrow}>CARTE ÉTUDIANT · {academicYear}</Text>
+          <Ionicons name="school" size={20} color="rgba(255,255,255,0.9)" />
+        </View>
 
-      <View style={styles.identityRow}>
-        <Pressable onPress={onEditPhoto} disabled={!onEditPhoto} style={styles.avatarWrap}>
-          <View style={styles.avatar}>
-            {photoUri ? (
-              <Image source={{ uri: photoUri }} style={styles.avatarImage} />
-            ) : (
-              <Text style={styles.avatarText}>{initials}</Text>
+        <View style={styles.identity}>
+          <Pressable onPress={onEditPhoto} disabled={!onEditPhoto} accessibilityLabel="Changer la photo">
+            <Avatar name={student.name} uri={photoUri} size={64} />
+            {onEditPhoto && (
+              <View style={styles.editBadge}>
+                <Ionicons name="camera" size={12} color={colors.primary} />
+              </View>
             )}
+          </Pressable>
+          <View style={styles.identityText}>
+            <Text style={styles.name}>{student.name}</Text>
+            <Text style={styles.className}>{student.className}</Text>
           </View>
-          {onEditPhoto && (
-            <View style={styles.editBadge}>
-              <Camera size={11} color="#0B7A54" />
-            </View>
-          )}
-        </Pressable>
-        <View style={styles.identityText}>
-          <Text style={styles.name}>{student.name}</Text>
-          <Text style={styles.className}>{student.className}</Text>
         </View>
-      </View>
 
-      <View style={styles.footer}>
-        <Text style={styles.matricule}>{student.matricule}</Text>
-        <View style={styles.barcode}>
-          {BARCODE_WIDTHS.map((w, i) => (
-            <View key={i} style={[styles.barcodeBar, { width: w }]} />
-          ))}
+        <View style={styles.footer}>
+          <Text style={styles.matricule}>{student.matricule}</Text>
+          <View style={styles.barcode}>
+            {BARCODE.map((w, i) => (
+              <View key={i} style={[styles.bar, { width: w }]} />
+            ))}
+          </View>
         </View>
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.lg,
-    padding: 18,
-    gap: 16,
-  },
+  shadow: { borderRadius: radius.xl, backgroundColor: colors.primary },
+  card: { borderRadius: radius.xl, padding: 20, gap: 18, overflow: "hidden" },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  eyebrow: {
-    fontFamily: fontFamily.bodyBold,
-    fontSize: 11,
-    letterSpacing: 1.4,
-    color: "rgba(255,255,255,0.85)",
-  },
-  identityRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatarWrap: { width: 48, height: 48 },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(255,255,255,0.22)",
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  avatarImage: { width: "100%", height: "100%" },
-  avatarText: { fontFamily: fontFamily.displaySemiBold, fontSize: fontSize.lg, color: "#FFFFFF" },
+  eyebrow: { fontFamily: fontFamily.bodySemiBold, fontSize: 11.5, letterSpacing: 1.2, color: "rgba(255,255,255,0.9)" },
+  identity: { flexDirection: "row", alignItems: "center", gap: 14 },
   editBadge: {
     position: "absolute",
     right: -2,
     bottom: -2,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: "#FFFFFF",
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.white,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: "#0B7A54",
+    borderWidth: 2,
+    borderColor: colors.primarySoftStrong,
   },
   identityText: { flex: 1 },
-  name: { fontFamily: fontFamily.bodyBold, fontSize: fontSize.lg, color: "#FFFFFF" },
-  className: { fontFamily: fontFamily.bodyMedium, fontSize: fontSize.sm, color: "rgba(255,255,255,0.85)", marginTop: 1 },
-  footer: { gap: 8 },
-  matricule: {
-    fontFamily: fontFamily.bodySemiBold,
-    fontSize: fontSize.sm,
-    letterSpacing: 1,
-    color: "#FFFFFF",
-  },
-  barcode: { flexDirection: "row", alignItems: "center", gap: 2, height: 20 },
-  barcodeBar: { height: "100%", backgroundColor: "rgba(255,255,255,0.55)", borderRadius: 1 },
+  name: { fontFamily: fontFamily.bodyBold, fontSize: 21, color: colors.white, letterSpacing: -0.2 },
+  className: { fontFamily: fontFamily.bodyMedium, fontSize: 14, color: "rgba(255,255,255,0.88)", marginTop: 2 },
+  footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  matricule: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, letterSpacing: 1.2, color: colors.white },
+  barcode: { flexDirection: "row", alignItems: "center", gap: 2, height: 24 },
+  bar: { height: "100%", backgroundColor: "rgba(255,255,255,0.6)", borderRadius: 1 },
 });
