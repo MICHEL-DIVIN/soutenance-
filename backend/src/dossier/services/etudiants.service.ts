@@ -1,0 +1,252 @@
+import { Injectable } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { DataSource, In, Repository } from "typeorm";
+import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
+import { ParentEntity } from "../../identity/entities/parent.entity.js";
+import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
+import { InscriptionEntity } from "../entities/inscription.entity.js";
+import { BureauDeClasseEntity } from "../entities/bureau-de-classe.entity.js";
+import { ClasseEntity } from "../../planification/entities/classe.entity.js";
+import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
+import { SeanceEntity } from "../../planification/entities/seance.entity.js";
+import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
+import { EnvoiSmsEntity } from "../../auth/entities/envoi-sms.entity.js";
+import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
+import { periodeCourante } from "../../planification/regles.js";
+import { SequenceService } from "../../common/services/sequence.service.js";
+import { SmsGatewayService } from "../../auth/services/sms/sms-gateway.service.js";
+import { genererId } from "../../common/util/id-generator.js";
+import { erreurFormatTelephone, normaliserTelephone } from "../../auth/securite.js";
+import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
+import type { AjouterParentDto, InscrireEtudiantDto } from "../dto/etudiant.dto.js";
+
+/**
+ * CU9 (le reste : compte étudiant, parents) + CU31 (dossier d'assiduité individuel) — scolarité uniquement,
+ * voir les guards des contrôleurs. Complète le sous-ensemble « inscriptions » déjà posé par
+ * `InscriptionsService`/`InscriptionsController`.
+ */
+@Injectable()
+export class EtudiantsService {
+  constructor(
+    @InjectRepository(EtudiantEntity) private readonly etudiants: Repository<EtudiantEntity>,
+    @InjectRepository(ParentEntity) private readonly parents: Repository<ParentEntity>,
+    @InjectRepository(UtilisateurEntity) private readonly utilisateurs: Repository<UtilisateurEntity>,
+    @InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>,
+    @InjectRepository(BureauDeClasseEntity) private readonly bureaux: Repository<BureauDeClasseEntity>,
+    @InjectRepository(ClasseEntity) private readonly classes: Repository<ClasseEntity>,
+    @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
+    @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
+    @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
+    @InjectRepository(EnvoiSmsEntity) private readonly envois: Repository<EnvoiSmsEntity>,
+    private readonly dataSource: DataSource,
+    private readonly sequences: SequenceService,
+    private readonly sms: SmsGatewayService,
+    private readonly seanceVues: SeanceVueService,
+  ) {}
+
+  private async anneeCouranteId(): Promise<string | null> {
+    return periodeCourante(await this.annees.find(), new Date().toISOString().slice(0, 10))?.id ?? null;
+  }
+
+  private async versVue(etudiant: EtudiantEntity) {
+    const [inscriptions, anneeId] = await Promise.all([
+      this.inscriptions.find({ where: { etudiantId: etudiant.id }, relations: { classe: true }, order: { dateInscription: "DESC" } }),
+      this.anneeCouranteId(),
+    ]);
+    const inscription = inscriptions.find((i) => i.anneeId === anneeId) ?? inscriptions[0] ?? null;
+    return {
+      id: etudiant.id,
+      matricule: etudiant.matricule,
+      nom: etudiant.nom,
+      prenom: etudiant.prenom,
+      dateNaissance: etudiant.dateNaissance,
+      contact: etudiant.contact,
+      statutCompte: etudiant.statutCompte,
+      dernierAcces: etudiant.dernierAcces ? etudiant.dernierAcces.toISOString() : null,
+      appareilAssocie: etudiant.identifiantAppareil !== null,
+      inscription: inscription
+        ? { id: inscription.id, classeId: inscription.classeId, classe: inscription.classe.nom, statut: inscription.statut, dateInscription: inscription.dateInscription }
+        : null,
+      parents: (etudiant.parents ?? []).map((p) => ({ id: p.id, nom: p.nom, prenom: p.prenom, contact: p.contact, lienFiliation: p.lienFiliation })),
+    };
+  }
+
+  private async chargerEtudiant(id: string): Promise<EtudiantEntity> {
+    const etudiant = await this.etudiants.findOne({ where: { id }, relations: { parents: true } });
+    if (!etudiant) throw new IntrouvableException("Étudiant introuvable.");
+    return etudiant;
+  }
+
+  /** `nom`/`prenom` chiffrés au repos (non déterministe) : recherche et tri en mémoire après déchiffrement
+   * transparent, voir le commentaire équivalent sur `ComptesService.listerComptesEtudiants`. */
+  async lister(q?: string, classeId?: string) {
+    const etudiants = await this.etudiants.find({ relations: { parents: true } });
+    const filtres = !q
+      ? etudiants
+      : etudiants.filter((e) => {
+          const m = q.toLowerCase();
+          return e.nom.toLowerCase().includes(m) || e.prenom.toLowerCase().includes(m) || e.matricule.toLowerCase().includes(m);
+        });
+    const vues = await Promise.all(filtres.sort((a, b) => a.nom.localeCompare(b.nom)).map((e) => this.versVue(e)));
+    return classeId ? vues.filter((v) => v.inscription?.classeId === classeId) : vues;
+  }
+
+  /** CU9 : première inscription — attribue un matricule unique (`CIRAS-{année}-{n}`, compteur atomique par
+   * année), ouvre le compte en `en_attente_activation` (activé plus tard par l'étudiant lui-même, CU24), et
+   * envoie un SMS avec le matricule. Le matricule reste affiché à l'écran même si le SMS échoue réellement :
+   * ce n'est pas le seul canal par lequel la scolarité peut le communiquer. */
+  async inscrireNouvelEtudiant(dto: InscrireEtudiantDto) {
+    const contact = normaliserTelephone(dto.contact);
+    if (erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
+    const parentsSaisis = (dto.parents ?? [])
+      .map((p) => ({ nom: p.nom.trim(), prenom: p.prenom.trim(), contact: normaliserTelephone(p.contact), lienFiliation: p.lienFiliation.trim() }))
+      .filter((p) => p.nom || p.contact);
+    if (parentsSaisis.some((p) => !p.nom || !p.prenom || !p.lienFiliation || erreurFormatTelephone(p.contact))) {
+      throw new InvalideException("Chaque parent doit avoir un nom, un prénom, un lien de filiation et un téléphone valide.");
+    }
+
+    const etudiant = await this.dataSource.transaction(async (manager) => {
+      const classe = await manager.getRepository(ClasseEntity).findOne({ where: { id: dto.classeId } });
+      if (!classe) throw new IntrouvableException("Classe introuvable.");
+      const annee = periodeCourante(await manager.getRepository(AnneeAcademiqueEntity).find(), new Date().toISOString().slice(0, 10));
+      if (!annee) throw new ConflitException("Aucune année académique n'est configurée.");
+      if (await manager.getRepository(UtilisateurEntity).findOne({ where: { contact } })) {
+        throw new ConflitException("Ce numéro de téléphone est déjà associé à un compte.");
+      }
+
+      const prefixe = `CIRAS-${annee.libelle.slice(0, 4)}-`;
+      const n = await this.sequences.prochaineValeur(manager, `etudiant_matricule_${prefixe}`);
+      const matricule = `${prefixe}${String(n).padStart(4, "0")}`;
+
+      const repoEtudiants = manager.getRepository(EtudiantEntity);
+      const etudiant = await repoEtudiants.save(
+        repoEtudiants.create({
+          id: genererId("usr"),
+          identifiant: matricule,
+          matricule,
+          nom: dto.nom,
+          prenom: dto.prenom,
+          dateNaissance: dto.dateNaissance,
+          contact,
+          statutCompte: "en_attente_activation",
+          identifiantAppareil: null,
+          motDePasseAChanger: false,
+          motDePasseHash: null,
+        }),
+      );
+
+      const repoInscriptions = manager.getRepository(InscriptionEntity);
+      await repoInscriptions.save(
+        repoInscriptions.create({ id: genererId("ins"), etudiantId: etudiant.id, classeId: dto.classeId, anneeId: annee.id, dateInscription: dto.dateInscription, statut: "actif" }),
+      );
+
+      const repoParents = manager.getRepository(ParentEntity);
+      for (const p of parentsSaisis) {
+        const existant = await repoParents.findOne({ where: { contact: p.contact } });
+        const parentId = existant?.id ?? (await repoParents.save(repoParents.create({ id: genererId("par"), ...p }))).id;
+        await manager.createQueryBuilder().relation(EtudiantEntity, "parents").of(etudiant.id).add(parentId);
+      }
+
+      return etudiant;
+    });
+
+    const message = `CIRAS : ${dto.prenom} ${dto.nom}, votre matricule est ${etudiant.matricule}. Activez votre compte dans l'application mobile CIRAS avec ce matricule et ce numéro.`;
+    try {
+      await this.sms.envoyer(contact, message, "compte", etudiant.id);
+    } catch {
+      // Le matricule figure aussi à l'écran de la Scolarité : un SMS en échec n'empêche pas de le communiquer autrement.
+    }
+    const dernierEnvoi = await this.envois.findOne({ where: { etudiantId: etudiant.id, objet: "compte" }, order: { date: "DESC" } });
+    const sms = dernierEnvoi
+      ? { destinataire: dernierEnvoi.destinataire, statut: dernierEnvoi.statut, erreur: dernierEnvoi.erreur }
+      : { destinataire: contact, statut: "echec" as const, erreur: "Envoi introuvable." };
+
+    return { etudiant: await this.versVue(await this.chargerEtudiant(etudiant.id)), sms };
+  }
+
+  async dossier(id: string) {
+    const etudiant = await this.chargerEtudiant(id);
+    const [vue, inscriptions, mandats] = await Promise.all([
+      this.versVue(etudiant),
+      this.inscriptions.find({ where: { etudiantId: id }, relations: { classe: true, annee: true }, order: { dateInscription: "DESC" } }),
+      this.bureaux.find({ where: { etudiantId: id }, relations: { classe: true, annee: true } }),
+    ]);
+    return {
+      ...vue,
+      inscriptions: inscriptions.map((i) => ({ id: i.id, anneeId: i.anneeId, annee: i.annee.libelle, classeId: i.classeId, classe: i.classe.nom, statut: i.statut, dateInscription: i.dateInscription })),
+      mandats: mandats.map((m) => ({ annee: m.annee.libelle, classe: m.classe.nom, role: m.role, dateElection: m.dateElection })),
+    };
+  }
+
+  async ajouterParent(etudiantId: string, dto: AjouterParentDto) {
+    const contact = normaliserTelephone(dto.contact);
+    if (!dto.nom.trim() || !dto.prenom.trim() || !dto.lienFiliation.trim() || erreurFormatTelephone(contact)) {
+      throw new InvalideException("Nom, prénom, lien de filiation et téléphone valide sont requis.");
+    }
+    const etudiant = await this.chargerEtudiant(etudiantId);
+    await this.dataSource.transaction(async (manager) => {
+      const repoParents = manager.getRepository(ParentEntity);
+      const existant = await repoParents.findOne({ where: { contact } });
+      const parentId = existant?.id ?? (await repoParents.save(repoParents.create({ id: genererId("par"), nom: dto.nom.trim(), prenom: dto.prenom.trim(), contact, lienFiliation: dto.lienFiliation.trim() }))).id;
+      const dejaLie = etudiant.parents.some((p) => p.id === parentId);
+      if (!dejaLie) await manager.createQueryBuilder().relation(EtudiantEntity, "parents").of(etudiantId).add(parentId);
+    });
+    return this.versVue(await this.chargerEtudiant(etudiantId));
+  }
+
+  /** CU31 : dossier d'assiduité individuel — toutes les présences de l'étudiant sur l'année (et, en option,
+   * la période) demandée, plus l'historique des notifications envoyées à ses parents. */
+  async assiduite(id: string, filtres: { anneeId?: string; du?: string; au?: string }) {
+    const etudiant = await this.chargerEtudiant(id);
+    const anneeId = filtres.anneeId ?? (await this.anneeCouranteId());
+
+    const qb = this.presences
+      .createQueryBuilder("p")
+      .innerJoin("p.seance", "seance")
+      .innerJoin("seance.emploiDuTemps", "edt")
+      .innerJoin("edt.semestre", "semestre")
+      .where("p.etudiantId = :id", { id });
+    if (anneeId) qb.andWhere("semestre.anneeId = :anneeId", { anneeId });
+    if (filtres.du) qb.andWhere("seance.date >= :du", { du: filtres.du });
+    if (filtres.au) qb.andWhere("seance.date <= :au", { au: filtres.au });
+    const lignes = await qb.getMany();
+
+    const idsSeances = [...new Set(lignes.map((l) => l.seanceId))];
+    const seances = idsSeances.length ? await this.seances.find({ where: { id: In(idsSeances) }, relations: RELATIONS_SEANCE_VUE }) : [];
+    const seanceVueParId = new Map((await this.seanceVues.construire(seances)).map((sv) => [sv.id, sv]));
+
+    const lignesTriees = [...lignes].sort((a, b) => {
+      const sa = seanceVueParId.get(a.seanceId)!;
+      const sb = seanceVueParId.get(b.seanceId)!;
+      return (sb.date + sb.heureDebut).localeCompare(sa.date + sa.heureDebut);
+    });
+
+    const presents = lignes.filter((p) => p.statut === "present").length;
+    const notifications = await this.envois.find({ where: { etudiantId: id, objet: In(["absence", "regularisation"]) }, order: { date: "DESC" } });
+
+    return {
+      etudiant: await this.versVue(etudiant),
+      lignes: lignesTriees.map((p) => ({
+        id: p.id,
+        seance: seanceVueParId.get(p.seanceId)!,
+        statut: p.statut,
+        modeValidation: p.modeValidation,
+        sansTelephone: p.sansTelephone,
+        heureValidation: p.heureValidation.toISOString(),
+        motifJustificatif: p.motifJustificatif,
+        fichierJustificatif: p.fichierJustificatif ? `fichiers/justificatifs/${p.id}` : null,
+        statutValidationJustificatif: p.statutValidationJustificatif,
+        dateValidationJustificatif: p.dateValidationJustificatif ? p.dateValidationJustificatif.toISOString() : null,
+      })),
+      totaux: {
+        seances: lignes.length,
+        presents,
+        absents: lignes.filter((p) => p.statut === "absent").length,
+        justifiees: lignes.filter((p) => p.statut === "absent_justifie").length,
+        enAttente: lignes.filter((p) => p.statutValidationJustificatif === "en_attente").length,
+        taux: lignes.length ? Math.round((presents / lignes.length) * 100) : 100,
+      },
+      notifications: notifications.map((n) => ({ date: n.date.toISOString(), destinataire: n.destinataire, message: n.message, statut: n.statut })),
+    };
+  }
+}

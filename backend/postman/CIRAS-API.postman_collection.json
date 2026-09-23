@@ -1,0 +1,3331 @@
+{
+  "info": {
+    "name": "CIRAS API (backend NestJS)",
+    "description": "Généré par postman/build-collection.mjs — NE PAS ÉDITER À LA MAIN, régénérer le script à la place. À exécuter contre le Postgres jetable (docker-compose.test.yml), jamais contre Supabase — voir POSTMAN.md.\n\nRoutes volontairement absentes de l'exécution automatique : POST /auth/mot-de-passe (invalide toutes les sessions, casserait la suite), POST /auth/*/confirmation (le code OTP part par SMS, non récupérable via l'API), POST /auth/activation (aucune route ne crée encore un compte étudiant en_attente_activation — le module Dossier complet reste à construire).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - Santé",
+      "description": "Vérifie que l'API répond et que la base est connectée.",
+      "item": [
+        {
+          "name": "GET /health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - Authentification",
+      "description": "Connexion web (cookie) pour Direction/Scolarité, connexion mobile (jeton) pour Enseignant/Étudiant — chaque type de client authentifie différemment, voir lib/client/api.ts (web) et mobile/lib/api.ts (mobile).",
+      "item": [
+        {
+          "name": "POST /auth/connexion (Direction, web)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"cookieDirection\", pm.cookies.get(\"ciras_session\"));",
+                  "pm.test(\"rôle direction\", () => pm.expect(pm.response.json().profil.role).to.eql(\"direction\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"DIRECTION\",\n  \"motDePasse\": \"Demo2026!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /auth/connexion (Scolarité, web)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"cookieScolarite\", pm.cookies.get(\"ciras_session\"));",
+                  "pm.test(\"rôle scolarite\", () => pm.expect(pm.response.json().profil.role).to.eql(\"scolarite\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"SCOLARITE\",\n  \"motDePasse\": \"Demo2026!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /auth/connexion (Enseignant, mobile)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "const j = pm.response.json();",
+                  "pm.environment.set(\"tokenEnseignant\", j.token);",
+                  "pm.environment.set(\"enseignantId\", j.profil.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"ENS-0001\",\n  \"motDePasse\": \"Demo2026!\",\n  \"client\": \"mobile\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /auth/connexion (Étudiant, mobile)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "const j = pm.response.json();",
+                  "pm.environment.set(\"tokenEtudiant\", j.token);",
+                  "pm.environment.set(\"etudiantId\", j.profil.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "connexion"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"CIRAS-0001\",\n  \"motDePasse\": \"Demo2026!\",\n  \"client\": \"mobile\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /auth/moi (Direction)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/moi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "moi"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /auth/moi (Enseignant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/moi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "moi"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /auth/mot-de-passe-oublie (Étudiant) — demande, sans confirmation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/mot-de-passe-oublie",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "mot-de-passe-oublie"
+              ]
+            },
+            "description": "Non destructif : n'enqueue qu'un SMS (jamais envoyé, passerelle non configurée), ne change rien tant que la confirmation n'est pas appelée.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"CIRAS-0001\",\n  \"contact\": \"+242060000104\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /auth/telephone (Enseignant) — demande, sans confirmation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/telephone",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "telephone"
+              ]
+            },
+            "description": "Non destructif pour la même raison : le contact ne change qu'à la confirmation, jamais appelée ici.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nouveauContact\": \"+242069999999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Planification (structure academique)",
+      "description": "CU10 — direction uniquement.",
+      "item": [
+        {
+          "name": "GET /referentiel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/referentiel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "referentiel"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /departements",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"departementId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/departements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "departements"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Informatique (Postman)\",\n  \"code\": \"POSTMAN-{{$timestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /departements/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/departements/{{departementId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "departements",
+                "{{departementId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Informatique et Réseaux (Postman)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /classes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"classeId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "classes"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"L3 GL (Postman)\",\n  \"filiere\": \"Génie Logiciel\",\n  \"niveau\": \"L3\",\n  \"departementId\": \"{{departementId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /classes/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "classes",
+                "{{classeId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"L3 Génie Logiciel (Postman)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /ues",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"ueId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ues"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Réseaux avancés (Postman)\",\n  \"code\": \"RES-{{$timestamp}}\",\n  \"volumeHoraire\": 40,\n  \"departementId\": \"{{departementId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /ues/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ues/{{ueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ues",
+                "{{ueId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"volumeHoraire\": 45\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /chapitres",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"chapitreId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/chapitres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chapitres"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ueId\": \"{{ueId}}\",\n  \"titre\": \"Introduction (Postman)\",\n  \"objectifPedagogique\": \"Comprendre le modèle OSI\",\n  \"ordre\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /chapitres/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/chapitres/{{chapitreId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chapitres",
+                "{{chapitreId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titre\": \"Introduction au modèle OSI (Postman)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /chapitres/:id/deplacement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/chapitres/{{chapitreId}}/deplacement",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chapitres",
+                "{{chapitreId}}",
+                "deplacement"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ordre\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /salles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"salleId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/salles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salles"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"A101 (Postman)\",\n  \"capacite\": 30,\n  \"batiment\": \"A\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /salles/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/salles/{{salleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salles",
+                "{{salleId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacite\": 35\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /salles (2e salle, pour le changement de salle en Pointage)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"salleId2\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/salles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salles"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"B101 (Postman)\",\n  \"capacite\": 25,\n  \"batiment\": \"B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /annees",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"anneeId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/annees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "annees"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"libelle\": \"Année Postman\",\n  \"dateDebut\": \"2020-01-01\",\n  \"dateFin\": \"2030-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /annees/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/annees/{{anneeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "annees",
+                "{{anneeId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"libelle\": \"Année Postman (2020-2030)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /semestres",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"semestreId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/semestres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "semestres"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"anneeId\": \"{{anneeId}}\",\n  \"libelle\": \"Semestre Postman\",\n  \"dateDebut\": \"{{dateAujourdhui}}\",\n  \"dateFin\": \"{{dateFinSemestre}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /semestres/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/semestres/{{semestreId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "semestres",
+                "{{semestreId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"libelle\": \"Semestre Postman (confirmé)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Planification (creneaux et seances)",
+      "description": "CU11/12/13/32 — direction (écriture) et tout utilisateur authentifié (lecture).",
+      "item": [
+        {
+          "name": "POST /creneaux (aujourd'hui, centré sur maintenant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"creneauId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/creneaux",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "creneaux"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jour\": \"{{jourSeance}}\",\n  \"heureDebut\": \"{{heureDebutCreneau}}\",\n  \"heureFin\": \"{{heureFinCreneau}}\",\n  \"ueId\": \"{{ueId}}\",\n  \"enseignantId\": \"{{enseignantId}}\",\n  \"classeId\": \"{{classeId}}\",\n  \"salleId\": \"{{salleId}}\",\n  \"semestreId\": \"{{semestreId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /creneaux",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/creneaux?semestreId={{semestreId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "creneaux"
+              ],
+              "query": [
+                {
+                  "key": "semestreId",
+                  "value": "{{semestreId}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /creneaux/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/creneaux/{{creneauId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "creneaux",
+                "{{creneauId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"heureFin\": \"{{heureFinCreneau}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /semestres/:id/publication",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.test(\"au moins une séance créée\", () => pm.expect(pm.response.json().seancesCreees).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/semestres/{{semestreId}}/publication",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "semestres",
+                "{{semestreId}}",
+                "publication"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /seances?semestreId=...",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "const seances = pm.response.json();",
+                  "const auj = seances.find((s) => s.emploiDuTempsId === pm.environment.get(\"creneauId\"));",
+                  "pm.test(\"séance d'aujourd'hui trouvée\", () => pm.expect(auj).to.not.be.undefined);",
+                  "if (auj) pm.environment.set(\"seanceId\", auj.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances?semestreId={{semestreId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances"
+              ],
+              "query": [
+                {
+                  "key": "semestreId",
+                  "value": "{{semestreId}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /seances/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /seances/:id/remplacants",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}/remplacants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}",
+                "remplacants"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /enseignants/charge",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/enseignants/charge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignants",
+                "charge"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - Dossier (inscriptions et bureau)",
+      "description": "CU9/CU15, sous-ensembles — scolarité uniquement.",
+      "item": [
+        {
+          "name": "POST /inscriptions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"inscriptionId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inscriptions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "inscriptions"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"etudiantId\": \"{{etudiantId}}\",\n  \"classeId\": \"{{classeId}}\",\n  \"anneeId\": \"{{anneeId}}\",\n  \"dateInscription\": \"2020-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /inscriptions/:id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/inscriptions/{{inscriptionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "inscriptions",
+                "{{inscriptionId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statut\": \"actif\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /bureaux (élection déléguée)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"bureauId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bureaux",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bureaux"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classeId\": \"{{classeId}}\",\n  \"anneeId\": \"{{anneeId}}\",\n  \"etudiantId\": \"{{etudiantId}}\",\n  \"role\": \"delegue\",\n  \"dateElection\": \"2020-09-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /bureaux",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bureaux?classeId={{classeId}}&anneeId={{anneeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bureaux"
+              ],
+              "query": [
+                {
+                  "key": "classeId",
+                  "value": "{{classeId}}"
+                },
+                {
+                  "key": "anneeId",
+                  "value": "{{anneeId}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 - Pointage",
+      "description": "CU6/17/18/19/23 — démarrage puis clôture d'UNE séance, avec un scan réel suivi d'une requalification manuelle en absent (CU6), pour pouvoir enchaîner sur le circuit justificatif (CU4/14) avec le seul étudiant du jeu de données.",
+      "item": [
+        {
+          "name": "POST /seances/:id/demarrage",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}/demarrage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}",
+                "demarrage"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /seances/:id/qr",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"qrContenu\", pm.response.json().contenu);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}",
+                "qr"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /pointage/scan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEtudiant}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pointage/scan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pointage",
+                "scan"
+              ]
+            },
+            "description": "Périmètre géographique non configuré en local (CIRAS_CAMPUS_LAT/LNG absents) : toute position est acceptée.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contenu\": \"{{qrContenu}}\",\n  \"lat\": 4.26,\n  \"lng\": 15.28,\n  \"identifiantAppareil\": \"postman-device-1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /seances/:id/appel (avant requalification)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.test(\"étudiant marqué présent\", () => { const l = pm.response.json().lignes.find(x => x.etudiantId === pm.environment.get(\"etudiantId\")); pm.expect(l.presence.statut).to.eql(\"present\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}/appel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}",
+                "appel"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /seances/:id/presences (CU6, requalification manuelle en absent)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}/presences",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}",
+                "presences"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"etudiantId\": \"{{etudiantId}}\",\n  \"statut\": \"absent\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /seances/:id/appel (après requalification)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.test(\"étudiant marqué absent\", () => { const l = pm.response.json().lignes.find(x => x.etudiantId === pm.environment.get(\"etudiantId\")); pm.expect(l.presence.statut).to.eql(\"absent\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}/appel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}",
+                "appel"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /seances/:id/salle (CU12, changement de salle)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}/salle",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}",
+                "salle"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"salleId\": \"{{salleId2}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /seances/:id/cloture",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}/cloture",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}",
+                "cloture"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /presences/moi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "const mine = pm.response.json();",
+                  "const p = mine.find((x) => x.seance.id === pm.environment.get(\"seanceId\"));",
+                  "pm.test(\"présence trouvée, absente\", () => { pm.expect(p).to.not.be.undefined; pm.expect(p.statut).to.eql(\"absent\"); });",
+                  "if (p) pm.environment.set(\"presenceId\", p.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEtudiant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/presences/moi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "presences",
+                "moi"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /presences/:id/justificatif (upload PDF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEtudiant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/presences/{{presenceId}}/justificatif",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "presences",
+                "{{presenceId}}",
+                "justificatif"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "motif",
+                  "value": "Certificat médical (Postman)",
+                  "type": "text"
+                },
+                {
+                  "key": "fichier",
+                  "type": "file",
+                  "src": "D:\\archive\\edutrack\\backend\\postman\\fixtures\\justificatif-test.pdf"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /justificatifs (scolarité)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.test(\"justificatif présent dans la liste\", () => pm.expect(pm.response.json().some((p) => p.presenceId === pm.environment.get(\"presenceId\"))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/justificatifs?statut=en_attente",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "justificatifs"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "en_attente"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /presences/:id/decision (validée)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.test(\"absence justifiée\", () => pm.expect(pm.response.json().statut).to.eql(\"absent_justifie\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/presences/{{presenceId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "presences",
+                "{{presenceId}}",
+                "decision"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"valide\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /fichiers/justificatifs/:id (propriétaire)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"type PDF\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.eql(\"application/pdf\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEtudiant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fichiers/justificatifs/{{presenceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fichiers",
+                "justificatifs",
+                "{{presenceId}}"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 - Suivi",
+      "description": "CU5/7/8/30/33 — réutilise la séance déjà clôturée en Pointage.",
+      "item": [
+        {
+          "name": "GET /delegue/seances",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEtudiant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/delegue/seances",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "delegue",
+                "seances"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /seances/:id/fiche (avant soumission)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}/fiche",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}",
+                "fiche"
+              ]
+            },
+            "description": "Renvoie un corps vide (aucune fiche encore soumise) — pas de JSON à attendre ici."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /seances/:id/fiche (soumission par le délégué)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"ficheId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEtudiant}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/seances/{{seanceId}}/fiche",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seances",
+                "{{seanceId}}",
+                "fiche"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contenuTraite\": \"Introduction au modèle OSI (Postman)\",\n  \"remarques\": \"RAS\",\n  \"chapitreIds\": [\n    \"{{chapitreId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /enseignant/ues",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/enseignant/ues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignant",
+                "ues"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /fiches?statut=en_attente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.test(\"fiche présente\", () => pm.expect(pm.response.json().some((f) => f.id === pm.environment.get(\"ficheId\"))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fiches?statut=en_attente",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fiches"
+              ],
+              "query": [
+                {
+                  "key": "statut",
+                  "value": "en_attente"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /fiches/:id/signature",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.test(\"fiche signée\", () => pm.expect(pm.response.json().statutSignature).to.eql(\"signe\"));",
+                  "pm.test(\"référence de signature présente\", () => pm.expect(pm.response.json().referenceSignature).to.match(/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fiches/{{ficheId}}/signature",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fiches",
+                "{{ficheId}}",
+                "signature"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"traits\": [\n    [\n      [\n        50,\n        50\n      ],\n      [\n        65,\n        50\n      ],\n      [\n        80,\n        50\n      ],\n      [\n        95,\n        50\n      ],\n      [\n        110,\n        50\n      ],\n      [\n        125,\n        50\n      ],\n      [\n        140,\n        50\n      ],\n      [\n        155,\n        50\n      ],\n      [\n        170,\n        50\n      ],\n      [\n        185,\n        50\n      ],\n      [\n        200,\n        50\n      ],\n      [\n        215,\n        50\n      ],\n      [\n        230,\n        50\n      ],\n      [\n        245,\n        50\n      ],\n      [\n        260,\n        50\n      ],\n      [\n        275,\n        50\n      ],\n      [\n        290,\n        50\n      ],\n      [\n        305,\n        50\n      ],\n      [\n        320,\n        50\n      ],\n      [\n        335,\n        50\n      ],\n      [\n        350,\n        50\n      ]\n    ]\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /fiches/:id/contestation (refusée : déjà signée)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fiches/{{ficheId}}/contestation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fiches",
+                "{{ficheId}}",
+                "contestation"
+              ]
+            },
+            "description": "Vérifie le verrou : une fiche signée ne peut plus être contestée. Le scénario de contestation « heureuse » est couvert par la suite e2e (test/suivi.e2e-spec.ts).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": \"Test — doit être refusé\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /progression?ueId=...",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.test(\"chapitre traité (au moins en cours)\", () => pm.expect(pm.response.json().chapitres.find((c) => c.id === pm.environment.get(\"chapitreId\")).statut).to.not.eql(\"non_commence\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/progression?ueId={{ueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "progression"
+              ],
+              "query": [
+                {
+                  "key": "ueId",
+                  "value": "{{ueId}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /cahier-de-texte",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEtudiant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cahier-de-texte",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cahier-de-texte"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /avancement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/avancement",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "avancement"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 - Restitution",
+      "description": "CU22/27/29.",
+      "item": [
+        {
+          "name": "GET /notifications (Direction)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /notifications (Enseignant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /notifications (Étudiant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEtudiant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /tableau-de-bord",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tableau-de-bord",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tableau-de-bord"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /assiduite-cours",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/assiduite-cours",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assiduite-cours"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /export?etat=tableau-de-bord",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/export?etat=tableau-de-bord",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "etat",
+                  "value": "tableau-de-bord"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /export?etat=assiduite-cours",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/export?etat=assiduite-cours",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "etat",
+                  "value": "assiduite-cours"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /export?etat=progression&ueId=...",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEnseignant}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/export?etat=progression&ueId={{ueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "etat",
+                  "value": "progression"
+                },
+                {
+                  "key": "ueId",
+                  "value": "{{ueId}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "GET /export?etat=avancement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/export?etat=avancement",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "etat",
+                  "value": "avancement"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 - Comptes",
+      "description": "CU21/35.",
+      "item": [
+        {
+          "name": "POST /enseignants (création, direction)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.environment.set(\"nouveauMatricule\", pm.response.json().matricule);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieDirection}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/enseignants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "enseignants"
+              ]
+            },
+            "description": "Le mot de passe temporaire part par SMS (journalisé, passerelle non configurée) — non récupérable via l'API, donc pas de connexion testée avec ce compte.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Test\",\n  \"prenom\": \"Postman\",\n  \"contact\": \"+242065000000\",\n  \"specialite\": \"Réseaux\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /comptes-etudiants?recherche=...",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });",
+                  "pm.test(\"étudiant trouvé\", () => pm.expect(pm.response.json().some((c) => c.id === pm.environment.get(\"etudiantId\"))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/comptes-etudiants?recherche=CIRAS-0001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comptes-etudiants"
+              ],
+              "query": [
+                {
+                  "key": "recherche",
+                  "value": "CIRAS-0001"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /comptes-etudiants/:id/suspension",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/comptes-etudiants/{{etudiantId}}/suspension",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comptes-etudiants",
+                "{{etudiantId}}",
+                "suspension"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /comptes-etudiants/:id/reactivation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/comptes-etudiants/{{etudiantId}}/reactivation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comptes-etudiants",
+                "{{etudiantId}}",
+                "reactivation"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "POST /comptes-etudiants/:id/reinitialisation-appareil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"corps JSON\", () => { pm.response.to.be.json; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "ciras_session={{cookieScolarite}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/comptes-etudiants/{{etudiantId}}/reinitialisation-appareil",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "comptes-etudiants",
+                "{{etudiantId}}",
+                "reinitialisation-appareil"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const JOURS_FR = [\"dimanche\",\"lundi\",\"mardi\",\"mercredi\",\"jeudi\",\"vendredi\",\"samedi\"];",
+          "function heure(d) { return String(d.getHours()).padStart(2,\"0\") + \":\" + String(d.getMinutes()).padStart(2,\"0\"); }",
+          "function date(d) { return d.getFullYear() + \"-\" + String(d.getMonth()+1).padStart(2,\"0\") + \"-\" + String(d.getDate()).padStart(2,\"0\"); }",
+          "const maintenant = new Date();",
+          "pm.environment.set(\"jourSeance\", JOURS_FR[maintenant.getDay()]);",
+          "pm.environment.set(\"heureDebutCreneau\", heure(new Date(maintenant.getTime() - 5*60000)));",
+          "pm.environment.set(\"heureFinCreneau\", heure(new Date(maintenant.getTime() + 55*60000)));",
+          "pm.environment.set(\"dateAujourdhui\", date(maintenant));",
+          "pm.environment.set(\"dateFinSemestre\", date(new Date(maintenant.getTime() + 14*24*60*60000)));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001"
+    }
+  ]
+}

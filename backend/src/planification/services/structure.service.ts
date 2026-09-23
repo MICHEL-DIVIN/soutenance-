@@ -1,0 +1,147 @@
+import { Injectable } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { Repository } from "typeorm";
+import { DepartementEntity } from "../entities/departement.entity.js";
+import { ClasseEntity } from "../entities/classe.entity.js";
+import { UeEntity } from "../entities/ue.entity.js";
+import { ChapitreEntity } from "../entities/chapitre.entity.js";
+import { SalleEntity } from "../entities/salle.entity.js";
+import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
+import { SemestreEntity } from "../entities/semestre.entity.js";
+import { genererId } from "../../common/util/id-generator.js";
+import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
+import { IntrouvableException } from "../../common/exceptions/domain-exception.js";
+import type { CreerDepartementDto, ModifierDepartementDto } from "../dto/departement.dto.js";
+import type { CreerClasseDto, ModifierClasseDto } from "../dto/classe.dto.js";
+import type { CreerUeDto, ModifierUeDto } from "../dto/ue.dto.js";
+import type { CreerChapitreDto, ModifierChapitreDto } from "../dto/chapitre.dto.js";
+import type { CreerSalleDto, ModifierSalleDto } from "../dto/salle.dto.js";
+import type { CreerAnneeDto, ModifierAnneeDto, CreerSemestreDto, ModifierSemestreDto } from "../dto/annee-semestre.dto.js";
+
+/**
+ * CRUD de la structure académique (CU10) — direction uniquement (voir les guards `@Roles("direction")` sur les
+ * contrôleurs). Les suppressions référentiellement bloquées (ex. département encore utilisé) remontent en 409
+ * via `avecContrainteFk`, traduisant la contrainte `ON DELETE RESTRICT` posée dans les entités.
+ */
+@Injectable()
+export class StructureService {
+  constructor(
+    @InjectRepository(DepartementEntity) private readonly departements: Repository<DepartementEntity>,
+    @InjectRepository(ClasseEntity) private readonly classes: Repository<ClasseEntity>,
+    @InjectRepository(UeEntity) private readonly ues: Repository<UeEntity>,
+    @InjectRepository(ChapitreEntity) private readonly chapitres: Repository<ChapitreEntity>,
+    @InjectRepository(SalleEntity) private readonly salles: Repository<SalleEntity>,
+    @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
+    @InjectRepository(SemestreEntity) private readonly semestres: Repository<SemestreEntity>,
+  ) {}
+
+  // --- Départements ---
+  creerDepartement(dto: CreerDepartementDto) {
+    return this.departements.save(this.departements.create(Object.assign({ id: genererId("dep") }, dto)));
+  }
+  async modifierDepartement(id: string, dto: ModifierDepartementDto) {
+    const d = await this.trouver(this.departements, id, "Département introuvable.");
+    Object.assign(d, dto);
+    return this.departements.save(d);
+  }
+  async supprimerDepartement(id: string) {
+    await this.trouver(this.departements, id, "Département introuvable.");
+    await avecContrainteFk(() => this.departements.delete({ id }), "Ce département est encore utilisé par au moins une classe ou une UE.");
+  }
+
+  // --- Classes ---
+  creerClasse(dto: CreerClasseDto) {
+    return this.classes.save(this.classes.create(Object.assign({ id: genererId("cls") }, dto)));
+  }
+  async modifierClasse(id: string, dto: ModifierClasseDto) {
+    const c = await this.trouver(this.classes, id, "Classe introuvable.");
+    Object.assign(c, dto);
+    return this.classes.save(c);
+  }
+  async supprimerClasse(id: string) {
+    await this.trouver(this.classes, id, "Classe introuvable.");
+    await avecContrainteFk(() => this.classes.delete({ id }), "Cette classe est encore référencée (inscriptions, créneaux...).");
+  }
+
+  // --- UE ---
+  creerUe(dto: CreerUeDto) {
+    return this.ues.save(this.ues.create(Object.assign({ id: genererId("ue") }, dto, { titulaireId: dto.titulaireId ?? null })));
+  }
+  async modifierUe(id: string, dto: ModifierUeDto) {
+    const u = await this.trouver(this.ues, id, "UE introuvable.");
+    Object.assign(u, dto);
+    return this.ues.save(u);
+  }
+  async supprimerUe(id: string) {
+    await this.trouver(this.ues, id, "UE introuvable.");
+    await avecContrainteFk(() => this.ues.delete({ id }), "Cette UE est encore référencée (chapitres, créneaux...).");
+  }
+
+  // --- Chapitres ---
+  creerChapitre(dto: CreerChapitreDto) {
+    return this.chapitres.save(this.chapitres.create(Object.assign({ id: genererId("chp") }, dto, { parentId: dto.parentId ?? null })));
+  }
+  async modifierChapitre(id: string, dto: ModifierChapitreDto) {
+    const c = await this.trouver(this.chapitres, id, "Chapitre introuvable.");
+    Object.assign(c, dto);
+    return this.chapitres.save(c);
+  }
+  async supprimerChapitre(id: string) {
+    await this.trouver(this.chapitres, id, "Chapitre introuvable.");
+    await avecContrainteFk(() => this.chapitres.delete({ id }), "Ce chapitre est encore référencé par une fiche de cours.");
+  }
+  /** CU8/CU33 : réordonner un chapitre parmi ses frères (même `ueId`/`parentId`). */
+  async deplacerChapitre(id: string, ordre: number) {
+    const c = await this.trouver(this.chapitres, id, "Chapitre introuvable.");
+    c.ordre = ordre;
+    return this.chapitres.save(c);
+  }
+
+  // --- Salles ---
+  creerSalle(dto: CreerSalleDto) {
+    return this.salles.save(this.salles.create(Object.assign({ id: genererId("sal") }, dto)));
+  }
+  async modifierSalle(id: string, dto: ModifierSalleDto) {
+    const s = await this.trouver(this.salles, id, "Salle introuvable.");
+    Object.assign(s, dto);
+    return this.salles.save(s);
+  }
+  async supprimerSalle(id: string) {
+    await this.trouver(this.salles, id, "Salle introuvable.");
+    await avecContrainteFk(() => this.salles.delete({ id }), "Cette salle est encore utilisée par un créneau.");
+  }
+
+  // --- Années académiques / semestres (plomberie nécessaire à CU10/CU11, non détaillée route par route dans
+  // le relevé d'exploration mais indispensable : rien d'autre ne crée ces lignes). ---
+  creerAnnee(dto: CreerAnneeDto) {
+    return this.annees.save(this.annees.create(Object.assign({ id: genererId("ann") }, dto)));
+  }
+  async modifierAnnee(id: string, dto: ModifierAnneeDto) {
+    const a = await this.trouver(this.annees, id, "Année académique introuvable.");
+    Object.assign(a, dto);
+    return this.annees.save(a);
+  }
+  async supprimerAnnee(id: string) {
+    await this.trouver(this.annees, id, "Année académique introuvable.");
+    await avecContrainteFk(() => this.annees.delete({ id }), "Cette année académique est encore référencée par un semestre.");
+  }
+
+  creerSemestre(dto: CreerSemestreDto) {
+    return this.semestres.save(this.semestres.create(Object.assign({ id: genererId("sem") }, dto)));
+  }
+  async modifierSemestre(id: string, dto: ModifierSemestreDto) {
+    const s = await this.trouver(this.semestres, id, "Semestre introuvable.");
+    Object.assign(s, dto);
+    return this.semestres.save(s);
+  }
+  async supprimerSemestre(id: string) {
+    await this.trouver(this.semestres, id, "Semestre introuvable.");
+    await avecContrainteFk(() => this.semestres.delete({ id }), "Ce semestre est encore référencé par un créneau.");
+  }
+
+  private async trouver<T extends { id: string }>(repo: Repository<T>, id: string, message: string): Promise<T> {
+    const ligne = await repo.findOne({ where: { id } as never });
+    if (!ligne) throw new IntrouvableException(message);
+    return ligne;
+  }
+}

@@ -1,0 +1,188 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { Building2, DoorOpen, Pencil, Plus, School, Trash2 } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Bouton, Chargement, PageHeader, useToast } from "@/components/ui/Kit";
+import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
+import { api, messageErreur, useReferentiel } from "@/lib/client/api";
+import { NIVEAUX } from "@/lib/domain";
+
+type Edition =
+  | { type: "departement"; id?: string; valeurs: { nom: string; code: string } }
+  | { type: "classe"; id?: string; valeurs: { nom: string; filiere: string; niveau: string; departementId: string } }
+  | { type: "salle"; id?: string; valeurs: { nom: string; capacite: string; batiment: string } };
+
+const RESSOURCE = { departement: "departements", classe: "classes", salle: "salles" } as const;
+const LIBELLE = { departement: "département", classe: "classe", salle: "salle" } as const;
+
+function Section({ titre, icone, onAjouter, children }: { titre: string; icone: ReactNode; onAjouter: () => void; children: ReactNode }) {
+  return (
+    <Card className="flex flex-col p-0">
+      <div className="flex items-center justify-between border-b border-line px-5 py-4">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
+          {icone} {titre}
+        </h2>
+        <Bouton taille="sm" variante="secondaire" icone={<Plus size={13} />} onClick={onAjouter}>
+          Ajouter
+        </Bouton>
+      </div>
+      <ul className="divide-y divide-line">{children}</ul>
+    </Card>
+  );
+}
+
+function Ligne({ titre, detail, onModifier, onSupprimer }: { titre: string; detail: string; onModifier: () => void; onSupprimer: () => void }) {
+  return (
+    <li className="flex items-center gap-3 px-5 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-ink">{titre}</p>
+        <p className="truncate text-xs text-ink-muted">{detail}</p>
+      </div>
+      <button type="button" onClick={onModifier} aria-label={`Modifier ${titre}`} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
+        <Pencil size={14} />
+      </button>
+      <button type="button" onClick={onSupprimer} aria-label={`Supprimer ${titre}`} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-danger-soft hover:text-danger">
+        <Trash2 size={14} />
+      </button>
+    </li>
+  );
+}
+
+/** CU10 — Structure académique : départements, classes et salles (référentiel secondaire). */
+export default function PageStructure() {
+  const notifier = useToast();
+  const { referentiel, rafraichir } = useReferentiel();
+  const [edition, setEdition] = useState<Edition | null>(null);
+  const [enCours, setEnCours] = useState(false);
+
+  if (!referentiel) return <Chargement />;
+
+  const enregistrer = async () => {
+    if (!edition) return;
+    setEnCours(true);
+    try {
+      const corps = edition.type === "salle" ? { ...edition.valeurs, capacite: Number(edition.valeurs.capacite) } : edition.valeurs;
+      await api(edition.id ? `${RESSOURCE[edition.type]}/${edition.id}` : RESSOURCE[edition.type], { methode: edition.id ? "PATCH" : "POST", corps });
+      notifier(`${LIBELLE[edition.type].charAt(0).toUpperCase()}${LIBELLE[edition.type].slice(1)} ${edition.id ? "modifié(e)" : "créé(e)"}.`);
+      setEdition(null);
+      rafraichir();
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  const supprimer = async (type: Edition["type"], id: string) => {
+    try {
+      await api(`${RESSOURCE[type]}/${id}`, { methode: "DELETE" });
+      notifier(`${LIBELLE[type]} supprimé(e).`);
+      rafraichir();
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+    }
+  };
+
+  const nomDepartement = (id: string) => referentiel.departements.find((d) => d.id === id)?.nom ?? "—";
+
+  return (
+    <div>
+      <PageHeader
+        titre="Structure académique"
+        cas="CU10"
+        description="Départements, classes et salles qui structurent l'offre pédagogique. Les UE, leurs chapitres et leurs titulaires se gèrent dans « UE et affectations »."
+      />
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Section titre="Départements" icone={<Building2 size={17} className="text-accent" />} onAjouter={() => setEdition({ type: "departement", valeurs: { nom: "", code: "" } })}>
+          {referentiel.departements.map((d) => (
+            <Ligne
+              key={d.id}
+              titre={d.nom}
+              detail={`${d.code} · ${referentiel.classes.filter((c) => c.departementId === d.id).length} classe(s) · ${referentiel.ues.filter((u) => u.departementId === d.id).length} UE`}
+              onModifier={() => setEdition({ type: "departement", id: d.id, valeurs: { nom: d.nom, code: d.code } })}
+              onSupprimer={() => supprimer("departement", d.id)}
+            />
+          ))}
+        </Section>
+        <Section
+          titre="Classes"
+          icone={<School size={17} className="text-accent" />}
+          onAjouter={() => setEdition({ type: "classe", valeurs: { nom: "", filiere: "", niveau: "L1", departementId: referentiel.departements[0]?.id ?? "" } })}
+        >
+          {referentiel.classes.map((c) => (
+            <Ligne
+              key={c.id}
+              titre={c.nom}
+              detail={`${c.niveau} · ${c.filiere} · ${nomDepartement(c.departementId)}`}
+              onModifier={() => setEdition({ type: "classe", id: c.id, valeurs: { nom: c.nom, filiere: c.filiere, niveau: c.niveau, departementId: c.departementId } })}
+              onSupprimer={() => supprimer("classe", c.id)}
+            />
+          ))}
+        </Section>
+        <Section titre="Salles" icone={<DoorOpen size={17} className="text-accent" />} onAjouter={() => setEdition({ type: "salle", valeurs: { nom: "", capacite: "40", batiment: "" } })}>
+          {referentiel.salles.map((s) => (
+            <Ligne
+              key={s.id}
+              titre={s.nom}
+              detail={`${s.capacite} places · ${s.batiment}`}
+              onModifier={() => setEdition({ type: "salle", id: s.id, valeurs: { nom: s.nom, capacite: String(s.capacite), batiment: s.batiment } })}
+              onSupprimer={() => supprimer("salle", s.id)}
+            />
+          ))}
+        </Section>
+      </div>
+
+      <Modal open={edition !== null} onClose={() => setEdition(null)} title={edition ? `${edition.id ? "Modifier" : "Nouveau/nouvelle"} ${LIBELLE[edition.type]}` : ""}>
+        {edition?.type === "departement" && (
+          <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+            <FormField label="Nom">
+              <input className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} />
+            </FormField>
+            <FormField label="Code">
+              <input className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} />
+            </FormField>
+          </div>
+        )}
+        {edition?.type === "classe" && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Nom">
+              <input className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} placeholder="L3 Génie Logiciel" />
+            </FormField>
+            <FormField label="Filière">
+              <input className={inputClasses} value={edition.valeurs.filiere} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, filiere: e.target.value } })} />
+            </FormField>
+            <FormField label="Niveau">
+              <Select value={edition.valeurs.niveau} onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, niveau: v } })} options={NIVEAUX.map((n) => ({ value: n, label: n }))} />
+            </FormField>
+            <FormField label="Département">
+              <Select value={edition.valeurs.departementId} onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, departementId: v } })} options={referentiel.departements.map((d) => ({ value: d.id, label: d.nom }))} />
+            </FormField>
+          </div>
+        )}
+        {edition?.type === "salle" && (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <FormField label="Nom">
+              <input className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} />
+            </FormField>
+            <FormField label="Capacité">
+              <input type="number" min={1} className={inputClasses} value={edition.valeurs.capacite} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, capacite: e.target.value } })} />
+            </FormField>
+            <FormField label="Bâtiment">
+              <input className={inputClasses} value={edition.valeurs.batiment} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, batiment: e.target.value } })} />
+            </FormField>
+          </div>
+        )}
+        <ModalFooter>
+          <Bouton variante="secondaire" onClick={() => setEdition(null)}>
+            Annuler
+          </Bouton>
+          <Bouton chargement={enCours} onClick={enregistrer}>
+            Enregistrer
+          </Bouton>
+        </ModalFooter>
+      </Modal>
+    </div>
+  );
+}

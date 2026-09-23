@@ -13,7 +13,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { IoniconName } from "@/data/subjects";
+import { IoniconName } from "@/lib/icons";
 import { EduArrow } from "@/components/EduIcons";
 import { SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
@@ -48,6 +48,13 @@ export type HeroSlide = {
   imageRatio?: number;
   /** Part de la largeur de la carte occupée par une illustration paysage (0.62 par défaut). */
   imageWidth?: number;
+  /**
+   * Part de la largeur d'une illustration paysage que le titre et le sous-titre peuvent recouvrir (0.45 par défaut : le côté gauche de
+   * l'illustration étudiante est vide). Une illustration pleine de bout en bout demande une valeur proche de 0 : le texte s'arrête avant elle.
+   */
+  imageChevauchement?: number;
+  /** Débord de l'illustration paysage hors de la carte, en bas et à droite (18 par défaut, pensé pour un personnage que la carte peut rogner). */
+  imageDebord?: number;
   gradient?: readonly string[];
   accent: string;
   /** Pastille orange en haut à droite (scans en attente de sync). */
@@ -176,7 +183,8 @@ function FeaturedCard({ slide, cardWidth }: { slide: HeroSlide; cardWidth: numbe
   const imgH = Math.round(imgW / ratio);
   // Le texte peut passer au-dessus de la partie gauche de l'image (fond
   // transparent, ordinateur plus bas) ; il s'arrête avant le personnage.
-  const textReserve = landscape ? { marginRight: Math.round(imgW * 0.55) - IMG_BLEED } : null;
+  const debord = slide.imageDebord ?? IMG_BLEED;
+  const textReserve = landscape ? { marginRight: Math.round(imgW * (1 - (slide.imageChevauchement ?? 0.45))) - debord } : null;
 
   return (
     <View style={[styles.card, { backgroundColor: slide.gradient?.[0] ?? "#2563EB" }]}>
@@ -207,7 +215,7 @@ function FeaturedCard({ slide, cardWidth }: { slide: HeroSlide; cardWidth: numbe
         landscape ? (
           <Image
             source={slide.image}
-            style={[styles.heroImageLandscape, { width: imgW, height: imgH }]}
+            style={[styles.heroImageLandscape, { width: imgW, height: imgH, right: -debord, bottom: -debord }]}
             resizeMode="contain"
           />
         ) : (

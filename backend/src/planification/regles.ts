@@ -1,0 +1,89 @@
+/** Porte `anneeCourante`/`semestreCourant` de `lib/server/regles.ts` — logique pure, aucune dépendance DB. */
+
+type Periode = { id: string; dateDebut: string; dateFin: string };
+
+function dansIntervalle<T extends Periode>(periodes: T[], maintenant: string): T | undefined {
+  return periodes.find((p) => p.dateDebut <= maintenant && maintenant <= p.dateFin);
+}
+
+/** En cours en priorité ; sinon la période passée la plus récente (année déjà terminée) ; sinon `null`. */
+export function periodeCourante<T extends Periode>(periodes: T[], maintenant: string): T | null {
+  const enCours = dansIntervalle(periodes, maintenant);
+  if (enCours) return enCours;
+
+  const passees = periodes.filter((p) => p.dateFin < maintenant).sort((a, b) => (a.dateFin < b.dateFin ? 1 : -1));
+  return passees[0] ?? null;
+}
+
+/** Comme `periodeCourante`, avec en plus un repli sur la prochaine période à venir la plus proche (utile pour
+ * le semestre : hors de toute période active, on veut plutôt le semestre qui arrive que le dernier passé). */
+export function periodeCouranteOuProchaine<T extends Periode>(periodes: T[], maintenant: string): T | null {
+  const enCours = dansIntervalle(periodes, maintenant);
+  if (enCours) return enCours;
+
+  const avenir = periodes.filter((p) => p.dateDebut > maintenant).sort((a, b) => (a.dateDebut > b.dateDebut ? 1 : -1));
+  if (avenir[0]) return avenir[0];
+
+  return periodeCourante(periodes, maintenant);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// CU11 : créneaux (EmploiDuTemps) et séances (Seance)
+// ---------------------------------------------------------------------------------------------------------
+
+type Creneau = { heureDebut: string; heureFin: string };
+
+/** Chevauchement STRICT de deux plages `HH:MM` : deux créneaux qui se touchent bord à bord (10:00-12:00 et
+ * 12:00-14:00) ne sont pas en conflit. */
+export function chevauche(a: Creneau, b: Creneau): boolean {
+  return a.heureDebut < b.heureFin && b.heureDebut < a.heureFin;
+}
+
+const JOUR_VERS_INDEX_JS: Record<string, number> = { dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6 };
+
+/**
+ * Porte `genererSeances` de `lib/server/regles.ts` (matérialisation, CU11) : toutes les dates `YYYY-MM-DD`
+ * correspondant au jour de semaine du créneau, entre les bornes du semestre (incluses). Fonction pure — la
+ * construction en `Date` locale (pas `new Date("YYYY-MM-DD")`, qui est UTC) évite tout décalage de fuseau.
+ */
+/** Combine une date `YYYY-MM-DD` et une heure `HH:MM` en `Date` LOCALE — jamais `new Date("YYYY-MM-DDTHH:MM")`,
+ * qui est UTC. Doublon volontaire de `pointage/regles.ts::combinerDateHeure` : éviter un import inter-module
+ * pour une fonction de 4 lignes n'a pas paru justifier la dépendance. */
+export function combinerDateHeure(date: string, heure: string): Date {
+  const [a, m, j] = date.split("-").map(Number);
+  const [h, min] = heure.split(":").map(Number);
+  return new Date(a, m - 1, j, h, min, 0, 0);
+}
+
+export function finDeSeance(seance: { date: string; heureFin: string }): Date {
+  return combinerDateHeure(seance.date, seance.heureFin);
+}
+
+export function nomComplet(u: { nom: string; prenom: string }): string {
+  return `${u.prenom} ${u.nom}`;
+}
+
+export function datesDesSeances(jour: string, dateDebutSemestre: string, dateFinSemestre: string): string[] {
+  const indexCible = JOUR_VERS_INDEX_JS[jour];
+  if (indexCible === undefined) return [];
+
+  const [aD, mD, jD] = dateDebutSemestre.split("-").map(Number);
+  const [aF, mF, jF] = dateFinSemestre.split("-").map(Number);
+  const debut = new Date(aD, mD - 1, jD);
+  const fin = new Date(aF, mF - 1, jF);
+  if (debut > fin) return [];
+
+  // Avance jusqu'au premier jour cible à partir du début du semestre.
+  const decalage = (indexCible - debut.getDay() + 7) % 7;
+  const dates: string[] = [];
+  const courant = new Date(debut);
+  courant.setDate(courant.getDate() + decalage);
+  while (courant <= fin) {
+    const y = courant.getFullYear();
+    const m = String(courant.getMonth() + 1).padStart(2, "0");
+    const d = String(courant.getDate()).padStart(2, "0");
+    dates.push(`${y}-${m}-${d}`);
+    courant.setDate(courant.getDate() + 7);
+  }
+  return dates;
+}

@@ -3,11 +3,12 @@ import { useSession } from "@/lib/session";
 import { useOnboarding } from "@/lib/onboarding";
 
 export default function Index() {
-  const { hydrated: sessionHydrated } = useSession();
-  const { seen, hydrated: onboardingHydrated } = useOnboarding();
+  const { hydrate, profil } = useSession();
+  const { seen, hydrated } = useOnboarding();
 
-  if (!sessionHydrated || !onboardingHydrated) return null;
-
+  if (!hydrate || !hydrated) return null;
   if (!seen) return <Redirect href="/onboarding" />;
-  return <Redirect href="/(tabs)/accueil" />;
+  if (!profil) return <Redirect href="/connexion" />;
+  if (profil.motDePasseAChanger) return <Redirect href="/changer-mot-de-passe" />;
+  return <Redirect href={profil.role === "enseignant" ? "/(enseignant)/accueil" : "/(etudiant)/accueil"} />;
 }

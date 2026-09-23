@@ -1,0 +1,241 @@
+import { useMemo, useState } from "react";
+import { NativeScrollEvent, NativeSyntheticEvent, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import { HeroCarousel, HERO_ACCENTS, HERO_GRADIENTS, type HeroSlide } from "@/components/HeroCarousel";
+import { AttendanceRailCard, JustifyFrameCard, type RailStatus } from "@/components/HomeCards";
+import { HomeHeader } from "@/components/HomeHeader";
+import { AttendanceList, libelleStatut } from "@/components/AttendanceRow";
+import { SubjectGrid, type UERate } from "@/components/SubjectGrid";
+import { EmptyState } from "@/components/EmptyState";
+import { SearchBar } from "@/components/SearchBar";
+import { SectionHeader } from "@/components/SectionHeader";
+import { Bandeau } from "@/components/Ui";
+import { useApi } from "@/lib/api";
+import { dateHeure, dateISO, formatCourt, libelleRelatif, nomJour } from "@/lib/dates";
+import { useSession } from "@/lib/session";
+import type { Notification, PresenceEtudiantVue, Referentiel, SeanceVue } from "@/lib/types";
+import { colors } from "@/theme/colors";
+import { SCREEN_PADDING } from "@/theme/layout";
+import { fontFamily } from "@/theme/typography";
+
+const IMG_BOOKS = require("../../assets/images/hero_student_laptop.png");
+const IMG_BOOKS_RATIO = 900 / 627;
+
+const RAIL_MAP: Record<PresenceEtudiantVue["statut"], RailStatus> = { present: "present", absent: "absent", absent_justifie: "justifie" };
+const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse");
+
+function normaliser(s: string) {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+}
+
+export default function AccueilEtudiant() {
+  const { profil } = useSession();
+  const aujourdhui = dateISO();
+  const [scrolled, setScrolled] = useState(false);
+  const [rafraichissement, setRafraichissement] = useState(false);
+  const [query, setQuery] = useState("");
+  const [heroIndex, setHeroIndex] = useState(0);
+
+  const { donnees: seances, erreur, recharger: rechargerSeances } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 20_000);
+  const { donnees: presences, recharger: rechargerPresences } = useApi<PresenceEtudiantVue[]>("presences/moi");
+  const { donnees: notifications } = useApi<Notification[]>("notifications");
+  const { donnees: referentiel } = useApi<Referentiel>("referentiel");
+  const { donnees: aRediger } = useApi<SeanceVue[]>(profil?.estDelegue ? "delegue/seances" : null);
+
+  const classe = referentiel?.classes.find((c) => c.id === profil?.classeId)?.nom;
+  const semestreActuel = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId);
+  const semestreLibelle = semestreActuel?.libelle ?? "ce semestre";
+
+  // "Mes matières" et "Dernières séances" ne portent que sur le semestre en cours ;
+  // la recherche, elle, porte sur tout l'historique (comme sur l'ancien accueil).
+  const presencesPeriode = useMemo(
+    () => (semestreActuel ? (presences ?? []).filter((p) => p.seance.date >= semestreActuel.dateDebut && p.seance.date <= semestreActuel.dateFin) : presences ?? []),
+    [presences, semestreActuel]
+  );
+
+  const subjectRates: UERate[] = useMemo(() => {
+    const parUE = new Map<string, { ue: { code: string; nom: string }; presents: number; total: number }>();
+    for (const p of presencesPeriode) {
+      const cle = p.seance.ue.code;
+      const cur = parUE.get(cle) ?? { ue: p.seance.ue, presents: 0, total: 0 };
+      cur.total++;
+      if (p.statut === "present") cur.presents++;
+      parUE.set(cle, cur);
+    }
+    return [...parUE.values()].map((v) => ({ ue: v.ue, rate: v.total ? Math.round((v.presents / v.total) * 100) : null }));
+  }, [presencesPeriode]);
+
+  const total = presencesPeriode.length;
+  const presents = presencesPeriode.filter((p) => p.statut === "present").length;
+  const taux = total ? Math.round((presents / total) * 100) : null;
+  const recentStatuses = presencesPeriode.slice(0, 8).reverse().map((p) => RAIL_MAP[p.statut]);
+  const aJustifierListe = (presences ?? []).filter(justifiable);
+  const fichesAFaire = (aRediger ?? []).filter((s) => !s.fiche || s.fiche.statut === "conteste").length;
+
+  const maintenant = new Date();
+  const enCours = seances?.find((s) => s.statut === "en_cours");
+  const prochaine = seances?.find((s) => s.statut === "prevue" && dateHeure(s.date, s.heureFin) > maintenant);
+  const cible = enCours ?? prochaine;
+  const dejaScanne = cible ? (presences ?? []).some((p) => p.seance.id === cible.id && p.statut === "present") : false;
+
+  const q = normaliser(query.trim());
+  const searching = q.length > 0;
+  const resultats = searching
+    ? (presences ?? []).filter((p) =>
+        [p.seance.ue.nom, p.seance.ue.code, p.seance.enseignant.nom, p.seance.salle.nom, formatCourt(p.seance.date), libelleRelatif(p.seance.date, aujourdhui), nomJour(p.seance.date), libelleStatut(p)].some(
+          (champ) => normaliser(champ).includes(q)
+        )
+      )
+    : [];
+  const recentes = presencesPeriode.slice(0, 5);
+
+  if (!profil) return null;
+
+  const rafraichir = async () => {
+    setRafraichissement(true);
+    await Promise.all([rechargerSeances(), rechargerPresences()]);
+    setRafraichissement(false);
+  };
+
+  const heroSlides: HeroSlide[] = [];
+  if (cible) {
+    const ongoing = cible.statut === "en_cours";
+    heroSlides.push({
+      id: "seance",
+      kicker: ongoing ? `Séance en cours · ${cible.heureDebut}–${cible.heureFin}` : `Aujourd'hui · ${cible.heureDebut}`,
+      title: cible.ue.nom,
+      subtitle: `${cible.salle.nom} — ${cible.enseignant.nom}`,
+      ctaLabel: ongoing ? (dejaScanne ? "Présence envoyée" : "Scanner mon code") : "Emploi du temps",
+      ctaIcon: ongoing && dejaScanne ? "checkmark-circle" : undefined,
+      onPress: ongoing ? () => router.push(dejaScanne ? "/(etudiant)/presences" : "/(etudiant)/scanner") : () => router.push("/(etudiant)/emploi-du-temps"),
+      image: IMG_BOOKS,
+      imageRatio: IMG_BOOKS_RATIO,
+      gradient: HERO_GRADIENTS.blue,
+      accent: HERO_ACCENTS.blue,
+    });
+  } else {
+    heroSlides.push({
+      id: "seance",
+      kicker: "Aujourd'hui",
+      title: "Aucun cours aujourd'hui",
+      subtitle: "Consultez votre emploi du temps",
+      ctaLabel: "Emploi du temps",
+      onPress: () => router.push("/(etudiant)/emploi-du-temps"),
+      image: IMG_BOOKS,
+      imageRatio: IMG_BOOKS_RATIO,
+      gradient: HERO_GRADIENTS.blue,
+      accent: HERO_ACCENTS.blue,
+    });
+  }
+  heroSlides.push({
+    id: "assiduite",
+    accent: colors.success,
+    content: (
+      <AttendanceRailCard semester={semestreLibelle} rate={taux} sessions={total} recent={recentStatuses} onPress={() => router.push("/(etudiant)/presences")} />
+    ),
+  });
+  heroSlides.push({
+    id: "justifier",
+    accent: colors.primary,
+    content: (
+      <JustifyFrameCard
+        count={aJustifierListe.length}
+        items={aJustifierListe.slice(0, 1).map((p) => ({ subject: p.seance.ue.nom, when: libelleRelatif(p.seance.date, aujourdhui) }))}
+        onPress={() => router.push("/(etudiant)/presences")}
+      />
+    ),
+  });
+
+  return (
+    <SafeAreaView style={styles.safe} edges={["top"]}>
+      <HomeHeader
+        nom={profil.nom}
+        prenom={profil.prenom}
+        classe={classe}
+        unreadCount={notifications?.length ?? 0}
+        scrolled={scrolled}
+        onPressAvatar={() => router.push("/(etudiant)/profil")}
+        onPressNotif={() => router.push("/notifications")}
+      />
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          const y = e.nativeEvent.contentOffset.y > 0;
+          if (y !== scrolled) setScrolled(y);
+        }}
+        refreshControl={<RefreshControl refreshing={rafraichissement} onRefresh={rafraichir} tintColor={colors.primary} />}
+      >
+        {erreur && <Bandeau texte={erreur} />}
+        <View style={styles.hero}>
+          <HeroCarousel slides={heroSlides} onActiveChange={setHeroIndex} />
+        </View>
+
+        <View style={styles.search}>
+          <SearchBar value={query} onChangeText={setQuery} accent={heroIndex === 1 ? colors.success : colors.primary} />
+        </View>
+
+        {searching ? (
+          <View style={styles.section}>
+            <SectionHeader title="Résultats" />
+            {resultats.length === 0 ? (
+              <EmptyState icon="search-outline" title="Aucun résultat" text="Essayez un nom de matière, d'enseignant, une salle ou une date (ex. « 12 sept. »)." />
+            ) : (
+              <>
+                <Text style={styles.resultCount}>
+                  {resultats.length} séance{resultats.length > 1 ? "s" : ""} dans votre historique
+                </Text>
+                <AttendanceList entries={resultats.slice(0, 20)} aujourdhui={aujourdhui} onPressEntry={() => router.push("/(etudiant)/presences")} />
+              </>
+            )}
+          </View>
+        ) : (
+          <>
+            <View style={styles.section}>
+              <SectionHeader title="Mes matières" />
+              {subjectRates.length === 0 ? (
+                <EmptyState icon="book-outline" title="Aucune séance sur ce semestre" />
+              ) : (
+                <SubjectGrid items={subjectRates} onPress={() => router.push("/(etudiant)/presences")} />
+              )}
+            </View>
+
+            <View style={styles.section}>
+              <SectionHeader title="Dernières séances" onAction={recentes.length > 0 ? () => router.push("/(etudiant)/presences") : undefined} />
+              {recentes.length === 0 ? (
+                <EmptyState icon="time-outline" title="Aucune séance passée sur cette période" text="Vos présences apparaîtront ici au fil des séances." />
+              ) : (
+                <AttendanceList entries={recentes} aujourdhui={aujourdhui} onPressEntry={() => router.push("/(etudiant)/presences")} />
+              )}
+            </View>
+          </>
+        )}
+
+        {profil.estDelegue && (
+          <View style={styles.section}>
+            <SectionHeader title="Délégué de classe" />
+            <Text style={styles.delegueTexte}>
+              {fichesAFaire > 0 ? `${fichesAFaire} fiche(s) de cours à rédiger ou corriger.` : "Aucune fiche en attente."}
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.paper },
+  container: { paddingHorizontal: SCREEN_PADDING, paddingTop: 4, paddingBottom: 96 },
+  hero: { marginTop: 8 },
+  search: { marginTop: 16 },
+  section: { marginTop: 24 },
+  resultCount: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkMuted, marginBottom: 10 },
+  delegueTexte: { fontFamily: fontFamily.body, fontSize: 14, color: colors.inkSecondary, lineHeight: 20 },
+});

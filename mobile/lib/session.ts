@@ -1,47 +1,74 @@
 import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { students, Student } from "@/data/students";
+import type { ProfilSession } from "./types";
 
-// Plus d'écran de connexion : l'app s'ouvre directement sur un compte
-// étudiant. Si un matricule a été mémorisé par une ancienne version (quand
-// la connexion existait), on le garde ; sinon on utilise l'étudiant de
-// démonstration. Même pattern état module + abonnés + hydratation
-// asynchrone que les autres stores (useSharedX() côté web).
-const SESSION_KEY = "eduka-etudiant:session";
-export const DEFAULT_MATRICULE = "L3-2023-089"; // Sarah Martin
+const CLE_SESSION = "ciras:session";
+const CLE_APPAREIL = "ciras:identifiant-appareil";
 
-type SessionState = { matricule: string; hydrated: boolean };
+type EtatSession = { token: string | null; profil: ProfilSession | null; hydrate: boolean };
 
-let current: SessionState = { matricule: DEFAULT_MATRICULE, hydrated: false };
-let listeners: Array<(state: SessionState) => void> = [];
+let etat: EtatSession = { token: null, profil: null, hydrate: false };
+let abonnes: ((e: EtatSession) => void)[] = [];
 
-function emit() {
-  listeners.forEach((listener) => listener(current));
+function emettre() {
+  abonnes.forEach((a) => a(etat));
 }
 
-AsyncStorage.getItem(SESSION_KEY)
-  .then((stored) => {
-    const known = stored && students.some((s) => s.matricule === stored);
-    current = { matricule: known ? stored! : DEFAULT_MATRICULE, hydrated: true };
-    emit();
+AsyncStorage.getItem(CLE_SESSION)
+  .then((brut) => {
+    const stocke = brut ? (JSON.parse(brut) as { token: string; profil: ProfilSession }) : null;
+    etat = { token: stocke?.token ?? null, profil: stocke?.profil ?? null, hydrate: true };
+    emettre();
   })
   .catch(() => {
-    current = { ...current, hydrated: true };
-    emit();
+    etat = { ...etat, hydrate: true };
+    emettre();
   });
 
-export function useSession() {
-  const [state, setState] = useState(current);
+export function tokenCourant() {
+  return etat.token;
+}
 
+export function ouvrirSession(token: string, profil: ProfilSession) {
+  etat = { token, profil, hydrate: true };
+  emettre();
+  AsyncStorage.setItem(CLE_SESSION, JSON.stringify({ token, profil })).catch(() => {});
+}
+
+export function mettreAJourProfil(profil: ProfilSession) {
+  if (!etat.token) return;
+  ouvrirSession(etat.token, profil);
+}
+
+export function fermerSession() {
+  etat = { token: null, profil: null, hydrate: true };
+  emettre();
+  AsyncStorage.removeItem(CLE_SESSION).catch(() => {});
+}
+
+export function useSession() {
+  const [courant, setCourant] = useState(etat);
   useEffect(() => {
-    listeners.push(setState);
-    setState(current);
+    abonnes.push(setCourant);
+    setCourant(etat);
     return () => {
-      listeners = listeners.filter((listener) => listener !== setState);
+      abonnes = abonnes.filter((a) => a !== setCourant);
     };
   }, []);
+  return courant;
+}
 
-  const student: Student = students.find((s) => s.matricule === state.matricule) ?? students[0];
-
-  return { student, hydrated: state.hydrated };
+/**
+ * Identifiant unique de cette installation, associé au compte à l'activation (CU24)
+ * et contrôlé à chaque scan (CU17) : il ne change pas tant que l'app n'est pas réinstallée.
+ */
+export async function identifiantAppareil(): Promise<string> {
+  const existant = await AsyncStorage.getItem(CLE_APPAREIL);
+  if (existant) return existant;
+  const nouveau = "app-xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+  await AsyncStorage.setItem(CLE_APPAREIL, nouveau);
+  return nouveau;
 }

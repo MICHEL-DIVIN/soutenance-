@@ -1,37 +1,49 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Student } from "@/data/students";
 import { Avatar } from "@/components/Avatar";
 import { colors } from "@/theme/colors";
 import { radius, shadowFloat } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-// Carte étudiant numérique, en bleu uni (même
+// Carte numérique (étudiant ou enseignant), en bleu uni (même
 // bleu que la carte "Séance en cours" de l'accueil).
 const BARCODE = [3, 1, 2, 1, 4, 1, 2, 3, 1, 1, 2, 4, 1, 3, 2, 1, 1, 4, 2, 1, 3, 1, 2, 1, 3, 2, 1, 4];
 
 export function StudentIDCard({
-  student,
+  nom,
+  prenom,
+  matricule,
+  classe,
   photoUri,
   academicYear,
+  libelleCarte = "CARTE ÉTUDIANT",
+  icone = "school",
   onEditPhoto,
 }: {
-  student: Student;
+  nom: string;
+  prenom: string;
+  matricule: string;
+  classe?: string | null;
   photoUri?: string | null;
   academicYear: string;
+  /** Surtitre de la carte ; « CARTE ÉTUDIANT » par défaut. */
+  libelleCarte?: string;
+  icone?: "school" | "easel";
   onEditPhoto?: () => void;
 }) {
   return (
     <View style={[styles.shadow, shadowFloat]}>
       <View style={[styles.card, { backgroundColor: colors.primary }]}>
         <View style={styles.topRow}>
-          <Text style={styles.eyebrow}>CARTE ÉTUDIANT · {academicYear}</Text>
-          <Ionicons name="school" size={20} color="rgba(255,255,255,0.9)" />
+          <Text style={styles.eyebrow}>
+            {libelleCarte} · {academicYear}
+          </Text>
+          <Ionicons name={icone} size={20} color="rgba(255,255,255,0.9)" />
         </View>
 
         <View style={styles.identity}>
           <Pressable onPress={onEditPhoto} disabled={!onEditPhoto} accessibilityLabel="Changer la photo">
-            <Avatar name={student.name} uri={photoUri} size={64} />
+            <Avatar name={`${prenom} ${nom}`} uri={photoUri} size={64} />
             {onEditPhoto && (
               <View style={styles.editBadge}>
                 <Ionicons name="camera" size={12} color={colors.primary} />
@@ -39,13 +51,15 @@ export function StudentIDCard({
             )}
           </Pressable>
           <View style={styles.identityText}>
-            <Text style={styles.name}>{student.name}</Text>
-            <Text style={styles.className}>{student.className}</Text>
+            <Text style={styles.name}>
+              {prenom} {nom}
+            </Text>
+            <Text style={styles.className}>{classe ?? "—"}</Text>
           </View>
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.matricule}>{student.matricule}</Text>
+          <Text style={styles.matricule}>{matricule}</Text>
           <View style={styles.barcode}>
             {BARCODE.map((w, i) => (
               <View key={i} style={[styles.bar, { width: w }]} />

@@ -74,7 +74,7 @@ export default function OnboardingScreen() {
 
   const finish = () => {
     markSeen();
-    router.replace("/(tabs)/accueil");
+    router.replace("/");
   };
 
   const next = () => {

@@ -1,0 +1,80 @@
+import { z } from "zod";
+
+/**
+ * Schéma de validation des variables d'environnement, lu une seule fois au démarrage par `ConfigModule`
+ * (voir `app.module.ts`). Toute variable manquante ou mal formée fait échouer le boot immédiatement plutôt
+ * que de laisser l'application démarrer dans un état à moitié configuré (ex. sans base de données, sans
+ * passerelle SMS alors qu'un fournisseur a été choisi).
+ */
+const schema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().positive().default(3001),
+
+    // Base de données Supabase : DATABASE_URL (pooler transaction, port 6543) pour l'application à l'exécution,
+    // DIRECT_URL (pooler session, port 5432) réservé aux migrations TypeORM (voir database/data-source.ts).
+    DATABASE_URL: z.string().url(),
+    DIRECT_URL: z.string().url(),
+
+    // Chiffrement au repos des données sensibles (identité, justificatifs) — voir common/util/chiffrement.ts.
+    // Clé AES-256 (32 octets) encodée en base64url ; générée une fois avec
+    // `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. Sa perte rend
+    // irrécupérables toutes les données déjà chiffrées avec elle : à sauvegarder comme un secret de premier ordre,
+    // jamais dans le dépôt.
+    CIRAS_CLE_CHIFFREMENT: z
+      .string()
+      .refine((v) => Buffer.from(v, "base64url").length === 32, "doit être une clé de 32 octets encodée en base64url"),
+
+    // Origines autorisées en CORS pour le front web (Next.js), séparées par des virgules.
+    // Vide en développement : aucune restriction (utile pour tester depuis Metro/Expo web, Postman, etc.).
+    CORS_ORIGINS: z.string().optional(),
+
+    // Passerelle SMS (CU16/21/26/34) : voir lib/server/passerelle-sms.ts côté Next.js, logique portée à l'identique.
+    CIRAS_SMS_FOURNISSEUR: z.enum(["twilio", "africastalking"]).optional(),
+    CIRAS_SMS_COMPTE: z.string().optional(),
+    CIRAS_SMS_SECRET: z.string().optional(),
+    CIRAS_SMS_EXPEDITEUR: z.string().optional(),
+    CIRAS_SMS_URL: z.string().url().optional(),
+    CIRAS_SMS_DESTINATAIRES_AUTORISES: z.string().optional(),
+
+    // Périmètre du campus (CU17, géofencing) : actif seulement si LAT et LNG sont tous les deux renseignés.
+    CIRAS_CAMPUS_LAT: z.coerce.number().optional(),
+    CIRAS_CAMPUS_LNG: z.coerce.number().optional(),
+    CIRAS_CAMPUS_RAYON: z.coerce.number().positive().default(300),
+    CIRAS_GEOFENCE: z.enum(["on", "off"]).default("on"),
+
+    // Stockage des justificatifs (CU4) : bucket Supabase Storage privé. Sans configuration complète, un
+    // stockage disque local de secours est utilisé (uniquement adapté au développement/tests — voir
+    // storage/local-disk.provider.ts — jamais à un déploiement Render, dont le système de fichiers est éphémère).
+    SUPABASE_URL: z.string().url().optional(),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+    SUPABASE_STORAGE_BUCKET: z.string().default("justificatifs"),
+  })
+  .refine((v) => v.CIRAS_SMS_FOURNISSEUR === undefined || (!!v.CIRAS_SMS_COMPTE && !!v.CIRAS_SMS_SECRET), {
+    message: "CIRAS_SMS_COMPTE et CIRAS_SMS_SECRET sont obligatoires dès que CIRAS_SMS_FOURNISSEUR est renseigné.",
+    path: ["CIRAS_SMS_FOURNISSEUR"],
+  })
+  .refine((v) => v.CIRAS_SMS_FOURNISSEUR !== "twilio" || !!v.CIRAS_SMS_EXPEDITEUR, {
+    message: "CIRAS_SMS_EXPEDITEUR est obligatoire pour le fournisseur Twilio.",
+    path: ["CIRAS_SMS_EXPEDITEUR"],
+  })
+  .refine((v) => (v.CIRAS_CAMPUS_LAT === undefined) === (v.CIRAS_CAMPUS_LNG === undefined), {
+    message: "CIRAS_CAMPUS_LAT et CIRAS_CAMPUS_LNG doivent être renseignés ensemble, ou pas du tout.",
+    path: ["CIRAS_CAMPUS_LAT"],
+  })
+  .refine((v) => (v.SUPABASE_URL === undefined) === (v.SUPABASE_SERVICE_ROLE_KEY === undefined), {
+    message: "SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY doivent être renseignés ensemble, ou pas du tout.",
+    path: ["SUPABASE_URL"],
+  });
+
+export type EnvVariables = z.infer<typeof schema>;
+
+/** Passé à `ConfigModule.forRoot({ validate })` : lève une erreur lisible au démarrage si l'env est invalide. */
+export function validate(config: Record<string, unknown>): EnvVariables {
+  const resultat = schema.safeParse(config);
+  if (!resultat.success) {
+    const detail = resultat.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
+    throw new Error(`Configuration invalide (variables d'environnement) :\n${detail}`);
+  }
+  return resultat.data;
+}

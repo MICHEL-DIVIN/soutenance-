@@ -1,0 +1,140 @@
+import "dotenv/config";
+import { DataSource } from "typeorm";
+import { sslPourUrl } from "./ssl.js";
+import { genererId } from "../common/util/id-generator.js";
+import { hacherMotDePasse } from "../auth/securite.js";
+import { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
+import { EnseignantEntity } from "../identity/entities/enseignant.entity.js";
+import { EtudiantEntity } from "../identity/entities/etudiant.entity.js";
+import { PersonnelAdministratifEntity } from "../identity/entities/personnel-administratif.entity.js";
+import { ParentEntity } from "../identity/entities/parent.entity.js";
+import { SessionEntity } from "../auth/entities/session.entity.js";
+import { CodeVerificationEntity } from "../auth/entities/code-verification.entity.js";
+import { EnvoiSmsEntity } from "../auth/entities/envoi-sms.entity.js";
+import { SequenceEntity } from "../common/entities/sequence.entity.js";
+import { DepartementEntity } from "../planification/entities/departement.entity.js";
+import { ClasseEntity } from "../planification/entities/classe.entity.js";
+import { UeEntity } from "../planification/entities/ue.entity.js";
+import { ChapitreEntity } from "../planification/entities/chapitre.entity.js";
+import { SalleEntity } from "../planification/entities/salle.entity.js";
+import { AnneeAcademiqueEntity } from "../planification/entities/annee-academique.entity.js";
+import { SemestreEntity } from "../planification/entities/semestre.entity.js";
+import { EmploiDuTempsEntity } from "../planification/entities/emploi-du-temps.entity.js";
+import { SeanceEntity } from "../planification/entities/seance.entity.js";
+import { InscriptionEntity } from "../dossier/entities/inscription.entity.js";
+import { BureauDeClasseEntity } from "../dossier/entities/bureau-de-classe.entity.js";
+import { PresenceEntity } from "../pointage/entities/presence.entity.js";
+import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
+
+/**
+ * Jeu de démonstration minimal et IDEMPOTENT (rejouable sans dupliquer) — un compte par rôle, mot de passe
+ * unique en clair affiché à la fin (jamais consigné ailleurs). Sert à la vérification manuelle de la Phase 6
+ * (bascule web/mobile) : contrairement aux tests e2e, qui créent puis suppriment leurs propres comptes, ces
+ * comptes-ci restent en base pour qu'un humain (ou un script de fumée) puisse s'y connecter.
+ *
+ * Usage : npm run seed   (lit backend/.env — DIRECT_URL, jamais DATABASE_URL, pour les mêmes raisons que les
+ * migrations : le pooler en mode transaction ne convient pas à une session de plusieurs requêtes liées).
+ */
+const MOT_DE_PASSE_DEMO = "Demo2026!";
+
+const dataSource = new DataSource({
+  type: "postgres",
+  url: process.env.DIRECT_URL,
+  ssl: sslPourUrl(process.env.DIRECT_URL as string),
+  synchronize: false,
+  entities: [
+    UtilisateurEntity,
+    EnseignantEntity,
+    EtudiantEntity,
+    PersonnelAdministratifEntity,
+    ParentEntity,
+    SessionEntity,
+    CodeVerificationEntity,
+    EnvoiSmsEntity,
+    SequenceEntity,
+    DepartementEntity,
+    ClasseEntity,
+    UeEntity,
+    ChapitreEntity,
+    SalleEntity,
+    AnneeAcademiqueEntity,
+    SemestreEntity,
+    EmploiDuTempsEntity,
+    SeanceEntity,
+    InscriptionEntity,
+    BureauDeClasseEntity,
+    PresenceEntity,
+    FicheDeCoursEntity,
+  ],
+});
+
+async function creerSiAbsent<T extends { identifiant: string }>(repo: import("typeorm").Repository<T & { id: string }>, identifiant: string, construire: () => Promise<Partial<T>>): Promise<void> {
+  const existant = await repo.findOne({ where: { identifiant } as never });
+  if (existant) {
+    console.log(`↷ ${identifiant} existe déjà, inchangé.`);
+    return;
+  }
+  await repo.save(repo.create((await construire()) as never));
+  console.log(`✓ ${identifiant} créé.`);
+}
+
+async function main() {
+  await dataSource.initialize();
+  const motDePasseHash = await hacherMotDePasse(MOT_DE_PASSE_DEMO);
+
+  await creerSiAbsent(dataSource.getRepository(PersonnelAdministratifEntity), "DIRECTION", async (): Promise<Partial<PersonnelAdministratifEntity>> => ({
+    id: genererId("usr"),
+    identifiant: "DIRECTION",
+    nom: "Direction",
+    prenom: "CIRAS",
+    contact: "+242060000101",
+    fonction: "Direction",
+    statutCompte: "actif",
+    motDePasseHash,
+  }));
+
+  await creerSiAbsent(dataSource.getRepository(PersonnelAdministratifEntity), "SCOLARITE", async (): Promise<Partial<PersonnelAdministratifEntity>> => ({
+    id: genererId("usr"),
+    identifiant: "SCOLARITE",
+    nom: "Scolarité",
+    prenom: "CIRAS",
+    contact: "+242060000102",
+    fonction: "Gestionnaire de scolarité",
+    statutCompte: "actif",
+    motDePasseHash,
+  }));
+
+  await creerSiAbsent(dataSource.getRepository(EnseignantEntity), "ENS-0001", async (): Promise<Partial<EnseignantEntity>> => ({
+    id: genererId("usr"),
+    identifiant: "ENS-0001",
+    matricule: "ENS-0001",
+    nom: "Nzila",
+    prenom: "Enseignant",
+    contact: "+242060000103",
+    specialite: "Informatique",
+    statutCompte: "actif",
+    motDePasseHash,
+  }));
+
+  // ENS-0001 est créé directement ci-dessus, en dehors du compteur atomique de SequenceService — sans cette
+  // synchronisation, POST /enseignants générerait à nouveau "ENS-0001" et percuterait la contrainte d'unicité
+  // sur `identifiant` (trouvé en testant via postman/run.mjs : 500 non géré, pas une simple 409 propre).
+  await dataSource.query(`INSERT INTO sequences (key, value) VALUES ('enseignant_matricule', 1) ON CONFLICT (key) DO NOTHING`);
+
+  await creerSiAbsent(dataSource.getRepository(EtudiantEntity), "CIRAS-0001", async (): Promise<Partial<EtudiantEntity>> => ({
+    id: genererId("usr"),
+    identifiant: "CIRAS-0001",
+    matricule: "CIRAS-0001",
+    nom: "Moukala",
+    prenom: "Étudiant",
+    contact: "+242060000104",
+    dateNaissance: "2003-05-12",
+    statutCompte: "actif",
+    motDePasseHash,
+  }));
+
+  await dataSource.destroy();
+  console.log(`\nMot de passe pour tous les comptes de démonstration : ${MOT_DE_PASSE_DEMO}`);
+}
+
+await main();

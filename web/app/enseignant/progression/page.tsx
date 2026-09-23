@@ -1,0 +1,39 @@
+"use client";
+
+import { BookOpen } from "lucide-react";
+import { ArbreProgression, ResumeProgression } from "@/components/suivi/ArbreProgression";
+import { ActionsExport, Alerte, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
+import { FiltresEnseignement } from "@/components/suivi/FiltresEnseignement";
+import { useDonnees } from "@/lib/client/api";
+import { useFiltresEnseignement } from "@/lib/client/filtres-enseignement";
+import type { ProgressionUE } from "@/lib/api-types";
+
+export default function PageProgression() {
+  // Le programme se lit UE par UE : l'UE est toujours choisie (la première par défaut), la classe est facultative.
+  const filtres = useFiltresEnseignement({ ueObligatoire: true });
+  const { ues, ueId, classeId } = filtres;
+  const { donnees: progression, erreur } = useDonnees<ProgressionUE>(ueId ? `progression?ueId=${ueId}${classeId ? `&classeId=${classeId}` : ""}` : null);
+
+  return (
+    <div>
+      <PageHeader
+        titre="Progression des chapitres"
+        cas="CU8 · CU29"
+        description="Pour une UE que vous assurez : chapitres prévus au programme comparés aux chapitres réellement traités en séance."
+        actions={ueId ? <ActionsExport parametres={{ etat: "progression", ueId, classeId }} /> : undefined}
+      />
+      <div className="mb-5 flex flex-wrap gap-2 print:hidden">
+        <FiltresEnseignement filtres={filtres} />
+      </div>
+      {erreur && <Alerte>{erreur}</Alerte>}
+      {ues && ues.length === 0 && <EtatVide icone={<BookOpen size={20} />} titre="Aucune UE assurée" texte="Les UE dont vous êtes titulaire apparaîtront ici une fois affectées par la Direction." />}
+      {ueId && !progression && !erreur && <Chargement />}
+      {progression && (
+        <div className="flex flex-col gap-6">
+          <ResumeProgression progression={progression} />
+          <ArbreProgression progression={progression} />
+        </div>
+      )}
+    </div>
+  );
+}

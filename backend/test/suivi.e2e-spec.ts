@@ -1,0 +1,290 @@
+import { INestApplication } from "@nestjs/common";
+import { getDataSourceToken } from "@nestjs/typeorm";
+import request from "supertest";
+import type { DataSource, Repository } from "typeorm";
+import { creerAppDeTest } from "./utils/creer-app.js";
+import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
+import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
+import { EtudiantEntity } from "../src/identity/entities/etudiant.entity.js";
+import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
+import { DepartementEntity } from "../src/planification/entities/departement.entity.js";
+import { hacherMotDePasse } from "../src/auth/securite.js";
+import { genererId } from "../src/common/util/id-generator.js";
+import { SeanceEntity } from "../src/planification/entities/seance.entity.js";
+
+const JOURS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
+function formatDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function formatHeure(d: Date): string {
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+/** Trait droit suffisamment long/étendu pour passer `erreurSignature`. */
+function traitValide(): unknown[] {
+  const points: [number, number][] = [];
+  for (let i = 0; i <= 20; i++) points.push([50 + i * 15, 50]);
+  return [points];
+}
+
+describe("Suivi (e2e)", () => {
+  let app: INestApplication;
+  let dataSource: DataSource;
+  let utilisateurs: Repository<UtilisateurEntity>;
+  let departements: Repository<DepartementEntity>;
+
+  const idsUtilisateurs: string[] = [];
+  let departementId: string;
+  let ueId: string;
+  let chapitreId: string;
+  let cookieDirection: string;
+  let cookieScolarite: string;
+  let cookieEnseignant: string;
+  let enseignantId: string;
+  let etudiant: { id: string; identifiant: string };
+  let cookieEtudiant: string;
+  let classeId: string;
+  let anneeId: string;
+  let seanceId: string;
+  let emploiDuTempsId: string;
+  let ficheId: string;
+
+  async function connexion(identifiant: string): Promise<string> {
+    const r = await request(app.getHttpServer()).post("/auth/connexion").send({ identifiant, motDePasse: "Azerty12" }).expect(200);
+    const cookie = r.headers["set-cookie"];
+    return (Array.isArray(cookie) ? cookie[0] : cookie) as string;
+  }
+
+  async function creerPersonnel(fonction: "Direction" | "Gestionnaire de scolarité") {
+    const p = utilisateurs.manager.create(PersonnelAdministratifEntity, {
+      id: genererId("usr"),
+      identifiant: `e2e_sv_${fonction === "Direction" ? "dir" : "scol"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      nom: "Test",
+      prenom: fonction,
+      contact: "+242060000001",
+      fonction,
+      statutCompte: "actif",
+      motDePasseHash: await hacherMotDePasse("Azerty12"),
+    });
+    await utilisateurs.manager.save(p);
+    idsUtilisateurs.push(p.id);
+    return p.identifiant;
+  }
+
+  beforeAll(async () => {
+    app = await creerAppDeTest();
+    dataSource = app.get<DataSource>(getDataSourceToken());
+    utilisateurs = dataSource.getRepository(UtilisateurEntity);
+    departements = dataSource.getRepository(DepartementEntity);
+
+    cookieDirection = await connexion(await creerPersonnel("Direction"));
+    cookieScolarite = await connexion(await creerPersonnel("Gestionnaire de scolarité"));
+
+    const identifiantEns = `e2e_sv_ens_${Date.now()}`;
+    const ens = utilisateurs.manager.create(EnseignantEntity, {
+      id: genererId("usr"),
+      identifiant: identifiantEns,
+      nom: "Enseignant",
+      prenom: "Test",
+      contact: "+242060000003",
+      matricule: identifiantEns,
+      specialite: "Info",
+      statutCompte: "actif",
+      motDePasseHash: await hacherMotDePasse("Azerty12"),
+    });
+    await utilisateurs.manager.save(ens);
+    idsUtilisateurs.push(ens.id);
+    enseignantId = ens.id;
+    cookieEnseignant = await connexion(identifiantEns);
+
+    const identifiantEtu = `e2e_sv_etu_${Date.now()}`;
+    const etu = utilisateurs.manager.create(EtudiantEntity, {
+      id: genererId("usr"),
+      identifiant: identifiantEtu,
+      nom: "Etudiant",
+      prenom: "Delegue",
+      contact: "+242060000004",
+      matricule: identifiantEtu,
+      dateNaissance: "2003-01-01",
+      statutCompte: "actif",
+      motDePasseHash: await hacherMotDePasse("Azerty12"),
+    });
+    await utilisateurs.manager.save(etu);
+    idsUtilisateurs.push(etu.id);
+    etudiant = { id: etu.id, identifiant: identifiantEtu };
+    cookieEtudiant = await connexion(identifiantEtu);
+
+    const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `E2ESV-${Date.now()}` }).expect(201);
+    departementId = dep.body.id;
+
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
+    classeId = classe.body.id;
+
+    const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESSV-${Date.now()}`, volumeHoraire: 40, departementId }).expect(201);
+    ueId = ue.body.id;
+
+    const chapitre = await request(app.getHttpServer())
+      .post("/chapitres")
+      .set("Cookie", cookieDirection)
+      .send({ ueId, titre: "Introduction", objectifPedagogique: "Comprendre le modèle OSI", ordre: 0 })
+      .expect(201);
+    chapitreId = chapitre.body.id;
+
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", cookieDirection).send({ nom: "A101SV", capacite: 30, batiment: "A" }).expect(201);
+    const annee = await request(app.getHttpServer()).post("/annees").set("Cookie", cookieDirection).send({ libelle: "Test", dateDebut: "2020-01-01", dateFin: "2030-12-31" }).expect(201);
+    anneeId = annee.body.id;
+
+    const maintenant = new Date();
+    const debut = new Date(maintenant.getTime() - 5 * 60_000);
+    const fin = new Date(maintenant.getTime() + 55 * 60_000);
+    const aujourdhui = formatDate(maintenant);
+
+    const semestre = await request(app.getHttpServer())
+      .post("/semestres")
+      .set("Cookie", cookieDirection)
+      .send({ anneeId, libelle: "S-test", dateDebut: aujourdhui, dateFin: aujourdhui })
+      .expect(201);
+
+    const creneau = await request(app.getHttpServer())
+      .post("/creneaux")
+      .set("Cookie", cookieDirection)
+      .send({ jour: JOURS_FR[maintenant.getDay()], heureDebut: formatHeure(debut), heureFin: formatHeure(fin), ueId, enseignantId, classeId, salleId: salle.body.id, semestreId: semestre.body.id })
+      .expect(201);
+    emploiDuTempsId = creneau.body.id;
+
+    await request(app.getHttpServer()).post(`/semestres/${semestre.body.id}/publication`).set("Cookie", cookieDirection).expect(200);
+    const seances = await request(app.getHttpServer()).get(`/seances?semestreId=${semestre.body.id}`).set("Cookie", cookieDirection).expect(200);
+    seanceId = seances.body[0].id;
+
+    await request(app.getHttpServer())
+      .post("/inscriptions")
+      .set("Cookie", cookieScolarite)
+      .send({ etudiantId: etudiant.id, classeId, anneeId, dateInscription: "2020-01-01" })
+      .expect(201);
+
+    await request(app.getHttpServer()).post(`/seances/${seanceId}/demarrage`).set("Cookie", cookieEnseignant).expect(200);
+  });
+
+  afterAll(async () => {
+    await dataSource.query('DELETE FROM "fiches_chapitres"');
+    await dataSource.query('DELETE FROM "fiches_de_cours"');
+    await dataSource.query('DELETE FROM "bureaux_de_classe"');
+    await dataSource.query('DELETE FROM "presences"'); // la clôture de séance matérialise les absences
+    await dataSource.query('DELETE FROM "inscriptions"');
+    await dataSource.query('DELETE FROM "seances"');
+    await dataSource.query('DELETE FROM "emplois_du_temps"');
+    await dataSource.query('DELETE FROM "chapitres"');
+    await dataSource.query('DELETE FROM "ues"');
+    await dataSource.query('DELETE FROM "classes"');
+    await dataSource.query('DELETE FROM "semestres"');
+    await dataSource.query('DELETE FROM "annees_academiques"');
+    await dataSource.query('DELETE FROM "salles"');
+    if (departementId) await departements.delete({ id: departementId });
+    if (idsUtilisateurs.length > 0) await utilisateurs.delete(idsUtilisateurs);
+    await app.close();
+  });
+
+  it("refuse la soumission d'une fiche par un étudiant sans mandat", async () => {
+    const r = await request(app.getHttpServer())
+      .post(`/seances/${seanceId}/fiche`)
+      .set("Cookie", cookieEtudiant)
+      .send({ contenuTraite: "Introduction aux réseaux", remarques: "", chapitreIds: [chapitreId] })
+      .expect(403);
+    expect(r.body.code).toBe("INTERDIT");
+  });
+
+  it("CU5/7 : le délégué élu soumet la fiche, l'enseignant la signe après un premier tracé rejeté", async () => {
+    await request(app.getHttpServer())
+      .post("/bureaux")
+      .set("Cookie", cookieScolarite)
+      .send({ classeId, anneeId, etudiantId: etudiant.id, role: "delegue", dateElection: "2020-09-01" })
+      .expect(201);
+
+    const soumission = await request(app.getHttpServer())
+      .post(`/seances/${seanceId}/fiche`)
+      .set("Cookie", cookieEtudiant)
+      .send({ contenuTraite: "Introduction aux réseaux, modèle OSI", remarques: "RAS", chapitreIds: [chapitreId] })
+      .expect(200);
+    ficheId = soumission.body.id;
+    expect(soumission.body.statutSignature).toBe("en_attente");
+
+    const aSigner = await request(app.getHttpServer()).get("/fiches?statut=en_attente").set("Cookie", cookieEnseignant).expect(200);
+    expect(aSigner.body.some((f: { id: string }) => f.id === ficheId)).toBe(true);
+
+    const toutes = await request(app.getHttpServer()).get("/fiches?statut=toutes").set("Cookie", cookieEnseignant).expect(200);
+    expect(toutes.body.some((f: { id: string }) => f.id === ficheId)).toBe(true);
+
+    const rejet = await request(app.getHttpServer())
+      .post(`/fiches/${ficheId}/signature`)
+      .set("Cookie", cookieEnseignant)
+      .send({ traits: [[[100, 100]]] }) // un point isolé : rejeté par erreurSignature
+      .expect(400);
+    expect(rejet.body.code).toBe("INVALIDE");
+
+    const signature = await request(app.getHttpServer()).post(`/fiches/${ficheId}/signature`).set("Cookie", cookieEnseignant).send({ traits: traitValide() }).expect(200);
+    expect(signature.body.statutSignature).toBe("signe");
+    expect(signature.body.signature).toBeTruthy();
+    expect(signature.body.referenceSignature).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
+
+    // La progression ne considère un chapitre « traité » qu'une fois qu'il n'y a plus de séance à venir sur
+    // cette UE (ici : la clôture de l'unique séance du semestre de test) — voir `SuiviService.calculerProgression`.
+    await request(app.getHttpServer()).post(`/seances/${seanceId}/cloture`).set("Cookie", cookieEnseignant).expect(200);
+  });
+
+  it("refuse toute modification d'une fiche déjà signée", async () => {
+    const r = await request(app.getHttpServer())
+      .post(`/seances/${seanceId}/fiche`)
+      .set("Cookie", cookieEtudiant)
+      .send({ contenuTraite: "Tentative de modification", remarques: "", chapitreIds: [chapitreId] })
+      .expect(400);
+    expect(r.body.code).toBe("INVALIDE");
+  });
+
+  it("CU8/33 : la progression et l'avancement reflètent le chapitre traité par la fiche signée", async () => {
+    const progression = await request(app.getHttpServer()).get(`/progression?ueId=${ueId}`).set("Cookie", cookieEnseignant).expect(200);
+    const ligne = progression.body.chapitres.find((c: { id: string }) => c.id === chapitreId);
+    expect(ligne.statut).toBe("termine");
+    expect(progression.body.taux).toBe(100);
+
+    const avancement = await request(app.getHttpServer()).get("/avancement").set("Cookie", cookieDirection).expect(200);
+    expect(avancement.body.some((a: { ue: { id: string } }) => a.ue.id === ueId)).toBe(true);
+  });
+
+  it("CU30 : le cahier de texte de la classe contient la fiche signée", async () => {
+    const cahier = await request(app.getHttpServer()).get("/cahier-de-texte").set("Cookie", cookieEtudiant).expect(200);
+    const entree = cahier.body.find((e: { seance: { id: string } }) => e.seance.id === seanceId);
+    expect(entree?.fiche?.contenuTraite).toBe("Introduction aux réseaux, modèle OSI");
+  });
+
+  it("CU7 : contestation d'une fiche en attente, puis re-soumission qui relance le circuit", async () => {
+    // Une deuxième séance du même créneau (date arbitraire), pour ne pas rejouer sur la fiche déjà signée.
+    const seances = dataSource.getRepository(SeanceEntity);
+    const seance2 = await seances.save(
+      seances.create({ id: genererId("sea"), emploiDuTempsId, date: "2021-03-10", heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
+    );
+
+    const soumission = await request(app.getHttpServer())
+      .post(`/seances/${seance2.id}/fiche`)
+      .set("Cookie", cookieEtudiant)
+      .send({ contenuTraite: "Contenu à contester", remarques: "", chapitreIds: [chapitreId] })
+      .expect(200);
+    const fiche2Id = soumission.body.id as string;
+    expect(soumission.body.statutSignature).toBe("en_attente");
+
+    const contestation = await request(app.getHttpServer()).post(`/fiches/${fiche2Id}/contestation`).set("Cookie", cookieEnseignant).send({ motif: "Contenu incomplet" }).expect(200);
+    expect(contestation.body.statutSignature).toBe("conteste");
+    expect(contestation.body.motifContestation).toBe("Contenu incomplet");
+
+    // Une fiche déjà signée ne peut plus être contestée.
+    const echecContestationSignee = await request(app.getHttpServer()).post(`/fiches/${ficheId}/contestation`).set("Cookie", cookieEnseignant).send({ motif: "Trop tard" }).expect(400);
+    expect(echecContestationSignee.body.code).toBe("INVALIDE");
+
+    // Le délégué corrige et re-soumet : le circuit repart à zéro.
+    const reSoumission = await request(app.getHttpServer())
+      .post(`/seances/${seance2.id}/fiche`)
+      .set("Cookie", cookieEtudiant)
+      .send({ contenuTraite: "Contenu corrigé", remarques: "", chapitreIds: [chapitreId] })
+      .expect(200);
+    expect(reSoumission.body.statutSignature).toBe("en_attente");
+    expect(reSoumission.body.motifContestation).toBeNull();
+  });
+});

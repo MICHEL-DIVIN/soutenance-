@@ -1,97 +1,84 @@
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { ChecklistIcon } from "@/components/ChecklistIcon";
-import { IoniconName } from "@/data/subjects";
+import { IoniconName } from "@/lib/icons";
 import { colors } from "@/theme/colors";
 import { shadowTopBar } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-// Barre d'onglets de la maquette : carte blanche arrondie en haut, 2 onglets
-// + bouton central surélevé + 2 onglets, icônes pleines quand l'onglet est
-// actif. Le bouton central garde un libellé "Scanner QR" sous lui.
-const TABS: Record<string, { active: IoniconName; inactive: IoniconName }> = {
-  accueil: { active: "home", inactive: "home-outline" },
-  "emploi-du-temps": { active: "calendar", inactive: "calendar-outline" },
-  presences: { active: "checkbox", inactive: "list-outline" },
-  profil: { active: "person", inactive: "person-outline" },
+export type ConfigOnglets = {
+  gauche: string[];
+  droite: string[];
+  /** Onglet central surélevé (scanner QR de l'étudiant), masqué quand il est actif. */
+  centre?: {
+    nom: string;
+    libelle: string;
+    icone: IoniconName;
+    /** Garde la barre visible quand l'onglet central est actif (l'enseignant y reste ; le scanner étudiant est plein écran). */
+    garderBarre?: boolean;
+  };
+  icones: Record<string, { active: IoniconName; inactive: IoniconName }>;
+  /** Icône sur mesure (SVG maison) pour un onglet précis — prime sur `icones`. */
+  iconesPersonnalisees?: Record<string, (props: { couleur: string }) => ReactNode>;
 };
 
-const LEFT = ["accueil", "emploi-du-temps"];
-const RIGHT = ["presences", "profil"];
-const CENTER = "scanner";
 const FAB = 62;
 
-// Props non typées sur BottomTabBarProps : pas d'import @react-navigation/*
-// en code applicatif (cf. mobile/AGENTS.md).
+// Props non typées : pas d'import @react-navigation/* en code applicatif.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function TabBar({ state, descriptors, navigation }: any) {
-  const insets = useSafeAreaInsets();
+export function creerTabBar(config: ConfigOnglets) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return function TabBar({ state, descriptors, navigation }: any) {
+    const insets = useSafeAreaInsets();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const route = (nom: string) => state.routes.find((r: any) => r.name === nom);
+    const actif = state.routes[state.index]?.name;
 
-  const go = (routeName: string) => {
-    const route = state.routes.find((r: any) => r.name === routeName);
-    if (!route) return;
-    const focused = state.routes[state.index]?.name === routeName;
-    const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-    if (!focused && !event.defaultPrevented) navigation.navigate(routeName);
-  };
+    const aller = (nom: string) => {
+      const r = route(nom);
+      if (!r) return;
+      const event = navigation.emit({ type: "tabPress", target: r.key, canPreventDefault: true });
+      if (actif !== nom && !event.defaultPrevented) navigation.navigate(nom);
+    };
 
-  const renderTab = (routeName: string) => {
-    const route = state.routes.find((r: any) => r.name === routeName);
-    if (!route) return null;
-    const { options } = descriptors[route.key];
-    const focused = state.routes[state.index]?.name === routeName;
-    const color = focused ? colors.primary : colors.ink;
+    const onglet = (nom: string) => {
+      const r = route(nom);
+      if (!r) return null;
+      const focus = actif === nom;
+      const couleur = focus ? colors.primary : colors.ink;
+      const iconePerso = config.iconesPersonnalisees?.[nom];
+      return (
+        <Pressable key={r.key} accessibilityRole="button" accessibilityState={focus ? { selected: true } : {}} onPress={() => aller(nom)} style={styles.tab}>
+          {iconePerso ? iconePerso({ couleur }) : <Ionicons name={focus ? config.icones[nom].active : config.icones[nom].inactive} size={25} color={couleur} />}
+          <Text numberOfLines={1} style={[styles.label, { color: couleur, fontFamily: focus ? fontFamily.bodySemiBold : fontFamily.body }]}>
+            {descriptors[r.key].options.title}
+          </Text>
+        </Pressable>
+      );
+    };
+
+    if (config.centre && actif === config.centre.nom && !config.centre.garderBarre) return null;
+
     return (
-      <Pressable
-        key={route.key}
-        accessibilityRole="button"
-        accessibilityState={focused ? { selected: true } : {}}
-        accessibilityLabel={options.title ?? routeName}
-        onPress={() => go(routeName)}
-        style={styles.tab}
-      >
-        {routeName === "presences" ? (
-          <ChecklistIcon size={27} color={color} />
-        ) : (
-          <Ionicons name={focused ? TABS[routeName].active : TABS[routeName].inactive} size={25} color={color} />
-        )}
-        <Text
-          numberOfLines={1}
-          style={[styles.label, { color, fontFamily: focused ? fontFamily.bodySemiBold : fontFamily.body }]}
-        >
-          {options.title}
-        </Text>
-      </Pressable>
+      <View style={[styles.outer, shadowTopBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+        <View style={styles.bar}>
+          <View style={styles.side}>{config.gauche.map(onglet)}</View>
+          {config.centre && (
+            <Pressable onPress={() => aller(config.centre!.nom)} style={styles.centerSlot} accessibilityRole="button" accessibilityLabel={config.centre.libelle}>
+              <View style={styles.fabHalo}>
+                <View style={styles.fab}>
+                  <Ionicons name={config.centre.icone} size={26} color={colors.white} />
+                </View>
+              </View>
+              <Text style={[styles.label, styles.centerLabel]}>{config.centre.libelle}</Text>
+            </Pressable>
+          )}
+          <View style={styles.side}>{config.droite.map(onglet)}</View>
+        </View>
+      </View>
     );
   };
-
-  const centerFocused = state.routes[state.index]?.name === CENTER;
-  // Le scanner est plein écran (caméra bord à bord) : pas de barre d'onglets.
-  if (centerFocused) return null;
-
-  return (
-    <View style={[styles.outer, shadowTopBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <View style={styles.bar}>
-        <View style={styles.side}>{LEFT.map(renderTab)}</View>
-        <Pressable
-          onPress={() => go(CENTER)}
-          style={styles.centerSlot}
-          accessibilityRole="button"
-          accessibilityLabel="Scanner le QR de présence"
-          accessibilityState={centerFocused ? { selected: true } : {}}
-        >
-          <View style={styles.fabHalo}>
-            <View style={[styles.fab, centerFocused && styles.fabActive]}>
-              <Ionicons name="qr-code-outline" size={26} color={colors.white} />
-            </View>
-          </View>
-          <Text style={[styles.label, styles.centerLabel, centerFocused && { color: colors.primary }]}>Scanner QR</Text>
-        </Pressable>
-        <View style={styles.side}>{RIGHT.map(renderTab)}</View>
-      </View>
-    </View>
-  );
 }
 
 const styles = StyleSheet.create({
@@ -134,5 +121,4 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: colors.primarySoftStrong,
   },
-  fabActive: { backgroundColor: colors.primaryDark },
 });

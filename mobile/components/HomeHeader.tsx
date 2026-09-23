@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
-import { Student } from "@/data/students";
 import { Avatar } from "@/components/Avatar";
 import { EduBell } from "@/components/EduIcons";
 import { colors } from "@/theme/colors";
@@ -31,21 +30,24 @@ const WEEKDAYS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi",
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
 export function HomeHeader({
-  student,
+  nom,
+  prenom,
+  classe,
   photoUri,
   unreadCount,
   scrolled,
   onPressAvatar,
   onPressNotif,
 }: {
-  student: Student;
-  photoUri: string | null;
+  nom: string;
+  prenom: string;
+  classe?: string | null;
+  photoUri?: string | null;
   unreadCount: number;
   scrolled: boolean;
   onPressAvatar: () => void;
   onPressNotif: () => void;
 }) {
-  const firstName = student.name.split(" ")[0];
   const now = new Date();
   const dateLabel = `${WEEKDAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
   const { scale, play } = useCapsuleStretch(onPressNotif);
@@ -56,11 +58,12 @@ export function HomeHeader({
         <View style={styles.eyebrowRow}>
           <View style={styles.eyebrowDot} />
           <Text style={styles.eyebrow} numberOfLines={1}>
-            {dateLabel} · {student.className}
+            {dateLabel}
+            {classe ? ` · ${classe}` : ""}
           </Text>
         </View>
         <Text style={styles.hello} numberOfLines={1}>
-          Bonjour <Text style={styles.name}>{firstName}</Text>
+          Bonjour <Text style={styles.name}>{prenom}</Text>
         </Text>
       </View>
 
@@ -85,7 +88,7 @@ export function HomeHeader({
           accessibilityLabel="Mon profil"
           style={({ pressed }) => pressed && styles.pressed}
         >
-          <Avatar name={student.name} uri={photoUri} size={40} />
+          <Avatar name={`${prenom} ${nom}`} uri={photoUri} size={40} />
         </Pressable>
       </Animated.View>
     </View>

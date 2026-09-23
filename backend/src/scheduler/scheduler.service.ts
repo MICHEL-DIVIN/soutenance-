@@ -1,0 +1,52 @@
+import { Injectable, Logger } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { Interval } from "@nestjs/schedule";
+import { Repository } from "typeorm";
+import { SeanceEntity } from "../planification/entities/seance.entity.js";
+import { PointageService } from "../pointage/services/pointage.service.js";
+import { SmsGatewayService } from "../auth/services/sms/sms-gateway.service.js";
+import { combinerDateHeure } from "../pointage/regles.js";
+
+/**
+ * Porte `lib/server/planificateur.ts` : l'acteur « Système » du modèle de cas d'utilisation. Contrairement à
+ * l'original, qui déclenchait AUSSI cette logique de façon opportuniste sur chaque requête entrante
+ * (`facade.ts`), ici seul l'intervalle déclenche — changement de comportement assumé (voir le plan de
+ * migration) : interroger Postgres est bien moins coûteux que relire tout un fichier JSON, la fenêtre de 5s
+ * suffit largement sans ce doublon.
+ *
+ * Il n'y a plus de rotation de QR à faire tourner ici (CU18 hors ligne) : depuis que le QR est un jeton HMAC
+ * dérivé de `(secretSeance, tranche temporelle)`, il n'existe plus d'état mutable à réécrire en base — voir
+ * `PointageService.construireReponseQR` et `pointage/regles.ts`.
+ */
+@Injectable()
+export class SchedulerService {
+  private readonly logger = new Logger(SchedulerService.name);
+
+  constructor(
+    @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
+    private readonly pointage: PointageService,
+    private readonly sms: SmsGatewayService,
+  ) {}
+
+  @Interval(5_000)
+  async executer(): Promise<void> {
+    await this.cloturerSeancesEchues();
+    await this.sms.drainer().catch((erreur) => this.logger.error("Échec du drainage de la file SMS.", erreur instanceof Error ? erreur.stack : erreur));
+  }
+
+  /** CU28 : clôture, à l'heure de fin PRÉVUE de la séance (déterministe), pas à l'heure du tick. Résilient à
+   * un enseignant hors ligne : ne dépend que de l'état déjà en base. */
+  private async cloturerSeancesEchues(): Promise<void> {
+    const enCours = await this.seances.find({ where: { statut: "en_cours" }, relations: { emploiDuTemps: true } });
+    const maintenant = new Date();
+
+    for (const seance of enCours) {
+      if (combinerDateHeure(seance.date, seance.heureFin) > maintenant) continue;
+      try {
+        await this.pointage.cloturer(seance.id, null);
+      } catch (erreur) {
+        this.logger.error(`Échec de la clôture automatique de la séance ${seance.id}.`, erreur instanceof Error ? erreur.stack : erreur);
+      }
+    }
+  }
+}

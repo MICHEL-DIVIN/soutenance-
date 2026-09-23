@@ -34,6 +34,12 @@
         }
       ],
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "eduKa utilise votre position, uniquement au moment du scan, pour vérifier que vous êtes dans l'établissement."
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "eduKa a besoin d'accéder à vos photos pour joindre un document ou changer votre photo de profil.",

@@ -1,0 +1,147 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Ban, KeyRound, RotateCcw, Search, Smartphone, SmartphoneNfc } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Alerte, BadgeCompte, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
+import { Modal, ModalFooter } from "@/components/ui/Modal";
+import { api, messageErreur, useDonnees } from "@/lib/client/api";
+import type { EtudiantVue } from "@/lib/api-types";
+import { formatHorodatage } from "@/lib/dates";
+
+type Action = { etudiant: EtudiantVue; type: "suspension" | "reactivation" | "reinitialisation-appareil" };
+
+const TEXTES: Record<Action["type"], { titre: string; texte: string; bouton: string; succes: string }> = {
+  suspension: {
+    titre: "Suspendre le compte ?",
+    texte: "L'étudiant ne pourra plus se connecter ni pointer. Ses présences déjà enregistrées restent intactes et il continuera d'être compté absent aux séances clôturées.",
+    bouton: "Suspendre",
+    succes: "Compte suspendu, étudiant informé par SMS.",
+  },
+  reactivation: { titre: "Réactiver le compte ?", texte: "L'étudiant pourra de nouveau se connecter et pointer.", bouton: "Réactiver", succes: "Compte réactivé, étudiant informé par SMS." },
+  "reinitialisation-appareil": {
+    titre: "Réinitialiser l'appareil de pointage ?",
+    texte: "À utiliser en cas de changement de téléphone. Le prochain scan valide associera le nouvel appareil ; aucune présence n'est modifiée.",
+    bouton: "Réinitialiser",
+    succes: "Appareil réinitialisé : le prochain scan associera le nouveau téléphone.",
+  },
+};
+
+/** CU35 — Gérer le compte d'un étudiant : suspension, réactivation, appareil de pointage. */
+export default function PageComptesEtudiants() {
+  const notifier = useToast();
+  const [q, setQ] = useState("");
+  const { donnees, erreur, recharger } = useDonnees<EtudiantVue[]>(`comptes-etudiants${q ? `?recherche=${encodeURIComponent(q)}` : ""}`);
+  const [action, setAction] = useState<Action | null>(null);
+  const [enCours, setEnCours] = useState(false);
+
+  const confirmer = async () => {
+    if (!action) return;
+    setEnCours(true);
+    try {
+      await api(`comptes-etudiants/${action.etudiant.id}/${action.type}`, { methode: "POST" });
+      notifier(TEXTES[action.type].succes);
+      setAction(null);
+      await recharger();
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        titre="Comptes étudiants"
+        cas="CU35"
+        description="Suspendre ou réactiver l'accès d'un étudiant, et réassocier son appareil de pointage lorsqu'il change de téléphone — acte administratif qui protège le contrôle anti-fraude du scan."
+      />
+      <div className="relative mb-5 w-full max-w-xs">
+        <Search size={15} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" />
+        <input className="w-full rounded-full border border-border bg-surface py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30" placeholder="Nom ou matricule" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      {erreur && <Alerte>{erreur}</Alerte>}
+      {!donnees && !erreur && <Chargement />}
+      {donnees && donnees.length === 0 && <EtatVide icone={<KeyRound size={20} />} titre="Aucun compte trouvé" />}
+      {donnees && donnees.length > 0 && (
+        <Card className="overflow-x-auto p-0">
+          <table className="data-table w-full min-w-[820px] text-sm">
+            <thead>
+              <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
+                <th className="px-5 py-3 font-medium">Étudiant</th>
+                <th className="px-3 py-3 font-medium">Statut du compte</th>
+                <th className="px-3 py-3 font-medium">Dernier accès</th>
+                <th className="px-3 py-3 font-medium">Appareil</th>
+                <th className="px-5 py-3 text-right font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {donnees.map((e) => (
+                <tr key={e.id} className="border-b border-line last:border-0">
+                  <td className="px-5 py-3">
+                    <Link href={`/scolarite/etudiants/${e.id}`} className="font-medium text-ink hover:text-accent">
+                      {e.nom} {e.prenom}
+                    </Link>
+                    <p className="text-xs text-ink-muted">
+                      <span className="font-mono">{e.matricule}</span> · {e.inscription?.classe ?? "—"}
+                    </p>
+                  </td>
+                  <td className="px-3 py-3">
+                    <BadgeCompte statut={e.statutCompte} />
+                  </td>
+                  <td className="px-3 py-3 text-ink-muted">{formatHorodatage(e.dernierAcces)}</td>
+                  <td className="px-3 py-3">
+                    {e.statutCompte === "en_attente_activation" ? (
+                      <span className="text-xs text-ink-muted">Sans objet</span>
+                    ) : e.appareilAssocie ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
+                        <SmartphoneNfc size={14} /> Associé
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+                        <Smartphone size={14} /> Associé au prochain scan
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-5 py-3">
+                    <div className="flex justify-end gap-1.5">
+                      {e.statutCompte === "actif" && (
+                        <Bouton taille="sm" variante="secondaire" icone={<Ban size={13} />} onClick={() => setAction({ etudiant: e, type: "suspension" })}>
+                          Suspendre
+                        </Bouton>
+                      )}
+                      {e.statutCompte === "suspendu" && (
+                        <Bouton taille="sm" variante="secondaire" icone={<RotateCcw size={13} />} onClick={() => setAction({ etudiant: e, type: "reactivation" })}>
+                          Réactiver
+                        </Bouton>
+                      )}
+                      {e.statutCompte !== "en_attente_activation" && e.appareilAssocie && (
+                        <Bouton taille="sm" variante="fantome" icone={<Smartphone size={13} />} onClick={() => setAction({ etudiant: e, type: "reinitialisation-appareil" })}>
+                          Réinitialiser l&apos;appareil
+                        </Bouton>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      <Modal open={action !== null} onClose={() => setAction(null)} title={action ? TEXTES[action.type].titre : ""} description={action ? `${action.etudiant.prenom} ${action.etudiant.nom} · ${action.etudiant.matricule}` : undefined}>
+        {action && <p className="text-sm text-ink">{TEXTES[action.type].texte}</p>}
+        <ModalFooter>
+          <Bouton variante="secondaire" onClick={() => setAction(null)}>
+            Annuler
+          </Bouton>
+          <Bouton variante={action?.type === "suspension" ? "danger" : "primaire"} chargement={enCours} onClick={confirmer}>
+            {action ? TEXTES[action.type].bouton : ""}
+          </Bouton>
+        </ModalFooter>
+      </Modal>
+    </div>
+  );
+}

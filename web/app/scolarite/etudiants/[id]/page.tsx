@@ -1,0 +1,351 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ArrowLeft, Check, MessageSquareText, Plus, X } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Alerte, BadgeCompte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
+import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
+import { FiltresPeriode } from "@/components/restitution/FiltresPeriode";
+import { api, messageErreur, urlApi, useDonnees, useReferentiel } from "@/lib/client/api";
+import type { AssiduiteEtudiant, DossierEtudiant, StatutEnvoiSms } from "@/lib/api-types";
+import { LIBELLE_INSCRIPTION, LIBELLE_ROLE_BUREAU, type StatutInscription } from "@/lib/domain";
+import { formatDateLongue, formatHorodatage } from "@/lib/dates";
+
+const LIBELLE_ENVOI: Record<StatutEnvoiSms, string> = {
+  envoye: "envoyé",
+  en_attente: "en cours d'envoi",
+  echec: "échec de l'envoi",
+  non_configure: "non envoyé (passerelle absente)",
+  bloque: "non envoyé (numéro non autorisé)",
+  simule: "ancien envoi simulé",
+};
+
+function Ligne({ libelle, valeur }: { libelle: string; valeur: string }) {
+  return (
+    <div className="flex justify-between gap-4 border-b border-line py-2.5 text-sm last:border-0">
+      <span className="text-ink-muted">{libelle}</span>
+      <span className="text-right font-medium text-ink">{valeur}</span>
+    </div>
+  );
+}
+
+function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recharger: () => void }) {
+  const notifier = useToast();
+  const { referentiel } = useReferentiel();
+  const [parentOuvert, setParentOuvert] = useState(false);
+  const [parent, setParent] = useState({ nom: dossier.nom, prenom: "", contact: "", lienFiliation: "Mère" });
+  const [edition, setEdition] = useState<{ id: string; statut: StatutInscription; classeId: string } | null>(null);
+  const [enCours, setEnCours] = useState(false);
+
+  const executer = async (fn: () => Promise<unknown>, message: string) => {
+    setEnCours(true);
+    try {
+      await fn();
+      notifier(message);
+      recharger();
+      return true;
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+      return false;
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-3">
+      <Card>
+        <h2 className="mb-2 text-base font-semibold text-ink">Identité</h2>
+        <Ligne libelle="Matricule" valeur={dossier.matricule} />
+        <Ligne libelle="Date de naissance" valeur={formatDateLongue(dossier.dateNaissance)} />
+        <Ligne libelle="Téléphone" valeur={dossier.contact} />
+        <div className="flex items-center justify-between py-2.5 text-sm">
+          <span className="text-ink-muted">Compte</span>
+          <BadgeCompte statut={dossier.statutCompte} />
+        </div>
+        <Link href="/scolarite/comptes" className="text-xs font-medium text-accent hover:underline">
+          Gérer le compte (suspension, appareil) →
+        </Link>
+      </Card>
+
+      <Card>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Inscriptions</h2>
+        </div>
+        <ul className="divide-y divide-line">
+          {dossier.inscriptions.map((i) => (
+            <li key={i.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+              <div>
+                <p className="font-medium text-ink">
+                  {i.annee} · {i.classe}
+                </p>
+                <p className="text-xs text-ink-muted">Inscrit le {i.dateInscription}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge tone={i.statut === "actif" ? "success" : i.statut === "redoublant" ? "warning" : "neutral"}>{LIBELLE_INSCRIPTION[i.statut]}</Badge>
+                <Bouton taille="sm" variante="fantome" onClick={() => setEdition({ id: i.id, statut: i.statut, classeId: i.classeId })}>
+                  Modifier
+                </Bouton>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {dossier.mandats.length > 0 && (
+          <>
+            <h3 className="mb-1 mt-4 text-sm font-semibold text-ink">Mandats au bureau de classe</h3>
+            {dossier.mandats.map((m, k) => (
+              <p key={k} className="text-sm text-ink-muted">
+                {LIBELLE_ROLE_BUREAU[m.role]} · {m.classe} ({m.annee}), élu le {m.dateElection}
+              </p>
+            ))}
+          </>
+        )}
+      </Card>
+
+      <Card>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Parents</h2>
+          <Bouton taille="sm" variante="fantome" icone={<Plus size={13} />} onClick={() => setParentOuvert(true)}>
+            Ajouter
+          </Bouton>
+        </div>
+        {dossier.parents.length === 0 && <p className="text-sm text-ink-muted">Aucun parent : les absences ne pourront pas être notifiées.</p>}
+        <ul className="divide-y divide-line">
+          {dossier.parents.map((p) => (
+            <li key={p.id} className="py-2.5 text-sm">
+              <p className="font-medium text-ink">
+                {p.prenom} {p.nom} <span className="font-normal text-ink-muted">· {p.lienFiliation}</span>
+              </p>
+              <p className="text-xs text-ink-muted">{p.contact}</p>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Modal open={edition !== null} onClose={() => setEdition(null)} title="Modifier l'inscription">
+        {edition && (
+          <div className="flex flex-col gap-4">
+            <FormField label="Statut">
+              <Select value={edition.statut} onChange={(v) => setEdition({ ...edition, statut: v as StatutInscription })} options={(Object.keys(LIBELLE_INSCRIPTION) as StatutInscription[]).map((s) => ({ value: s, label: LIBELLE_INSCRIPTION[s] }))} />
+            </FormField>
+            <FormField label="Classe">
+              <Select value={edition.classeId} onChange={(v) => setEdition({ ...edition, classeId: v })} options={(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))} />
+            </FormField>
+            <ModalFooter>
+              <Bouton variante="secondaire" onClick={() => setEdition(null)}>
+                Annuler
+              </Bouton>
+              <Bouton
+                chargement={enCours}
+                onClick={async () => {
+                  if (await executer(() => api(`inscriptions/${edition.id}`, { methode: "PATCH", corps: { statut: edition.statut, classeId: edition.classeId } }), "Inscription mise à jour.")) setEdition(null);
+                }}
+              >
+                Enregistrer
+              </Bouton>
+            </ModalFooter>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={parentOuvert} onClose={() => setParentOuvert(false)} title="Ajouter un parent">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Nom">
+            <input className={inputClasses} value={parent.nom} onChange={(e) => setParent({ ...parent, nom: e.target.value })} />
+          </FormField>
+          <FormField label="Prénom">
+            <input className={inputClasses} value={parent.prenom} onChange={(e) => setParent({ ...parent, prenom: e.target.value })} />
+          </FormField>
+          <FormField label="Téléphone">
+            <input className={inputClasses} value={parent.contact} onChange={(e) => setParent({ ...parent, contact: e.target.value })} inputMode="tel" />
+          </FormField>
+          <FormField label="Lien de filiation">
+            <Select value={parent.lienFiliation} onChange={(v) => setParent({ ...parent, lienFiliation: v })} options={["Mère", "Père", "Tuteur"].map((l) => ({ value: l, label: l }))} />
+          </FormField>
+        </div>
+        <ModalFooter>
+          <Bouton variante="secondaire" onClick={() => setParentOuvert(false)}>
+            Annuler
+          </Bouton>
+          <Bouton
+            chargement={enCours}
+            onClick={async () => {
+              if (await executer(() => api(`etudiants/${dossier.id}/parents`, { methode: "POST", corps: parent }), "Parent ajouté.")) setParentOuvert(false);
+            }}
+          >
+            Ajouter
+          </Bouton>
+        </ModalFooter>
+      </Modal>
+    </div>
+  );
+}
+
+/** CU31 — Dossier d'assiduité individuel, avec enchaînement possible sur CU14. */
+function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
+  const notifier = useToast();
+  const { referentiel } = useReferentiel();
+  // CU31, étape 2 : le gestionnaire choisit une année académique et, au besoin, restreint à une période.
+  const [anneeId, setAnneeId] = useState("");
+  const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
+  const annee = referentiel?.annees.find((a) => a.id === (anneeId || referentiel.anneeCouranteId));
+  const requete = new URLSearchParams({ ...(anneeId && { anneeId }), ...(periode && { du: periode.du, au: periode.au }) }).toString();
+  const { donnees, erreur, recharger } = useDonnees<AssiduiteEtudiant>(`etudiants/${etudiantId}/assiduite${requete ? `?${requete}` : ""}`);
+  const [action, setAction] = useState<string | null>(null);
+  if (erreur) return <Alerte>{erreur}</Alerte>;
+  if (!donnees) return <Chargement />;
+  const { totaux } = donnees;
+
+  const statuer = async (presenceId: string, decision: "valider" | "refuser") => {
+    setAction(presenceId + decision);
+    try {
+      await api(`presences/${presenceId}/decision`, { methode: "POST", corps: { decision } });
+      notifier(decision === "valider" ? "Justificatif validé, parent informé." : "Justificatif refusé.");
+      await recharger();
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+    } finally {
+      setAction(null);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          variant="pill"
+          value={anneeId}
+          onChange={(v) => {
+            setAnneeId(v);
+            setPeriode(null);
+          }}
+          options={[{ value: "", label: "Année en cours" }, ...(referentiel?.annees ?? []).filter((a) => a.id !== referentiel?.anneeCouranteId).map((a) => ({ value: a.id, label: `Année ${a.libelle}` }))]}
+        />
+        {annee && (
+          <>
+            <FiltresPeriode du={periode?.du ?? annee.dateDebut} au={periode?.au ?? annee.dateFin} onChange={(du, au) => setPeriode({ du, au })} />
+            {periode && (
+              <Bouton taille="sm" variante="secondaire" onClick={() => setPeriode(null)}>
+                Toute l&apos;année
+              </Bouton>
+            )}
+          </>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        {[
+          ["Taux de présence", `${totaux.taux}%`],
+          ["Séances", totaux.seances],
+          ["Absences non justifiées", totaux.absents],
+          ["Absences justifiées", totaux.justifiees],
+          ["Justificatifs en attente", totaux.enAttente],
+        ].map(([l, v]) => (
+          <Card key={l as string} className="py-4">
+            <p className="text-xs text-ink-muted">{l}</p>
+            <p className="tabular mt-1 font-display text-2xl font-medium text-ink">{v}</p>
+          </Card>
+        ))}
+      </div>
+      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+        <Card className="p-0">
+          {donnees.lignes.length === 0 ? (
+            <EtatVide titre="Aucune présence enregistrée sur la période" />
+          ) : (
+            <ul className="divide-y divide-line">
+              {donnees.lignes.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                  <div className="min-w-[200px] flex-1">
+                    <p className="text-sm font-medium text-ink">
+                      {l.seance.ue.code} · {l.seance.ue.nom}
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      {formatDateLongue(l.seance.date)}, {l.seance.heureDebut}–{l.seance.heureFin} · {l.modeValidation === "manuel" ? `saisie manuelle${l.sansTelephone ? " · sans téléphone" : ""}` : "automatique"}
+                    </p>
+                    {l.motifJustificatif && (
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        Motif : {l.motifJustificatif}
+                        {l.fichierJustificatif && (
+                          <>
+                            {" · "}
+                            <a href={urlApi(l.fichierJustificatif)} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">
+                              pièce jointe
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    )}
+                  </div>
+                  <BadgePresence statut={l.statut} />
+                  {l.statutValidationJustificatif && <BadgeJustificatif statut={l.statutValidationJustificatif} />}
+                  {l.statutValidationJustificatif === "en_attente" && (
+                    <div className="flex gap-1.5">
+                      <Bouton taille="sm" icone={<Check size={13} />} chargement={action === l.id + "valider"} onClick={() => statuer(l.id, "valider")}>
+                        Valider
+                      </Bouton>
+                      <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === l.id + "refuser"} onClick={() => statuer(l.id, "refuser")}>
+                        Refuser
+                      </Bouton>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card className="self-start">
+          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-ink">
+            <MessageSquareText size={16} className="text-accent" /> Notifications aux parents
+          </h2>
+          {donnees.notifications.length === 0 && <p className="text-sm text-ink-muted">Aucune notification envoyée.</p>}
+          <ul className="flex flex-col gap-3">
+            {donnees.notifications.slice(0, 12).map((n, i) => (
+              <li key={i} className="rounded-xl bg-paper px-3 py-2 text-xs">
+                <p className="text-ink-muted">
+                  {formatHorodatage(n.date)} → {n.destinataire} · {LIBELLE_ENVOI[n.statut]}
+                </p>
+                <p className="mt-0.5 text-ink">{n.message}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export default function PageDossierEtudiant() {
+  const { id } = useParams<{ id: string }>();
+  const { donnees: dossier, erreur, recharger } = useDonnees<DossierEtudiant>(`etudiants/${id}`);
+  const [onglet, setOnglet] = useState<"dossier" | "assiduite">("dossier");
+
+  if (erreur) return <Alerte>{erreur}</Alerte>;
+  if (!dossier) return <Chargement />;
+
+  return (
+    <div>
+      <Link href="/scolarite/etudiants" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink">
+        <ArrowLeft size={15} /> Inscriptions
+      </Link>
+      <PageHeader
+        titre={`${dossier.prenom} ${dossier.nom}`}
+        cas={onglet === "dossier" ? "CU9" : "CU31"}
+        description={`${dossier.matricule} · ${dossier.inscription?.classe ?? "sans inscription"}`}
+        actions={
+          <Onglets
+            valeur={onglet}
+            onChange={setOnglet}
+            options={[
+              { valeur: "dossier", libelle: "Dossier" },
+              { valeur: "assiduite", libelle: "Assiduité" },
+            ]}
+          />
+        }
+      />
+      {onglet === "dossier" ? <OngletDossier dossier={dossier} recharger={() => void recharger()} /> : <OngletAssiduite etudiantId={dossier.id} />}
+    </div>
+  );
+}

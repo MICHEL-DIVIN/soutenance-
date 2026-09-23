@@ -1,0 +1,215 @@
+"use client";
+
+import { createContext, useCallback, useContext, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { AlertTriangle, CheckCircle2, FileDown, Inbox, Loader2, Printer } from "lucide-react";
+import { Badge, type BadgeTone } from "./Badge";
+import { messageErreur, telechargerExport } from "@/lib/client/api";
+import {
+  LIBELLE_JUSTIFICATIF,
+  LIBELLE_SIGNATURE,
+  LIBELLE_STATUT_COMPTE,
+  LIBELLE_STATUT_PRESENCE,
+  LIBELLE_STATUT_SEANCE,
+  type StatutCompte,
+  type StatutJustificatif,
+  type StatutPresence,
+  type StatutSeance,
+  type StatutSignature,
+} from "@/lib/domain";
+
+export function PageHeader({ titre, description, cas, actions }: { titre: string; description?: string; cas?: string; actions?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 print:mb-4">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <h1 className="font-display text-2xl font-medium text-ink">{titre}</h1>
+          {cas && (
+            <span className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide text-ink-muted print:hidden" title="Cas d'utilisation réalisé">
+              {cas}
+            </span>
+          )}
+        </div>
+        {description && <p className="mt-1 max-w-3xl text-sm text-ink-muted">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>}
+    </div>
+  );
+}
+
+const VARIANTES = {
+  primaire: "bg-accent text-white hover:bg-accent/90",
+  secondaire: "border border-border bg-surface text-ink hover:bg-ink/[0.03]",
+  danger: "bg-danger text-white hover:bg-danger/90",
+  fantome: "text-ink-muted hover:bg-ink/[0.05] hover:text-ink",
+};
+
+export function Bouton({
+  variante = "primaire",
+  taille = "md",
+  chargement = false,
+  icone,
+  children,
+  className = "",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variante?: keyof typeof VARIANTES;
+  taille?: "sm" | "md";
+  chargement?: boolean;
+  icone?: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      {...props}
+      disabled={props.disabled || chargement}
+      className={`inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+        taille === "sm" ? "px-3.5 py-1.5 text-xs" : "px-5 py-2.5 text-sm"
+      } ${VARIANTES[variante]} ${className}`}
+    >
+      {chargement ? <Loader2 size={taille === "sm" ? 13 : 15} className="animate-spin" /> : icone}
+      {children}
+    </button>
+  );
+}
+
+export function Chargement({ texte = "Chargement…" }: { texte?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-16 text-sm text-ink-muted">
+      <Loader2 size={16} className="animate-spin" /> {texte}
+    </div>
+  );
+}
+
+export function EtatVide({ titre, texte, icone }: { titre: string; texte?: string; icone?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center">
+      <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-paper text-ink-muted">{icone ?? <Inbox size={20} />}</span>
+      <p className="text-sm font-semibold text-ink">{titre}</p>
+      {texte && <p className="max-w-sm text-sm text-ink-muted">{texte}</p>}
+    </div>
+  );
+}
+
+export function Alerte({ ton = "danger", children }: { ton?: "danger" | "warning" | "success" | "info"; children: ReactNode }) {
+  const classes = {
+    danger: "bg-danger-soft text-danger",
+    warning: "bg-warning-soft text-warning",
+    success: "bg-success-soft text-success",
+    info: "bg-accent-soft text-accent",
+  }[ton];
+  return (
+    <div className={`flex items-start gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium ${classes}`}>
+      {ton === "success" ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0" />}
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+export function Onglets<T extends string>({ valeur, options, onChange }: { valeur: T; options: { valeur: T; libelle: string; compteur?: number }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="inline-flex flex-wrap gap-1 rounded-full bg-surface p-1 shadow-[0_1px_3px_rgba(30,42,59,0.06)] print:hidden">
+      {options.map((o) => (
+        <button
+          key={o.valeur}
+          type="button"
+          onClick={() => onChange(o.valeur)}
+          className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+            valeur === o.valeur ? "bg-accent text-white" : "text-ink-muted hover:text-ink"
+          }`}
+        >
+          {o.libelle}
+          {o.compteur !== undefined && (
+            <span className={`tabular rounded-full px-1.5 text-[11px] ${valeur === o.valeur ? "bg-white/25" : "bg-paper"}`}>{o.compteur}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type Toast = { id: number; texte: string; ton: "success" | "danger" };
+const ToastContext = createContext<(texte: string, ton?: Toast["ton"]) => void>(() => {});
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const notifier = useCallback((texte: string, ton: Toast["ton"] = "success") => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, texte, ton }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
+  }, []);
+  return (
+    <ToastContext.Provider value={notifier}>
+      {children}
+      <div className="pointer-events-none fixed bottom-6 right-6 z-[60] flex flex-col items-end gap-2 print:hidden">
+        {toasts.map((t) => (
+          <p
+            key={t.id}
+            role="status"
+            className={`modal-panel-enter max-w-sm rounded-2xl px-4 py-2.5 text-sm font-medium text-white shadow-xl ${t.ton === "success" ? "bg-ink" : "bg-danger"}`}
+          >
+            {t.texte}
+          </p>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+export const useToast = () => useContext(ToastContext);
+
+/** CU29 — Exporter l'état consulté : CSV reconstruit par le serveur, PDF par impression de la vue. */
+export function ActionsExport({ parametres }: { parametres: Record<string, string | null | undefined> }) {
+  const notifier = useToast();
+  const [enCours, setEnCours] = useState(false);
+  return (
+    <>
+      <Bouton
+        variante="secondaire"
+        icone={<FileDown size={15} />}
+        chargement={enCours}
+        onClick={async () => {
+          setEnCours(true);
+          try {
+            await telechargerExport(parametres);
+          } catch (e) {
+            notifier(messageErreur(e), "danger");
+          } finally {
+            setEnCours(false);
+          }
+        }}
+      >
+        CSV
+      </Bouton>
+      <Bouton variante="secondaire" icone={<Printer size={15} />} onClick={() => window.print()}>
+        PDF
+      </Bouton>
+    </>
+  );
+}
+
+const TON_SEANCE: Record<StatutSeance, BadgeTone> = { prevue: "neutral", en_cours: "accent", effectuee: "success", annulee: "danger", reportee: "warning" };
+export const BadgeSeance = ({ statut }: { statut: StatutSeance }) => <Badge tone={TON_SEANCE[statut]}>{LIBELLE_STATUT_SEANCE[statut]}</Badge>;
+
+const TON_PRESENCE: Record<StatutPresence, BadgeTone> = { present: "success", absent: "danger", absent_justifie: "warning" };
+export const BadgePresence = ({ statut }: { statut: StatutPresence }) => <Badge tone={TON_PRESENCE[statut]}>{LIBELLE_STATUT_PRESENCE[statut]}</Badge>;
+
+const TON_JUSTIFICATIF: Record<StatutJustificatif, BadgeTone> = { en_attente: "warning", valide: "success", refuse: "danger" };
+export const BadgeJustificatif = ({ statut }: { statut: StatutJustificatif }) => <Badge tone={TON_JUSTIFICATIF[statut]}>{LIBELLE_JUSTIFICATIF[statut]}</Badge>;
+
+const TON_SIGNATURE: Record<StatutSignature, BadgeTone> = { en_attente: "warning", signe: "success", conteste: "danger" };
+export const BadgeSignature = ({ statut }: { statut: StatutSignature }) => <Badge tone={TON_SIGNATURE[statut]}>{LIBELLE_SIGNATURE[statut]}</Badge>;
+
+const TON_COMPTE: Record<StatutCompte, BadgeTone> = { actif: "success", suspendu: "danger", en_attente_activation: "warning" };
+export const BadgeCompte = ({ statut }: { statut: StatutCompte }) => <Badge tone={TON_COMPTE[statut]}>{LIBELLE_STATUT_COMPTE[statut]}</Badge>;
+
+export function BarreProgression({ valeur, ton = "accent" }: { valeur: number; ton?: "accent" | "warning" | "danger" }) {
+  const couleur = { accent: "bg-accent", warning: "bg-warning", danger: "bg-danger" }[ton];
+  return (
+    <div className="h-2 w-full overflow-hidden rounded-full bg-paper">
+      <div className={`h-full rounded-full ${couleur} transition-[width] duration-500`} style={{ width: `${Math.max(0, Math.min(100, valeur))}%` }} />
+    </div>
+  );
+}
+
+export const tableClasses = "data-table w-full text-left text-sm";
+export const theadClasses = "border-b border-line text-xs uppercase tracking-wide text-ink-muted";

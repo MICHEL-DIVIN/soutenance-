@@ -1,0 +1,125 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Check, ExternalLink, FileCheck2, X } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Alerte, BadgeJustificatif, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
+import { Modal, ModalFooter } from "@/components/ui/Modal";
+import { api, messageErreur, urlApi, useDonnees } from "@/lib/client/api";
+import type { JustificatifVue } from "@/lib/api-types";
+import type { StatutJustificatif } from "@/lib/domain";
+import { formatDateLongue } from "@/lib/dates";
+
+export default function PageJustificatifs() {
+  const notifier = useToast();
+  const [onglet, setOnglet] = useState<StatutJustificatif>("en_attente");
+  const { donnees, erreur, recharger } = useDonnees<JustificatifVue[]>("justificatifs?statut=tous");
+  const [apercu, setApercu] = useState<JustificatifVue | null>(null);
+  const [action, setAction] = useState<string | null>(null);
+
+  const statuer = async (j: JustificatifVue, decision: "valider" | "refuser") => {
+    setAction(j.presenceId + decision);
+    try {
+      const r = await api<{ parentsNotifies: number }>(`presences/${j.presenceId}/decision`, { methode: "POST", corps: { decision } });
+      notifier(
+        decision === "valider"
+          ? `Absence régularisée pour ${j.etudiant.prenom} ${j.etudiant.nom}${r.parentsNotifies ? " — parent informé par SMS" : ""}.`
+          : `Justificatif refusé : l'absence reste comptabilisée.`
+      );
+      setApercu(null);
+      await recharger();
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const compte = (s: StatutJustificatif) => donnees?.filter((j) => j.statut === s).length ?? 0;
+  const liste = donnees?.filter((j) => j.statut === onglet) ?? [];
+
+  const decisions = (j: JustificatifVue) =>
+    j.statut === "en_attente" ? (
+      <div className="flex gap-2">
+        <Bouton taille="sm" icone={<Check size={13} />} chargement={action === j.presenceId + "valider"} onClick={() => statuer(j, "valider")}>
+          Valider
+        </Bouton>
+        <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === j.presenceId + "refuser"} onClick={() => statuer(j, "refuser")}>
+          Refuser
+        </Bouton>
+      </div>
+    ) : null;
+
+  return (
+    <div>
+      <PageHeader
+        titre="Justificatifs d'absence"
+        cas="CU14"
+        description="Examinez le motif et la pièce jointe. Une validation régularise l'absence et informe le parent ; un refus laisse l'absence comptabilisée."
+      />
+      <div className="mb-5">
+        <Onglets
+          valeur={onglet}
+          onChange={setOnglet}
+          options={[
+            { valeur: "en_attente", libelle: "En attente", compteur: compte("en_attente") },
+            { valeur: "valide", libelle: "Validés", compteur: compte("valide") },
+            { valeur: "refuse", libelle: "Refusés", compteur: compte("refuse") },
+          ]}
+        />
+      </div>
+      {erreur && <Alerte>{erreur}</Alerte>}
+      {!donnees && !erreur && <Chargement />}
+      {donnees && liste.length === 0 && <EtatVide icone={<FileCheck2 size={20} />} titre={onglet === "en_attente" ? "Aucun justificatif à traiter" : "Aucun justificatif"} />}
+      <div className="grid gap-4 xl:grid-cols-2">
+        {liste.map((j) => (
+          <Card key={j.presenceId} className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <Link href={`/scolarite/etudiants/${j.etudiant.id}`} className="font-semibold text-ink hover:text-accent">
+                  {j.etudiant.prenom} {j.etudiant.nom}
+                </Link>
+                <p className="text-xs text-ink-muted">
+                  <span className="font-mono">{j.etudiant.matricule}</span> · {j.classe}
+                </p>
+              </div>
+              <BadgeJustificatif statut={j.statut} />
+            </div>
+            <p className="text-sm text-ink-muted">
+              Absence au cours <span className="font-medium text-ink">{j.seance.ue}</span> — {formatDateLongue(j.seance.date)}, {j.seance.heureDebut}–{j.seance.heureFin}
+            </p>
+            <p className="rounded-2xl bg-paper px-4 py-3 text-sm text-ink">« {j.motif} »</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {j.fichier ? (
+                <Bouton taille="sm" variante="fantome" icone={<ExternalLink size={13} />} onClick={() => setApercu(j)}>
+                  Examiner la pièce jointe
+                </Bouton>
+              ) : (
+                <span className="text-xs text-ink-muted">Aucune pièce jointe</span>
+              )}
+              {j.dateValidation && <span className="text-xs text-ink-muted">Traité le {j.dateValidation}</span>}
+              {decisions(j)}
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <Modal open={apercu !== null} onClose={() => setApercu(null)} width="max-w-4xl" title="Pièce justificative" description={apercu ? `${apercu.etudiant.prenom} ${apercu.etudiant.nom} — ${apercu.motif}` : undefined}>
+        {apercu?.fichier && (
+          <>
+            <iframe src={urlApi(apercu.fichier)} title="Pièce justificative" className="h-[60vh] w-full rounded-xl border border-border bg-paper" />
+            <p className="mt-2 text-xs text-ink-muted">
+              <a href={urlApi(apercu.fichier)} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                Ouvrir dans un nouvel onglet
+              </a>
+            </p>
+            <ModalFooter>
+              {decisions(apercu)}
+            </ModalFooter>
+          </>
+        )}
+      </Modal>
+    </div>
+  );
+}

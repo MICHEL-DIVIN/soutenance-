@@ -1,11 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Subject } from "@/data/subjects";
+import { iconeUE, teinteUE } from "@/lib/subjectVisuals";
 import { colors, tints } from "@/theme/colors";
 import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-export type SubjectRate = { subject: Subject; rate: number | null };
+export type UERate = { ue: { code: string; nom: string }; rate: number | null };
 
 /** ≥95 % vert, 80-94 % bleu, en dessous orange — code couleur de la maquette. */
 export function rateTone(rate: number | null) {
@@ -17,23 +17,23 @@ export function rateTone(rate: number | null) {
 
 // Grille "Mes matières" : 3 colonnes, cercle pastel + icône, libellé dessous,
 // plus le taux d'assiduité réel de la période en pastille.
-export function SubjectGrid({ items, onPress }: { items: SubjectRate[]; onPress: (s: Subject) => void }) {
+export function SubjectGrid({ items, onPress }: { items: UERate[]; onPress: (ue: { code: string; nom: string }) => void }) {
   return (
     <View style={styles.grid}>
-      {items.map(({ subject, rate }) => {
-        const tint = tints[subject.tint];
+      {items.map(({ ue, rate }) => {
+        const tint = tints[teinteUE(ue.code)];
         const tone = rateTone(rate);
         return (
           <Pressable
-            key={subject.code}
-            onPress={() => onPress(subject)}
+            key={ue.code}
+            onPress={() => onPress(ue)}
             accessibilityRole="button"
-            accessibilityLabel={`${subject.name}, ${rate === null ? "aucune séance" : `${rate} % de présence`}`}
+            accessibilityLabel={`${ue.nom}, ${rate === null ? "aucune séance" : `${rate} % de présence`}`}
             style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
           >
             <View style={styles.iconArea}>
               <View style={[styles.circle, { backgroundColor: tint.bg }]}>
-                <Ionicons name={subject.icon} size={24} color={tint.fg} />
+                <Ionicons name={iconeUE(ue.code)} size={24} color={tint.fg} />
               </View>
               <View style={[styles.rate, { backgroundColor: tone.bg }]}>
                 <Text style={[styles.rateText, { color: tone.fg }]}>{rate === null ? "—" : `${rate}%`}</Text>
@@ -42,7 +42,7 @@ export function SubjectGrid({ items, onPress }: { items: SubjectRate[]; onPress:
             {/* Android coupe un mot trop long au milieu ("Algorithmiqu/e") :
                 on réduit plutôt la police pour qu'il tienne entier. */}
             <Text style={styles.label} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} textBreakStrategy="simple">
-              {subject.short}
+              {ue.code}
             </Text>
           </Pressable>
         );

@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { Image, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { AttendanceStatus } from "@/lib/history";
 import { EduArrow } from "@/components/EduIcons";
-import { STATUS_TONE } from "@/components/StatusPill";
-import { rateTone } from "@/components/SubjectGrid";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
@@ -19,21 +16,52 @@ const IMG_ATTENDANCE_RATIO = 900 / 647;
 const IMG_JUSTIFY = require("../assets/images/hero_student_justification.png");
 const IMG_JUSTIFY_RATIO = 900 / 655;
 const IMG_BLEED = 18;
+
+/** Sous-ensemble de StatutPresence utile au rail : pas d'état "en attente de sync" (backend réel, confirmation immédiate). */
+export type RailStatus = "present" | "absent" | "justifie";
+
+const RAIL_DOT: Record<RailStatus, { dot: string; bg: string }> = {
+  present: { dot: colors.success, bg: colors.successSoft },
+  absent: { dot: "#E11D48", bg: "#FFE4E6" },
+  justifie: { dot: colors.violet, bg: colors.violetSoft },
+};
+
+function rateTone(rate: number | null) {
+  if (rate === null) return { bg: colors.surfaceMuted, fg: colors.inkMuted };
+  if (rate >= 95) return { bg: colors.successSoft, fg: colors.successInk };
+  if (rate >= 80) return { bg: colors.primarySoftStrong, fg: colors.primaryDark };
+  return { bg: colors.warningSoft, fg: colors.warningInk };
+}
+
 /** Illustration dimensionnée d'après la largeur réelle de la carte (le web
  * ignore une largeur en % sur une image en position absolue). */
-function Illustration({ source, ratio, cardWidth }: { source: number; ratio: number; cardWidth: number }) {
+export function Illustration({
+  source,
+  ratio,
+  cardWidth,
+  part = 0.6,
+  debord = IMG_BLEED,
+}: {
+  source: number;
+  ratio: number;
+  cardWidth: number;
+  /** Part de la largeur de la carte occupée par l'illustration. */
+  part?: number;
+  /** Débord hors de la carte, en bas et à droite : 18 pour un personnage que la carte peut rogner, moins pour une illustration à montrer entière. */
+  debord?: number;
+}) {
   if (cardWidth === 0) return null;
-  const width = Math.round(cardWidth * 0.6);
+  const width = Math.round(cardWidth * part);
   return (
     <Image
       source={source}
-      style={[styles.illustration, { width, height: Math.round(width / ratio) }]}
+      style={[styles.illustration, { width, height: Math.round(width / ratio), right: -debord, bottom: -debord }]}
       resizeMode="contain"
     />
   );
 }
 
-function useCardWidth() {
+export function useCardWidth() {
   const [width, setWidth] = useState(0);
   return [width, (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)] as const;
 }
@@ -52,7 +80,7 @@ export function AttendanceRailCard({
   rate: number | null;
   sessions: number;
   /** Statuts des dernières séances, de la plus ancienne à la plus récente. */
-  recent: AttendanceStatus[];
+  recent: RailStatus[];
   onPress: () => void;
 }) {
   const tone = rateTone(rate);
@@ -92,8 +120,8 @@ export function AttendanceRailCard({
                 key={i}
                 style={[
                   styles.railDot,
-                  { backgroundColor: STATUS_TONE[s].dot },
-                  last && [styles.railDotLast, { borderColor: STATUS_TONE[s].bg }],
+                  { backgroundColor: RAIL_DOT[s].dot },
+                  last && [styles.railDotLast, { borderColor: RAIL_DOT[s].bg }],
                 ]}
               />
             );
@@ -164,7 +192,7 @@ export function JustifyFrameCard({
       </View>
 
       <View style={styles.solidBtn}>
-        <Text style={styles.solidBtnText}>{none ? "Mes demandes" : "Justifier"}</Text>
+        <Text style={styles.solidBtnText}>{none ? "Mes présences" : "Justifier"}</Text>
         <EduArrow size={15} color={colors.white} strokeWidth={2.5} />
       </View>
     </Pressable>

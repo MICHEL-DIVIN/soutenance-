@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { IoniconName } from "@/data/subjects";
+import { IoniconName } from "@/lib/icons";
 import { colors } from "@/theme/colors";
 import { radius, shadowSoft } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-// Une photo de profil par matricule, purement locale à l'appareil. Depuis la
-// refonte, deux écrans l'affichent (en-tête d'Accueil + Profil) : même
-// pattern singleton + abonnés que session.ts pour qu'un changement de photo
-// sur Profil se voie immédiatement sur l'Accueil.
+// Une photo de profil par matricule, purement locale à l'appareil (l'API n'a
+// pas de champ photo). Deux écrans l'affichent (en-tête d'Accueil + Profil) :
+// pattern singleton + abonnés, pour qu'un changement de photo sur Profil se
+// voie immédiatement sur l'Accueil.
 function keyFor(matricule: string) {
   return `eduka-etudiant:avatar:${matricule}`;
 }

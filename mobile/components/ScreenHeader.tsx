@@ -7,7 +7,7 @@ import { fontFamily } from "@/theme/typography";
 
 export function goBack() {
   if (router.canGoBack()) router.back();
-  else router.replace("/(tabs)/accueil");
+  else router.replace("/");
 }
 
 /** En-tête d'écran : bouton retour optionnel, titre, sous-titre, action à droite. */

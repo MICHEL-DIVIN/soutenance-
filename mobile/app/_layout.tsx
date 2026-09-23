@@ -10,8 +10,13 @@ import {
   Inter_700Bold,
   Inter_800ExtraBold,
 } from "@expo-google-fonts/inter";
+import { demarrerSynchronisation } from "@/lib/synchronisation";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// CU17 hors ligne : câblé une seule fois, quel que soit le profil (étudiant comme enseignant) — vide la file
+// de scans mis en attente dès que le réseau revient.
+demarrerSynchronisation();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({

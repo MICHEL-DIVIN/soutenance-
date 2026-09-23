@@ -1,0 +1,93 @@
+import { Injectable } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { IsNull, Repository } from "typeorm";
+import { EmploiDuTempsEntity } from "../../planification/entities/emploi-du-temps.entity.js";
+import { UeEntity } from "../../planification/entities/ue.entity.js";
+import { SeanceEntity } from "../../planification/entities/seance.entity.js";
+import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
+import { FicheDeCoursEntity } from "../../suivi/entities/fiche-de-cours.entity.js";
+import { BureauDeClasseEntity } from "../../dossier/entities/bureau-de-classe.entity.js";
+import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
+import { ajouterJours } from "../../common/util/dates.js";
+import type { Role } from "../../auth/roles.js";
+
+export type Notification = { ton: "warning" | "danger" | "accent"; texte: string; lien: string };
+
+const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+const aujourdhui = () => new Date().toISOString().slice(0, 10);
+
+/** Porte `notifications` de `lib/server/modules/restitution.ts` (CU4, CU28) — fil de notifications, propre à
+ * chaque rôle que porte l'utilisateur (cumulables, voir `deriverRoles`). */
+@Injectable()
+export class NotificationsService {
+  constructor(
+    @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
+    @InjectRepository(FicheDeCoursEntity) private readonly fiches: Repository<FicheDeCoursEntity>,
+    @InjectRepository(EmploiDuTempsEntity) private readonly creneaux: Repository<EmploiDuTempsEntity>,
+    @InjectRepository(UeEntity) private readonly ues: Repository<UeEntity>,
+    @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
+    @InjectRepository(BureauDeClasseEntity) private readonly bureaux: Repository<BureauDeClasseEntity>,
+    private readonly seanceVues: SeanceVueService,
+  ) {}
+
+  async pour(utilisateurId: string, roles: Role[]): Promise<Notification[]> {
+    const liste: Notification[] = [];
+
+    if (roles.includes("scolarite")) {
+      const n = await this.presences.count({ where: { statutValidationJustificatif: "en_attente" } });
+      if (n) liste.push({ ton: "warning", texte: `${pluriel(n, "justificatif")} d'absence en attente de traitement.`, lien: "/scolarite/justificatifs" });
+    }
+
+    if (roles.includes("direction")) {
+      const brouillons = await this.creneaux.count({ where: { statut: "brouillon" } });
+      if (brouillons) liste.push({ ton: "accent", texte: `${pluriel(brouillons, "créneau")} au brouillon, non publiés.`, lien: "/direction/emploi-du-temps" });
+      const sansTitulaire = await this.ues.count({ where: { titulaireId: IsNull() } });
+      if (sansTitulaire) liste.push({ ton: "warning", texte: `${pluriel(sansTitulaire, "UE")} sans enseignant titulaire.`, lien: "/direction/ues" });
+    }
+
+    if (roles.includes("enseignant")) {
+      const enCours = await this.seances.find({ where: { statut: "en_cours" }, relations: RELATIONS_SEANCE_VUE });
+      for (const s of enCours.filter((s) => (s.remplacantId ?? s.emploiDuTemps.enseignantId) === utilisateurId)) {
+        const vue = await this.seanceVues.une(s);
+        liste.push({ ton: "accent", texte: `Séance en cours : ${vue.ue.code}, ${s.heureDebut}-${s.heureFin}.`, lien: `/enseignant/seances/${s.id}` });
+      }
+
+      const aSigner = await this.fiches.count({ where: { signataireId: utilisateurId, statutSignature: "en_attente" } });
+      if (aSigner) liste.push({ ton: "warning", texte: `${pluriel(aSigner, "fiche")} de cours à signer.`, lien: "/enseignant/fiches" });
+
+      const depuis = ajouterJours(aujourdhui(), -7);
+      const recentes = await this.seances.find({ where: { statut: "effectuee" }, relations: RELATIONS_SEANCE_VUE });
+      for (const s of recentes) {
+        if (s.date < depuis || (s.remplacantId ?? s.emploiDuTemps.enseignantId) !== utilisateurId) continue;
+        const vue = await this.seanceVues.une(s);
+        if (vue.clotureAutomatique) {
+          liste.push({ ton: "danger", texte: `Séance ${vue.ue.code} du ${s.date} clôturée automatiquement à ${s.heureFin} : vérifiez les absences.`, lien: `/enseignant/seances/${s.id}` });
+        }
+      }
+    }
+
+    if (roles.includes("etudiant")) {
+      const estDelegue = (await this.bureaux.count({ where: { etudiantId: utilisateurId } })) > 0;
+      if (estDelegue) {
+        const contestees = await this.fiches.count({ where: { redacteurId: utilisateurId, statutSignature: "conteste" } });
+        if (contestees) liste.push({ ton: "danger", texte: `${pluriel(contestees, "fiche")} de cours contestée${contestees > 1 ? "s" : ""} à corriger.`, lien: "/etudiant/fiches-de-cours" });
+      }
+
+      const depuis = ajouterJours(aujourdhui(), -7);
+      const presencesRecentes = await this.presences.find({ where: { etudiantId: utilisateurId } });
+      for (const p of presencesRecentes) {
+        if (!p.dateValidationJustificatif || p.dateValidationJustificatif.toISOString().slice(0, 10) < depuis) continue;
+        if (p.statutValidationJustificatif === "valide" || p.statutValidationJustificatif === "refuse") {
+          const seance = await this.seances.findOne({ where: { id: p.seanceId } });
+          liste.push({
+            ton: p.statutValidationJustificatif === "valide" ? "accent" : "danger",
+            texte: `Justificatif ${p.statutValidationJustificatif === "valide" ? "validé" : "refusé"} pour l'absence du ${seance?.date}.`,
+            lien: "/etudiant/presences",
+          });
+        }
+      }
+    }
+
+    return liste;
+  }
+}

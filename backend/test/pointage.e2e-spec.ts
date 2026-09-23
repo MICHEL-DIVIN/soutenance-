@@ -1,0 +1,492 @@
+import { INestApplication } from "@nestjs/common";
+import { getDataSourceToken } from "@nestjs/typeorm";
+import request from "supertest";
+import type { DataSource, Repository } from "typeorm";
+import { creerAppDeTest } from "./utils/creer-app.js";
+import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
+import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
+import { EtudiantEntity } from "../src/identity/entities/etudiant.entity.js";
+import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
+import { DepartementEntity } from "../src/planification/entities/departement.entity.js";
+import { hacherMotDePasse } from "../src/auth/securite.js";
+import { genererId } from "../src/common/util/id-generator.js";
+import { SeanceEntity } from "../src/planification/entities/seance.entity.js";
+import { combinerDateHeure, construireQRSigne, trancheTemporelle } from "../src/pointage/regles.js";
+import { calculerHmacQR, genererSecretSeance } from "../src/pointage/qr-code.js";
+
+const JOURS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
+function formatDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function formatHeure(d: Date): string {
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+// Un point à ~1,1km au nord du campus (largement hors du rayon de test 300m) — sert au cas de rejet géofence.
+const CAMPUS = { lat: 4.26, lng: 15.28, rayon: 300 };
+const LOIN_DU_CAMPUS = { lat: 4.27, lng: 15.28 };
+
+describe("Pointage (e2e)", () => {
+  let app: INestApplication;
+  let dataSource: DataSource;
+  let utilisateurs: Repository<UtilisateurEntity>;
+  let departements: Repository<DepartementEntity>;
+
+  const idsUtilisateurs: string[] = [];
+  let cookieDirection: string;
+  let cookieScolarite: string;
+  let cookieEnseignant: string;
+  let departementId: string;
+  let classeId: string;
+  let anneeId: string;
+  let seanceId: string;
+  let emploiDuTempsId: string;
+  let etudiant1: { id: string; identifiant: string };
+  let etudiant2: { id: string; identifiant: string };
+  let etudiant3: { id: string; identifiant: string };
+
+  async function connexion(identifiant: string): Promise<string> {
+    const r = await request(app.getHttpServer()).post("/auth/connexion").send({ identifiant, motDePasse: "Azerty12" }).expect(200);
+    const cookie = r.headers["set-cookie"];
+    return (Array.isArray(cookie) ? cookie[0] : cookie) as string;
+  }
+
+  async function creerPersonnel(fonction: "Direction" | "Gestionnaire de scolarité") {
+    const p = utilisateurs.manager.create(PersonnelAdministratifEntity, {
+      id: genererId("usr"),
+      identifiant: `e2e_pt_${fonction === "Direction" ? "dir" : "scol"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      nom: "Test",
+      prenom: fonction,
+      contact: "+242060000001",
+      fonction,
+      statutCompte: "actif",
+      motDePasseHash: await hacherMotDePasse("Azerty12"),
+    });
+    await utilisateurs.manager.save(p);
+    idsUtilisateurs.push(p.id);
+    return p.identifiant;
+  }
+
+  async function creerEnseignant() {
+    const identifiant = `e2e_pt_ens_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const e = utilisateurs.manager.create(EnseignantEntity, {
+      id: genererId("usr"),
+      identifiant,
+      nom: "Enseignant",
+      prenom: "Test",
+      contact: "+242060000003",
+      matricule: identifiant,
+      specialite: "Info",
+      statutCompte: "actif",
+      motDePasseHash: await hacherMotDePasse("Azerty12"),
+    });
+    await utilisateurs.manager.save(e);
+    idsUtilisateurs.push(e.id);
+    return { id: e.id, identifiant };
+  }
+
+  async function creerEtudiant(suffixe: string) {
+    const identifiant = `e2e_pt_etu_${suffixe}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const e = utilisateurs.manager.create(EtudiantEntity, {
+      id: genererId("usr"),
+      identifiant,
+      nom: `Etudiant${suffixe}`,
+      prenom: "Test",
+      contact: "+242060000099",
+      matricule: identifiant,
+      dateNaissance: "2003-01-01",
+      statutCompte: "actif",
+      motDePasseHash: await hacherMotDePasse("Azerty12"),
+    });
+    await utilisateurs.manager.save(e);
+    idsUtilisateurs.push(e.id);
+    return { id: e.id, identifiant };
+  }
+
+  async function inscrire(etudiant: { id: string }) {
+    await request(app.getHttpServer())
+      .post("/inscriptions")
+      .set("Cookie", cookieScolarite)
+      .send({ etudiantId: etudiant.id, classeId, anneeId, dateInscription: "2020-01-01" })
+      .expect(201);
+  }
+
+  beforeAll(async () => {
+    // Géofence active pour ce fichier (jamais pour les autres — nettoyé en afterAll) : nécessaire pour
+    // exercer réellement le rejet HORS_PERIMETRE, pas seulement en test unitaire isolé.
+    process.env.CIRAS_CAMPUS_LAT = String(CAMPUS.lat);
+    process.env.CIRAS_CAMPUS_LNG = String(CAMPUS.lng);
+    process.env.CIRAS_CAMPUS_RAYON = String(CAMPUS.rayon);
+
+    app = await creerAppDeTest();
+    dataSource = app.get<DataSource>(getDataSourceToken());
+    utilisateurs = dataSource.getRepository(UtilisateurEntity);
+    departements = dataSource.getRepository(DepartementEntity);
+
+    cookieDirection = await connexion(await creerPersonnel("Direction"));
+    cookieScolarite = await connexion(await creerPersonnel("Gestionnaire de scolarité"));
+    const enseignant = await creerEnseignant();
+    cookieEnseignant = await connexion(enseignant.identifiant);
+
+    const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `E2EPT-${Date.now()}` }).expect(201);
+    departementId = dep.body.id;
+
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
+    classeId = classe.body.id;
+    const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESPT-${Date.now()}`, volumeHoraire: 40, departementId }).expect(201);
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", cookieDirection).send({ nom: "A101PT", capacite: 30, batiment: "A" }).expect(201);
+    const annee = await request(app.getHttpServer()).post("/annees").set("Cookie", cookieDirection).send({ libelle: "Test", dateDebut: "2020-01-01", dateFin: "2030-12-31" }).expect(201);
+    anneeId = annee.body.id;
+
+    const maintenant = new Date();
+    const debut = new Date(maintenant.getTime() - 5 * 60_000);
+    const fin = new Date(maintenant.getTime() + 55 * 60_000);
+    const aujourdhui = formatDate(maintenant);
+
+    const semestre = await request(app.getHttpServer())
+      .post("/semestres")
+      .set("Cookie", cookieDirection)
+      .send({ anneeId: annee.body.id, libelle: "S-test", dateDebut: aujourdhui, dateFin: aujourdhui })
+      .expect(201);
+
+    const creneau = await request(app.getHttpServer())
+      .post("/creneaux")
+      .set("Cookie", cookieDirection)
+      .send({
+        jour: JOURS_FR[maintenant.getDay()],
+        heureDebut: formatHeure(debut),
+        heureFin: formatHeure(fin),
+        ueId: ue.body.id,
+        enseignantId: enseignant.id,
+        classeId: classe.body.id,
+        salleId: salle.body.id,
+        semestreId: semestre.body.id,
+      })
+      .expect(201);
+    emploiDuTempsId = creneau.body.id;
+
+    const publication = await request(app.getHttpServer()).post(`/semestres/${semestre.body.id}/publication`).set("Cookie", cookieDirection).expect(200);
+    expect(publication.body.seancesCreees).toBe(1);
+    const seances = await request(app.getHttpServer()).get(`/seances?semestreId=${semestre.body.id}`).set("Cookie", cookieDirection).expect(200);
+    seanceId = seances.body[0].id;
+
+    etudiant1 = await creerEtudiant("1");
+    etudiant2 = await creerEtudiant("2");
+    etudiant3 = await creerEtudiant("3");
+    for (const e of [etudiant1, etudiant2, etudiant3]) {
+      await request(app.getHttpServer())
+        .post("/inscriptions")
+        .set("Cookie", cookieScolarite)
+        .send({ etudiantId: e.id, classeId: classe.body.id, anneeId: annee.body.id, dateInscription: "2020-01-01" })
+        .expect(201);
+    }
+  });
+
+  afterAll(async () => {
+    delete process.env.CIRAS_CAMPUS_LAT;
+    delete process.env.CIRAS_CAMPUS_LNG;
+    delete process.env.CIRAS_CAMPUS_RAYON;
+
+    await dataSource.query('DELETE FROM "presences"');
+    await dataSource.query('DELETE FROM "inscriptions"');
+    await dataSource.query('DELETE FROM "seances"');
+    await dataSource.query('DELETE FROM "emplois_du_temps"');
+    await dataSource.query('DELETE FROM "ues"');
+    await dataSource.query('DELETE FROM "classes"');
+    await dataSource.query('DELETE FROM "semestres"');
+    await dataSource.query('DELETE FROM "annees_academiques"');
+    await dataSource.query('DELETE FROM "salles"');
+    if (departementId) await departements.delete({ id: departementId });
+    if (idsUtilisateurs.length > 0) await utilisateurs.delete(idsUtilisateurs);
+    await app.close();
+  });
+
+  it("l'enseignant démarre la séance et obtient un QR", async () => {
+    const demarrage = await request(app.getHttpServer()).post(`/seances/${seanceId}/demarrage`).set("Cookie", cookieEnseignant).expect(200);
+    expect(demarrage.body.statut).toBe("en_cours");
+    // Distribué au démarrage (CU18 hors ligne) : c'est le seul point de distribution du secret qui permettra
+    // au mobile enseignant de continuer à générer le QR localement s'il perd le réseau.
+    expect(typeof demarrage.body.secretSeance).toBe("string");
+    expect(demarrage.body.secretSeance.length).toBeGreaterThan(20);
+
+    const qr = await request(app.getHttpServer()).get(`/seances/${seanceId}/qr`).set("Cookie", cookieEnseignant).expect(200);
+    expect(qr.body.contenu).toMatch(/^CIRAS\|/);
+    expect(qr.body.secretSeance).toBe(demarrage.body.secretSeance);
+    expect(qr.body.nbInscrits).toBe(3);
+    expect(qr.body.nbPresents).toBe(0);
+  });
+
+  it("refuse un QR invalide, puis un scan hors du périmètre du campus", async () => {
+    const cookieEtu1 = await connexion(etudiant1.identifiant);
+
+    const invalide = await request(app.getHttpServer())
+      .post("/pointage/scan")
+      .set("Cookie", cookieEtu1)
+      .send({ contenu: "AUTRE|x|y", lat: CAMPUS.lat, lng: CAMPUS.lng, identifiantAppareil: "appareil-1" })
+      .expect(400);
+    expect(invalide.body.code).toBe("QR_INVALIDE");
+
+    const qr = await request(app.getHttpServer()).get(`/seances/${seanceId}/qr`).set("Cookie", cookieEnseignant).expect(200);
+
+    const horsPerimetre = await request(app.getHttpServer())
+      .post("/pointage/scan")
+      .set("Cookie", cookieEtu1)
+      .send({ contenu: qr.body.contenu, lat: LOIN_DU_CAMPUS.lat, lng: LOIN_DU_CAMPUS.lng, identifiantAppareil: "appareil-1" })
+      .expect(403);
+    expect(horsPerimetre.body.code).toBe("HORS_PERIMETRE");
+  });
+
+  it("scanne avec succès dans le périmètre, lie l'appareil, puis refuse un appareil différent", async () => {
+    const cookieEtu1 = await connexion(etudiant1.identifiant);
+    const qr = await request(app.getHttpServer()).get(`/seances/${seanceId}/qr`).set("Cookie", cookieEnseignant).expect(200);
+
+    const scan = await request(app.getHttpServer())
+      .post("/pointage/scan")
+      .set("Cookie", cookieEtu1)
+      .send({ contenu: qr.body.contenu, lat: CAMPUS.lat, lng: CAMPUS.lng, identifiantAppareil: "appareil-1" })
+      .expect(200);
+    expect(scan.body.deja).toBe(false);
+    expect(scan.body.seance.id).toBe(seanceId);
+    expect(scan.body.heureValidation).toMatch(/^\d{2}:\d{2}$/);
+
+    const qr2 = await request(app.getHttpServer()).get(`/seances/${seanceId}/qr`).set("Cookie", cookieEnseignant).expect(200);
+    const autreAppareil = await request(app.getHttpServer())
+      .post("/pointage/scan")
+      .set("Cookie", cookieEtu1)
+      .send({ contenu: qr2.body.contenu, lat: CAMPUS.lat, lng: CAMPUS.lng, identifiantAppareil: "appareil-DIFFERENT" })
+      .expect(403);
+    expect(autreAppareil.body.code).toBe("APPAREIL_NON_RECONNU");
+  });
+
+  it("empêche un même appareil d'être pinné à deux comptes étudiants différents (scan en ligne)", async () => {
+    const cookieEtu2 = await connexion(etudiant2.identifiant);
+    const cookieEtu3 = await connexion(etudiant3.identifiant);
+    const appareilPartage = "appareil-partage-fraude";
+
+    const qrA = await request(app.getHttpServer()).get(`/seances/${seanceId}/qr`).set("Cookie", cookieEnseignant).expect(200);
+    const premier = await request(app.getHttpServer())
+      .post("/pointage/scan")
+      .set("Cookie", cookieEtu2)
+      .send({ contenu: qrA.body.contenu, lat: CAMPUS.lat, lng: CAMPUS.lng, identifiantAppareil: appareilPartage })
+      .expect(200);
+    expect(premier.body.deja).toBe(false);
+
+    // Étudiant 3 reste volontairement non pointé ici : le test CU19/28 plus bas vérifie qu'il devient "absent"
+    // à la clôture, ce qui confirme que ce scan a bien été refusé sans laisser de trace de présence.
+    const qrB = await request(app.getHttpServer()).get(`/seances/${seanceId}/qr`).set("Cookie", cookieEnseignant).expect(200);
+    const second = await request(app.getHttpServer())
+      .post("/pointage/scan")
+      .set("Cookie", cookieEtu3)
+      .send({ contenu: qrB.body.contenu, lat: CAMPUS.lat, lng: CAMPUS.lng, identifiantAppareil: appareilPartage })
+      .expect(409);
+    expect(second.body.code).toBe("APPAREIL_DEJA_UTILISE");
+  });
+
+  it("CU6 : saisie manuelle avec la case « sans téléphone », refusée si l'étudiant n'est pas présent", async () => {
+    const refus = await request(app.getHttpServer())
+      .post(`/seances/${seanceId}/presences`)
+      .set("Cookie", cookieEnseignant)
+      .send({ etudiantId: etudiant2.id, statut: "absent", sansTelephone: true })
+      .expect(400);
+    expect(refus.body.code).toBe("INVALIDE");
+
+    const marque = await request(app.getHttpServer())
+      .post(`/seances/${seanceId}/presences`)
+      .set("Cookie", cookieEnseignant)
+      .send({ etudiantId: etudiant2.id, statut: "present", sansTelephone: true })
+      .expect(200);
+    expect(marque.body).toHaveProperty("parentsNotifies");
+
+    const appel = await request(app.getHttpServer()).get(`/seances/${seanceId}/appel`).set("Cookie", cookieEnseignant).expect(200);
+    expect(appel.body.seance.id).toBe(seanceId);
+    const ligne = appel.body.lignes.find((l: { etudiantId: string }) => l.etudiantId === etudiant2.id);
+    expect(ligne.presence.statut).toBe("present");
+    expect(ligne.presence.sansTelephone).toBe(true);
+    expect(ligne.presence.modeValidation).toBe("manuel");
+  });
+
+  it("CU19/28 : la clôture matérialise un absent pour l'étudiant non pointé, refuse une seconde clôture", async () => {
+    const cloture = await request(app.getHttpServer()).post(`/seances/${seanceId}/cloture`).set("Cookie", cookieEnseignant).expect(200);
+    expect(cloture.body.statut).toBe("effectuee");
+
+    const appel = await request(app.getHttpServer()).get(`/seances/${seanceId}/appel`).set("Cookie", cookieEnseignant).expect(200);
+    const ligneEtu3 = appel.body.lignes.find((l: { etudiantId: string }) => l.etudiantId === etudiant3.id);
+    expect(ligneEtu3.presence.statut).toBe("absent");
+    expect(ligneEtu3.presence.modeValidation).toBe("automatique");
+
+    const echec = await request(app.getHttpServer()).post(`/seances/${seanceId}/cloture`).set("Cookie", cookieEnseignant).expect(400);
+    expect(echec.body.code).toBe("INVALIDE");
+  });
+
+  it("CU4/14 : l'étudiant absent justifie, la scolarité valide, le fichier est protégé", async () => {
+    const cookieEtu3 = await connexion(etudiant3.identifiant);
+    const mesPresences = await request(app.getHttpServer()).get("/presences/moi").set("Cookie", cookieEtu3).expect(200);
+    const presenceId = mesPresences.body[0].id as string;
+    expect(mesPresences.body[0].statut).toBe("absent");
+
+    const upload = await request(app.getHttpServer())
+      .post(`/presences/${presenceId}/justificatif`)
+      .set("Cookie", cookieEtu3)
+      .field("motif", "Certificat médical")
+      .attach("fichier", Buffer.from("%PDF-1.4 contenu de test"), { filename: "justif.pdf", contentType: "application/pdf" })
+      .expect(201);
+    expect(upload.body.statutValidationJustificatif).toBe("en_attente");
+
+    const liste = await request(app.getHttpServer()).get("/justificatifs").set("Cookie", cookieScolarite).expect(200);
+    expect(liste.body.some((p: { presenceId: string }) => p.presenceId === presenceId)).toBe(true);
+
+    await request(app.getHttpServer()).post(`/presences/${presenceId}/decision`).set("Cookie", cookieScolarite).send({ decision: "valide" }).expect(200);
+
+    // Le propriétaire peut lire le fichier...
+    const fichierEtu = await request(app.getHttpServer()).get(`/fichiers/justificatifs/${presenceId}`).set("Cookie", cookieEtu3).expect(200);
+    expect(fichierEtu.headers["content-type"]).toBe("application/pdf");
+    // ...un autre étudiant non.
+    const cookieEtu1 = await connexion(etudiant1.identifiant);
+    await request(app.getHttpServer()).get(`/fichiers/justificatifs/${presenceId}`).set("Cookie", cookieEtu1).expect(403);
+    // ...la scolarité oui.
+    await request(app.getHttpServer()).get(`/fichiers/justificatifs/${presenceId}`).set("Cookie", cookieScolarite).expect(200);
+  });
+
+  it("CU28 : le planificateur clôture automatiquement une séance dont l'heure de fin est dépassée", async () => {
+    const seances = dataSource.getRepository(SeanceEntity);
+    const enRetard = await seances.save(
+      seances.create({
+        id: genererId("sea"),
+        emploiDuTempsId,
+        date: "2021-06-15", // date arbitraire, distincte de celle déjà utilisée par ce créneau
+        heureDebut: "08:00",
+        heureFin: "08:01", // déjà dépassée : le tick du planificateur (5s) doit la clôturer
+        statut: "en_cours",
+        horodatageDemarrage: new Date(),
+      }),
+    );
+
+    // Le vrai job planifié tourne dans cette même app (ScheduleModule, AppModule complet) — on attend son
+    // prochain passage plutôt que d'appeler le service directement, pour tester le câblage réel bout en bout.
+    let cloturee = false;
+    for (let essai = 0; essai < 6 && !cloturee; essai++) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      const relue = await seances.findOne({ where: { id: enRetard.id } });
+      cloturee = relue?.statut === "effectuee";
+    }
+    expect(cloturee).toBe(true);
+  }, 20_000);
+
+  describe("scan différé (hors ligne)", () => {
+    let seanceDiffereeId: string;
+    let secretSeance: string;
+    let horodatageDemarrage: Date;
+    let heureFinDate: Date;
+    let etuA: { id: string; identifiant: string };
+    let etuB: { id: string; identifiant: string };
+
+    beforeAll(async () => {
+      const seances = dataSource.getRepository(SeanceEntity);
+      // Date arbitraire et fixe (distincte des autres séances de ce créneau dans ce fichier, pour l'index
+      // unique) plutôt que "maintenant" : la fenêtre de validité du QR différé ne dépend jamais de l'horloge
+      // de vérification (voir `qrSigneDansLaFenetre`), un scénario figé dans le passé est donc tout aussi valide.
+      const dateSeance = "2022-03-10";
+      horodatageDemarrage = combinerDateHeure(dateSeance, "10:00");
+      heureFinDate = combinerDateHeure(dateSeance, "10:15"); // déjà clôturée avant même le premier sync
+      secretSeance = genererSecretSeance();
+      const seance = await seances.save(
+        seances.create({
+          id: genererId("sea"),
+          emploiDuTempsId,
+          date: dateSeance,
+          heureDebut: formatHeure(horodatageDemarrage),
+          heureFin: formatHeure(heureFinDate),
+          statut: "effectuee",
+          horodatageDemarrage,
+          horodatageCloture: heureFinDate,
+          secretSeance,
+        }),
+      );
+      seanceDiffereeId = seance.id;
+
+      etuA = await creerEtudiant("differeA");
+      etuB = await creerEtudiant("differeB");
+      await inscrire(etuA);
+      await inscrire(etuB);
+    });
+
+    function contenuPour(instant: Date): string {
+      const tranche = trancheTemporelle(instant);
+      return construireQRSigne(seanceDiffereeId, tranche, calculerHmacQR(secretSeance, seanceDiffereeId, tranche));
+    }
+
+    it("accepte un scan différé dans la fenêtre de la séance, même après sa clôture, et reste idempotent au rejeu", async () => {
+      const cookieA = await connexion(etuA.identifiant);
+      const instantScan = new Date(horodatageDemarrage.getTime() + 5 * 60_000);
+      const item = {
+        idLocal: "local-1",
+        contenu: contenuPour(instantScan),
+        lat: CAMPUS.lat,
+        lng: CAMPUS.lng,
+        identifiantAppareil: "appareil-differe-A",
+        horodatageScan: instantScan.toISOString(),
+      };
+
+      const premier = await request(app.getHttpServer()).post("/pointage/scan-differe").set("Cookie", cookieA).send({ scans: [item] }).expect(200);
+      expect(premier.body).toEqual([{ idLocal: "local-1", ok: true, deja: false }]);
+
+      const rejoue = await request(app.getHttpServer()).post("/pointage/scan-differe").set("Cookie", cookieA).send({ scans: [item] }).expect(200);
+      expect(rejoue.body).toEqual([{ idLocal: "local-1", ok: true, deja: true }]);
+    });
+
+    it("isole les échecs par item dans un même lot, envoyé dans le désordre", async () => {
+      const cookieB = await connexion(etuB.identifiant);
+      const instantValide = new Date(horodatageDemarrage.getTime() + 10 * 60_000);
+      const instantHorsFenetre = new Date(heureFinDate.getTime() + 60 * 60_000); // largement après la grâce de 5 min
+
+      const itemTardif = {
+        idLocal: "local-tardif",
+        contenu: contenuPour(instantHorsFenetre),
+        lat: CAMPUS.lat,
+        lng: CAMPUS.lng,
+        identifiantAppareil: "appareil-differe-B",
+        horodatageScan: instantHorsFenetre.toISOString(),
+      };
+      const itemValide = {
+        idLocal: "local-valide",
+        contenu: contenuPour(instantValide),
+        lat: CAMPUS.lat,
+        lng: CAMPUS.lng,
+        identifiantAppareil: "appareil-differe-B",
+        horodatageScan: instantValide.toISOString(),
+      };
+
+      // Envoyés dans le désordre (le plus tardif en premier) : le serveur doit les trier par horodatageScan
+      // avant traitement — un échec sur l'un ne doit jamais affecter le résultat de l'autre.
+      const reponse = await request(app.getHttpServer())
+        .post("/pointage/scan-differe")
+        .set("Cookie", cookieB)
+        .send({ scans: [itemTardif, itemValide] })
+        .expect(200);
+
+      const parId = new Map<string, unknown>(reponse.body.map((r: { idLocal: string }) => [r.idLocal, r]));
+      expect(parId.get("local-valide")).toEqual({ idLocal: "local-valide", ok: true, deja: false });
+      expect(parId.get("local-tardif")).toEqual({ idLocal: "local-tardif", ok: false, code: "QR_EXPIRE" });
+    });
+
+    it("empêche un même appareil d'être pinné à deux comptes différents via le scan différé", async () => {
+      // "appareil-differe-A" a déjà été pinné à etuA par le premier test de ce bloc — un compte jamais pinné
+      // qui tente de synchroniser un scan avec le même identifiant doit être refusé, exactement comme en ligne.
+      const etuC = await creerEtudiant("differeC");
+      await inscrire(etuC);
+      const cookieC = await connexion(etuC.identifiant);
+      const instant = new Date(horodatageDemarrage.getTime() + 15 * 60_000);
+      const item = {
+        idLocal: "local-fraude",
+        contenu: contenuPour(instant),
+        lat: CAMPUS.lat,
+        lng: CAMPUS.lng,
+        identifiantAppareil: "appareil-differe-A",
+        horodatageScan: instant.toISOString(),
+      };
+
+      const reponse = await request(app.getHttpServer()).post("/pointage/scan-differe").set("Cookie", cookieC).send({ scans: [item] }).expect(200);
+      expect(reponse.body).toEqual([{ idLocal: "local-fraude", ok: false, code: "APPAREIL_DEJA_UTILISE" }]);
+    });
+  });
+});

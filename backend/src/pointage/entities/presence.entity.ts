@@ -1,0 +1,71 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { SeanceEntity } from "../../planification/entities/seance.entity.js";
+import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
+import { STATUT_PRESENCE, MODE_VALIDATION, STATUT_JUSTIFICATIF, type StatutPresence, type ModeValidation, type StatutJustificatif } from "./enums.js";
+
+/** Porte `Presence` de `lib/domain.ts` (CU6, 14, 17, 27, 28, 31). Une ligne par (séance, étudiant). */
+@Entity({ name: "presences" })
+@Index(["seanceId", "etudiantId"], { unique: true })
+export class PresenceEntity {
+  @PrimaryColumn("text")
+  id!: string;
+
+  @Index()
+  @Column("text")
+  seanceId!: string;
+  @ManyToOne(() => SeanceEntity, { onDelete: "RESTRICT", nullable: false })
+  @JoinColumn({ name: "seanceId" })
+  seance!: SeanceEntity;
+
+  @Index()
+  @Column("text")
+  etudiantId!: string;
+  @ManyToOne(() => EtudiantEntity, { onDelete: "RESTRICT", nullable: false })
+  @JoinColumn({ name: "etudiantId" })
+  etudiant!: EtudiantEntity;
+
+  @Column({ type: "enum", enum: STATUT_PRESENCE, enumName: "statut_presence" })
+  statut!: StatutPresence;
+
+  @Column("timestamptz")
+  heureValidation!: Date;
+
+  @Column({ type: "enum", enum: MODE_VALIDATION, enumName: "mode_validation" })
+  modeValidation!: ModeValidation;
+
+  /** Coché par l'enseignant lors d'une saisie de secours (CU6) : l'étudiant n'a pas de téléphone pour scanner. */
+  @Column("boolean", { default: false })
+  sansTelephone!: boolean;
+
+  @Column("text", { nullable: true })
+  motifJustificatif!: string | null;
+
+  /** Clé de stockage (voir `StorageModule`), jamais une URL publique directe. */
+  @Column("text", { nullable: true })
+  fichierJustificatif!: string | null;
+
+  @Column("timestamptz", { nullable: true })
+  dateValidationJustificatif!: Date | null;
+
+  @Column({ type: "enum", enum: STATUT_JUSTIFICATIF, enumName: "statut_justificatif", nullable: true })
+  statutValidationJustificatif!: StatutJustificatif | null;
+
+  // --- Traçabilité du scan (CU17/18 hors ligne) — absents pour une saisie manuelle. `horodatageScanClient`
+  // est l'horodatage capturé côté téléphone au moment du scan (distinct de `heureValidation`, l'horodatage
+  // serveur) : leur écart est une donnée d'audit exploitable, notamment pour un scan différé.
+
+  @Column("text", { nullable: true })
+  identifiantAppareilPointage!: string | null;
+
+  @Column("double precision", { nullable: true })
+  latPointage!: number | null;
+
+  @Column("double precision", { nullable: true })
+  lngPointage!: number | null;
+
+  @Column("double precision", { nullable: true })
+  precisionPointage!: number | null;
+
+  @Column("timestamptz", { nullable: true })
+  horodatageScanClient!: Date | null;
+}

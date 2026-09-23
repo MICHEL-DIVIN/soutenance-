@@ -1,0 +1,439 @@
+import { Injectable } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { In, Repository } from "typeorm";
+import { ConfigService } from "@nestjs/config";
+import type { EnvVariables } from "../../config/env.validation.js";
+import { SeanceEntity } from "../../planification/entities/seance.entity.js";
+import { PresenceEntity } from "../entities/presence.entity.js";
+import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
+import { InscriptionsService } from "../../dossier/services/inscriptions.service.js";
+import { SmsGatewayService } from "../../auth/services/sms/sms-gateway.service.js";
+import { genererId } from "../../common/util/id-generator.js";
+import { heureHM } from "../../common/util/dates.js";
+import { DomainException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
+import {
+  AppareilDejaUtiliseException,
+  AppareilNonReconnuException,
+  EtudiantNonInscritException,
+  HorsPerimetreException,
+  PositionRequiseException,
+  QrExpireException,
+  QrInvalideException,
+  SeanceNonEnCoursException,
+} from "../exceptions.js";
+import {
+  analyserQRSigne,
+  combinerDateHeure,
+  construireQRSigne,
+  DUREE_VALIDITE_QR_MS,
+  dansFenetreDemarrage,
+  dansFenetreSaisieManuelle,
+  decisionGeofence,
+  instantDeTranche,
+  qrSigneDansLaFenetre,
+  trancheTemporelle,
+} from "../regles.js";
+import { calculerHmacQR, genererSecretSeance, hmacValide } from "../qr-code.js";
+import { resoudreCampus } from "../campus.js";
+import type { PresenceManuelleDto } from "../dto/presences-manuelles.dto.js";
+import type { ScanDiffereItemDto } from "../dto/scanner-differe.dto.js";
+import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
+
+@Injectable()
+export class PointageService {
+  constructor(
+    @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
+    @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
+    @InjectRepository(EtudiantEntity) private readonly etudiants: Repository<EtudiantEntity>,
+    private readonly inscriptions: InscriptionsService,
+    private readonly sms: SmsGatewayService,
+    private readonly config: ConfigService<EnvVariables, true>,
+    private readonly seanceVues: SeanceVueService,
+  ) {}
+
+  private async chargerSeance(id: string): Promise<SeanceEntity> {
+    const seance = await this.seances.findOne({ where: { id }, relations: { emploiDuTemps: { semestre: true } } });
+    if (!seance) throw new IntrouvableException("Séance introuvable.");
+    return seance;
+  }
+
+  private verifierResponsable(seance: SeanceEntity, utilisateurId: string): void {
+    if (seance.emploiDuTemps.enseignantId !== utilisateurId && seance.remplacantId !== utilisateurId) throw new InterditException();
+  }
+
+  // --- CU23 : démarrage ---
+  async demarrer(seanceId: string, utilisateurId: string) {
+    const seance = await this.chargerSeance(seanceId);
+    this.verifierResponsable(seance, utilisateurId);
+    if (seance.statut !== "prevue") throw new InvalideException("Cette séance ne peut pas être démarrée.");
+    if (!dansFenetreDemarrage(seance, new Date())) throw new InvalideException("Trop tôt pour démarrer cette séance.");
+
+    seance.statut = "en_cours";
+    seance.horodatageDemarrage = new Date();
+    seance.secretSeance = genererSecretSeance();
+    await this.seances.save(seance);
+    return this.construireReponseQR(seance);
+  }
+
+  // --- CU18 : QR courant, calculé (jamais réécrit en base — voir `regles.ts`) ---
+  async qrCourant(seanceId: string, utilisateurId: string) {
+    const seance = await this.chargerSeance(seanceId);
+    this.verifierResponsable(seance, utilisateurId);
+    if (seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est pas en cours.");
+    return this.construireReponseQR(seance);
+  }
+
+  /** Construit la réponse QR (démarrage et lecture courante partagent exactement le même contrat, y compris
+   * le secret de séance — c'est le seul mécanisme de distribution du secret au(x) appareil(s) du prof, pour
+   * qu'il puisse continuer à générer le QR localement s'il perd le réseau ensuite). */
+  private async construireReponseQR(seance: SeanceEntity) {
+    const maintenant = new Date();
+    const tranche = trancheTemporelle(maintenant);
+    const hmac = calculerHmacQR(seance.secretSeance as string, seance.id, tranche);
+    const genereA = instantDeTranche(tranche);
+
+    const [nbPresents, nbInscrits] = await Promise.all([
+      this.presences.count({ where: { seanceId: seance.id, statut: "present" } }),
+      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId).then((l) => l.length),
+    ]);
+
+    return {
+      seanceId: seance.id,
+      statut: seance.statut,
+      secretSeance: seance.secretSeance,
+      horodatageDemarrage: seance.horodatageDemarrage,
+      contenu: construireQRSigne(seance.id, tranche, hmac),
+      genereA,
+      expireA: new Date(genereA.getTime() + DUREE_VALIDITE_QR_MS),
+      heureFin: seance.heureFin,
+      nbPresents,
+      nbInscrits,
+    };
+  }
+
+  // --- CU17 : scan étudiant (en ligne) ---
+  async scanner(etudiant: EtudiantEntity, contenu: string, position: { lat?: number; lng?: number; precision?: number }, identifiantAppareil: string) {
+    const analyse = analyserQRSigne(contenu);
+    if (!analyse) throw new QrInvalideException();
+
+    const seance = await this.seances.findOne({ where: { id: analyse.seanceId }, relations: RELATIONS_SEANCE_VUE });
+    if (!seance || seance.statut !== "en_cours") throw new SeanceNonEnCoursException();
+
+    const inscrit = await this.inscriptions.estInscrit(etudiant.id, seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId);
+    if (!inscrit) throw new EtudiantNonInscritException();
+
+    this.verifierQrSigne(seance, analyse);
+
+    if (position.lat === undefined || position.lng === undefined) throw new PositionRequiseException();
+    const campus = resoudreCampus(this.config);
+    const geo = decisionGeofence({ lat: position.lat, lng: position.lng, precision: position.precision }, campus);
+    if (!geo.ok) throw new HorsPerimetreException();
+
+    await this.pinAppareilOuVerifier(etudiant, identifiantAppareil);
+
+    const resultat = await this.enregistrerPresenceScan(seance, etudiant, {
+      lat: position.lat,
+      lng: position.lng,
+      precision: position.precision,
+      identifiantAppareil,
+      horodatageScanClient: new Date(),
+      modeValidation: "automatique",
+    });
+    return { deja: resultat.deja, seance: await this.seanceVues.une(seance), heureValidation: heureHM(resultat.heureValidation) };
+  }
+
+  // --- CU17/18 hors ligne : lot de scans mis en file par le mobile pendant une coupure réseau ---
+  async scannerDiffere(etudiant: EtudiantEntity, scans: ScanDiffereItemDto[]): Promise<{ idLocal: string; ok: boolean; code?: string; deja?: boolean }[]> {
+    // Trié par horodatage réel du scan (pas de réception) : c'est ce qui permet de rejouer les événements
+    // dans leur ordre chronologique véritable, notamment pour que le pin d'appareil (premier arrivé, premier
+    // servi) se comporte exactement comme s'il avait eu lieu en ligne.
+    const tries = [...scans].sort((a, b) => new Date(a.horodatageScan).getTime() - new Date(b.horodatageScan).getTime());
+
+    const resultats: { idLocal: string; ok: boolean; code?: string; deja?: boolean }[] = [];
+    for (const item of tries) {
+      try {
+        const { deja } = await this.scannerUnItemDiffere(etudiant, item);
+        resultats.push({ idLocal: item.idLocal, ok: true, deja });
+      } catch (erreur) {
+        if (!(erreur instanceof DomainException)) throw erreur;
+        resultats.push({ idLocal: item.idLocal, ok: false, code: erreur.code });
+      }
+    }
+    return resultats;
+  }
+
+  private async scannerUnItemDiffere(etudiant: EtudiantEntity, item: ScanDiffereItemDto): Promise<{ deja: boolean }> {
+    const analyse = analyserQRSigne(item.contenu);
+    if (!analyse) throw new QrInvalideException();
+
+    const seance = await this.seances.findOne({ where: { id: analyse.seanceId }, relations: RELATIONS_SEANCE_VUE });
+    // Contrairement au scan en ligne, la séance a très bien pu être clôturée (par le job planifié) pendant que
+    // tout le monde était hors ligne — on l'accepte tant qu'elle a bien été démarrée un jour.
+    if (!seance || !seance.horodatageDemarrage || (seance.statut !== "en_cours" && seance.statut !== "effectuee")) {
+      throw new SeanceNonEnCoursException();
+    }
+
+    const inscrit = await this.inscriptions.estInscrit(etudiant.id, seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId);
+    if (!inscrit) throw new EtudiantNonInscritException();
+
+    this.verifierQrSigne(seance, analyse);
+
+    if (item.lat === undefined || item.lng === undefined) throw new PositionRequiseException();
+    const campus = resoudreCampus(this.config);
+    const geo = decisionGeofence({ lat: item.lat, lng: item.lng, precision: item.precision }, campus);
+    if (!geo.ok) throw new HorsPerimetreException();
+
+    await this.pinAppareilOuVerifier(etudiant, item.identifiantAppareil);
+
+    const resultat = await this.enregistrerPresenceScan(seance, etudiant, {
+      lat: item.lat,
+      lng: item.lng,
+      precision: item.precision,
+      identifiantAppareil: item.identifiantAppareil,
+      horodatageScanClient: new Date(item.horodatageScan),
+      modeValidation: "automatique_differe",
+    });
+    return { deja: resultat.deja };
+  }
+
+  /** Vérifie la signature HMAC du QR et sa fenêtre de validité — factorisé entre le scan en ligne et différé
+   * puisque les deux doivent appliquer exactement la même règle. */
+  private verifierQrSigne(seance: SeanceEntity, analyse: { tranche: number; hmac: string }): void {
+    const hmacAttendu = calculerHmacQR(seance.secretSeance as string, seance.id, analyse.tranche);
+    const heureFinPrevue = combinerDateHeure(seance.date, seance.heureFin);
+    if (!hmacValide(hmacAttendu, analyse.hmac) || !qrSigneDansLaFenetre(analyse.tranche, seance.horodatageDemarrage as Date, heureFinPrevue)) {
+      throw new QrExpireException();
+    }
+  }
+
+  /** Pin l'appareil au premier scan (ou vérifie qu'il correspond déjà), avec une contrainte d'unicité en base
+   * (index partiel sur les étudiants uniquement, voir la migration) pour empêcher qu'un même appareil ne
+   * finisse par être pinné à deux comptes étudiants différents — y compris quand deux scans jamais vus en
+   * ligne (donc jamais confrontés l'un à l'autre avant ce point) sont rejoués en lot au retour du réseau. */
+  private async pinAppareilOuVerifier(etudiant: EtudiantEntity, identifiantAppareil: string): Promise<void> {
+    if (etudiant.identifiantAppareil) {
+      if (etudiant.identifiantAppareil !== identifiantAppareil) throw new AppareilNonReconnuException();
+      return;
+    }
+    try {
+      await this.etudiants.update({ id: etudiant.id }, { identifiantAppareil });
+      etudiant.identifiantAppareil = identifiantAppareil;
+    } catch (erreur) {
+      if (estViolationUniciteAppareil(erreur)) throw new AppareilDejaUtiliseException();
+      throw erreur;
+    }
+  }
+
+  /** Crée ou met à jour la ligne de présence d'un scan (en ligne ou différé), avec sa traçabilité. Idempotent :
+   * un second scan sur une présence déjà validée ne réécrit rien. */
+  private async enregistrerPresenceScan(
+    seance: SeanceEntity,
+    etudiant: EtudiantEntity,
+    donnees: {
+      lat: number;
+      lng: number;
+      precision?: number;
+      identifiantAppareil: string;
+      horodatageScanClient: Date;
+      modeValidation: "automatique" | "automatique_differe";
+    },
+  ): Promise<{ deja: boolean; heureValidation: Date }> {
+    const existante = await this.presences.findOne({ where: { seanceId: seance.id, etudiantId: etudiant.id } });
+    if (existante?.statut === "present") return { deja: true, heureValidation: existante.heureValidation };
+
+    const maintenant = new Date();
+    const tracabilite = {
+      identifiantAppareilPointage: donnees.identifiantAppareil,
+      latPointage: donnees.lat,
+      lngPointage: donnees.lng,
+      precisionPointage: donnees.precision ?? null,
+      horodatageScanClient: donnees.horodatageScanClient,
+    };
+
+    if (existante) {
+      Object.assign(existante, tracabilite, { statut: "present" as const, heureValidation: maintenant, modeValidation: donnees.modeValidation });
+      await this.presences.save(existante);
+    } else {
+      await this.presences.save(
+        this.presences.create({
+          id: genererId("pre"),
+          seanceId: seance.id,
+          etudiantId: etudiant.id,
+          statut: "present",
+          heureValidation: maintenant,
+          modeValidation: donnees.modeValidation,
+          sansTelephone: false,
+          ...tracabilite,
+        }),
+      );
+    }
+    return { deja: false, heureValidation: maintenant };
+  }
+
+  // --- CU20 : feuille d'appel ---
+  async appel(seanceId: string, utilisateurId: string) {
+    const seance = await this.chargerSeance(seanceId);
+    this.verifierResponsable(seance, utilisateurId);
+
+    const [inscritsIds, lignesPresence, seanceAvecRelations] = await Promise.all([
+      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId),
+      this.presences.find({ where: { seanceId } }),
+      this.seances.findOneOrFail({ where: { id: seanceId }, relations: RELATIONS_SEANCE_VUE }),
+    ]);
+    const seanceVue = await this.seanceVues.une(seanceAvecRelations);
+    if (inscritsIds.length === 0) return { seance: seanceVue, lignes: [] };
+
+    const etudiants = await this.etudiants.find({ where: inscritsIds.map((id) => ({ id })) });
+    const parEtudiant = new Map(lignesPresence.map((p) => [p.etudiantId, p]));
+
+    const lignes = etudiants
+      .map((e) => {
+        const p = parEtudiant.get(e.id);
+        return {
+          etudiantId: e.id,
+          nom: e.nom,
+          prenom: e.prenom,
+          matricule: e.matricule,
+          presence: p
+            ? { statut: p.statut, modeValidation: p.modeValidation, sansTelephone: p.sansTelephone, heureValidation: p.heureValidation.toISOString(), justificatif: p.statutValidationJustificatif }
+            : null,
+        };
+      })
+      .sort((a, b) => a.nom.localeCompare(b.nom));
+
+    return { seance: seanceVue, lignes };
+  }
+
+  // --- CU6 : saisie manuelle de secours ---
+  async presenceManuelle(seanceId: string, utilisateurId: string, ligne: PresenceManuelleDto): Promise<{ ok: true; parentsNotifies: number }> {
+    const seance = await this.chargerSeance(seanceId);
+    this.verifierResponsable(seance, utilisateurId);
+    if (!dansFenetreSaisieManuelle(seance.statut, seance.horodatageCloture, new Date())) {
+      throw new InvalideException("La saisie de secours n'est possible que pendant la séance ou dans les 24 heures qui suivent sa clôture.");
+    }
+    if (ligne.sansTelephone && ligne.statut !== "present") {
+      throw new InvalideException("« Sans téléphone » ne s'applique qu'à un étudiant présent.");
+    }
+
+    const inscrit = await this.inscriptions.estInscrit(ligne.etudiantId, seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId);
+    if (!inscrit) throw new InvalideException("Cet étudiant n'est pas inscrit dans la classe de la séance.");
+
+    const existante = await this.presences.findOne({ where: { seanceId, etudiantId: ligne.etudiantId } });
+    if (existante?.statut === "absent_justifie") {
+      throw new InvalideException("Cette absence a été régularisée par la Scolarité : elle ne peut plus être modifiée.");
+    }
+
+    const etaitAbsent = existante?.statut === "absent";
+    const sansTelephone = ligne.statut === "present" ? (ligne.sansTelephone ?? false) : false; // effacé si requalifié en absent
+    if (existante) {
+      existante.statut = ligne.statut;
+      existante.modeValidation = "manuel";
+      existante.sansTelephone = sansTelephone;
+      existante.heureValidation = new Date();
+      await this.presences.save(existante);
+    } else {
+      await this.presences.save(
+        this.presences.create({
+          id: genererId("pre"),
+          seanceId,
+          etudiantId: ligne.etudiantId,
+          statut: ligne.statut,
+          modeValidation: "manuel",
+          sansTelephone,
+          heureValidation: new Date(),
+        }),
+      );
+    }
+
+    let parentsNotifies = 0;
+    if (ligne.statut === "absent" && !etaitAbsent) {
+      const etudiant = await this.etudiants.findOne({ where: { id: ligne.etudiantId }, relations: { parents: true } });
+      for (const parent of etudiant?.parents ?? []) {
+        try {
+          await this.sms.envoyer(parent.contact, `CIRAS : ${etudiant!.prenom} ${etudiant!.nom} a été marqué(e) absent(e) à la séance du ${seance.date}.`, "absence", ligne.etudiantId);
+          parentsNotifies++;
+        } catch {
+          // Une notification qui échoue ne doit jamais bloquer la saisie — déjà journalisée dans l'outbox.
+        }
+      }
+    }
+    return { ok: true, parentsNotifies };
+  }
+
+  // --- CU19/CU28 : clôture (manuelle ou automatique) ---
+  async cloturer(seanceId: string, utilisateurId: string | null): Promise<SeanceEntity> {
+    const seance = await this.chargerSeance(seanceId);
+    if (utilisateurId) this.verifierResponsable(seance, utilisateurId);
+    if (seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est pas en cours.");
+
+    await this.materialiserAbsences(seance);
+
+    seance.statut = "effectuee";
+    seance.horodatageCloture = new Date();
+    return this.seances.save(seance);
+  }
+
+  /** CU16/CU28 : matérialise un `absent` pour chaque inscrit non encore pointé, puis notifie ses parents. */
+  private async materialiserAbsences(seance: SeanceEntity): Promise<void> {
+    const [inscritsIds, dejaPointes] = await Promise.all([
+      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId),
+      this.presences.find({ where: { seanceId: seance.id }, select: { etudiantId: true } }),
+    ]);
+    const pointesIds = new Set(dejaPointes.map((p) => p.etudiantId));
+    const nonPointesIds = inscritsIds.filter((id) => !pointesIds.has(id));
+    if (nonPointesIds.length === 0) return;
+
+    const etudiants = await this.etudiants.find({ where: nonPointesIds.map((id) => ({ id })), relations: { parents: true } });
+
+    for (const etudiant of etudiants) {
+      await this.presences.save(
+        this.presences.create({
+          id: genererId("pre"),
+          seanceId: seance.id,
+          etudiantId: etudiant.id,
+          statut: "absent",
+          modeValidation: "automatique",
+          sansTelephone: false,
+          heureValidation: new Date(),
+        }),
+      );
+
+      for (const parent of etudiant.parents) {
+        try {
+          await this.sms.envoyer(parent.contact, `CIRAS : ${etudiant.prenom} ${etudiant.nom} a été marqué(e) absent(e) à la séance du ${seance.date}.`, "absence", etudiant.id);
+        } catch {
+          // Une notification qui échoue ne doit jamais bloquer la clôture de la séance — déjà journalisée
+          // dans l'outbox par SmsGatewayService, à charge du drainage périodique de la réessayer.
+        }
+      }
+    }
+  }
+
+  // --- CU3 : mes présences (étudiant) ---
+  async mesPresences(etudiantId: string) {
+    const presences = await this.presences.find({ where: { etudiantId }, order: { heureValidation: "DESC" } });
+    if (presences.length === 0) return [];
+    const idsSeances = [...new Set(presences.map((p) => p.seanceId))];
+    const seances = await this.seances.find({ where: { id: In(idsSeances) }, relations: RELATIONS_SEANCE_VUE });
+    const seanceVueParId = new Map((await this.seanceVues.construire(seances)).map((sv) => [sv.id, sv]));
+
+    return presences.map((p) => ({
+      id: p.id,
+      seance: seanceVueParId.get(p.seanceId)!,
+      statut: p.statut,
+      modeValidation: p.modeValidation,
+      sansTelephone: p.sansTelephone,
+      heureValidation: p.heureValidation.toISOString(),
+      motifJustificatif: p.motifJustificatif,
+      fichierJustificatif: p.fichierJustificatif ? `fichiers/justificatifs/${p.id}` : null,
+      statutValidationJustificatif: p.statutValidationJustificatif,
+      dateValidationJustificatif: p.dateValidationJustificatif ? p.dateValidationJustificatif.toISOString() : null,
+    }));
+  }
+}
+
+/** Code Postgres 23505 = violation de contrainte unique — ici, l'index partiel sur `utilisateurs.identifiantAppareil`
+ * restreint aux étudiants (voir la migration). */
+function estViolationUniciteAppareil(erreur: unknown): boolean {
+  return typeof erreur === "object" && erreur !== null && "code" in erreur && (erreur as { code?: unknown }).code === "23505";
+}

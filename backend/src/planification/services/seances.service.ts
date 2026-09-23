@@ -1,0 +1,229 @@
+import { Injectable } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { DataSource, Repository } from "typeorm";
+import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
+import { SeanceEntity } from "../entities/seance.entity.js";
+import { SemestreEntity } from "../entities/semestre.entity.js";
+import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
+import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
+import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
+import { genererId } from "../../common/util/id-generator.js";
+import { ajouterJours, lundiDe } from "../../common/util/dates.js";
+import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
+import { ConflitException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
+import { chevauche, datesDesSeances, periodeCourante } from "../regles.js";
+import type { Role } from "../../auth/roles.js";
+import { RELATIONS_SEANCE_VUE, SeanceVueService } from "./seance-vue.service.js";
+
+/** Rôles/identité de l'appelant, pour la visibilité (CU2/CU20) : un étudiant ne voit que sa classe, un
+ * enseignant sans rôle administratif ne voit que ses propres séances — voir `filtrerSelonRoles`. */
+export type ContexteAppelant = { roles: Role[]; utilisateurId?: string };
+
+@Injectable()
+export class SeancesService {
+  constructor(
+    @InjectRepository(EmploiDuTempsEntity) private readonly creneaux: Repository<EmploiDuTempsEntity>,
+    @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
+    @InjectRepository(SemestreEntity) private readonly semestres: Repository<SemestreEntity>,
+    @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
+    @InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>,
+    @InjectRepository(EnseignantEntity) private readonly enseignants: Repository<EnseignantEntity>,
+    private readonly dataSource: DataSource,
+    private readonly seanceVues: SeanceVueService,
+  ) {}
+
+  /** Classe où l'étudiant est inscrit (actif/redoublant) pour l'année académique courante — `null` si aucune.
+   * Doublon volontaire de `InscriptionsService.classeActuelle` (module Dossier) : importer `DossierModule` ici
+   * créerait un cycle (Dossier a besoin de `SeanceVueService`, exporté par ce module). */
+  private async classeActuelleDe(etudiantId: string): Promise<string | null> {
+    const annee = periodeCourante(await this.annees.find(), new Date().toISOString().slice(0, 10));
+    if (!annee) return null;
+    const inscription = await this.inscriptions.findOne({ where: { etudiantId, anneeId: annee.id } });
+    return inscription && (inscription.statut === "actif" || inscription.statut === "redoublant") ? inscription.classeId : null;
+  }
+
+  /** CU2/CU20 : un créneau au brouillon n'est visible ni des étudiants ni des enseignants ; un étudiant ne
+   * voit que sa classe ; un enseignant sans rôle administratif ne voit que ses propres séances. */
+  async lister(filtres: { semestreId?: string; enseignantId?: string; classeId?: string; ueId?: string; statut?: string; du?: string; au?: string } = {}, appelant: ContexteAppelant) {
+    const du = filtres.du ?? lundiDe(new Date().toISOString().slice(0, 10));
+    const au = filtres.au ?? ajouterJours(du, 6);
+    const personnel = appelant.roles.includes("direction") || appelant.roles.includes("scolarite");
+
+    const qb = this.seances
+      .createQueryBuilder("s")
+      .leftJoinAndSelect("s.emploiDuTemps", "edt")
+      .leftJoinAndSelect("edt.ue", "ue")
+      .leftJoinAndSelect("edt.classe", "classe")
+      .leftJoinAndSelect("edt.salle", "salleCreneau")
+      .leftJoinAndSelect("edt.enseignant", "titulaire")
+      .leftJoinAndSelect("edt.semestre", "semestre")
+      .leftJoinAndSelect("s.remplacant", "remplacant")
+      .leftJoinAndSelect("s.salle", "salle")
+      .leftJoinAndSelect("s.reportDe", "reportDe")
+      .where("s.date >= :du AND s.date <= :au", { du, au })
+      .andWhere("edt.statut = 'publie'")
+      .orderBy("s.date", "ASC")
+      .addOrderBy("s.heureDebut", "ASC");
+
+    if (!personnel) {
+      if (appelant.roles.includes("etudiant")) {
+        const maClasse = await this.classeActuelleDe(appelant.utilisateurId as string);
+        qb.andWhere("edt.classeId = :maClasse", { maClasse: maClasse ?? "__aucune__" });
+      } else if (appelant.roles.includes("enseignant")) {
+        qb.andWhere("(edt.enseignantId = :moi OR s.remplacantId = :moi)", { moi: appelant.utilisateurId });
+      }
+    }
+    if (filtres.semestreId) qb.andWhere("edt.semestreId = :semestreId", { semestreId: filtres.semestreId });
+    if (filtres.enseignantId) qb.andWhere("(edt.enseignantId = :enseignantId OR s.remplacantId = :enseignantId)", { enseignantId: filtres.enseignantId });
+    if (filtres.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: filtres.classeId });
+    if (filtres.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: filtres.ueId });
+    if (filtres.statut) qb.andWhere("s.statut = :statut", { statut: filtres.statut });
+
+    return this.seanceVues.construire(await qb.getMany());
+  }
+
+  private async chargerAvecRelations(id: string): Promise<SeanceEntity> {
+    const seance = await this.seances.findOne({ where: { id }, relations: RELATIONS_SEANCE_VUE });
+    if (!seance) throw new IntrouvableException("Séance introuvable.");
+    return seance;
+  }
+
+  /** Vérifie qu'`appelant` peut consulter cette séance (personnel, enseignant concerné, ou étudiant de la
+   * classe) puis renvoie sa `SeanceVue` — lève 403 sinon. */
+  async obtenirVue(id: string, appelant: ContexteAppelant) {
+    const seance = await this.chargerAvecRelations(id);
+    const personnel = appelant.roles.includes("direction") || appelant.roles.includes("scolarite");
+    if (!personnel) {
+      const enseignantConcerne = seance.emploiDuTemps.enseignantId === appelant.utilisateurId || seance.remplacantId === appelant.utilisateurId;
+      if (appelant.roles.includes("enseignant") && !enseignantConcerne) throw new InterditException();
+      if (appelant.roles.includes("etudiant") && (await this.classeActuelleDe(appelant.utilisateurId as string)) !== seance.emploiDuTemps.classeId) {
+        throw new InterditException();
+      }
+    }
+    return this.seanceVues.une(seance);
+  }
+
+  /** CU11 : publie tous les créneaux `brouillon` du semestre puis matérialise les séances manquantes de TOUS
+   * ses créneaux (déjà publiés ou tout juste publiés) — idempotent, ne régénère jamais une date existante. */
+  async publierSemestre(semestreId: string): Promise<{ creneauxPublies: number; seancesCreees: number }> {
+    return this.dataSource.transaction(async (manager) => {
+      const semestre = await manager.getRepository(SemestreEntity).findOne({ where: { id: semestreId } });
+      if (!semestre) throw new IntrouvableException("Semestre introuvable.");
+
+      const repoCreneaux = manager.getRepository(EmploiDuTempsEntity);
+      const resultatMaj = await repoCreneaux.update({ semestreId, statut: "brouillon" }, { statut: "publie" });
+
+      const tousLesCreneaux = await repoCreneaux.find({ where: { semestreId } });
+      const repoSeances = manager.getRepository(SeanceEntity);
+      let seancesCreees = 0;
+
+      for (const creneau of tousLesCreneaux) {
+        const datesExistantes = new Set((await repoSeances.find({ where: { emploiDuTempsId: creneau.id }, select: { date: true } })).map((s) => s.date));
+        const dates = datesDesSeances(creneau.jour, semestre.dateDebut, semestre.dateFin).filter((d) => !datesExistantes.has(d));
+        for (const date of dates) {
+          await repoSeances.save(
+            repoSeances.create({ id: genererId("sea"), emploiDuTempsId: creneau.id, date, heureDebut: creneau.heureDebut, heureFin: creneau.heureFin, statut: "prevue" }),
+          );
+          seancesCreees++;
+        }
+      }
+
+      return { creneauxPublies: resultatMaj.affected ?? 0, seancesCreees };
+    });
+  }
+
+  async obtenir(id: string): Promise<SeanceEntity> {
+    const seance = await this.seances.findOne({ where: { id }, relations: { emploiDuTemps: true } });
+    if (!seance) throw new IntrouvableException("Séance introuvable.");
+    return seance;
+  }
+
+  async annuler(id: string): Promise<SeanceEntity> {
+    const seance = await this.obtenir(id);
+    if (seance.statut !== "prevue") throw new InvalideException("Seule une séance à venir peut être annulée.");
+    seance.statut = "annulee";
+    return this.seances.save(seance);
+  }
+
+  /** CU12 : ne mute jamais la séance d'origine au-delà de son statut — crée une nouvelle ligne, trace d'audit
+   * complète. Refuse un report dans le passé ou au-delà de la fin du semestre du créneau. */
+  async reporter(id: string, nouvelleDate: string, motif?: string): Promise<SeanceEntity> {
+    return this.dataSource.transaction(async (manager) => {
+      const repoSeances = manager.getRepository(SeanceEntity);
+      const original = await repoSeances.findOne({ where: { id }, relations: { emploiDuTemps: true } });
+      if (!original) throw new IntrouvableException("Séance introuvable.");
+      if (original.statut !== "prevue") throw new InvalideException("Seule une séance à venir peut être reportée.");
+
+      const semestre = await manager.getRepository(SemestreEntity).findOne({ where: { id: original.emploiDuTemps.semestreId } });
+      const aujourdhui = new Date().toISOString().slice(0, 10);
+      if (nouvelleDate < aujourdhui) throw new InvalideException("Impossible de reporter une séance dans le passé.");
+      if (semestre && nouvelleDate > semestre.dateFin) throw new InvalideException("Impossible de reporter une séance au-delà de la fin du semestre.");
+
+      void motif; // conservé pour une future colonne "motif de report" si le besoin est confirmé.
+
+      const nouvelle = repoSeances.create({
+        id: genererId("sea"),
+        emploiDuTempsId: original.emploiDuTempsId,
+        date: nouvelleDate,
+        heureDebut: original.heureDebut,
+        heureFin: original.heureFin,
+        statut: "prevue",
+        reportDeId: original.id,
+      });
+      await avecContrainteFk(() => repoSeances.save(nouvelle), "Ce créneau a déjà une séance à cette date.");
+
+      original.statut = "reportee";
+      await repoSeances.save(original);
+      return nouvelle;
+    });
+  }
+
+  async changerSalle(id: string, salleId: string): Promise<SeanceEntity> {
+    const seance = await this.obtenir(id);
+    if (seance.statut !== "prevue" && seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est plus modifiable.");
+
+    const conflit = await this.seances
+      .createQueryBuilder("s")
+      .where("s.date = :date", { date: seance.date })
+      .andWhere("s.id != :id", { id: seance.id })
+      .andWhere("s.statut IN (:...statuts)", { statuts: ["prevue", "en_cours"] })
+      .andWhere("COALESCE(s.salleId, (SELECT edt.\"salleId\" FROM emplois_du_temps edt WHERE edt.id = s.\"emploiDuTempsId\")) = :salleId", { salleId })
+      .getMany();
+    if (conflit.some((c) => chevauche(seance, c))) throw new ConflitException("Cette salle est déjà occupée à cette heure.");
+
+    seance.salleId = salleId;
+    return this.seances.save(seance);
+  }
+
+  /** CU13, lecture : enseignants sans conflit d'horaire ce jour-là (hors titulaire du créneau). */
+  async remplacantsPossibles(id: string): Promise<EnseignantEntity[]> {
+    const seance = await this.obtenir(id);
+    const occupes = await this.seances
+      .createQueryBuilder("s")
+      .leftJoin("s.emploiDuTemps", "edt")
+      .where("s.date = :date", { date: seance.date })
+      .andWhere("s.id != :id", { id: seance.id })
+      .andWhere("s.statut IN (:...statuts)", { statuts: ["prevue", "en_cours"] })
+      .select(["s.heureDebut", "s.heureFin", "s.remplacantId", "edt.enseignantId"])
+      .getRawMany<{ s_heureDebut: string; s_heureFin: string; s_remplacantId: string | null; edt_enseignantId: string }>();
+
+    const indisponibles = new Set(
+      occupes.filter((o) => chevauche(seance, { heureDebut: o.s_heureDebut, heureFin: o.s_heureFin })).map((o) => o.s_remplacantId ?? o.edt_enseignantId),
+    );
+    indisponibles.add(seance.emploiDuTemps.enseignantId);
+
+    // Tri en mémoire : `nom` est chiffré au repos (non déterministe), pas de ORDER BY SQL possible dessus.
+    const qb = this.enseignants.createQueryBuilder("e");
+    if (indisponibles.size > 0) qb.where("e.id NOT IN (:...ids)", { ids: [...indisponibles] });
+    return (await qb.getMany()).sort((a, b) => a.nom.localeCompare(b.nom));
+  }
+
+  async affecterRemplacant(id: string, enseignantId: string): Promise<SeanceEntity> {
+    const seance = await this.obtenir(id);
+    if (seance.statut !== "prevue" && seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est plus modifiable.");
+    const possibles = await this.remplacantsPossibles(id);
+    if (!possibles.some((e) => e.id === enseignantId)) throw new ConflitException("Cet enseignant n'est pas disponible sur ce créneau.");
+    seance.remplacantId = enseignantId;
+    return this.seances.save(seance);
+  }
+}

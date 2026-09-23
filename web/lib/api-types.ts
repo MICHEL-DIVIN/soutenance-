@@ -1,0 +1,257 @@
+import type {
+  AnneeAcademique,
+  Chapitre,
+  Classe,
+  Departement,
+  EmploiDuTemps,
+  ModeValidation,
+  RoleBureau,
+  Salle,
+  Semestre,
+  StatutCompte,
+  StatutInscription,
+  StatutJustificatif,
+  StatutPresence,
+  StatutSeance,
+  StatutSignature,
+  UE,
+} from "./domain";
+import type { SignatureManuscrite } from "./signature";
+
+export type Ref = { id: string; libelle: string };
+
+export type EnseignantRef = { id: string; nom: string; prenom: string; matricule: string; specialite: string; statutCompte: StatutCompte };
+
+export type Referentiel = {
+  annees: AnneeAcademique[];
+  semestres: Semestre[];
+  departements: Departement[];
+  classes: Classe[];
+  ues: UE[];
+  chapitres: Chapitre[];
+  salles: Salle[];
+  enseignants: EnseignantRef[];
+  anneeCouranteId: string | null;
+  semestreCourantId: string | null;
+  aujourdhui: string;
+};
+
+export type SeanceVue = {
+  id: string;
+  emploiDuTempsId: string;
+  date: string;
+  heureDebut: string;
+  heureFin: string;
+  statut: StatutSeance;
+  ue: { id: string; code: string; nom: string };
+  classe: { id: string; nom: string };
+  salle: { id: string; nom: string; exceptionnelle: boolean };
+  enseignant: { id: string; nom: string };
+  titulaire: { id: string; nom: string };
+  remplacant: { id: string; nom: string } | null;
+  reportDe: { id: string; date: string; heureDebut: string } | null;
+  reporteeVers: { id: string; date: string; heureDebut: string } | null;
+  horodatageDemarrage: string | null;
+  horodatageCloture: string | null;
+  clotureAutomatique: boolean;
+  fiche: { id: string; statut: StatutSignature } | null;
+  nbInscrits: number;
+  nbPresents: number;
+  nbAbsents: number;
+};
+
+export type CreneauVue = EmploiDuTemps & {
+  ue: { id: string; code: string; nom: string };
+  classe: { id: string; nom: string };
+  salle: { id: string; nom: string; capacite: number };
+  enseignant: { id: string; nom: string };
+};
+
+export type QRCourant = {
+  seanceId: string;
+  statut: StatutSeance;
+  // Distribué une seule fois au démarrage/à chaque lecture (jamais stocké côté serveur) : permet à l'appareil
+  // du prof de continuer à générer le QR localement s'il perd le réseau (mode hors ligne, CU18).
+  secretSeance: string | null;
+  horodatageDemarrage: string | null;
+  contenu: string | null;
+  genereA: string | null;
+  expireA: string | null;
+  heureFin: string;
+  nbPresents: number;
+  nbInscrits: number;
+};
+
+export type LigneAppel = {
+  etudiantId: string;
+  nom: string;
+  prenom: string;
+  matricule: string;
+  presence: { statut: StatutPresence; modeValidation: ModeValidation; sansTelephone: boolean; heureValidation: string; justificatif: StatutJustificatif | null } | null;
+};
+
+export type FeuilleAppel = { seance: SeanceVue; lignes: LigneAppel[] };
+
+export type PresenceEtudiantVue = {
+  id: string;
+  seance: SeanceVue;
+  statut: StatutPresence;
+  modeValidation: ModeValidation;
+  sansTelephone: boolean;
+  heureValidation: string;
+  motifJustificatif: string | null;
+  fichierJustificatif: string | null;
+  statutValidationJustificatif: StatutJustificatif | null;
+  dateValidationJustificatif: string | null;
+};
+
+export type JustificatifVue = {
+  presenceId: string;
+  etudiant: { id: string; nom: string; prenom: string; matricule: string };
+  classe: string;
+  seance: { id: string; date: string; heureDebut: string; heureFin: string; ue: string };
+  motif: string;
+  fichier: string | null;
+  statut: StatutJustificatif;
+  dateValidation: string | null;
+};
+
+export type FicheVue = {
+  id: string;
+  seance: SeanceVue;
+  redacteur: { id: string; nom: string };
+  signataire: { id: string; nom: string };
+  contenuTraite: string;
+  remarques: string;
+  dateSaisie: string;
+  dateSignature: string | null;
+  statutSignature: StatutSignature;
+  motifContestation: string | null;
+  chapitres: { id: string; titre: string }[];
+  /** Signature manuscrite de l'enseignant et sa référence (empreinte abrégée) ; null tant que la fiche n'est pas signée. */
+  signature: SignatureManuscrite | null;
+  referenceSignature: string | null;
+};
+
+export type StatutProgression = "non_commence" | "en_cours" | "termine";
+
+export type ChapitreProgression = {
+  id: string;
+  titre: string;
+  objectifPedagogique: string;
+  ordre: number;
+  statut: StatutProgression;
+  fiches: { id: string; date: string; classe: string }[];
+  sousChapitres: ChapitreProgression[];
+};
+
+export type ProgressionUE = {
+  ue: { id: string; code: string; nom: string; volumeHoraire: number };
+  classes: { id: string; nom: string }[];
+  chapitres: ChapitreProgression[];
+  taux: number;
+  seancesEffectuees: number;
+  heuresEffectuees: number;
+  fichesSignees: number;
+  fichesEnAttente: number;
+  fichesContestees: number;
+  seancesNonDocumentees: number;
+};
+
+export type CahierEntree = {
+  seance: SeanceVue;
+  fiche: { contenuTraite: string; remarques: string; dateSignature: string | null; chapitres: { id: string; titre: string }[] } | null;
+};
+
+export type LigneAvancement = {
+  classe: { id: string; nom: string };
+  ue: { id: string; code: string; nom: string; volumeHoraire: number };
+  enseignant: string;
+  taux: number;
+  heuresEffectuees: number;
+  chapitresNonTraites: number;
+  chapitresTotal: number;
+  seancesEffectuees: number;
+  seancesNonDocumentees: number;
+  fichesEnAttente: number;
+  fichesContestees: number;
+};
+
+export type ChargeEnseignant = {
+  enseignant: EnseignantRef;
+  ues: { id: string; code: string; nom: string; volumeHoraire: number }[];
+  volumePrevu: number;
+  heuresHebdo: number;
+  heuresHebdoProvisoires: number;
+  creneaux: CreneauVue[];
+};
+
+export type EtudiantVue = {
+  id: string;
+  matricule: string;
+  nom: string;
+  prenom: string;
+  dateNaissance: string;
+  contact: string;
+  statutCompte: StatutCompte;
+  dernierAcces: string | null;
+  appareilAssocie: boolean;
+  inscription: { id: string; classeId: string; classe: string; statut: StatutInscription; dateInscription: string } | null;
+  parents: { id: string; nom: string; prenom: string; contact: string; lienFiliation: string }[];
+};
+
+export type DossierEtudiant = EtudiantVue & {
+  inscriptions: { id: string; annee: string; anneeId: string; classe: string; classeId: string; statut: StatutInscription; dateInscription: string }[];
+  mandats: { annee: string; classe: string; role: RoleBureau; dateElection: string }[];
+};
+
+export type AssiduiteEtudiant = {
+  etudiant: EtudiantVue;
+  lignes: PresenceEtudiantVue[];
+  totaux: { seances: number; presents: number; absents: number; justifiees: number; enAttente: number; taux: number };
+  notifications: { date: string; destinataire: string; message: string; statut: StatutEnvoiSms }[];
+};
+
+export type MandatVue = {
+  id: string;
+  classeId: string;
+  anneeId: string;
+  role: RoleBureau;
+  dateElection: string;
+  etudiant: { id: string; nom: string; prenom: string; matricule: string };
+  enExercice: boolean;
+};
+
+export type TableauDeBord = {
+  perimetre: { du: string; au: string; classeId: string | null; ueId: string | null };
+  seancesEffectuees: number;
+  presences: number;
+  absences: number;
+  absencesNonJustifiees: number;
+  justificatifsEnAttente: number;
+  taux: number;
+  tendance: { semaine: string; taux: number }[];
+  parClasse: { id: string; nom: string; taux: number; absencesNonJustifiees: number }[];
+  parUE: { id: string; code: string; nom: string; taux: number }[];
+  topAbsences: { etudiantId: string; nom: string; classe: string; absencesNonJustifiees: number }[];
+};
+
+export type AssiduiteCours = {
+  seances: SeanceVue[];
+  etudiants: {
+    id: string;
+    nom: string;
+    prenom: string;
+    matricule: string;
+    cellules: Record<string, { statut: StatutPresence; mode: ModeValidation; sansTelephone: boolean; justificatif: StatutJustificatif | null } | null>;
+    taux: number;
+  }[];
+};
+
+export type Notification = { ton: "warning" | "danger" | "accent"; texte: string; lien: string };
+
+/** État d'un SMS dans la file d'envoi (« simule » ne concerne que les envois d'avant la passerelle réelle). */
+export type StatutEnvoiSms = "en_attente" | "envoye" | "echec" | "non_configure" | "bloque" | "simule";
+
+/** Ce que l'API dit d'un SMS qu'elle vient de provoquer : son état, jamais son contenu (code de vérification, mot de passe temporaire). */
+export type ReponseSms = { sms?: { destinataire: string; statut: StatutEnvoiSms; erreur: string | null } };

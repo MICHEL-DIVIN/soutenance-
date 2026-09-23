@@ -1,0 +1,55 @@
+import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, TableInheritance } from "typeorm";
+import { transformerChiffre, transformerChiffreDeterministe } from "../../common/util/transformer-chiffre.js";
+import { STATUT_COMPTE, type StatutCompte } from "./enums.js";
+
+/**
+ * Table unique avec héritage mono-table (Single Table Inheritance) pour les trois sous-types d'utilisateur
+ * (`EnseignantEntity`, `EtudiantEntity`, `PersonnelAdministratifEntity`), discriminés par la colonne `type`.
+ * Remplace la partie « utilisateurs » de `lib/domain.ts` (`Utilisateur`/`Enseignant`/`Etudiant`/
+ * `PersonnelAdministratif`) + `UtilisateurStocke` de `lib/server/db.ts` (qui ajoute `motDePasseHash`, jamais
+ * exposé dans les DTO renvoyés aux clients — voir `ProfilSession`).
+ */
+@Entity({ name: "utilisateurs" })
+@TableInheritance({ column: { type: "varchar", name: "type" } })
+export abstract class UtilisateurEntity {
+  @PrimaryColumn("text")
+  id!: string;
+
+  @Index({ unique: true })
+  @Column("text")
+  identifiant!: string;
+
+  /** Chiffré au repos (AES-256-GCM, IV aléatoire) — voir `common/util/chiffrement.ts`. Jamais comparé par
+   * égalité SQL ni recherché en base : le filtrage/tri par nom se fait en mémoire après déchiffrement
+   * transparent (voir les appelants de `ComptesService.listerComptesEtudiants`/`EtudiantsService.lister`). */
+  @Column("text", { transformer: transformerChiffre })
+  nom!: string;
+
+  @Column("text", { transformer: transformerChiffre })
+  prenom!: string;
+
+  /** Chiffré au repos, mais de façon déterministe (même valeur → même chiffré) pour que `WHERE contact = ...`
+   * continue de fonctionner (vérification d'unicité à la création/au changement de numéro) — voir
+   * `chiffrerDeterministe` pour le compromis de sécurité que ce choix implique. */
+  @Column("text", { transformer: transformerChiffreDeterministe })
+  contact!: string;
+
+  @Column("timestamptz", { nullable: true })
+  dernierAcces!: Date | null;
+
+  @Column({ type: "enum", enum: STATUT_COMPTE, enumName: "statut_compte", default: "en_attente_activation" })
+  statutCompte!: StatutCompte;
+
+  @Column("text", { nullable: true })
+  identifiantAppareil!: string | null;
+
+  @Column("boolean", { default: false })
+  motDePasseAChanger!: boolean;
+
+  /** Jamais renvoyé dans un DTO client — voir `ProfilSession` dans lib/domain.ts. */
+  @Column("text", { nullable: true })
+  motDePasseHash!: string | null;
+
+  @CreateDateColumn({ type: "timestamptz" })
+  creeLe!: Date;
+}
