@@ -109,14 +109,17 @@ describe("CreneauxService — concurrence réelle", () => {
   });
 
   afterAll(async () => {
+    // `idsSalles` (ou les id ci-dessous) peuvent rester vides si `beforeAll` a échoué avant de les remplir —
+    // `.delete([])`/`.delete({ id: undefined })` lève "Empty criteria(s)" chez TypeORM, ce qui masquerait
+    // l'erreur d'origine derrière une seconde erreur de nettoyage sans rapport.
     await dataSource.query('DELETE FROM "emplois_du_temps"');
-    await dataSource.getRepository(SalleEntity).delete(idsSalles);
-    await dataSource.getRepository(UeEntity).delete({ id: ueId });
-    await dataSource.getRepository(ClasseEntity).delete({ id: classeId });
-    await dataSource.getRepository(SemestreEntity).delete({ id: semestreId });
-    await dataSource.getRepository(AnneeAcademiqueEntity).delete({ id: anneeId });
-    await dataSource.getRepository(DepartementEntity).delete({ id: departementId });
-    await dataSource.getRepository(UtilisateurEntity).delete({ id: enseignantId });
+    if (idsSalles.length > 0) await dataSource.getRepository(SalleEntity).delete(idsSalles);
+    if (ueId) await dataSource.getRepository(UeEntity).delete({ id: ueId });
+    if (classeId) await dataSource.getRepository(ClasseEntity).delete({ id: classeId });
+    if (semestreId) await dataSource.getRepository(SemestreEntity).delete({ id: semestreId });
+    if (anneeId) await dataSource.getRepository(AnneeAcademiqueEntity).delete({ id: anneeId });
+    if (departementId) await dataSource.getRepository(DepartementEntity).delete({ id: departementId });
+    if (enseignantId) await dataSource.getRepository(UtilisateurEntity).delete({ id: enseignantId });
     await dataSource.destroy();
   });
 
