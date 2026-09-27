@@ -8,9 +8,10 @@ import { ChapitreEntity } from "../entities/chapitre.entity.js";
 import { SalleEntity } from "../entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
 import { SemestreEntity } from "../entities/semestre.entity.js";
+import { SeanceEntity } from "../entities/seance.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
-import { IntrouvableException } from "../../common/exceptions/domain-exception.js";
+import { IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import type { CreerDepartementDto, ModifierDepartementDto } from "../dto/departement.dto.js";
 import type { CreerClasseDto, ModifierClasseDto } from "../dto/classe.dto.js";
 import type { CreerUeDto, ModifierUeDto } from "../dto/ue.dto.js";
@@ -33,15 +34,17 @@ export class StructureService {
     @InjectRepository(SalleEntity) private readonly salles: Repository<SalleEntity>,
     @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
     @InjectRepository(SemestreEntity) private readonly semestres: Repository<SemestreEntity>,
+    @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
   ) {}
 
   // --- Départements ---
   creerDepartement(dto: CreerDepartementDto) {
-    return this.departements.save(this.departements.create(Object.assign({ id: genererId("dep") }, dto)));
+    const id = genererId("dep");
+    return this.departements.save(this.departements.create({ id, nom: dto.nom, code: `DEP-${id.slice(4).toUpperCase()}` }));
   }
   async modifierDepartement(id: string, dto: ModifierDepartementDto) {
     const d = await this.trouver(this.departements, id, "Département introuvable.");
-    Object.assign(d, dto);
+    if (dto.nom !== undefined) d.nom = dto.nom;
     return this.departements.save(d);
   }
   async supprimerDepartement(id: string) {
@@ -65,11 +68,22 @@ export class StructureService {
 
   // --- UE ---
   creerUe(dto: CreerUeDto) {
-    return this.ues.save(this.ues.create(Object.assign({ id: genererId("ue") }, dto, { titulaireId: dto.titulaireId ?? null })));
+    const id = genererId("ue");
+    return this.ues.save(this.ues.create({
+      id,
+      nom: dto.nom,
+      code: `UE-${id.slice(3).toUpperCase()}`,
+      volumeHoraire: dto.volumeHoraire,
+      departementId: dto.departementId,
+      titulaireId: dto.titulaireId ?? null,
+    }));
   }
   async modifierUe(id: string, dto: ModifierUeDto) {
     const u = await this.trouver(this.ues, id, "UE introuvable.");
-    Object.assign(u, dto);
+    if (dto.nom !== undefined) u.nom = dto.nom;
+    if (dto.volumeHoraire !== undefined) u.volumeHoraire = dto.volumeHoraire;
+    if (dto.departementId !== undefined) u.departementId = dto.departementId;
+    if (dto.titulaireId !== undefined) u.titulaireId = dto.titulaireId;
     return this.ues.save(u);
   }
   async supprimerUe(id: string) {
@@ -78,21 +92,43 @@ export class StructureService {
   }
 
   // --- Chapitres ---
-  creerChapitre(dto: CreerChapitreDto) {
+  /** CU10/CU33 : dès qu'au moins une séance de l'UE a eu lieu (ou est en cours), son programme est figé —
+   * le modifier après coup fausserait rétroactivement le calcul de progression/retard (`calculerProgression`),
+   * qui suppose un découpage en chapitres stable sur toute la période mesurée. */
+  private async programmeVerrouille(ueId: string): Promise<boolean> {
+    const count = await this.seances
+      .createQueryBuilder("s")
+      .innerJoin("s.emploiDuTemps", "edt")
+      .where("edt.ueId = :ueId", { ueId })
+      .andWhere("s.statut IN (:...statuts)", { statuts: ["effectuee", "en_cours"] })
+      .getCount();
+    return count > 0;
+  }
+  private async exigerProgrammeOuvert(ueId: string): Promise<void> {
+    if (await this.programmeVerrouille(ueId)) {
+      throw new InvalideException("Le programme de cette UE est figé : au moins une séance a déjà eu lieu.");
+    }
+  }
+
+  async creerChapitre(dto: CreerChapitreDto) {
+    await this.exigerProgrammeOuvert(dto.ueId);
     return this.chapitres.save(this.chapitres.create(Object.assign({ id: genererId("chp") }, dto, { parentId: dto.parentId ?? null })));
   }
   async modifierChapitre(id: string, dto: ModifierChapitreDto) {
     const c = await this.trouver(this.chapitres, id, "Chapitre introuvable.");
+    await this.exigerProgrammeOuvert(c.ueId);
     Object.assign(c, dto);
     return this.chapitres.save(c);
   }
   async supprimerChapitre(id: string) {
-    await this.trouver(this.chapitres, id, "Chapitre introuvable.");
+    const c = await this.trouver(this.chapitres, id, "Chapitre introuvable.");
+    await this.exigerProgrammeOuvert(c.ueId);
     await avecContrainteFk(() => this.chapitres.delete({ id }), "Ce chapitre est encore référencé par une fiche de cours.");
   }
   /** CU8/CU33 : réordonner un chapitre parmi ses frères (même `ueId`/`parentId`). */
   async deplacerChapitre(id: string, ordre: number) {
     const c = await this.trouver(this.chapitres, id, "Chapitre introuvable.");
+    await this.exigerProgrammeOuvert(c.ueId);
     c.ordre = ordre;
     return this.chapitres.save(c);
   }

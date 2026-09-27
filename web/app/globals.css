@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  /* Fond et surfaces — eduKa : gris très clair, cartes blanches */
-  --color-paper: #f3f4f6;
+  /* Fond de page presque blanc, cartes sur une surface blanche. */
+  --color-paper: #f8faf9;
   --color-surface: #ffffff;
   --color-ink: #1e2a3b;
   --color-ink-muted: #94a1b5;
@@ -237,6 +237,129 @@ body {
 
 .data-table tbody tr:hover {
   background: var(--color-paper);
+}
+
+/* Les navigateurs imposent sinon un fond bleu aux champs de connexion remplis. */
+/* Écrans d'authentification : vert plus profond (texte blanc sur bouton ≥ 5:1) et gris secondaire lisible. Ne
+   touche pas à l'accent du reste de l'application. */
+.auth-scope {
+  --color-accent: #0b7a47;
+  --color-accent-soft: #e7f5ed;
+  --color-ink-muted: #5b697c;
+  --color-border: #d9e2dc;
+}
+
+.auth-login-input:-webkit-autofill,
+.auth-login-input:-webkit-autofill:hover,
+.auth-login-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-ink);
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  box-shadow: 0 0 0 1000px #ffffff inset;
+  caret-color: var(--color-ink);
+}
+
+.auth-login-input:-webkit-autofill:focus {
+  outline: 2px solid rgb(91 141 189 / 0.28);
+  outline-offset: 1px;
+}
+
+/* Halo doux sous l’illustration, avec un fondu qui reprend le papier menthe. */
+.auth-hero-haze {
+  position: absolute;
+  z-index: 0;
+  inset-inline: -4rem;
+  bottom: -2.5rem;
+  height: 11rem;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 18% 65%, rgb(100 165 245 / 0.4), transparent 38%),
+    radial-gradient(ellipse at 56% 85%, rgb(89 190 170 / 0.48), transparent 52%),
+    radial-gradient(ellipse at 90% 75%, rgb(110 181 233 / 0.28), transparent 38%);
+  filter: blur(26px);
+}
+
+.auth-hero-fade {
+  position: absolute;
+  z-index: 1;
+  inset-inline: -1.5rem;
+  bottom: -2rem;
+  height: 8rem;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0%, rgb(240 249 247 / 0.4) 42%, rgb(213 239 235 / 0.88) 100%);
+  filter: blur(9px);
+}
+
+.auth-corner-glow {
+  position: absolute;
+  z-index: 0;
+  right: -5rem;
+  bottom: -5rem;
+  width: 19rem;
+  height: 12rem;
+  pointer-events: none;
+  border-radius: 65% 35% 0 0;
+  filter: blur(28px);
+}
+
+.auth-corner-glow-blue {
+  right: -6rem;
+  bottom: -5.5rem;
+  background: rgb(137 194 237 / 0.4);
+  transform: rotate(-12deg);
+}
+
+.auth-corner-glow-green {
+  right: -1rem;
+  bottom: -6rem;
+  width: 12rem;
+  height: 10rem;
+  background: rgb(127 212 190 / 0.38);
+  transform: rotate(-32deg);
+}
+
+.auth-loader-orbit {
+  position: relative;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 1px solid #e3edf1;
+  border-radius: 50%;
+  animation: auth-orbit-spin 1.25s linear infinite;
+}
+
+.auth-loader-bead {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.52rem;
+  height: 0.52rem;
+  margin: -0.26rem;
+  border-radius: 50%;
+  background: #11a977;
+  box-shadow: 0 1px 5px rgb(17 169 119 / 0.28);
+  animation: auth-bead-pulse 1.25s ease-in-out infinite;
+}
+
+.auth-loader-bead:nth-child(2n) { background: #2386ca; }
+.auth-loader-bead:nth-child(3n) { background: #49bea0; }
+
+.auth-loader-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 50%;
+  background: #153c70;
+  transform: translate(-50%, -50%);
+}
+
+@keyframes auth-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes auth-bead-pulse {
+  0%, 100% { scale: 0.78; opacity: 0.7; }
+  50% { scale: 1.18; opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

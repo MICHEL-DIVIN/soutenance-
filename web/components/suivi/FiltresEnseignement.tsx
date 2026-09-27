@@ -19,7 +19,7 @@ export function FiltresEnseignement({ filtres: f }: { filtres: Etat }) {
         placeholder="Choisir une UE"
         options={[
           ...(f.ueObligatoire ? [] : [{ value: "", label: "Toutes les UE" }]),
-          ...f.optionsUE.map((m) => ({ value: m.ue.id, label: `${m.ue.code} ${m.ue.nom}${m.titulaire ? "" : " (remplacement)"}` })),
+          ...f.optionsUE.map((m) => ({ value: m.ue.id, label: `${m.ue.nom}${m.titulaire ? "" : " (remplacement)"}` })),
         ]}
       />
       <Select variant="pill" value={f.classeId} onChange={f.setClasse} options={[{ value: "", label: "Toutes les classes" }, ...f.optionsClasses.map((c) => ({ value: c.id, label: c.nom }))]} />

@@ -88,7 +88,7 @@ export default function PageMesSeances() {
                     <div className="min-w-[200px] flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-semibold text-ink">
-                          {s.ue.code} · {s.ue.nom}
+                          {s.ue.nom}
                         </p>
                         <BadgeSeance statut={s.statut} />
                         {s.fiche && <BadgeSignature statut={s.fiche.statut} />}

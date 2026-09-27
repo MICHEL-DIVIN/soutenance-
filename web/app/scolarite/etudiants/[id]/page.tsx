@@ -260,7 +260,7 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
                 <li key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   <div className="min-w-[200px] flex-1">
                     <p className="text-sm font-medium text-ink">
-                      {l.seance.ue.code} · {l.seance.ue.nom}
+                      {l.seance.ue.nom}
                     </p>
                     <p className="text-xs text-ink-muted">
                       {formatDateLongue(l.seance.date)}, {l.seance.heureDebut}–{l.seance.heureFin} · {l.modeValidation === "manuel" ? `saisie manuelle${l.sansTelephone ? " · sans téléphone" : ""}` : "automatique"}

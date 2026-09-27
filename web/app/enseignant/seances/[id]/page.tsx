@@ -32,7 +32,7 @@ function ModeTablette({ qr, seance, onFermer }: { qr: QRCourant | null; seance: 
       </button>
       <div className="text-center">
         <p className="font-display text-3xl font-medium text-ink">
-          {seance.ue.code} · {seance.ue.nom}
+          {seance.ue.nom}
         </p>
         <p className="mt-1 text-ink-muted">
           {seance.classe.nom} · {seance.salle.nom} · jusqu&apos;à {seance.heureFin}
@@ -113,7 +113,7 @@ export default function PageSeance() {
         <ArrowLeft size={15} /> Mes séances
       </Link>
       <PageHeader
-        titre={`${seance.ue.code} · ${seance.ue.nom}`}
+        titre={seance.ue.nom}
         cas={enCours ? "CU18 · CU6 · CU19" : seance.statut === "prevue" ? "CU23" : "CU6"}
         description={`${formatDateLongue(seance.date)}, ${seance.heureDebut}–${seance.heureFin}`}
         actions={
@@ -251,7 +251,7 @@ export default function PageSeance() {
 
       {tablette && seance && <ModeTablette qr={qr} seance={seance} onFermer={() => setTablette(false)} />}
 
-      <Modal open={confirmation} onClose={() => setConfirmation(false)} title="Clôturer la séance ?" description={`${seance.ue.code} · ${seance.classe.nom}`}>
+      <Modal open={confirmation} onClose={() => setConfirmation(false)} title="Clôturer la séance ?" description={`${seance.ue.nom} · ${seance.classe.nom}`}>
         <p className="text-sm text-ink">
           Le QR cessera d&apos;être valide et les <strong>{nonPointes.length}</strong> étudiant{nonPointes.length > 1 ? "s" : ""} non pointé{nonPointes.length > 1 ? "s" : ""} seront
           enregistrés absents ; leurs parents seront notifiés par SMS.

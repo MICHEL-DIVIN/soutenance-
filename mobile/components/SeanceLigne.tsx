@@ -10,7 +10,7 @@ import { fontFamily } from "@/theme/typography";
 /**
  * Séance de l'enseignant (CU20) : horaire à gauche, UE / classe / salle, statut ; les actions du moment
  * — démarrer (CU23) ou rouvrir le QR et l'appel (CU18, CU6, CU19) — sont proposées sous la carte.
- * Même recette que les lignes d'historique de l'étudiant (relief BILINKS, filet vertical).
+ * Ligne de planning lisible, avec l'horaire distingue du contenu pedagogique.
  */
 export function SeanceLigne({
   seance: s,

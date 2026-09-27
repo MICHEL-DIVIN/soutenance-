@@ -124,7 +124,11 @@ export default function FichesScreen() {
     setMessage(null);
     setAction(f.id + decision);
     try {
-      await api(`fiches/${f.id}/signature`, { methode: "POST", corps: { decision, motif: decision === "contester" ? motif : undefined, signature } });
+      if (decision === "signer") {
+        await api(`fiches/${f.id}/signature`, { methode: "POST", corps: signature });
+      } else {
+        await api(`fiches/${f.id}/contestation`, { methode: "POST", corps: { motif } });
+      }
       setMessage({ texte: decision === "signer" ? "Fiche signée." : "Fiche contestée : le délégué va la corriger.", ton: "success" });
       setContestation(null);
       setASigner(null);

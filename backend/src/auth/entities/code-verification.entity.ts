@@ -1,11 +1,12 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { transformerChiffre } from "../../common/util/transformer-chiffre.js";
 import { OBJET_CODE, type ObjetCode } from "./enums.js";
 import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
 
 /**
  * Remplace `CodeVerification` de `lib/server/db.ts` (mot de passe oublié CU26, changement de téléphone CU34).
- * `codeHash` (SHA-256) plutôt que le code en clair — durcissement mineur, le code reste à 6 chiffres/10 min/
- * 5 tentatives comme aujourd'hui (`lib/server/modules/comptes.ts::consommerCode`).
+ * `codeHash` (HMAC à clé serveur) plutôt que le code en clair — un dump de base ne suffit pas à tester les
+ * 6 chiffres hors ligne. Les codes restent valides 10 min et limités à 5 tentatives.
  */
 @Entity({ name: "codes_verification" })
 export class CodeVerificationEntity {
@@ -26,7 +27,7 @@ export class CodeVerificationEntity {
   @Column("text")
   codeHash!: string;
 
-  @Column("text", { nullable: true })
+  @Column("text", { nullable: true, transformer: transformerChiffre })
   nouveauContact!: string | null;
 
   @CreateDateColumn({ type: "timestamptz" })

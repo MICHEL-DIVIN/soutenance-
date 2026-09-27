@@ -24,8 +24,8 @@ export function TuilesChiffres({ tuiles }: { tuiles: Tuile[] }) {
 }
 
 const styles = StyleSheet.create({
-  rangee: { flexDirection: "row", gap: 10, marginBottom: 16 },
-  tuile: { flex: 1, alignItems: "center", paddingVertical: 14 },
-  valeur: { fontFamily: fontFamily.bodyBold, fontSize: 22 },
-  libelle: { fontFamily: fontFamily.body, fontSize: 12, color: colors.inkSecondary, marginTop: 2 },
+  rangee: { flexDirection: "row", gap: 8, marginBottom: 16 },
+  tuile: { flex: 1, alignItems: "center", paddingVertical: 11, shadowOpacity: 0, elevation: 0 },
+  valeur: { fontFamily: fontFamily.bodyBold, fontSize: 20 },
+  libelle: { fontFamily: fontFamily.body, fontSize: 11.5, color: colors.inkSecondary, marginTop: 2 },
 });

@@ -52,7 +52,7 @@ export default function CompteScreen() {
                 disabled={!contact}
                 onPress={() =>
                   executer(async () => {
-                    const r = await api<{ sms?: EtatSms }>("auth/telephone", { methode: "POST", corps: { contact } });
+                    const r = await api<{ sms?: EtatSms }>("auth/telephone", { methode: "POST", corps: { nouveauContact: contact } });
                     setSms(r.sms);
                     setEtape("code");
                   })

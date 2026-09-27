@@ -36,7 +36,7 @@ export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "e
       {annulees.length > 0 && (
         <div className="mb-4">
           <Alerte ton="warning">
-            Cette semaine : {annulees.map((s) => `${s.ue.code} du ${s.date} ${s.statut === "annulee" ? "annulé" : `reporté${s.reporteeVers ? ` au ${s.reporteeVers.date} à ${s.reporteeVers.heureDebut}` : ""}`}`).join(" · ")}
+            Cette semaine : {annulees.map((s) => `${s.ue.nom} du ${s.date} ${s.statut === "annulee" ? "annulé" : `reporté${s.reporteeVers ? ` au ${s.reporteeVers.date} à ${s.reporteeVers.heureDebut}` : ""}`}`).join(" · ")}
           </Alerte>
         </div>
       )}

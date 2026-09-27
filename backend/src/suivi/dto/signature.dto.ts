@@ -1,4 +1,4 @@
-import { ArrayNotEmpty, IsArray, IsNotEmpty, IsString } from "class-validator";
+import { ArrayNotEmpty, IsArray, IsNotEmpty, IsString, MaxLength } from "class-validator";
 
 /**
  * La forme précise (`traits: [number, number][][]`) est validée par `erreurSignature` (voir `signature.ts`),
@@ -14,5 +14,6 @@ export class SignerFicheDto {
 export class ContesterFicheDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(1000)
   motif!: string;
 }

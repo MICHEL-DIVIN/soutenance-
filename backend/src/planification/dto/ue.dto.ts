@@ -6,9 +6,10 @@ export class CreerUeDto {
   @IsNotEmpty()
   nom!: string;
 
+  /** Champ historique toléré pour les anciens clients, toujours remplacé par le serveur. */
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  code!: string;
+  code?: string;
 
   @IsInt()
   @IsPositive()

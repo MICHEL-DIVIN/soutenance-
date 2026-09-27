@@ -88,6 +88,7 @@ export class AuthController {
   }
 
   @Post("telephone")
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   async telephone(@CurrentUser() utilisateur: UtilisateurEntity, @Body() corps: TelephoneDto) {
     await this.auth.telephone(utilisateur, corps.nouveauContact);
@@ -95,6 +96,7 @@ export class AuthController {
   }
 
   @Post("telephone/confirmation")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   async telephoneConfirmation(@CurrentUser() utilisateur: UtilisateurEntity, @Body() corps: TelephoneConfirmationDto) {
     await this.auth.telephoneConfirmation(utilisateur, corps.code);

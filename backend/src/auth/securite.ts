@@ -1,11 +1,12 @@
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes, randomInt, createHash } from "node:crypto";
 import { hash, verify } from "argon2";
+import { hacherAvecCleSecrete } from "../common/util/chiffrement.js";
 
 /**
  * Porte `lib/server/securite.ts` côté Next.js, avec deux durcissements assumés dans le plan de migration :
  *   - argon2id au lieu de scrypt (aucune donnée réelle à migrer, seulement du seed/démo — bascule propre) ;
- *   - les jetons de session et codes de vérification ne sont plus stockés en clair, seulement leur hash SHA-256
- *     (`hacherJeton`/`hacherCode`) — la comparaison en clair ne se fait jamais côté base.
+ *   - les jetons de session et codes de vérification ne sont plus stockés en clair, seulement leur empreinte
+ *     (`hacherJeton`/`hacherCode`) — les OTP utilisent un HMAC secret, résistant au test hors ligne des 6 chiffres.
  */
 
 // Paramètres de base OWASP pour argon2id ; à ajuster une fois mesurée la latence réelle sur l'instance Render
@@ -48,11 +49,11 @@ export function hacherJeton(jeton: string): string {
 
 /** Code de vérification à 6 chiffres (mot de passe oublié CU26, changement de téléphone CU34). */
 export function codeUsageUnique(): string {
-  return String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0");
+  return String(randomInt(0, 1_000_000)).padStart(6, "0");
 }
 
 export function hacherCode(code: string): string {
-  return createHash("sha256").update(code).digest("hex");
+  return hacherAvecCleSecrete(code, "code-verification");
 }
 
 /** Garde uniquement chiffres et « + » — identique à `normaliserTelephone` côté Next.js. */

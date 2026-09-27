@@ -46,7 +46,7 @@ function ModalJustification({ presence, onFermer, onSoumis }: { presence: Presen
       open={presence !== null}
       onClose={onFermer}
       title="Justifier une absence"
-      description={presence ? `${presence.seance.ue.code} · ${formatDateLongue(presence.seance.date)}, ${presence.seance.heureDebut}–${presence.seance.heureFin}` : undefined}
+      description={presence ? `${presence.seance.ue.nom} · ${formatDateLongue(presence.seance.date)}, ${presence.seance.heureDebut}–${presence.seance.heureFin}` : undefined}
     >
       <form onSubmit={soumettre} className="flex flex-col gap-4">
         {erreur && <Alerte>{erreur}</Alerte>}
@@ -138,7 +138,7 @@ export default function PageMesPresences() {
                 </div>
                 <div className="min-w-[180px] flex-1">
                   <p className="text-sm font-semibold text-ink">
-                    {p.seance.ue.code} · {p.seance.ue.nom}
+                    {p.seance.ue.nom}
                   </p>
                   <p className="text-xs text-ink-muted">
                     {p.seance.enseignant.nom} · {p.modeValidation === "automatique" ? (p.statut === "present" ? `scan à ${p.heureValidation}` : "non pointé à la clôture") : `saisie manuelle à ${p.heureValidation}`}

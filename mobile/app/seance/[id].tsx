@@ -226,7 +226,7 @@ export default function SeanceScreen() {
       {seance.statut === "en_cours" && (
         <View style={styles.hero}>
           <Text style={styles.heroSurtitre}>QR de pointage</Text>
-          <BlocQR qr={qrAffiche} taille={Math.min(width - 130, 230)} surFondBleu />
+          <BlocQR qr={qrAffiche} taille={Math.min(width - 140, 210)} />
           <Text style={styles.heroCompteur}>
             {presents} / {appel.lignes.length} présents
           </Text>
@@ -296,7 +296,7 @@ export default function SeanceScreen() {
       </View>
       {lignes.length === 0 && <EmptyState icon="checkmark-done-outline" title={filtre === "non_pointes" ? "Tous les étudiants sont pointés" : "Aucun étudiant dans cette catégorie"} />}
       {lignes.length > 0 && (
-        <Carte style={{ paddingVertical: 4 }}>
+        <Carte style={{ paddingVertical: 4, shadowOpacity: 0, elevation: 0 }}>
           {lignes.map((l, i) => (
             <View key={l.etudiantId} style={[styles.ligne, i > 0 && styles.separateur]}>
               <Avatar name={`${l.prenom} ${l.nom}`} size={38} />
@@ -390,12 +390,12 @@ const styles = StyleSheet.create({
   compte: { flexDirection: "row", alignItems: "center", gap: 6 },
   compteTexte: { fontFamily: fontFamily.bodyMedium, fontSize: 13, color: colors.inkSecondary },
   compteur: { fontFamily: fontFamily.bodyBold, fontSize: 20, color: colors.ink, marginTop: 12 },
-  // Carte du QR : même bleu uni que la carte « Séance en cours » de l'accueil.
-  hero: { backgroundColor: colors.primary, borderRadius: 20, padding: 18, alignItems: "center", marginBottom: 20 },
-  heroSurtitre: { fontFamily: fontFamily.bodySemiBold, fontSize: 11, color: "rgba(255,255,255,0.88)", textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 12 },
-  heroCompteur: { fontFamily: fontFamily.display, fontSize: 24, color: colors.white, marginTop: 14, letterSpacing: -0.5 },
-  heroPiste: { alignSelf: "stretch", height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.28)", overflow: "hidden", marginTop: 10 },
-  heroJauge: { height: "100%", borderRadius: 4, backgroundColor: colors.white },
+  // Surface du QR claire pour conserver un contraste de scan fiable.
+  hero: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 16, alignItems: "center", marginBottom: 16 },
+  heroSurtitre: { fontFamily: fontFamily.bodySemiBold, fontSize: 11, color: colors.primaryDark, textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 12 },
+  heroCompteur: { fontFamily: fontFamily.bodyBold, fontSize: 22, color: colors.ink, marginTop: 14, letterSpacing: -0.3 },
+  heroPiste: { alignSelf: "stretch", height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted, overflow: "hidden", marginTop: 10 },
+  heroJauge: { height: "100%", borderRadius: 3, backgroundColor: colors.primary },
   actions: { flexDirection: "row", gap: 10, marginTop: 16, alignSelf: "stretch" },
   ficheEntete: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 },
   chapitres: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 },

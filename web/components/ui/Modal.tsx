@@ -59,21 +59,27 @@ export function Modal({
 
 export function FormField({
   label,
+  htmlFor,
+  labelClassName,
+  className,
   children,
 }: {
   label: string;
+  htmlFor?: string;
+  labelClassName?: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-xs font-medium text-ink-muted">{label}</label>
+    <div className={`flex flex-col gap-1.5 ${className ?? ""}`}>
+      <label htmlFor={htmlFor} className={`text-xs font-medium text-ink-muted ${labelClassName ?? ""}`}>{label}</label>
       {children}
     </div>
   );
 }
 
 export const inputClasses =
-  "w-full rounded-xl border border-border bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent/30";
+  "w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent/30";
 
 export function ModalFooter({ children }: { children: React.ReactNode }) {
   return <div className="mt-6 flex justify-end gap-3 border-t border-line pt-5">{children}</div>;

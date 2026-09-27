@@ -7,8 +7,8 @@ import { fontFamily } from "@/theme/typography";
 
 // Cartes 2 et 3 du carrousel de l'accueil, sur fond blanc : le contenu à
 // gauche, l'illustration détourée en bas à droite qui déborde des bords (la
-// carte, arrondie et overflow hidden, masque ses coupures), comme la carte
-// bleue de la séance.
+// carte, arrondie et overflow hidden, masque ses coupures), comme les autres
+// cartes d'action de l'accueil.
 export const HOME_CARD_HEIGHT = 176;
 
 const IMG_ATTENDANCE = require("../assets/images/hero_student_attendance.png");

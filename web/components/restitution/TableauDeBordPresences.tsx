@@ -38,9 +38,9 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
         }
         actions={<ActionsExport parametres={{ etat: "tableau-de-bord", du, au, classeId, ueId }} />}
       />
-      <div className="mb-6 flex flex-wrap items-center gap-2">
+      <div className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:gap-4 sm:px-5">
         <Select variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} />
-        <Select variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: `${u.code} ${u.nom}` }))]} />
+        <Select variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: u.nom }))]} />
         {du && <FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} />}
       </div>
 
@@ -95,7 +95,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
                   <li key={u.id}>
                     <div className="mb-1.5 flex justify-between gap-2 text-sm">
                       <span className="truncate font-medium text-ink">
-                        {u.code} {u.nom}
+                        {u.nom}
                       </span>
                       <span className="tabular text-ink-muted">{u.taux}%</span>
                     </div>

@@ -239,6 +239,14 @@ describe("Suivi (e2e)", () => {
     expect(r.body.code).toBe("INVALIDE");
   });
 
+  it("CU10 : le programme d'une UE est figé dès qu'une de ses séances a eu lieu", async () => {
+    const refus = (r: { body: { code: string } }) => expect(r.body.code).toBe("INVALIDE");
+    refus(await request(app.getHttpServer()).post("/chapitres").set("Cookie", cookieDirection).send({ ueId, titre: "Ajout tardif", objectifPedagogique: "x", ordre: 9 }).expect(400));
+    refus(await request(app.getHttpServer()).patch(`/chapitres/${chapitreId}`).set("Cookie", cookieDirection).send({ titre: "Renommé" }).expect(400));
+    refus(await request(app.getHttpServer()).post(`/chapitres/${chapitreId}/deplacement`).set("Cookie", cookieDirection).send({ ordre: 5 }).expect(400));
+    refus(await request(app.getHttpServer()).delete(`/chapitres/${chapitreId}`).set("Cookie", cookieDirection).expect(400));
+  });
+
   it("CU8/33 : la progression et l'avancement reflètent le chapitre traité par la fiche signée", async () => {
     const progression = await request(app.getHttpServer()).get(`/progression?ueId=${ueId}`).set("Cookie", cookieEnseignant).expect(200);
     const ligne = progression.body.chapitres.find((c: { id: string }) => c.id === chapitreId);

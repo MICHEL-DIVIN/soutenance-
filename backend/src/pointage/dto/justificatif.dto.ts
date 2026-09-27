@@ -1,8 +1,9 @@
-import { IsIn, IsNotEmpty, IsOptional, IsString } from "class-validator";
+import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from "class-validator";
 
 export class JustifierDto {
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   motif?: string;
 }
 

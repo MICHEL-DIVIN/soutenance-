@@ -34,6 +34,12 @@ export class SmsGatewayService {
     @Optional() @Inject(SMS_PROVIDER) private readonly fournisseur: SmsProvider | null,
   ) {}
 
+  /** Après un envoi terminal, ne conserver que le statut et les métadonnées, jamais le numéro ou le texte secret. */
+  private effacerContenu(envoi: EnvoiSmsEntity): void {
+    envoi.destinataire = "[effacé]";
+    envoi.message = "[effacé]";
+  }
+
   async envoyer(destinataire: string, message: string, objet: ObjetSms, etudiantId: string | null = null): Promise<void> {
     const numero = versE164(destinataire);
     const envoi = this.envois.create({ id: genererId("sms"), destinataire: numero ?? destinataire, message, objet, etudiantId });
@@ -41,21 +47,24 @@ export class SmsGatewayService {
     if (!numero) {
       envoi.statut = "echec";
       envoi.erreur = "Numéro de téléphone invalide.";
+      this.effacerContenu(envoi);
       await this.envois.save(envoi);
       throw new SmsNonEnvoyeException(envoi.erreur);
     }
 
     if (!numeroAutorise(numero, this.config.get("CIRAS_SMS_DESTINATAIRES_AUTORISES", { infer: true }))) {
       envoi.statut = "bloque";
+      this.effacerContenu(envoi);
       await this.envois.save(envoi);
-      this.logger.warn(`SMS bloqué (hors liste d'autorisation démo) vers ${numero}.`);
+      this.logger.warn("SMS bloqué (hors liste d'autorisation démo).");
       return;
     }
 
     if (!this.fournisseur) {
       envoi.statut = "non_configure";
+      this.effacerContenu(envoi);
       await this.envois.save(envoi);
-      this.logger.log(`[SMS non envoyé — passerelle non configurée] à ${numero} : ${message}`);
+      this.logger.warn("SMS non envoyé : passerelle non configurée.");
       return;
     }
 
@@ -64,6 +73,7 @@ export class SmsGatewayService {
       envoi.statut = "envoye";
       envoi.envoyeLe = new Date();
       envoi.idExterne = resultat.idExterne;
+      this.effacerContenu(envoi);
       await this.envois.save(envoi);
       return;
     }
@@ -72,6 +82,7 @@ export class SmsGatewayService {
     envoi.erreur = resultat.erreur;
     envoi.statut = resultat.definitif ? "echec" : "en_attente";
     envoi.prochaineTentative = resultat.definitif ? null : new Date(Date.now() + DELAIS_REPRISE_MS[0]);
+    if (resultat.definitif) this.effacerContenu(envoi);
     await this.envois.save(envoi);
     throw new SmsNonEnvoyeException(resultat.erreur);
   }
@@ -95,12 +106,14 @@ export class SmsGatewayService {
         envoi.envoyeLe = maintenant;
         envoi.idExterne = resultat.idExterne;
         envoi.prochaineTentative = null;
+        this.effacerContenu(envoi);
       } else {
         envoi.tentatives += 1;
         envoi.erreur = resultat.erreur;
         if (resultat.definitif || envoi.tentatives >= TENTATIVES_MAX) {
           envoi.statut = "echec";
           envoi.prochaineTentative = null;
+          this.effacerContenu(envoi);
         } else {
           const delai = DELAIS_REPRISE_MS[Math.min(envoi.tentatives - 1, DELAIS_REPRISE_MS.length - 1)];
           envoi.prochaineTentative = new Date(maintenant.getTime() + delai);

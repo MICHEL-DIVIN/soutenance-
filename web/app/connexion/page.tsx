@@ -8,7 +8,7 @@ export default async function PageConnexion() {
   const session = await sessionCourante();
   if (session) redirect(session.profil.motDePasseAChanger ? "/changer-mot-de-passe" : ROLE_ESPACE[session.profil.role]);
   return (
-    <CadreAuth titre="Connexion" sousTitre="Accédez à votre espace avec votre identifiant." cas="CU1">
+    <CadreAuth titre="Connexion" sousTitre="Accédez à votre espace avec votre identifiant.">
       <FormulaireConnexion demonstration={process.env.NODE_ENV !== "production"} />
     </CadreAuth>
   );

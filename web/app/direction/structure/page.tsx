@@ -10,7 +10,7 @@ import { api, messageErreur, useReferentiel } from "@/lib/client/api";
 import { NIVEAUX } from "@/lib/domain";
 
 type Edition =
-  | { type: "departement"; id?: string; valeurs: { nom: string; code: string } }
+  | { type: "departement"; id?: string; valeurs: { nom: string } }
   | { type: "classe"; id?: string; valeurs: { nom: string; filiere: string; niveau: string; departementId: string } }
   | { type: "salle"; id?: string; valeurs: { nom: string; capacite: string; batiment: string } };
 
@@ -95,13 +95,13 @@ export default function PageStructure() {
         description="Départements, classes et salles qui structurent l'offre pédagogique. Les UE, leurs chapitres et leurs titulaires se gèrent dans « UE et affectations »."
       />
       <div className="grid gap-6 xl:grid-cols-3">
-        <Section titre="Départements" icone={<Building2 size={17} className="text-accent" />} onAjouter={() => setEdition({ type: "departement", valeurs: { nom: "", code: "" } })}>
+        <Section titre="Départements" icone={<Building2 size={17} className="text-accent" />} onAjouter={() => setEdition({ type: "departement", valeurs: { nom: "" } })}>
           {referentiel.departements.map((d) => (
             <Ligne
               key={d.id}
               titre={d.nom}
-              detail={`${d.code} · ${referentiel.classes.filter((c) => c.departementId === d.id).length} classe(s) · ${referentiel.ues.filter((u) => u.departementId === d.id).length} UE`}
-              onModifier={() => setEdition({ type: "departement", id: d.id, valeurs: { nom: d.nom, code: d.code } })}
+              detail={`${referentiel.classes.filter((c) => c.departementId === d.id).length} classe(s) · ${referentiel.ues.filter((u) => u.departementId === d.id).length} UE`}
+              onModifier={() => setEdition({ type: "departement", id: d.id, valeurs: { nom: d.nom } })}
               onSupprimer={() => supprimer("departement", d.id)}
             />
           ))}
@@ -136,12 +136,9 @@ export default function PageStructure() {
 
       <Modal open={edition !== null} onClose={() => setEdition(null)} title={edition ? `${edition.id ? "Modifier" : "Nouveau/nouvelle"} ${LIBELLE[edition.type]}` : ""}>
         {edition?.type === "departement" && (
-          <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+          <div>
             <FormField label="Nom">
               <input className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} />
-            </FormField>
-            <FormField label="Code">
-              <input className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} />
             </FormField>
           </div>
         )}

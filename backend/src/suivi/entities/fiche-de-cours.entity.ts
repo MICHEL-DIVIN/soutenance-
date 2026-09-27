@@ -1,4 +1,5 @@
 import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, PrimaryColumn } from "typeorm";
+import { transformerChiffre } from "../../common/util/transformer-chiffre.js";
 import { SeanceEntity } from "../../planification/entities/seance.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
@@ -46,7 +47,7 @@ export class FicheDeCoursEntity {
   @Column({ type: "enum", enum: STATUT_SIGNATURE, enumName: "statut_signature", default: "en_attente" })
   statutSignature!: StatutSignature;
 
-  @Column("text", { nullable: true })
+  @Column("text", { nullable: true, transformer: transformerChiffre })
   motifContestation!: string | null;
 
   /** Remplace le tableau `chapitreIds` de lib/domain.ts par une vraie table de jonction. */

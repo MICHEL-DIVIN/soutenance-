@@ -4,8 +4,7 @@ import { colors } from "@/theme/colors";
 import { radius, SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-// Rangée de pilules blanches défilante (CategoryChip de BILINKS-MOBILE) ;
-// la pilule active passe en bleu plein avec une lueur.
+// Filtres compacts, defilants sur les petits ecrans.
 export function Chips<T extends string>({
   options,
   selected,
@@ -59,16 +58,15 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -SCREEN_PADDING },
   row: { gap: 8, paddingVertical: 2 },
   rowBleed: { paddingHorizontal: SCREEN_PADDING },
-  // Recette exacte de components/ui/CategoryChip.tsx (BILINKS-MOBILE).
   chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.md,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: "#F1F5F9",
   },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipActive: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
   pressed: { opacity: 0.88 },
   text: { fontFamily: fontFamily.bodyMedium, fontSize: 13, color: "#64748B" },
   textActive: { color: colors.white },

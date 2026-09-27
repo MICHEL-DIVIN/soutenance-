@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { ILike, Repository } from "typeorm";
+import { DataSource, Repository } from "typeorm";
 import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "../../identity/entities/personnel-administratif.entity.js";
@@ -27,26 +27,61 @@ export class AuthService {
   constructor(
     @InjectRepository(UtilisateurEntity) private readonly utilisateurs: Repository<UtilisateurEntity>,
     @InjectRepository(EtudiantEntity) private readonly etudiants: Repository<EtudiantEntity>,
+    private readonly dataSource: DataSource,
     private readonly sessions: SessionService,
     private readonly otp: OtpService,
     private readonly sms: SmsGatewayService,
   ) {}
 
   async connexion(identifiant: string, motDePasse: string, client: ClientSession): Promise<ResultatConnexion> {
-    const utilisateur = await this.utilisateurs.findOne({ where: { identifiant: ILike(identifiant) } });
+    const utilisateur = await this.trouverParIdentifiant(identifiant);
     if (!utilisateur) throw new IdentifiantsIncorrectsException();
     if (utilisateur.statutCompte === "en_attente_activation") throw new CompteNonActiveException();
+    if (utilisateur.connexionBloqueeJusqua && utilisateur.connexionBloqueeJusqua.getTime() > Date.now()) throw new IdentifiantsIncorrectsException();
     if (!utilisateur.motDePasseHash || !(await verifierMotDePasse(motDePasse, utilisateur.motDePasseHash))) {
+      await this.enregistrerEchecConnexion(utilisateur.id);
       throw new IdentifiantsIncorrectsException();
     }
     if (utilisateur.statutCompte === "suspendu") throw new CompteSuspenduException();
     if (client === "mobile" && utilisateur instanceof PersonnelAdministratifEntity) throw new ClientNonAutoriseException();
 
     const { jeton } = await this.sessions.creer(utilisateur.id, client);
+    utilisateur.echecsConnexion = 0;
+    utilisateur.derniereTentativeConnexionEchouee = null;
+    utilisateur.connexionBloqueeJusqua = null;
     utilisateur.dernierAcces = new Date();
     await this.utilisateurs.save(utilisateur);
 
     return { profil: profilDe(utilisateur), roles: deriverRoles(utilisateur), jeton, client };
+  }
+
+  /**
+   * Frein durable par compte, en plus du throttling par IP. Après cinq échecs, applique un délai progressif
+   * (1 s, 2 s, 4 s...) plafonné à 5 min. Une fenêtre de 15 min sans échec remet le compteur à zéro.
+   * L'écriture verrouille la ligne pour que des tentatives concurrentes ne puissent pas écraser le compteur.
+   */
+  private async enregistrerEchecConnexion(utilisateurId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const depot = manager.getRepository(UtilisateurEntity);
+      const utilisateur = await depot.findOne({ where: { id: utilisateurId }, lock: { mode: "pessimistic_write" } });
+      if (!utilisateur) return;
+
+      const maintenant = new Date();
+      const fenetreExpiree = !utilisateur.derniereTentativeConnexionEchouee || maintenant.getTime() - utilisateur.derniereTentativeConnexionEchouee.getTime() > 15 * 60_000;
+      utilisateur.echecsConnexion = fenetreExpiree ? 1 : utilisateur.echecsConnexion + 1;
+      utilisateur.derniereTentativeConnexionEchouee = maintenant;
+      const delai = utilisateur.echecsConnexion < 5 ? 0 : Math.min(1_000 * 2 ** Math.min(utilisateur.echecsConnexion - 5, 9), 5 * 60_000);
+      utilisateur.connexionBloqueeJusqua = delai ? new Date(maintenant.getTime() + delai) : null;
+      await depot.save(utilisateur);
+    });
+  }
+
+  /** Recherche exacte sans interpréter `%` ou `_` saisis comme des jokers SQL. */
+  private trouverParIdentifiant(identifiant: string): Promise<UtilisateurEntity | null> {
+    return this.utilisateurs
+      .createQueryBuilder("utilisateur")
+      .where("LOWER(utilisateur.identifiant) = LOWER(:identifiant)", { identifiant })
+      .getOne();
   }
 
   async deconnexion(jeton: string | null): Promise<void> {
@@ -98,7 +133,7 @@ export class AuthService {
    * l'original, assumé tel quel dans le plan de migration.
    */
   async motDePasseOublie(identifiant: string, contact: string): Promise<void> {
-    const utilisateur = await this.utilisateurs.findOne({ where: { identifiant: ILike(identifiant) } });
+    const utilisateur = await this.trouverParIdentifiant(identifiant);
     if (!utilisateur || normaliserTelephone(utilisateur.contact) !== normaliserTelephone(contact)) return;
     if (utilisateur.statutCompte === "en_attente_activation") {
       throw new InvalideException("Ce compte n'est pas encore activé : utilisez l'activation depuis l'application mobile.");
@@ -110,7 +145,7 @@ export class AuthService {
   }
 
   async motDePasseOublieConfirmation(identifiant: string, code: string, nouveau: string): Promise<void> {
-    const utilisateur = await this.utilisateurs.findOne({ where: { identifiant: ILike(identifiant) } });
+    const utilisateur = await this.trouverParIdentifiant(identifiant);
     if (!utilisateur) throw new CodeInvalideException();
 
     const ligne = await this.otp.consommer(utilisateur.id, "reinitialisation", code);

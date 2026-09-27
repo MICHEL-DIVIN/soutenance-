@@ -114,8 +114,8 @@ export default function AccueilEtudiant() {
       onPress: ongoing ? () => router.push(dejaScanne ? "/(etudiant)/presences" : "/(etudiant)/scanner") : () => router.push("/(etudiant)/emploi-du-temps"),
       image: IMG_BOOKS,
       imageRatio: IMG_BOOKS_RATIO,
-      gradient: HERO_GRADIENTS.blue,
-      accent: HERO_ACCENTS.blue,
+      gradient: HERO_GRADIENTS.brand,
+      accent: HERO_ACCENTS.brand,
     });
   } else {
     heroSlides.push({
@@ -127,8 +127,8 @@ export default function AccueilEtudiant() {
       onPress: () => router.push("/(etudiant)/emploi-du-temps"),
       image: IMG_BOOKS,
       imageRatio: IMG_BOOKS_RATIO,
-      gradient: HERO_GRADIENTS.blue,
-      accent: HERO_ACCENTS.blue,
+      gradient: HERO_GRADIENTS.brand,
+      accent: HERO_ACCENTS.brand,
     });
   }
   heroSlides.push({

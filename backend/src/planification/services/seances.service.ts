@@ -218,9 +218,13 @@ export class SeancesService {
     return (await qb.getMany()).sort((a, b) => a.nom.localeCompare(b.nom));
   }
 
-  async affecterRemplacant(id: string, enseignantId: string): Promise<SeanceEntity> {
+  async affecterRemplacant(id: string, enseignantId: string | null): Promise<SeanceEntity> {
     const seance = await this.obtenir(id);
     if (seance.statut !== "prevue" && seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est plus modifiable.");
+    if (enseignantId === null) {
+      seance.remplacantId = null;
+      return this.seances.save(seance);
+    }
     const possibles = await this.remplacantsPossibles(id);
     if (!possibles.some((e) => e.id === enseignantId)) throw new ConflitException("Cet enseignant n'est pas disponible sur ce créneau.");
     seance.remplacantId = enseignantId;

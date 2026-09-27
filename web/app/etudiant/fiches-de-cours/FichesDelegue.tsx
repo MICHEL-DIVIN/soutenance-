@@ -80,7 +80,7 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
       onClose={onFermer}
       width="max-w-2xl"
       title={existante ? "Corriger la fiche de cours" : "Rédiger la fiche de cours"}
-      description={seance ? `${seance.ue.code} ${seance.ue.nom} · ${formatDateLongue(seance.date)}, ${seance.heureDebut}–${seance.heureFin}` : undefined}
+      description={seance ? `${seance.ue.nom} · ${formatDateLongue(seance.date)}, ${seance.heureDebut}–${seance.heureFin}` : undefined}
     >
       <div className="flex flex-col gap-4">
         {erreur && <Alerte>{erreur}</Alerte>}
@@ -148,7 +148,7 @@ export function FichesDelegue() {
           <Card key={s.id} className="flex flex-wrap items-center gap-4">
             <div className="min-w-[200px] flex-1">
               <p className="font-semibold text-ink">
-                {s.ue.code} · {s.ue.nom}
+                {s.ue.nom}
               </p>
               <p className="text-sm text-ink-muted">
                 {formatDateLongue(s.date)}, {s.heureDebut}–{s.heureFin} · {s.enseignant.nom}

@@ -99,7 +99,7 @@ export function GrilleEmploiDuTemps({
                       key={s.id}
                       type={onSelection ? "button" : undefined}
                       onClick={onSelection ? () => onSelection(s) : undefined}
-                      title={`${s.ue.code} ${s.ue.nom} — ${LIBELLE_STATUT_SEANCE[s.statut]}`}
+                      title={`${s.ue.nom} — ${LIBELLE_STATUT_SEANCE[s.statut]}`}
                       className={`absolute inset-x-1 overflow-hidden rounded-xl border-l-[3px] px-2 py-1.5 text-left shadow-[0_1px_3px_rgba(30,42,59,0.08)] ${STYLE_STATUT[s.statut]} ${onSelection ? "hover:brightness-[0.98]" : ""}`}
                       style={{ top, height }}
                     >

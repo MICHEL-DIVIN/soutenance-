@@ -49,7 +49,7 @@ export class NotificationsService {
       const enCours = await this.seances.find({ where: { statut: "en_cours" }, relations: RELATIONS_SEANCE_VUE });
       for (const s of enCours.filter((s) => (s.remplacantId ?? s.emploiDuTemps.enseignantId) === utilisateurId)) {
         const vue = await this.seanceVues.une(s);
-        liste.push({ ton: "accent", texte: `Séance en cours : ${vue.ue.code}, ${s.heureDebut}-${s.heureFin}.`, lien: `/enseignant/seances/${s.id}` });
+        liste.push({ ton: "accent", texte: `Séance en cours : ${vue.ue.nom}, ${s.heureDebut}-${s.heureFin}.`, lien: `/enseignant/seances/${s.id}` });
       }
 
       const aSigner = await this.fiches.count({ where: { signataireId: utilisateurId, statutSignature: "en_attente" } });
@@ -61,7 +61,7 @@ export class NotificationsService {
         if (s.date < depuis || (s.remplacantId ?? s.emploiDuTemps.enseignantId) !== utilisateurId) continue;
         const vue = await this.seanceVues.une(s);
         if (vue.clotureAutomatique) {
-          liste.push({ ton: "danger", texte: `Séance ${vue.ue.code} du ${s.date} clôturée automatiquement à ${s.heureFin} : vérifiez les absences.`, lien: `/enseignant/seances/${s.id}` });
+          liste.push({ ton: "danger", texte: `Séance ${vue.ue.nom} du ${s.date} clôturée automatiquement à ${s.heureFin} : vérifiez les absences.`, lien: `/enseignant/seances/${s.id}` });
         }
       }
     }

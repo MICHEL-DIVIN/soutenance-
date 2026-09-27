@@ -1,5 +1,4 @@
-// Uniquement Inter, comme BILINKS-MOBILE — la maquette n'utilise qu'une
-// sans-serif, en gras pour les titres.
+// Inter est utilisee partout pour conserver une hierarchie typographique stable.
 export const fontFamily = {
   body: "Inter_400Regular",
   bodyMedium: "Inter_500Medium",

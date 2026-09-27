@@ -103,8 +103,8 @@ export default function AccueilEnseignant() {
       imageWidth: 0.52,
       imageChevauchement: 0.08,
       imageDebord: 8,
-      gradient: HERO_GRADIENTS.blue,
-      accent: HERO_ACCENTS.blue,
+      gradient: HERO_GRADIENTS.brand,
+      accent: HERO_ACCENTS.brand,
     });
   } else {
     heroSlides.push({
@@ -119,8 +119,8 @@ export default function AccueilEnseignant() {
       imageWidth: 0.52,
       imageChevauchement: 0.08,
       imageDebord: 8,
-      gradient: HERO_GRADIENTS.blue,
-      accent: HERO_ACCENTS.blue,
+      gradient: HERO_GRADIENTS.brand,
+      accent: HERO_ACCENTS.brand,
     });
   }
   heroSlides.push({

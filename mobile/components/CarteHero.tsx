@@ -80,7 +80,7 @@ export const heroStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  carte: { ...cardRaised, backgroundColor: colors.surface, borderRadius: 24, padding: 20 },
+  carte: { ...cardRaised, backgroundColor: colors.surface, borderRadius: 18, padding: 18 },
   centre: { alignItems: "center", justifyContent: "center" },
   anneauValeur: { fontFamily: fontFamily.display, color: colors.ink, letterSpacing: -0.8 },
   anneauUnite: { fontFamily: fontFamily.bodySemiBold, color: colors.inkMuted, letterSpacing: 0 },

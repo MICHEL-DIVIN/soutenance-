@@ -6,8 +6,7 @@ import { colors } from "@/theme/colors";
 import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-// Champ eduKa : libellé et saisie empilés dans une même pastille, icône à
-// gauche centrée sur les deux lignes, bordure qui passe au bleu au focus, et
+// Champ eduKa : libelle et saisie empiles, bordure de marque au focus, et
 // un œil pour révéler le mot de passe sur les champs secureTextEntry.
 type Props = TextInputProps & { label: string; error?: string; icon?: IoniconName };
 
@@ -67,13 +66,13 @@ export function Input({ label, error, icon, style, onFocus, onBlur, multiline, s
 const styles = StyleSheet.create({
   wrap: { width: "100%", marginBottom: 16 },
   shell: {
-    minHeight: 60,
+    minHeight: 54,
     borderRadius: radius.lg,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 9,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1.5,
-    borderColor: "transparent",
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,

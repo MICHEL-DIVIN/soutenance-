@@ -40,7 +40,7 @@ export default function PageAvancement() {
         description="Chapitres prévus au référentiel confrontés aux fiches de cours signées. Les fiches en attente ou contestées sont comptées à part : seul le contenu validé fait foi."
         actions={<ActionsExport parametres={{ etat: "avancement", du, au, departementId, classeId }} />}
       />
-      <div className="mb-5 flex flex-wrap items-center gap-2">
+      <div className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:gap-4 sm:px-5">
         <Select variant="pill" value={departementId} onChange={setDepartementId} options={[{ value: "", label: "Tous les départements" }, ...(referentiel?.departements ?? []).map((d) => ({ value: d.id, label: d.nom }))]} />
         <Select
           variant="pill"
@@ -72,7 +72,7 @@ export default function PageAvancement() {
                 <tr key={`${l.classe.id}-${l.ue.id}`} onClick={() => setOuverte(l)} className="cursor-pointer border-b border-line last:border-0">
                   <td className="px-5 py-3">
                     <p className="font-medium text-ink">
-                      {l.ue.code} · {l.ue.nom}
+                      {l.ue.nom}
                     </p>
                     <p className="text-xs text-ink-muted">
                       {l.classe.nom} · {l.enseignant}
@@ -106,7 +106,7 @@ export default function PageAvancement() {
         </Card>
       )}
 
-      <Modal open={ouverte !== null} onClose={() => setOuverte(null)} width="max-w-5xl" title={ouverte ? `${ouverte.ue.code} · ${ouverte.ue.nom}` : ""} description={ouverte ? `${ouverte.classe.nom} · ${ouverte.enseignant}` : undefined}>
+      <Modal open={ouverte !== null} onClose={() => setOuverte(null)} width="max-w-5xl" title={ouverte ? ouverte.ue.nom : ""} description={ouverte ? `${ouverte.classe.nom} · ${ouverte.enseignant}` : undefined}>
         {!detail ? (
           <Chargement />
         ) : (

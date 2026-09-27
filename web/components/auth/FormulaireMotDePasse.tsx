@@ -2,12 +2,15 @@
 
 import { useState, type FormEvent } from "react";
 import { KeyRound } from "lucide-react";
+import { BOUTON_AUTH, CHAMP_AUTH } from "@/components/auth/CadreAuth";
 import { Alerte, Bouton } from "@/components/ui/Kit";
 import { FormField, inputClasses } from "@/components/ui/Modal";
 import { api, messageErreur } from "@/lib/client/api";
 
 /** CU25 — Changer son mot de passe (volontaire ou imposé à la première connexion). */
-export function FormulaireMotDePasse({ impose = false }: { impose?: boolean }) {
+export function FormulaireMotDePasse({ impose = false, cadreAuth = false }: { impose?: boolean; cadreAuth?: boolean }) {
+  const champ = cadreAuth ? `${inputClasses} ${CHAMP_AUTH}` : inputClasses;
+  const bouton = cadreAuth ? BOUTON_AUTH : "";
   const [actuel, setActuel] = useState("");
   const [nouveau, setNouveau] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -36,7 +39,7 @@ export function FormulaireMotDePasse({ impose = false }: { impose?: boolean }) {
     return (
       <div className="flex flex-col gap-4">
         <Alerte ton="success">Mot de passe modifié. Toutes vos sessions ont été fermées : reconnectez-vous.</Alerte>
-        <Bouton onClick={() => (window.location.href = "/connexion")}>Se reconnecter</Bouton>
+        <Bouton className={bouton} onClick={() => (window.location.href = "/connexion")}>Se reconnecter</Bouton>
       </div>
     );
   }
@@ -46,15 +49,15 @@ export function FormulaireMotDePasse({ impose = false }: { impose?: boolean }) {
       {impose && <Alerte ton="warning">Vous utilisez un mot de passe temporaire : remplacez-le avant d&apos;accéder à votre espace.</Alerte>}
       {erreur && <Alerte>{erreur}</Alerte>}
       <FormField label={impose ? "Mot de passe temporaire reçu par SMS" : "Mot de passe actuel"}>
-        <input className={inputClasses} type="password" value={actuel} onChange={(e) => setActuel(e.target.value)} autoComplete="current-password" required />
+        <input className={champ} type="password" value={actuel} onChange={(e) => setActuel(e.target.value)} autoComplete="current-password" required />
       </FormField>
       <FormField label="Nouveau mot de passe (8 caractères, lettres et chiffres)">
-        <input className={inputClasses} type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
+        <input className={champ} type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
       </FormField>
       <FormField label="Confirmation du nouveau mot de passe">
-        <input className={inputClasses} type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required />
+        <input className={champ} type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required />
       </FormField>
-      <Bouton type="submit" chargement={enCours} icone={<KeyRound size={15} />}>
+      <Bouton type="submit" chargement={enCours} icone={<KeyRound size={15} />} className={bouton}>
         Changer le mot de passe
       </Bouton>
     </form>

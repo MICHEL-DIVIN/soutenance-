@@ -13,7 +13,7 @@ import { ajouterJours, dateISO, formatDateLongue, lundiDe } from "@/lib/dates";
 
 type Action =
   | { type: "annulation"; seance: SeanceVue }
-  | { type: "report"; seance: SeanceVue; date: string; heureDebut: string; heureFin: string; salleId: string }
+  | { type: "report"; seance: SeanceVue; date: string }
   | { type: "salle"; seance: SeanceVue; salleId: string }
   | { type: "remplacant"; seance: SeanceVue; enseignantId: string };
 
@@ -43,7 +43,7 @@ export default function PageSeancesDirection() {
     try {
       const { seance } = action;
       if (action.type === "annulation") await api(`seances/${seance.id}/annulation`, { methode: "POST" });
-      if (action.type === "report") await api(`seances/${seance.id}/report`, { methode: "POST", corps: { date: action.date, heureDebut: action.heureDebut, heureFin: action.heureFin, salleId: action.salleId } });
+      if (action.type === "report") await api(`seances/${seance.id}/report`, { methode: "POST", corps: { date: action.date } });
       if (action.type === "salle") await api(`seances/${seance.id}/salle`, { methode: "POST", corps: { salleId: action.salleId } });
       if (action.type === "remplacant") await api(`seances/${seance.id}/remplacant`, { methode: "POST", corps: { enseignantId: action.enseignantId || null } });
       notifier(
@@ -89,7 +89,7 @@ export default function PageSeancesDirection() {
                 </div>
                 <div className="min-w-[220px] flex-1">
                   <p className="text-sm font-semibold text-ink">
-                    {s.ue.code} · {s.ue.nom} <span className="font-normal text-ink-muted">— {s.classe.nom}</span>
+                    {s.ue.nom} <span className="font-normal text-ink-muted">— {s.classe.nom}</span>
                   </p>
                   <p className="text-xs text-ink-muted">
                     {s.salle.nom}
@@ -111,7 +111,7 @@ export default function PageSeancesDirection() {
                       taille="sm"
                       variante="fantome"
                       icone={<CalendarClock size={13} />}
-                      onClick={() => ouvrir({ type: "report", seance: s, date: ajouterJours(s.date, 7), heureDebut: s.heureDebut, heureFin: s.heureFin, salleId: s.salle.id })}
+                      onClick={() => ouvrir({ type: "report", seance: s, date: ajouterJours(s.date, 7) })}
                     >
                       Reporter
                     </Bouton>
@@ -130,27 +130,16 @@ export default function PageSeancesDirection() {
         open={action !== null}
         onClose={() => setAction(null)}
         title={action ? { annulation: "Annuler la séance", report: "Reporter la séance", salle: "Changer de salle", remplacant: "Affecter un remplaçant" }[action.type] : ""}
-        description={action ? `${action.seance.ue.code} · ${action.seance.classe.nom} · ${formatDateLongue(action.seance.date)}, ${action.seance.heureDebut}–${action.seance.heureFin}` : undefined}
+        description={action ? `${action.seance.ue.nom} · ${action.seance.classe.nom} · ${formatDateLongue(action.seance.date)}, ${action.seance.heureDebut}–${action.seance.heureFin}` : undefined}
       >
         <div className="flex flex-col gap-4">
           {erreur && <Alerte>{erreur}</Alerte>}
           {action?.type === "annulation" && <p className="text-sm text-ink">La séance passera au statut « annulée » : elle ne produira ni pointage ni absence, et l&apos;emploi du temps consulté sera mis à jour.</p>}
           {action?.type === "report" && (
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4">
               <FormField label="Nouvelle date">
                 <input type="date" className={inputClasses} value={action.date} min={dateISO()} onChange={(e) => setAction({ ...action, date: e.target.value })} />
               </FormField>
-              <FormField label="Début">
-                <input type="time" className={inputClasses} value={action.heureDebut} onChange={(e) => setAction({ ...action, heureDebut: e.target.value })} />
-              </FormField>
-              <FormField label="Fin">
-                <input type="time" className={inputClasses} value={action.heureFin} onChange={(e) => setAction({ ...action, heureFin: e.target.value })} />
-              </FormField>
-              <div className="sm:col-span-3">
-                <FormField label="Salle">
-                  <Select value={action.salleId} onChange={(v) => setAction({ ...action, salleId: v })} options={salles} />
-                </FormField>
-              </div>
             </div>
           )}
           {action?.type === "salle" && (

@@ -69,3 +69,9 @@ export function chiffrerDeterministe(clair: string): string {
   const iv = createHmac("sha256", cle()).update(clair).digest().subarray(0, LONGUEUR_IV);
   return chiffrerOctetsAvecIv(Buffer.from(clair, "utf8"), iv).toString("base64url");
 }
+
+/** Empreinte HMAC avec une sous-clé dérivée et séparée par usage (ex. OTP à faible entropie). */
+export function hacherAvecCleSecrete(valeur: string, contexte: string): string {
+  const cleDerivee = createHmac("sha256", cle()).update(`ciras:${contexte}:v1`).digest();
+  return createHmac("sha256", cleDerivee).update(valeur).digest("hex");
+}

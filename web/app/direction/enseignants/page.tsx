@@ -37,7 +37,7 @@ function GrilleDisponibilite({ charge }: { charge: ChargeEnseignant }) {
             return (
               <span
                 key={j}
-                title={occupe ? `${occupe.ue.code} · ${occupe.classe.nom} · ${occupe.heureDebut}-${occupe.heureFin}${occupe.statut === "brouillon" ? " (brouillon)" : ""}` : "Libre"}
+                title={occupe ? `${occupe.ue.nom} · ${occupe.classe.nom} · ${occupe.heureDebut}-${occupe.heureFin}${occupe.statut === "brouillon" ? " (brouillon)" : ""}` : "Libre"}
                 className={`h-5 rounded ${occupe ? (occupe.statut === "brouillon" ? "border border-dashed border-warning bg-warning-soft" : "bg-accent") : "bg-paper"}`}
               />
             );
@@ -138,7 +138,7 @@ export default function PageEnseignants() {
                 {c.ues.length === 0 && <span className="text-xs text-ink-muted">Aucune UE affectée</span>}
                 {c.ues.map((u) => (
                   <span key={u.id} className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent" title={u.nom}>
-                    {u.code} · {u.volumeHoraire} h
+                    {u.nom} · {u.volumeHoraire} h
                   </span>
                 ))}
               </p>

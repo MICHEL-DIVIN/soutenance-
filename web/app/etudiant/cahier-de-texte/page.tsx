@@ -23,7 +23,7 @@ export default function PageCahierDeTexte() {
         cas="CU30"
         description="Le contenu réellement traité en cours, séance par séance, tel que validé par vos enseignants."
         actions={
-          <Select variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...uesVues.map((u) => ({ value: u.id, label: `${u.code} ${u.nom}` }))]} />
+          <Select variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...uesVues.map((u) => ({ value: u.id, label: u.nom }))]} />
         }
       />
       {erreur && <Alerte>{erreur}</Alerte>}
@@ -36,7 +36,7 @@ export default function PageCahierDeTexte() {
             <Card className="flex flex-col gap-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="font-semibold text-ink">
-                  {seance.ue.code} · {seance.ue.nom}
+                  {seance.ue.nom}
                 </p>
                 <p className="text-sm text-ink-muted">
                   {formatDateLongue(seance.date)}, {seance.heureDebut}–{seance.heureFin} · {seance.enseignant.nom}

@@ -17,7 +17,7 @@ export class ChangerSalleDto {
 }
 
 export class AffecterRemplacantDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  enseignantId!: string;
+  enseignantId?: string | null;
 }

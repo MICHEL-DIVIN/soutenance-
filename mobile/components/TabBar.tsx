@@ -23,7 +23,7 @@ export type ConfigOnglets = {
   iconesPersonnalisees?: Record<string, (props: { couleur: string }) => ReactNode>;
 };
 
-const FAB = 62;
+const FAB = 54;
 
 // Props non typées : pas d'import @react-navigation/* en code applicatif.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,8 +84,8 @@ export function creerTabBar(config: ConfigOnglets) {
 const styles = StyleSheet.create({
   outer: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: 0,
     borderColor: colors.border,
@@ -105,11 +105,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: colors.primary,
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 10,
+    shadowColor: colors.ink,
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   fab: {
     width: FAB,
@@ -119,6 +119,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 3,
-    borderColor: colors.primarySoftStrong,
+    borderColor: colors.surface,
   },
 });

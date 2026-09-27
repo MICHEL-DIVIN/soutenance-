@@ -1,4 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { transformerChiffre } from "../../common/util/transformer-chiffre.js";
 import { SeanceEntity } from "../../planification/entities/seance.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { STATUT_PRESENCE, MODE_VALIDATION, STATUT_JUSTIFICATIF, type StatutPresence, type ModeValidation, type StatutJustificatif } from "./enums.js";
@@ -37,7 +38,7 @@ export class PresenceEntity {
   @Column("boolean", { default: false })
   sansTelephone!: boolean;
 
-  @Column("text", { nullable: true })
+  @Column("text", { nullable: true, transformer: transformerChiffre })
   motifJustificatif!: string | null;
 
   /** Clé de stockage (voir `StorageModule`), jamais une URL publique directe. */

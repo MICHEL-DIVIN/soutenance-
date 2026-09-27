@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/Select";
 import { api, messageErreur, useReferentiel } from "@/lib/client/api";
 import type { Chapitre, UE } from "@/lib/domain";
 
-type EditionUE = { id?: string; nom: string; code: string; volumeHoraire: string; departementId: string; titulaireId: string };
+type EditionUE = { id?: string; nom: string; volumeHoraire: string; departementId: string; titulaireId: string };
 type EditionChapitre = { id?: string; ueId: string; parentId: string | null; titre: string; objectifPedagogique: string };
 
 /** CU10 — UE, découpage en chapitres et affectation des enseignants titulaires (« qui enseigne quoi »). */
@@ -40,7 +40,7 @@ export default function PageUEs() {
   };
 
   const affecter = (ue: UE, titulaireId: string) =>
-    executer(() => api(`ues/${ue.id}`, { methode: "PATCH", corps: { ...ue, titulaireId: titulaireId || null } }), titulaireId ? `Titulaire affecté à ${ue.code}.` : `${ue.code} n'a plus de titulaire.`);
+    executer(() => api(`ues/${ue.id}`, { methode: "PATCH", corps: { titulaireId: titulaireId || null } }), titulaireId ? `Titulaire affecté à ${ue.nom}.` : `${ue.nom} n'a plus de titulaire.`);
 
   const ue = referentiel.ues.find((u) => u.id === ueSelectionnee) ?? null;
   const chapitres = referentiel.chapitres.filter((c) => c.ueId === ue?.id);
@@ -61,10 +61,10 @@ export default function PageUEs() {
             <Plus size={13} />
           </button>
         )}
-        <button type="button" aria-label="Monter" onClick={() => executer(() => api(`chapitres/${c.id}/deplacement`, { methode: "POST", corps: { sens: "haut" } }), "Ordre mis à jour.")} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
+        <button type="button" aria-label="Monter" onClick={() => executer(() => api(`chapitres/${c.id}/deplacement`, { methode: "POST", corps: { ordre: c.ordre - 1 } }), "Ordre mis à jour.")} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
           <ArrowUp size={13} />
         </button>
-        <button type="button" aria-label="Descendre" onClick={() => executer(() => api(`chapitres/${c.id}/deplacement`, { methode: "POST", corps: { sens: "bas" } }), "Ordre mis à jour.")} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
+        <button type="button" aria-label="Descendre" onClick={() => executer(() => api(`chapitres/${c.id}/deplacement`, { methode: "POST", corps: { ordre: c.ordre + 1 } }), "Ordre mis à jour.")} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
           <ArrowDown size={13} />
         </button>
         <button type="button" aria-label="Modifier" onClick={() => setEditionChapitre({ id: c.id, ueId: c.ueId, parentId: c.parentId, titre: c.titre, objectifPedagogique: c.objectifPedagogique })} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
@@ -84,7 +84,7 @@ export default function PageUEs() {
         cas="CU10"
         description="Chaque UE est découpée en chapitres et reçoit un enseignant titulaire : cette affectation est la condition préalable à sa planification dans l'emploi du temps."
         actions={
-          <Bouton icone={<Plus size={15} />} onClick={() => setEditionUE({ nom: "", code: "", volumeHoraire: "30", departementId: referentiel.departements[0]?.id ?? "", titulaireId: "" })}>
+          <Bouton icone={<Plus size={15} />} onClick={() => setEditionUE({ nom: "", volumeHoraire: "30", departementId: referentiel.departements[0]?.id ?? "", titulaireId: "" })}>
             Nouvelle UE
           </Bouton>
         }
@@ -99,7 +99,7 @@ export default function PageUEs() {
           {referentiel.departements.map((d) => (
             <Card key={d.id} className="p-0">
               <p className="border-b border-line px-5 py-3 text-sm font-semibold text-ink">
-                {d.nom} <span className="font-normal text-ink-muted">({d.code})</span>
+                {d.nom}
               </p>
               <ul className="divide-y divide-line">
                 {referentiel.ues
@@ -108,7 +108,7 @@ export default function PageUEs() {
                     <li key={u.id} className={`flex flex-wrap items-center gap-3 px-5 py-3 ${u.id === ueSelectionnee ? "bg-accent-soft/50" : ""}`}>
                       <button type="button" onClick={() => setUeSelectionnee(u.id)} className="min-w-[180px] flex-1 text-left">
                         <p className="text-sm font-semibold text-ink hover:text-accent">
-                          {u.code} · {u.nom}
+                          {u.nom}
                         </p>
                         <p className="text-xs text-ink-muted">
                           {u.volumeHoraire} h · {referentiel.chapitres.filter((c) => c.ueId === u.id && !c.parentId).length} chapitre(s)
@@ -117,7 +117,7 @@ export default function PageUEs() {
                       <div className="w-60">
                         <Select value={u.titulaireId ?? ""} onChange={(v) => affecter(u, v)} options={[{ value: "", label: "— Sans titulaire —" }, ...enseignants]} error={!u.titulaireId} />
                       </div>
-                      <button type="button" aria-label="Modifier l'UE" onClick={() => setEditionUE({ id: u.id, nom: u.nom, code: u.code, volumeHoraire: String(u.volumeHoraire), departementId: u.departementId, titulaireId: u.titulaireId ?? "" })} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
+                      <button type="button" aria-label="Modifier l'UE" onClick={() => setEditionUE({ id: u.id, nom: u.nom, volumeHoraire: String(u.volumeHoraire), departementId: u.departementId, titulaireId: u.titulaireId ?? "" })} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
                         <Pencil size={14} />
                       </button>
                     </li>
@@ -138,7 +138,7 @@ export default function PageUEs() {
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold text-ink">
-                    {ue.code} · {ue.nom}
+                    {ue.nom}
                   </p>
                   <p className="text-xs text-ink-muted">Programme prévu, référence de l&apos;avancement (CU8, CU30, CU33)</p>
                 </div>
@@ -166,9 +166,6 @@ export default function PageUEs() {
       <Modal open={editionUE !== null} onClose={() => setEditionUE(null)} title={editionUE?.id ? "Modifier l'UE" : "Nouvelle UE"}>
         {editionUE && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Code">
-              <input className={inputClasses} value={editionUE.code} onChange={(e) => setEditionUE({ ...editionUE, code: e.target.value })} placeholder="GL-301" />
-            </FormField>
             <FormField label="Volume horaire (h)">
               <input type="number" min={1} className={inputClasses} value={editionUE.volumeHoraire} onChange={(e) => setEditionUE({ ...editionUE, volumeHoraire: e.target.value })} />
             </FormField>
@@ -223,7 +220,9 @@ export default function PageUEs() {
             onClick={async () => {
               if (!editionChapitre) return;
               const { id, ...corps } = editionChapitre;
-              const ok = await executer(() => api(id ? `chapitres/${id}` : "chapitres", { methode: id ? "PATCH" : "POST", corps }), id ? "Chapitre modifié." : "Chapitre ajouté.");
+              const freres = referentiel.chapitres.filter((c) => c.ueId === editionChapitre.ueId && c.parentId === editionChapitre.parentId && c.id !== id);
+              const ordre = id ? undefined : Math.max(0, ...freres.map((c) => c.ordre)) + 1;
+              const ok = await executer(() => api(id ? `chapitres/${id}` : "chapitres", { methode: id ? "PATCH" : "POST", corps: { ...corps, ...(ordre !== undefined && { ordre }) } }), id ? "Chapitre modifié." : "Chapitre ajouté.");
               if (ok) setEditionChapitre(null);
             }}
           >

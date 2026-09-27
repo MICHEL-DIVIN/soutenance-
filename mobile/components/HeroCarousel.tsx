@@ -15,6 +15,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { IoniconName } from "@/lib/icons";
 import { EduArrow } from "@/components/EduIcons";
+import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
@@ -26,11 +27,11 @@ import { fontFamily } from "@/theme/typography";
 // - illustration détourée ancrée en bas à droite, qui déborde du bord.
 // Couleurs unies (pas de dégradé).
 export const HERO_GRADIENTS = {
-  blue: ["#2563EB"],
+  brand: [colors.primaryDark],
 } as const;
 
 export const HERO_ACCENTS = {
-  blue: "#93C5FD",
+  brand: colors.primaryLight,
 } as const;
 
 export type HeroSlide = {
@@ -187,7 +188,7 @@ function FeaturedCard({ slide, cardWidth }: { slide: HeroSlide; cardWidth: numbe
   const textReserve = landscape ? { marginRight: Math.round(imgW * (1 - (slide.imageChevauchement ?? 0.45))) - debord } : null;
 
   return (
-    <View style={[styles.card, { backgroundColor: slide.gradient?.[0] ?? "#2563EB" }]}>
+    <View style={[styles.card, { backgroundColor: slide.gradient?.[0] ?? colors.primaryDark }]}>
       <View style={styles.textCol}>
         <Text style={[styles.kicker, slide.badge && styles.kickerWithBadge]} numberOfLines={1}>
           {slide.kicker}

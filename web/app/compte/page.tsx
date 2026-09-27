@@ -35,7 +35,7 @@ function ChangementTelephone({ actuel, onChange }: { actuel: string; onChange: (
     setErreur(null);
     setEnCours(true);
     try {
-      const r = await api<ReponseSms>("auth/telephone", { methode: "POST", corps: { contact } });
+      const r = await api<ReponseSms>("auth/telephone", { methode: "POST", corps: { nouveauContact: contact } });
       setSms(r.sms);
       setEtape("code");
     } catch (err) {

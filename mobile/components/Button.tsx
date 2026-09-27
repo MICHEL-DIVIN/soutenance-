@@ -5,8 +5,7 @@ import { colors } from "@/theme/colors";
 import { radius, shadowFloat } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-// Recette de components/ui/AppButton.tsx (BILINKS-MOBILE) : 54 px, plein
-// bleu avec lueur, ou contour ; ton "danger" pour les actions destructives.
+// Boutons d'action : hauteur tactile stable, relief minimal, danger explicite.
 type Props = {
   label: string;
   onPress?: () => void;
@@ -29,7 +28,7 @@ export function Button({ label, onPress, variant = "primary", tone = "primary", 
       style={({ pressed }) => [
         styles.base,
         variant === "primary" && [{ backgroundColor: toneColor }, tone === "primary" && shadowFloat],
-        variant === "outline" && { borderWidth: 1.5, borderColor: toneColor, backgroundColor: colors.surface },
+        variant === "outline" && { borderWidth: 1, borderColor: toneColor, backgroundColor: colors.surface },
         variant === "soft" && { backgroundColor: tone === "danger" ? colors.dangerSoft : colors.primarySoft },
         pressed && styles.pressed,
         (disabled || loading) && styles.disabled,
@@ -49,7 +48,7 @@ export function Button({ label, onPress, variant = "primary", tone = "primary", 
 }
 
 const styles = StyleSheet.create({
-  base: { height: 54, borderRadius: radius.md, alignItems: "center", justifyContent: "center", paddingHorizontal: 18 },
+  base: { height: 50, borderRadius: radius.md, alignItems: "center", justifyContent: "center", paddingHorizontal: 18 },
   content: { flexDirection: "row", alignItems: "center", gap: 8 },
   pressed: { opacity: 0.92, transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.5 },

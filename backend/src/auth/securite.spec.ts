@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   codeUsageUnique,
   erreurFormatTelephone,
@@ -10,6 +10,10 @@ import {
   nouveauJeton,
   verifierMotDePasse,
 } from "./securite.js";
+
+beforeAll(() => {
+  process.env.CIRAS_CLE_CHIFFREMENT ??= "r0lDxvr-nez6GydVGW9xiqV9PVSPtu7-fcFsbqNQH3I";
+});
 
 describe("mot de passe (argon2id)", () => {
   it("hache puis vérifie correctement un mot de passe valide", async () => {

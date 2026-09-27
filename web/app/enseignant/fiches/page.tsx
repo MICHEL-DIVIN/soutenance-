@@ -94,7 +94,7 @@ export default function PageFichesASigner() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="font-semibold text-ink">
-                  {f.seance.ue.code} · {f.seance.ue.nom}
+                  {f.seance.ue.nom}
                 </p>
                 <p className="text-sm text-ink-muted">
                   {formatDateLongue(f.seance.date)}, {f.seance.heureDebut}–{f.seance.heureFin} · {f.seance.classe.nom}
@@ -137,7 +137,7 @@ export default function PageFichesASigner() {
         open={aSigner !== null}
         onClose={fermerSignature}
         title="Signer la fiche de cours"
-        description={aSigner ? `${aSigner.seance.ue.code} · ${aSigner.seance.classe.nom} · ${formatDateLongue(aSigner.seance.date)}` : undefined}
+        description={aSigner ? `${aSigner.seance.ue.nom} · ${aSigner.seance.classe.nom} · ${formatDateLongue(aSigner.seance.date)}` : undefined}
       >
         {aSigner && (
           <div className="flex flex-col gap-3">
@@ -157,7 +157,7 @@ export default function PageFichesASigner() {
         </ModalFooter>
       </Modal>
 
-      <Modal open={contestation !== null} onClose={() => setContestation(null)} title="Contester la fiche" description={contestation ? `${contestation.seance.ue.code} du ${contestation.seance.date}` : undefined}>
+      <Modal open={contestation !== null} onClose={() => setContestation(null)} title="Contester la fiche" description={contestation ? `${contestation.seance.ue.nom} du ${contestation.seance.date}` : undefined}>
         <FormField label="Ce qui est inexact (transmis au délégué)">
           <textarea className={`${inputClasses} min-h-28`} value={motif} onChange={(e) => setMotif(e.target.value)} />
         </FormField>

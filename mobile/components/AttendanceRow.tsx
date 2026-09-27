@@ -16,7 +16,7 @@ export function libelleStatut(e: PresenceEtudiantVue): string {
 /** Dernières séances : regroupées par jour, une carte aérée par séance.
  * Sobre et monochrome : horaire à gauche, filet fin, matière et salle,
  * statut en toutes lettres à droite. Seules les absences non justifiées
- * ressortent, en bleu (la couleur de l'app). Toute la carte est cliquable. */
+ * ressortent avec l'accent de marque. Toute la carte est cliquable. */
 export function AttendanceList({
   entries,
   aujourdhui,
@@ -114,8 +114,7 @@ const styles = StyleSheet.create({
   dayDate: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkMuted },
   dayRule: { flex: 1, height: 1, backgroundColor: colors.border, alignSelf: "center", marginHorizontal: 4 },
   dayCount: { fontFamily: fontFamily.bodyMedium, fontSize: 12, color: colors.inkMuted },
-  // Relief façon BILINKS (cardRaised) : contour clair + ombre bleutée
-  // diffuse ; à l'appui, contour bleu et léger rétrécissement.
+  // Ligne de séance distincte par son contour fin, sans ombre décorative.
   item: {
     ...cardRaised,
     flexDirection: "row",

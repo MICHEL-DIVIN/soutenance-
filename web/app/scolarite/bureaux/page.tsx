@@ -26,10 +26,13 @@ export default function PageBureaux() {
   const annee = referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId);
 
   const enregistrer = async () => {
-    if (!classeElection) return;
+    if (!classeElection || !referentiel?.anneeCouranteId) {
+      notifier("Aucune année académique courante n'est configurée.", "danger");
+      return;
+    }
     setEnCours(true);
     try {
-      await api("bureaux", { methode: "POST", corps: { classeId: classeElection, etudiantId, role, dateElection: dateElection || referentiel?.aujourdhui } });
+      await api("bureaux", { methode: "POST", corps: { classeId: classeElection, anneeId: referentiel.anneeCouranteId, etudiantId, role, dateElection: dateElection || referentiel.aujourdhui } });
       notifier("Élection enregistrée. Le nouvel élu dispose des droits du délégué ; l'historique est conservé.");
       setClasseElection(null);
       setEtudiantId("");

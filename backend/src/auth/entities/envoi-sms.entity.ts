@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from "typeorm";
+import { transformerChiffre } from "../../common/util/transformer-chiffre.js";
 
 export const OBJET_SMS = ["absence", "regularisation", "mot_de_passe_temporaire", "code_verification", "compte", "changement_telephone"] as const;
 export type ObjetSms = (typeof OBJET_SMS)[number];
@@ -20,10 +21,10 @@ export class EnvoiSmsEntity {
   @CreateDateColumn({ type: "timestamptz" })
   date!: Date;
 
-  @Column("text")
+  @Column("text", { transformer: transformerChiffre })
   destinataire!: string;
 
-  @Column("text")
+  @Column("text", { transformer: transformerChiffre })
   message!: string;
 
   @Column({ type: "enum", enum: OBJET_SMS, enumName: "objet_sms" })

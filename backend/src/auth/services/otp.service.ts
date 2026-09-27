@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
+import { timingSafeEqual } from "node:crypto";
 import { Repository } from "typeorm";
 import { CodeVerificationEntity } from "../entities/code-verification.entity.js";
 import type { ObjetCode } from "../entities/enums.js";
@@ -43,7 +44,9 @@ export class OtpService {
     if (ligne.expireA.getTime() < Date.now()) return null;
     if (ligne.tentatives >= TENTATIVES_MAX) return null;
 
-    if (ligne.codeHash !== hacherCode(codeSaisi)) {
+    const empreinteAttendue = Buffer.from(ligne.codeHash, "hex");
+    const empreinteRecue = Buffer.from(hacherCode(codeSaisi), "hex");
+    if (empreinteAttendue.length !== empreinteRecue.length || !timingSafeEqual(empreinteAttendue, empreinteRecue)) {
       await this.codes.increment({ id: ligne.id }, "tentatives", 1);
       return null;
     }

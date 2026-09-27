@@ -50,6 +50,16 @@ export abstract class UtilisateurEntity {
   @Column("text", { nullable: true })
   motDePasseHash!: string | null;
 
+  /** Compteur persistant des échecs, utilisé pour ralentir progressivement les attaques distribuées. */
+  @Column("integer", { default: 0 })
+  echecsConnexion!: number;
+
+  @Column("timestamptz", { nullable: true })
+  derniereTentativeConnexionEchouee!: Date | null;
+
+  @Column("timestamptz", { nullable: true })
+  connexionBloqueeJusqua!: Date | null;
+
   @CreateDateColumn({ type: "timestamptz" })
   creeLe!: Date;
 }

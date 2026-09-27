@@ -5,8 +5,7 @@ import { colors } from "@/theme/colors";
 import { radius, shadowFloat } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-// Carte numérique (étudiant ou enseignant), en bleu uni (même
-// bleu que la carte "Séance en cours" de l'accueil).
+// Carte numerique eduKa, dans la couleur de marque de CIRAS.
 const BARCODE = [3, 1, 2, 1, 4, 1, 2, 3, 1, 1, 2, 4, 1, 3, 2, 1, 1, 4, 2, 1, 3, 1, 2, 1, 3, 2, 1, 4];
 
 export function StudentIDCard({

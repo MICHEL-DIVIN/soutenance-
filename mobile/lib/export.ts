@@ -56,7 +56,7 @@ h1 { font-size: 17px; margin: 0 0 2px; }
 p { margin: 0 0 12px; color: #475569; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid #CBD5E1; padding: 4px 6px; text-align: left; vertical-align: top; }
-th { background: #EFF6FF; color: #1D4ED8; }
+th { background: #E3F7EC; color: #16864C; }
 tr:nth-child(even) td { background: #F8FAFC; }
 </style></head><body>
 <h1>${echapper(titre)}</h1>

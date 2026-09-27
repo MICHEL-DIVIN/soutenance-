@@ -16,7 +16,7 @@ type Formulaire = { id?: string; statut?: string; ueId: string; salleId: string;
 
 const DEBUT = 7 * 60 + 30;
 const FIN = 19 * 60 + 30;
-const ECHELLE = 0.8;
+const ECHELLE = 0.9;
 
 /** CU11 — Planifier puis publier l'emploi du temps, à partir des affectations actées par CU10. */
 export default function PageEmploiDuTempsDirection() {
@@ -58,11 +58,16 @@ export default function PageEmploiDuTempsDirection() {
   const enregistrer = async () => {
     if (!formulaire) return;
     setErreurFormulaire(null);
+    const enseignant = referentiel.enseignants.find((e) => e.id === referentiel.ues.find((u) => u.id === formulaire.ueId)?.titulaireId);
+    if (!enseignant) {
+      setErreurFormulaire("Cette UE doit avoir un enseignant titulaire avant de créer un créneau.");
+      return;
+    }
     setEnCours(true);
     try {
       const { id, statut: _statut, ...corps } = formulaire;
       void _statut;
-      await api(id ? `creneaux/${id}` : "creneaux", { methode: id ? "PATCH" : "POST", corps: { ...corps, semestreId, classeId } });
+      await api(id ? `creneaux/${id}` : "creneaux", { methode: id ? "PATCH" : "POST", corps: { ...corps, enseignantId: enseignant.id, semestreId, classeId } });
       notifier(id ? "Créneau modifié." : "Créneau ajouté au brouillon.");
       setFormulaire(null);
       await recharger();
@@ -91,8 +96,8 @@ export default function PageEmploiDuTempsDirection() {
   const publier = async () => {
     setEnCours(true);
     try {
-      const r = await api<{ creneauxPublies: number; seancesGenerees: number }>(`semestres/${semestreId}/publication`, { methode: "POST" });
-      notifier(`${r.creneauxPublies} créneau(x) publié(s), ${r.seancesGenerees} séance(s) générée(s).`);
+      const r = await api<{ creneauxPublies: number; seancesCreees: number }>(`semestres/${semestreId}/publication`, { methode: "POST" });
+      notifier(`${r.creneauxPublies} créneau(x) publié(s), ${r.seancesCreees} séance(s) générée(s).`);
       setPublication(false);
       await recharger();
     } catch (e) {
@@ -122,65 +127,77 @@ export default function PageEmploiDuTempsDirection() {
           </>
         }
       />
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Select variant="pill" value={semestreId} onChange={setSemestreChoisi} options={referentiel.semestres.map((s) => ({ value: s.id, label: `${s.libelle} (${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)})` }))} />
-        <Select variant="pill" value={classeId} onChange={setClasseChoisie} options={referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))} />
-        <span className="text-xs text-ink-muted">
-          <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm border border-dashed border-warning bg-warning-soft align-middle" /> brouillon ·{" "}
-          <span className="mx-1 inline-block h-2.5 w-2.5 rounded-sm bg-accent-soft align-middle ring-1 ring-accent/40" /> publié
+      <section aria-label="Filtres de l’emploi du temps" className="mb-5 flex flex-col gap-4 rounded-2xl border border-[#e7ebef] bg-white p-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Semestre</span>
+            <Select className="w-full sm:min-w-[230px]" variant="field" value={semestreId} onChange={setSemestreChoisi} options={referentiel.semestres.map((s) => ({ value: s.id, label: `${s.libelle} (${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)})` }))} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Classe</span>
+            <Select className="w-full sm:min-w-[190px]" variant="field" value={classeId} onChange={setClasseChoisie} options={referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))} />
+          </div>
+        </div>
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#eef1f3] pt-3 text-[11px] text-[#697789] sm:border-0 sm:pt-0">
+          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-dashed border-[#bf985d] align-middle" /> Brouillon</span>
+          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-[#526b84] bg-[#526b84] align-middle" /> Publié</span>
         </span>
-      </div>
+      </section>
 
       {!creneaux ? (
         <Chargement />
       ) : (
-        <Card className="overflow-x-auto p-0">
-          <div className="min-w-[860px]">
-            <div className="grid grid-cols-[56px_repeat(6,minmax(0,1fr))] border-b border-line">
-              <span />
+        <Card className="overflow-x-auto p-0 shadow-[0_8px_28px_rgba(30,42,59,0.07)]">
+          <div className="min-w-[960px]">
+            <div className="sticky top-0 z-20 grid grid-cols-[72px_repeat(6,minmax(0,1fr))] border-b border-[#e1e7ec] bg-[#f8fafb]">
+              <span className="flex items-center justify-center text-[9px] font-bold uppercase tracking-[0.13em] text-[#9aa6b4]">Heure</span>
               {JOURS.map((j) => (
-                <p key={j} className="py-3 text-center text-xs font-semibold uppercase tracking-wide text-ink">
+                <p key={j} className="border-l border-[#e8edf0] py-3.5 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-[#24446c] sm:text-xs">
                   {j}
                 </p>
               ))}
             </div>
-            <div className="grid grid-cols-[56px_repeat(6,minmax(0,1fr))]">
+            <div className="grid grid-cols-[72px_repeat(6,minmax(0,1fr))] bg-white">
               <div className="relative" style={{ height: hauteur }}>
                 {heures.map((h) => (
-                  <span key={h} className="tabular absolute right-2 -translate-y-1/2 text-[11px] text-ink-muted" style={{ top: (h * 60 - DEBUT) * ECHELLE }}>
-                    {h}h
+                  <span key={h} className="tabular absolute right-3 -translate-y-1/2 bg-white px-1 text-[10px] font-medium tracking-tight text-[#8290a0]" style={{ top: (h * 60 - DEBUT) * ECHELLE }}>
+                    {String(h).padStart(2, "0")}:00
                   </span>
                 ))}
               </div>
               {JOURS.map((jour) => (
-                <div key={jour} className="relative border-l border-line" style={{ height: hauteur }}>
+                <div key={jour} className="relative border-l border-[#e8edf0] bg-[linear-gradient(90deg,rgba(247,249,250,0.5),transparent_12px)]" style={{ height: hauteur }}>
                   {heures.map((h) => (
-                    <span key={h} className="absolute inset-x-0 border-t border-dashed border-line" style={{ top: (h * 60 - DEBUT) * ECHELLE }} />
+                    <span key={h} className={`absolute inset-x-0 border-t ${h % 2 === 0 ? "border-[#e5eaee]" : "border-dashed border-[#eef1f3]"}`} style={{ top: (h * 60 - DEBUT) * ECHELLE }} />
                   ))}
                   {deLaClasse
                     .filter((c) => c.jour === jour)
-                    .map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setErreurFormulaire(null);
-                          setFormulaire({ id: c.id, statut: c.statut, ueId: c.ueId, salleId: c.salleId, jour: c.jour, heureDebut: c.heureDebut, heureFin: c.heureFin });
-                        }}
-                        className={`absolute inset-x-1 overflow-hidden rounded-xl px-2 py-1.5 text-left text-xs ${
-                          c.statut === "brouillon" ? "border border-dashed border-warning bg-warning-soft" : "bg-accent-soft ring-1 ring-accent/30"
-                        }`}
-                        style={{ top: (minutes(c.heureDebut) - DEBUT) * ECHELLE, height: (minutes(c.heureFin) - minutes(c.heureDebut)) * ECHELLE - 3 }}
-                      >
-                        <p className="tabular text-[10px] text-ink-muted">
-                          {c.heureDebut}–{c.heureFin}
-                        </p>
-                        <p className="truncate font-semibold text-ink">{c.ue.nom}</p>
-                        <p className="truncate text-[11px] text-ink-muted">
-                          {c.enseignant.nom} · {c.salle.nom}
-                        </p>
-                      </button>
-                    ))}
+                    .map((c) => {
+                      return (
+                        <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              setErreurFormulaire(null);
+                              setFormulaire({ id: c.id, statut: c.statut, ueId: c.ueId, salleId: c.salleId, jour: c.jour, heureDebut: c.heureDebut, heureFin: c.heureFin });
+                            }}
+                            title={`${c.ue.nom} · ${c.heureDebut}–${c.heureFin} · ${c.enseignant.nom} · ${c.salle.nom}`}
+                            className={`absolute inset-x-1.5 overflow-hidden rounded-[7px] border px-2.5 py-1.5 text-left transition-colors focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#315276] sm:px-3 ${
+                              c.statut === "brouillon" ? "border-[#c6a66f] border-dashed bg-white hover:bg-[#fffdf8]" : "border-[#d9e0e7] bg-white hover:border-[#aab8c5] hover:bg-[#fbfcfd]"
+                            }`}
+                            style={{ top: (minutes(c.heureDebut) - DEBUT) * ECHELLE + 3, height: Math.max(60, (minutes(c.heureFin) - minutes(c.heureDebut)) * ECHELLE - 6) }}
+                          >
+                            <p className="tabular mb-0.5 flex items-center justify-between gap-1 text-[9px] font-semibold tracking-[0.06em] text-[#7b8794] sm:text-[10px]">
+                              <span className="truncate">{c.ue.nom}</span>
+                              <span className="shrink-0 tracking-normal">{c.heureDebut}–{c.heureFin}</span>
+                            </p>
+                            <p className="truncate text-[11px] font-semibold leading-4 text-[#26384c] sm:text-xs">{c.ue.nom}</p>
+                            <p className="mt-0.5 truncate text-[10px] leading-4 text-[#7a8592] sm:text-[11px]">
+                              {c.enseignant.nom} · {c.salle.nom}
+                            </p>
+                        </button>
+                      );
+                    })}
                 </div>
               ))}
             </div>
@@ -203,7 +220,7 @@ export default function PageEmploiDuTempsDirection() {
                 value={formulaire.ueId}
                 disabled={Boolean(formulaire.id)}
                 onChange={(v) => setFormulaire({ ...formulaire, ueId: v })}
-                options={referentiel.ues.map((u) => ({ value: u.id, label: `${u.code} ${u.nom}${u.titulaireId ? "" : " — sans titulaire"}`, disabled: !u.titulaireId }))}
+                options={referentiel.ues.map((u) => ({ value: u.id, label: `${u.nom}${u.titulaireId ? "" : " — sans titulaire"}`, disabled: !u.titulaireId }))}
               />
             </FormField>
             {ue && (
@@ -226,7 +243,7 @@ export default function PageEmploiDuTempsDirection() {
             <FormField label="Salle">
               <Select value={formulaire.salleId} onChange={(v) => setFormulaire({ ...formulaire, salleId: v })} options={referentiel.salles.map((s) => ({ value: s.id, label: `${s.nom} (${s.capacite} places, ${s.batiment})` }))} />
             </FormField>
-            {conflitLocal && <Alerte ton="warning">Chevauchement probable avec {conflitLocal.ue.code} ({conflitLocal.classe.nom}) le {conflitLocal.jour} {conflitLocal.heureDebut}-{conflitLocal.heureFin}.</Alerte>}
+            {conflitLocal && <Alerte ton="warning">Chevauchement probable avec {conflitLocal.ue.nom} ({conflitLocal.classe.nom}) le {conflitLocal.jour} {conflitLocal.heureDebut}-{conflitLocal.heureFin}.</Alerte>}
             <div className="flex items-center justify-between">
               {formulaire.statut && <Badge tone={formulaire.statut === "publie" ? "success" : "warning"}>{formulaire.statut === "publie" ? "Publié" : "Brouillon"}</Badge>}
             </div>

@@ -67,7 +67,7 @@ export class ExportService {
         return versCsv([
           { Type: "Global", Libellé: `${t.perimetre.du} au ${t.perimetre.au}`, "Taux de présence (%)": t.taux, "Absences non justifiées": t.absencesNonJustifiees },
           ...t.parClasse.map((c) => ({ Type: "Classe", Libellé: c.nom, "Taux de présence (%)": c.taux, "Absences non justifiées": c.absencesNonJustifiees })),
-          ...t.parUE.map((u) => ({ Type: "UE", Libellé: `${u.code} ${u.nom}`, "Taux de présence (%)": u.taux, "Absences non justifiées": "" })),
+          ...t.parUE.map((u) => ({ Type: "UE", Libellé: u.nom, "Taux de présence (%)": u.taux, "Absences non justifiées": "" })),
           ...t.topAbsences.map((a) => ({ Type: "Étudiant", Libellé: `${a.nom} (${a.classe})`, "Taux de présence (%)": "", "Absences non justifiées": a.absencesNonJustifiees })),
         ]);
       }
@@ -79,7 +79,7 @@ export class ExportService {
             const ligne: Record<string, unknown> = { Matricule: e.matricule, Nom: e.nom, Prénom: e.prenom };
             for (const s of a.seances) {
               const c = e.cellules[s.id];
-              ligne[`${s.date} ${s.heureDebut} ${s.ue.code} ${s.classe.nom}`] = c ? `${LIBELLE_STATUT_PRESENCE[c.statut]} (${c.mode}${c.sansTelephone ? ", sans téléphone" : ""})` : "—";
+              ligne[`${s.date} ${s.heureDebut} ${s.ue.nom} ${s.classe.nom}`] = c ? `${LIBELLE_STATUT_PRESENCE[c.statut]} (${c.mode}${c.sansTelephone ? ", sans téléphone" : ""})` : "—";
             }
             ligne["Taux (%)"] = e.taux;
             return ligne;
@@ -102,7 +102,7 @@ export class ExportService {
         return versCsv(
           lignes.map((l) => ({
             Classe: l.classe.nom,
-            UE: `${l.ue.code} ${l.ue.nom}`,
+            UE: l.ue.nom,
             Enseignant: l.enseignant,
             "Avancement (%)": l.taux,
             "Heures effectuées": l.heuresEffectuees,

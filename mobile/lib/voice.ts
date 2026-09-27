@@ -9,7 +9,7 @@ import type {
 } from "expo-speech-recognition";
 
 // Recherche vocale — même mécanique que hooks/useVoiceSearch.ts de
-// BILINKS-MOBILE. `expo-speech-recognition` exige un module natif absent
+// `expo-speech-recognition` exige un module natif absent
 // d'Expo Go : on ne l'importe pas du tout dans Expo Go (l'import planterait
 // l'app au chargement), et le micro y affiche une explication honnête.
 const isExpoGo = Constants.appOwnership === "expo";

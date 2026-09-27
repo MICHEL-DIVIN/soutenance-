@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
-// Titre de section en gras + lien "Voir tout" (ui/SectionHeader de BILINKS-MOBILE).
+// Titre de section et action contextuelle.
 export function SectionHeader({
   title,
   actionLabel = "Voir tout",

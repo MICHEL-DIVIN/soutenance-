@@ -60,6 +60,6 @@ export class SeancesController {
   @Post(":id/remplacant")
   @HttpCode(HttpStatus.OK)
   affecterRemplacant(@Param("id") id: string, @Body() dto: AffecterRemplacantDto) {
-    return this.seances.affecterRemplacant(id, dto.enseignantId);
+    return this.seances.affecterRemplacant(id, dto.enseignantId ?? null);
   }
 }
