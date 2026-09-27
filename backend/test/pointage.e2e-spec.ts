@@ -26,7 +26,10 @@ function formatHeure(d: Date): string {
 const CAMPUS = { lat: 4.26, lng: 15.28, rayon: 300 };
 const LOIN_DU_CAMPUS = { lat: 4.27, lng: 15.28 };
 
-describe("Pointage (e2e)", () => {
+// Le semestre de ce fichier ne dure qu'aujourd'hui et le créneau doit démarrer "maintenant" (séance en cours,
+// horodatages réels) : aucun jour de repli possible si aujourd'hui est un dimanche, puisque `JOURS` (backend)
+// n'autorise pas de cours ce jour-là — plutôt que fausser le scénario, ce fichier est sauté ce jour précis.
+describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;

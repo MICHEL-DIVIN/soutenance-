@@ -27,10 +27,18 @@ function ajouterJours(base: Date, n: number): Date {
 const AUJOURDHUI = new Date();
 const DATE_DEBUT_SEMESTRE = formatDate(AUJOURDHUI);
 const DATE_FIN_SEMESTRE = formatDate(ajouterJours(AUJOURDHUI, 20));
-const JOUR_1 = JOURS_FR[AUJOURDHUI.getDay()]; // garantit au moins une occurrence dès le premier jour du semestre
-const JOUR_2 = JOURS_FR[ajouterJours(AUJOURDHUI, 1).getDay()];
-// Décalage de 20 jours ≡ 6 (mod 7) : différent de 0 (JOUR_1) et 1 (JOUR_2), donc cette date ne coïncide avec
-// aucune occurrence générée par les deux créneaux du test — cible de report toujours sûre.
+/** `JOURS` (côté backend) exclut le dimanche (pas de cours) — décale d'un jour si la date tombe dessus,
+ * pour que le test reste valable tous les jours de la semaine, dimanche compris. */
+function jourOuvrable(d: Date): Date {
+  return d.getDay() === 0 ? ajouterJours(d, 1) : d;
+}
+const DATE_JOUR_1 = jourOuvrable(AUJOURDHUI); // garantit au moins une occurrence dès le début du semestre
+const DATE_JOUR_2 = jourOuvrable(ajouterJours(DATE_JOUR_1, 1));
+const JOUR_1 = JOURS_FR[DATE_JOUR_1.getDay()];
+const JOUR_2 = JOURS_FR[DATE_JOUR_2.getDay()];
+// Décalage de 20 jours ≡ 6 (mod 7) : DATE_JOUR_1/DATE_JOUR_2 ne s'écartent d'AUJOURD'HUI que de 0 à 2 jours
+// (le seul cas décalé est le dimanche), donc 6 ne coïncide jamais avec leurs occurrences — cible de report
+// toujours sûre, quel que soit le jour d'exécution du test.
 const DATE_REPORT_SURE = DATE_FIN_SEMESTRE;
 
 describe("Créneaux & séances (e2e)", () => {

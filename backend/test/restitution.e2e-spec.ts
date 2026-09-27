@@ -150,8 +150,9 @@ describe("Restitution (e2e)", () => {
       .set("Cookie", cookieEtudiant)
       .send({ contenuTraite: "Introduction", remarques: "", chapitreIds: [chapitre.body.id] })
       .expect(200);
-    const points: [number, number][] = [];
-    for (let i = 0; i <= 20; i++) points.push([50 + i * 15, 50]);
+    // Liste PLATE `x1,y1,x2,y2,…`, jamais un tableau de paires `[x,y]` (voir suivi/signature.ts).
+    const points: number[] = [];
+    for (let i = 0; i <= 20; i++) points.push(50 + i * 15, 50);
     await request(app.getHttpServer()).post(`/fiches/${soumission.body.id}/signature`).set("Cookie", cookieEnseignant).send({ traits: [points] }).expect(200);
   });
 

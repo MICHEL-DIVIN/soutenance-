@@ -19,14 +19,18 @@ function formatDate(d: Date): string {
 function formatHeure(d: Date): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
-/** Trait droit suffisamment long/étendu pour passer `erreurSignature`. */
+/** Trait droit suffisamment long/étendu pour passer `erreurSignature` — liste PLATE `x1,y1,x2,y2,…`,
+ * jamais un tableau de paires `[x,y]` (voir suivi/signature.ts). */
 function traitValide(): unknown[] {
-  const points: [number, number][] = [];
-  for (let i = 0; i <= 20; i++) points.push([50 + i * 15, 50]);
+  const points: number[] = [];
+  for (let i = 0; i <= 20; i++) points.push(50 + i * 15, 50);
   return [points];
 }
 
-describe("Suivi (e2e)", () => {
+// Le semestre de ce fichier ne dure qu'aujourd'hui et le créneau doit démarrer "maintenant" (séance en cours,
+// horodatages réels) : aucun jour de repli possible si aujourd'hui est un dimanche, puisque `JOURS` (backend)
+// n'autorise pas de cours ce jour-là — plutôt que fausser le scénario, ce fichier est sauté ce jour précis.
+describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;

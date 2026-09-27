@@ -61,8 +61,11 @@ export class SmsGatewayService {
     }
 
     if (!this.fournisseur) {
+      // Contrairement aux autres branches terminales, le contenu n'est PAS effacé ici : rien n'a quitté
+      // l'application (aucun appel réseau), donc pas de surface de fuite externe à limiter — et c'est
+      // précisément l'état attendu en développement/CI (voir le commentaire de classe), où cette ligne,
+      // déjà chiffrée au repos, reste le seul moyen d'observer un OTP/mot de passe temporaire.
       envoi.statut = "non_configure";
-      this.effacerContenu(envoi);
       await this.envois.save(envoi);
       this.logger.warn("SMS non envoyé : passerelle non configurée.");
       return;
