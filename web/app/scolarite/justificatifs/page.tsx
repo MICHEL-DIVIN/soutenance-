@@ -18,13 +18,14 @@ export default function PageJustificatifs() {
   const [apercu, setApercu] = useState<JustificatifVue | null>(null);
   const [action, setAction] = useState<string | null>(null);
 
-  const statuer = async (j: JustificatifVue, decision: "valider" | "refuser") => {
+  // "valide"/"refuse" : la valeur attendue par `DecisionJustificatifDto` côté backend, pas l'infinitif du bouton.
+  const statuer = async (j: JustificatifVue, decision: "valide" | "refuse") => {
     setAction(j.presenceId + decision);
     try {
-      const r = await api<{ parentsNotifies: number }>(`presences/${j.presenceId}/decision`, { methode: "POST", corps: { decision } });
+      await api(`presences/${j.presenceId}/decision`, { methode: "POST", corps: { decision } });
       notifier(
-        decision === "valider"
-          ? `Absence régularisée pour ${j.etudiant.prenom} ${j.etudiant.nom}${r.parentsNotifies ? " — parent informé par SMS" : ""}.`
+        decision === "valide"
+          ? `Absence régularisée pour ${j.etudiant.prenom} ${j.etudiant.nom}.`
           : `Justificatif refusé : l'absence reste comptabilisée.`
       );
       setApercu(null);
@@ -42,10 +43,10 @@ export default function PageJustificatifs() {
   const decisions = (j: JustificatifVue) =>
     j.statut === "en_attente" ? (
       <div className="flex gap-2">
-        <Bouton taille="sm" icone={<Check size={13} />} chargement={action === j.presenceId + "valider"} onClick={() => statuer(j, "valider")}>
+        <Bouton taille="sm" icone={<Check size={13} />} chargement={action === j.presenceId + "valide"} onClick={() => statuer(j, "valide")}>
           Valider
         </Bouton>
-        <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === j.presenceId + "refuser"} onClick={() => statuer(j, "refuser")}>
+        <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === j.presenceId + "refuse"} onClick={() => statuer(j, "refuse")}>
           Refuser
         </Bouton>
       </div>
@@ -56,7 +57,7 @@ export default function PageJustificatifs() {
       <PageHeader
         titre="Justificatifs d'absence"
         cas="CU14"
-        description="Examinez le motif et la pièce jointe. Une validation régularise l'absence et informe le parent ; un refus laisse l'absence comptabilisée."
+        description="Examinez le motif et la pièce jointe. Une validation régularise l'absence (l'étudiant en est notifié) ; un refus laisse l'absence comptabilisée."
       />
       <div className="mb-5">
         <Onglets

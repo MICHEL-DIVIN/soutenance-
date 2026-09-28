@@ -22,8 +22,14 @@ function formatHeure(d: Date): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-// Un point à ~1,1km au nord du campus (largement hors du rayon de test 300m) — sert au cas de rejet géofence.
+// `ConfigModule.forRoot({ validate })` lit l'environnement à l'évaluation du module `AppModule` — donc dès
+// l'import de `creerAppDeTest` en tête de ce fichier, avant tout code de `beforeAll`. Un `process.env.X = ...`
+// mis ici n'aurait donc AUCUN effet sur `ConfigService` (vérifié : `resoudreCampus` verrait toujours l'ancienne
+// valeur). CIRAS_CAMPUS_LAT/LNG/RAYON doivent donc déjà valoir ce qui suit AVANT le lancement de Node — dans
+// l'environnement du job CI (voir backend-ci.yml) ou exporté dans le shell pour un run local. Aucun autre
+// fichier e2e n'appelle /pointage/scan ou /pointage/scan/differe : cette géofence n'affecte qu'eux.
 const CAMPUS = { lat: 4.26, lng: 15.28, rayon: 300 };
+// Un point à ~1,1km au nord du campus (largement hors du rayon de test 300m) — sert au cas de rejet géofence.
 const LOIN_DU_CAMPUS = { lat: 4.27, lng: 15.28 };
 
 // Le semestre de ce fichier ne dure qu'aujourd'hui et le créneau doit démarrer "maintenant" (séance en cours,
@@ -115,12 +121,6 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
   }
 
   beforeAll(async () => {
-    // Géofence active pour ce fichier (jamais pour les autres — nettoyé en afterAll) : nécessaire pour
-    // exercer réellement le rejet HORS_PERIMETRE, pas seulement en test unitaire isolé.
-    process.env.CIRAS_CAMPUS_LAT = String(CAMPUS.lat);
-    process.env.CIRAS_CAMPUS_LNG = String(CAMPUS.lng);
-    process.env.CIRAS_CAMPUS_RAYON = String(CAMPUS.rayon);
-
     app = await creerAppDeTest();
     dataSource = app.get<DataSource>(getDataSourceToken());
     utilisateurs = dataSource.getRepository(UtilisateurEntity);
@@ -186,10 +186,6 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
   });
 
   afterAll(async () => {
-    delete process.env.CIRAS_CAMPUS_LAT;
-    delete process.env.CIRAS_CAMPUS_LNG;
-    delete process.env.CIRAS_CAMPUS_RAYON;
-
     await dataSource.query('DELETE FROM "presences"');
     await dataSource.query('DELETE FROM "inscriptions"');
     await dataSource.query('DELETE FROM "seances"');

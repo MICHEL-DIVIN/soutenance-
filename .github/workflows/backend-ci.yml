@@ -94,6 +94,13 @@ jobs:
       # Clé jetable, valable seulement pour cette base Postgres éphémère de CI — jamais la vraie clé de prod
       # (voir common/util/chiffrement.ts). ConfigModule refuse de démarrer sans elle (env.validation.ts).
       CIRAS_CLE_CHIFFREMENT: xLXC3MFXDKg4T2cRtOiwpuTb66OvM-eZ4M2h0CkHEdM
+      # Doit être présent AVANT le démarrage de Node : `ConfigModule.forRoot({ validate })` lit l'environnement
+      # à l'évaluation du module `AppModule`, donc un `process.env.X = ...` posé dans le `beforeAll` d'un test
+      # arrive trop tard et n'a aucun effet (voir le commentaire de test/pointage.e2e-spec.ts). Seul ce fichier
+      # appelle /pointage/scan (et sa variante différée) ; aucun autre e2e n'est affecté par cette géofence.
+      CIRAS_CAMPUS_LAT: "4.26"
+      CIRAS_CAMPUS_LNG: "15.28"
+      CIRAS_CAMPUS_RAYON: "300"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

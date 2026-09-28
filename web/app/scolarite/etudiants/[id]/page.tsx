@@ -200,11 +200,12 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
   if (!donnees) return <Chargement />;
   const { totaux } = donnees;
 
-  const statuer = async (presenceId: string, decision: "valider" | "refuser") => {
+  // "valide"/"refuse" : la valeur attendue par `DecisionJustificatifDto` côté backend, pas l'infinitif du bouton.
+  const statuer = async (presenceId: string, decision: "valide" | "refuse") => {
     setAction(presenceId + decision);
     try {
       await api(`presences/${presenceId}/decision`, { methode: "POST", corps: { decision } });
-      notifier(decision === "valider" ? "Justificatif validé, parent informé." : "Justificatif refusé.");
+      notifier(decision === "valide" ? "Justificatif validé." : "Justificatif refusé.");
       await recharger();
     } catch (e) {
       notifier(messageErreur(e), "danger");
@@ -283,10 +284,10 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
                   {l.statutValidationJustificatif && <BadgeJustificatif statut={l.statutValidationJustificatif} />}
                   {l.statutValidationJustificatif === "en_attente" && (
                     <div className="flex gap-1.5">
-                      <Bouton taille="sm" icone={<Check size={13} />} chargement={action === l.id + "valider"} onClick={() => statuer(l.id, "valider")}>
+                      <Bouton taille="sm" icone={<Check size={13} />} chargement={action === l.id + "valide"} onClick={() => statuer(l.id, "valide")}>
                         Valider
                       </Bouton>
-                      <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === l.id + "refuser"} onClick={() => statuer(l.id, "refuser")}>
+                      <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === l.id + "refuse"} onClick={() => statuer(l.id, "refuse")}>
                         Refuser
                       </Bouton>
                     </div>

@@ -59,8 +59,11 @@ export class JustificatifsService {
       .sort((a, b) => (a.statut === "en_attente" ? -1 : 0) - (b.statut === "en_attente" ? -1 : 0) || b.seance.date.localeCompare(a.seance.date));
   }
 
-  /** CU14 : verrouillé une fois décidé — voir la note de sécurité du plan (jamais de re-décision silencieuse). */
-  async decider(presenceId: string, decision: "valide" | "refuse"): Promise<PresenceEntity> {
+  /** CU14 : verrouillé une fois décidé — voir la note de sécurité du plan (jamais de re-décision silencieuse).
+   * Une validation/refus se répercute uniquement via la notification in-app de l'étudiant (dérivée de
+   * `statutValidationJustificatif`/`dateValidationJustificatif`, voir `NotificationsService`) — pas de SMS :
+   * les parents ont déjà été alertés au moment de l'absence elle-même. */
+  async decider(presenceId: string, decision: "valide" | "refuse"): Promise<{ ok: true }> {
     const presence = await this.presences.findOne({ where: { id: presenceId } });
     if (!presence) throw new IntrouvableException("Présence introuvable.");
     if (presence.statutValidationJustificatif !== "en_attente") throw new InvalideException("Ce justificatif a déjà été traité.");
@@ -68,7 +71,9 @@ export class JustificatifsService {
     presence.statutValidationJustificatif = decision;
     presence.dateValidationJustificatif = new Date();
     if (decision === "valide") presence.statut = "absent_justifie";
-    return this.presences.save(presence);
+
+    await this.presences.save(presence);
+    return { ok: true };
   }
 
   /** Contrôle d'accès : la scolarité, ou l'étudiant propriétaire de sa propre pièce — jamais un tiers. */
