@@ -12,6 +12,7 @@ import { Bandeau, Chargement, PastilleSeance } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { useFiltresEnseignement } from "@/lib/filtresEnseignement";
 import { ajouterJours, dateISO, formatCourt, libelleMois, lundiDe, parseDate } from "@/lib/dates";
+import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
 import { useSession } from "@/lib/session";
 import { iconeUE, teinteUE } from "@/lib/subjectVisuals";
 import type { Referentiel, SeanceVue } from "@/lib/types";
@@ -47,7 +48,13 @@ export function EmploiDuTemps() {
 
   if (!profil) return null;
 
-  const semestre = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId)?.libelle;
+  // CIRAS : le calendrier de semestre diffère entre licences et masters. Un enseignant peut voir des séances
+  // des deux cycles à la fois (`semestreCourantId` seul serait donc ambigu, voire faux) — on ne calcule un
+  // numéro LMD que lorsqu'une classe précise est filtrée ; sinon, pas de semestre affiché plutôt qu'un
+  // numéro potentiellement erroné pour certaines des séances listées.
+  const classeFiltree = filtres.classeId ? referentiel?.classes.find((c) => c.id === filtres.classeId) : undefined;
+  const semestreDuCycle = classeFiltree && referentiel ? semestreCourantDuCycle(referentiel, cycleDuNiveau(classeFiltree.niveau)) : null;
+  const semestre = classeFiltree && semestreDuCycle ? (libelleSemestreLmd(classeFiltree.niveau, semestreDuCycle.ordre) ?? semestreDuCycle.libelle) : undefined;
   const parJour = (iso: string) => (seances ?? []).filter((s) => s.date === iso && s.statut !== "annulee").sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   // Le samedi n'apparaît que s'il porte au moins une séance.
   const nbJours = (seances ?? []).some((s) => s.date === ajouterJours(semaineDebut, 5) && s.statut !== "annulee") ? 6 : 5;
@@ -61,7 +68,7 @@ export function EmploiDuTemps() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        <ScreenHeader title="Emploi du temps" subtitle={`${semestre ?? "…"} · ${totalSemaine} séance${totalSemaine > 1 ? "s" : ""} / semaine`} />
+        <ScreenHeader title="Emploi du temps" subtitle={`${semestre ? `${semestre} · ` : ""}${totalSemaine} séance${totalSemaine > 1 ? "s" : ""} / semaine`} />
 
         {erreur && <Bandeau texte={erreur} />}
 

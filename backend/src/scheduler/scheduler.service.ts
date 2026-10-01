@@ -22,6 +22,11 @@ import { combinerDateHeure } from "../pointage/regles.js";
 export class SchedulerService {
   private readonly logger = new Logger(SchedulerService.name);
 
+  /** Fixe l'instant où la base est devenue injoignable (coupure réseau, DNS, etc.), pour ne journaliser la
+   * trace complète qu'une fois par panne — pas à chaque tick de 5s tant qu'elle dure, et un message de
+   * rétablissement quand elle se termine. */
+  private baseIndisponibleDepuis: Date | null = null;
+
   constructor(
     @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
     private readonly pointage: PointageService,
@@ -30,14 +35,24 @@ export class SchedulerService {
 
   @Interval(5_000)
   async executer(): Promise<void> {
-    await this.cloturerSeancesEchues();
+    await this.cloturerSeancesEchues().catch((erreur) => this.signalerBaseIndisponible(erreur));
     await this.sms.drainer().catch((erreur) => this.logger.error("Échec du drainage de la file SMS.", erreur instanceof Error ? erreur.stack : erreur));
+  }
+
+  private signalerBaseIndisponible(erreur: unknown): void {
+    if (this.baseIndisponibleDepuis) return; // panne déjà en cours : pas de nouvelle trace tant qu'elle dure
+    this.baseIndisponibleDepuis = new Date();
+    this.logger.error("Relevé des séances à clôturer impossible (base indisponible).", erreur instanceof Error ? erreur.stack : erreur);
   }
 
   /** CU28 : clôture, à l'heure de fin PRÉVUE de la séance (déterministe), pas à l'heure du tick. Résilient à
    * un enseignant hors ligne : ne dépend que de l'état déjà en base. */
   private async cloturerSeancesEchues(): Promise<void> {
     const enCours = await this.seances.find({ where: { statut: "en_cours" }, relations: { emploiDuTemps: true } });
+    if (this.baseIndisponibleDepuis) {
+      this.logger.log(`Base de nouveau joignable après ${Math.round((Date.now() - this.baseIndisponibleDepuis.getTime()) / 1000)}s d'indisponibilité.`);
+      this.baseIndisponibleDepuis = null;
+    }
     const maintenant = new Date();
 
     for (const seance of enCours) {

@@ -4,12 +4,13 @@ import { DataSource, Repository } from "typeorm";
 import { randomInt } from "node:crypto";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
+import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
 import { SequenceService } from "../../common/services/sequence.service.js";
 import { SmsGatewayService } from "./sms/sms-gateway.service.js";
 import { SessionService } from "./session.service.js";
-import { hacherMotDePasse } from "../securite.js";
+import { hacherMotDePasse, erreurFormatTelephone, normaliserTelephone } from "../securite.js";
 import { genererId } from "../../common/util/id-generator.js";
-import { ConflitException, IntrouvableException } from "../../common/exceptions/domain-exception.js";
+import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 
 /** `"{3 chiffres}Ci{3 chiffres}ra"` — format fixe garantissant `erreurRobustesse` (lettres + chiffres), pas
  * besoin de le revalider. Porte le format de `lib/server/modules/comptes.ts` (CU21). */
@@ -33,6 +34,36 @@ function versVue(e: EtudiantEntity): CompteEtudiantVue {
   return { id: e.id, nom: e.nom, prenom: e.prenom, matricule: e.matricule, identifiant: e.identifiant, statutCompte: e.statutCompte, identifiantAppareil: e.identifiantAppareil };
 }
 
+export type CompteEnseignantVue = {
+  id: string;
+  nom: string;
+  prenom: string;
+  matricule: string;
+  identifiant: string;
+  contact: string;
+  specialite: string;
+  roleAdministratif: string | null;
+  statutCompte: string;
+  identifiantAppareil: string | null;
+};
+
+function versVueEnseignant(e: EnseignantEntity): CompteEnseignantVue {
+  return {
+    id: e.id,
+    nom: e.nom,
+    prenom: e.prenom,
+    matricule: e.matricule,
+    identifiant: e.identifiant,
+    contact: e.contact,
+    specialite: e.specialite,
+    roleAdministratif: e.roleAdministratif,
+    statutCompte: e.statutCompte,
+    identifiantAppareil: e.identifiantAppareil,
+  };
+}
+
+export type ModifierEnseignantDonnees = { nom?: string; prenom?: string; contact?: string; specialite?: string; roleAdministratif?: string | null };
+
 @Injectable()
 export class ComptesService {
   private readonly logger = new Logger(ComptesService.name);
@@ -40,6 +71,7 @@ export class ComptesService {
   constructor(
     @InjectRepository(EnseignantEntity) private readonly enseignants: Repository<EnseignantEntity>,
     @InjectRepository(EtudiantEntity) private readonly etudiants: Repository<EtudiantEntity>,
+    @InjectRepository(UtilisateurEntity) private readonly utilisateurs: Repository<UtilisateurEntity>,
     private readonly dataSource: DataSource,
     private readonly sequences: SequenceService,
     private readonly sessions: SessionService,
@@ -128,5 +160,74 @@ export class ComptesService {
     const etudiant = await this.trouverEtudiant(id);
     etudiant.identifiantAppareil = null;
     await this.etudiants.save(etudiant);
+  }
+
+  /** Même remarque que `listerComptesEtudiants` : `nom`/`prenom` chiffrés non déterministes, filtre en mémoire. */
+  async listerComptesEnseignants(recherche?: string): Promise<CompteEnseignantVue[]> {
+    const enseignants = await this.enseignants.find();
+    const filtres = !recherche
+      ? enseignants
+      : enseignants.filter((e) => {
+          const m = recherche.toLowerCase();
+          return (
+            e.nom.toLowerCase().includes(m) ||
+            e.prenom.toLowerCase().includes(m) ||
+            e.matricule.toLowerCase().includes(m) ||
+            e.identifiant.toLowerCase().includes(m) ||
+            e.specialite.toLowerCase().includes(m)
+          );
+        });
+    return filtres.sort((a, b) => a.nom.localeCompare(b.nom)).map(versVueEnseignant);
+  }
+
+  async compteEnseignant(id: string): Promise<CompteEnseignantVue> {
+    return versVueEnseignant(await this.trouverEnseignant(id));
+  }
+
+  private async trouverEnseignant(id: string): Promise<EnseignantEntity> {
+    const enseignant = await this.enseignants.findOne({ where: { id } });
+    if (!enseignant) throw new IntrouvableException("Enseignant introuvable.");
+    return enseignant;
+  }
+
+  /** CU21 (correction post-création). Le contact, s'il change, doit rester unique tous types de compte confondus
+   * (même règle que `AuthService.telephone` pour le changement de numéro en libre-service). */
+  async modifierEnseignant(id: string, donnees: ModifierEnseignantDonnees): Promise<CompteEnseignantVue> {
+    const enseignant = await this.trouverEnseignant(id);
+    if (donnees.contact !== undefined) {
+      const erreur = erreurFormatTelephone(donnees.contact);
+      if (erreur) throw new InvalideException(erreur);
+      const contactNormalise = normaliserTelephone(donnees.contact);
+      const existant = await this.utilisateurs.findOne({ where: { contact: contactNormalise } });
+      if (existant && existant.id !== enseignant.id) throw new InvalideException("Ce numéro est déjà utilisé par un autre compte.");
+      enseignant.contact = donnees.contact;
+    }
+    if (donnees.nom !== undefined) enseignant.nom = donnees.nom;
+    if (donnees.prenom !== undefined) enseignant.prenom = donnees.prenom;
+    if (donnees.specialite !== undefined) enseignant.specialite = donnees.specialite;
+    if (donnees.roleAdministratif !== undefined) enseignant.roleAdministratif = donnees.roleAdministratif;
+    await this.enseignants.save(enseignant);
+    return versVueEnseignant(enseignant);
+  }
+
+  async suspendreEnseignant(id: string): Promise<void> {
+    const enseignant = await this.trouverEnseignant(id);
+    if (enseignant.statutCompte === "suspendu") return;
+    enseignant.statutCompte = "suspendu";
+    await this.enseignants.save(enseignant);
+    await this.sessions.supprimerToutesDe(enseignant.id);
+  }
+
+  async reactiverEnseignant(id: string): Promise<void> {
+    const enseignant = await this.trouverEnseignant(id);
+    if (enseignant.statutCompte !== "suspendu") throw new ConflitException("Seul un compte suspendu peut être réactivé.");
+    enseignant.statutCompte = "actif";
+    await this.enseignants.save(enseignant);
+  }
+
+  async reinitialiserAppareilEnseignant(id: string): Promise<void> {
+    const enseignant = await this.trouverEnseignant(id);
+    enseignant.identifiantAppareil = null;
+    await this.enseignants.save(enseignant);
   }
 }

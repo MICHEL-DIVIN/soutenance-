@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarClock,
   CalendarDays,
+  CalendarRange,
   ClipboardCheck,
   FileCheck2,
   FilePenLine,
@@ -86,6 +87,7 @@ const DIRECTION: NavGroup[] = [
     items: [
       { label: "Structure académique", href: "/direction/structure", icon: Building2, cas: "CU10" },
       { label: "UE et affectations", href: "/direction/ues", icon: BookOpenCheck, cas: "CU10" },
+      { label: "Calendrier académique", href: "/direction/calendrier-academique", icon: CalendarRange, cas: "CU37" },
       { label: "Emploi du temps", href: "/direction/emploi-du-temps", icon: CalendarDays, cas: "CU11" },
       { label: "Séances", href: "/direction/seances", icon: CalendarClock, cas: "CU12 · CU13" },
       { label: "Enseignants", href: "/direction/enseignants", icon: UserCog, cas: "CU32 · CU21" },

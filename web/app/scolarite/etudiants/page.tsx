@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, GraduationCap, Plus, Search, Trash2, UserPlus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ChevronRight, GraduationCap, Plus, Trash2, UserPlus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatutSms } from "@/components/auth/StatutSms";
 import { Alerte, BadgeCompte, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
@@ -12,6 +13,8 @@ import { Badge } from "@/components/ui/Badge";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { EtudiantVue, ReponseSms } from "@/lib/api-types";
 import { LIBELLE_INSCRIPTION } from "@/lib/domain";
+import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
+import { ChampRecherche } from "@/components/ui/ChampRecherche";
 
 type ParentSaisi = { nom: string; prenom: string; contact: string; lienFiliation: string };
 const PARENT_VIDE: ParentSaisi = { nom: "", prenom: "", contact: "", lienFiliation: "Mère" };
@@ -125,11 +128,21 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
 
 export default function PageInscriptions() {
   const { referentiel } = useReferentiel();
+  const searchParams = useSearchParams();
   const [q, setQ] = useState("");
-  const [classeId, setClasseId] = useState("");
+  const [classeId, setClasseId] = useState(() => searchParams.get("classeId") ?? "");
   const [ouvert, setOuvert] = useState(false);
   const query = new URLSearchParams({ ...(q && { q }), ...(classeId && { classeId }) });
   const { donnees, erreur, recharger } = useDonnees<EtudiantVue[]>(`etudiants?${query}`);
+
+  // Resynchronise depuis l'URL quand elle change (navigation via un lien avec classeId) — ajustement pendant
+  // le rendu plutôt que dans un effet, pas de rendu supplémentaire en cascade.
+  const paramsActuels = searchParams.toString();
+  const [derniersParams, setDerniersParams] = useState(paramsActuels);
+  if (paramsActuels !== derniersParams) {
+    setDerniersParams(paramsActuels);
+    setClasseId(searchParams.get("classeId") ?? "");
+  }
 
   return (
     <div>
@@ -143,13 +156,10 @@ export default function PageInscriptions() {
           </Bouton>
         }
       />
-      <div className="mb-5 flex flex-wrap gap-2">
-        <div className="relative w-full max-w-xs">
-          <Search size={15} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" />
-          <input className="w-full rounded-full border border-border bg-surface py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30" placeholder="Nom ou matricule" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-        <Select variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} />
-      </div>
+      <BarreFiltres>
+        <div className="w-full min-w-[220px] flex-1 sm:max-w-sm"><LibelleFiltre>Recherche</LibelleFiltre><ChampRecherche label="Rechercher un étudiant par nom ou matricule" placeholder="Nom ou matricule" value={q} onChange={setQ} /></div>
+        <div className="w-full min-w-[190px] sm:w-auto"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
+      </BarreFiltres>
       {erreur && <Alerte>{erreur}</Alerte>}
       {!donnees && !erreur && <Chargement />}
       {donnees && donnees.length === 0 && <EtatVide icone={<GraduationCap size={20} />} titre="Aucun étudiant trouvé" />}

@@ -114,6 +114,35 @@ body {
   display: none;
 }
 
+/* Barre de défilement fine et discrète — pour un conteneur où le scroll doit rester visible/accessible (ex.
+ * la grille horaire de l'emploi du temps qui déborde horizontalement), sans la barre grise/noire épaisse par
+ * défaut du système qui jure avec les coins arrondis des cartes. Jamais masquée (contrairement à
+ * `.scrollbar-hidden`) : juste redessinée dans les tons de l'app. */
+.scrollbar-fine {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.scrollbar-fine::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.scrollbar-fine::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-fine::-webkit-scrollbar-thumb {
+  background-color: var(--color-border);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.scrollbar-fine::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-ink-muted);
+}
+
 /* Ligne de balayage du scanner biométrique — traverse le badge d'empreinte
    pendant l'enrôlement simulé, en écho au motif de scan de la sidebar. */
 @keyframes scan-sweep {
@@ -180,6 +209,15 @@ body {
 .select-panel-enter {
   transform-origin: top;
   animation: select-panel-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
 }
 
 /* Entrée échelonnée des grilles de cartes (stats, listes) : chaque enfant

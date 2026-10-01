@@ -1,5 +1,7 @@
 /** Porte `anneeCourante`/`semestreCourant` de `lib/server/regles.ts` — logique pure, aucune dépendance DB. */
 
+import type { Niveau, PariteSemestre } from "./entities/enums.js";
+
 type Periode = { id: string; dateDebut: string; dateFin: string };
 
 function dansIntervalle<T extends Periode>(periodes: T[], maintenant: string): T | undefined {
@@ -86,4 +88,23 @@ export function datesDesSeances(jour: string, dateDebutSemestre: string, dateFin
     courant.setDate(courant.getDate() + 7);
   }
   return dates;
+}
+
+/** Numéro LMD du 1er semestre de chaque niveau (le 2e est `+1`) : L1→S1/S2, L2→S3/S4, L3→S5/S6, M1→S7/S8,
+ * M2→S9/S10 — reproduit `lib/lmd.ts` côté web. Le doctorat (D1-D3) n'a pas de numérotation semestrielle
+ * standard en LMD : `null`, l'appelant ne doit alors jamais rattacher ces classes à une parité précise. */
+const BASE_SEMESTRE_LMD: Partial<Record<Niveau, number>> = { L1: 1, L2: 3, L3: 5, M1: 7, M2: 9 };
+
+export function numeroSemestreLmd(niveau: Niveau, ordre: 1 | 2): number | null {
+  const base = BASE_SEMESTRE_LMD[niveau];
+  return base === undefined ? null : base + (ordre - 1);
+}
+
+/** CU37 : une session d'examens/rattrapage/résultats déclarée « semestres impairs » ou « pairs » (comme au
+ * CFI-CIRAS) ne concerne QUE les classes dont le numéro LMD a cette parité — `null` pour le doctorat, qui
+ * n'est donc jamais concerné par un événement scopé à une parité (seuls les événements `null`, ex. congé,
+ * s'appliquent à tout le monde). */
+export function pariteSemestreLmd(niveau: Niveau, ordre: 1 | 2): PariteSemestre | null {
+  const n = numeroSemestreLmd(niveau, ordre);
+  return n === null ? null : n % 2 === 1 ? "impairs" : "pairs";
 }

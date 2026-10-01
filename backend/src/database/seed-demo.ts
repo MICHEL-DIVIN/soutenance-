@@ -21,7 +21,7 @@ import { AnneeAcademiqueEntity } from "../planification/entities/annee-academiqu
 import { SemestreEntity } from "../planification/entities/semestre.entity.js";
 import { EmploiDuTempsEntity } from "../planification/entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "../planification/entities/seance.entity.js";
-import type { Jour } from "../planification/entities/enums.js";
+import { cycleDuNiveau, type Jour } from "../planification/entities/enums.js";
 import { InscriptionEntity } from "../dossier/entities/inscription.entity.js";
 import { BureauDeClasseEntity } from "../dossier/entities/bureau-de-classe.entity.js";
 import { PresenceEntity } from "../pointage/entities/presence.entity.js";
@@ -200,11 +200,15 @@ async function main() {
   void scolarite;
 
   // ---- Année académique / semestres ----
+  // CIRAS : toutes les licences démarrent au même moment ; les masters ont leur propre rentrée (décalée ici de
+  // deux semaines, à titre illustratif — la Direction ajuste les vraies dates via « Structure académique »).
   const annee: AnneeAcademiqueEntity = { id: genererId("ann"), libelle: `${anneeDebut}-${anneeDebut + 1}`, dateDebut: `${anneeDebut}-09-01`, dateFin: `${anneeDebut + 1}-07-15` };
   await anneeRepo.insert(annee);
-  const s1: SemestreEntity = { id: genererId("sem"), anneeId: annee.id, annee, libelle: "Semestre 1", dateDebut: `${anneeDebut}-09-01`, dateFin: `${anneeDebut + 1}-01-31` };
-  const s2: SemestreEntity = { id: genererId("sem"), anneeId: annee.id, annee, libelle: "Semestre 2", dateDebut: `${anneeDebut + 1}-02-01`, dateFin: `${anneeDebut + 1}-07-15` };
-  await semestreRepo.insert([s1, s2].map(({ annee: _a, ...s }) => s));
+  const s1: SemestreEntity = { id: genererId("sem"), anneeId: annee.id, annee, libelle: "Semestre 1", cycle: "licence", ordre: 1, dateDebut: `${anneeDebut}-09-01`, dateFin: `${anneeDebut + 1}-01-31` };
+  const s2: SemestreEntity = { id: genererId("sem"), anneeId: annee.id, annee, libelle: "Semestre 2", cycle: "licence", ordre: 2, dateDebut: `${anneeDebut + 1}-02-01`, dateFin: `${anneeDebut + 1}-07-15` };
+  const sm1: SemestreEntity = { id: genererId("sem"), anneeId: annee.id, annee, libelle: "Semestre 1", cycle: "master", ordre: 1, dateDebut: `${anneeDebut}-09-15`, dateFin: `${anneeDebut + 1}-02-14` };
+  const sm2: SemestreEntity = { id: genererId("sem"), anneeId: annee.id, annee, libelle: "Semestre 2", cycle: "master", ordre: 2, dateDebut: `${anneeDebut + 1}-02-15`, dateFin: `${anneeDebut + 1}-07-31` };
+  await semestreRepo.insert([s1, s2, sm1, sm2].map(({ annee: _a, ...s }) => s));
 
   // ---- Enseignants (ENS-0001 existe déjà) ----
   const enseignant = (matricule: string, nom: string, prenom: string, specialite: string, contact: string): EnseignantEntity =>
@@ -379,9 +383,13 @@ async function main() {
   void gl430;
 
   const statutPour = (semestre: SemestreEntity) => (semestre.dateDebut <= aujourdhui ? "publie" : "brouillon");
+  // Chaque créneau pointe vers le semestre du CYCLE de sa classe : m1gl (master) sur sm1/sm2, l3gl/l2rt
+  // (licence) sur s1/s2 — jamais le même calendrier pour les deux, voir le commentaire plus haut.
+  const semestreDeLaClasse = (cls: ClasseEntity, ordreDansLeCycle: 1 | 2) => (cycleDuNiveau(cls.niveau) === "master" ? (ordreDansLeCycle === 1 ? sm1 : sm2) : ordreDansLeCycle === 1 ? s1 : s2);
   const creneaux: EmploiDuTempsEntity[] = [];
-  for (const semestre of [s1, s2]) {
+  for (const ordreDansLeCycle of [1, 2] as const) {
     for (const [jour, [heureDebut, heureFin], u, ens, cls, sal] of grille) {
+      const semestre = semestreDeLaClasse(cls, ordreDansLeCycle);
       creneaux.push({
         id: genererId("edt"),
         jour,
@@ -398,10 +406,11 @@ async function main() {
   }
   await edtRepo.insert(creneaux);
 
+  const semestreParId = new Map([s1, s2, sm1, sm2].map((s) => [s.id, s]));
   const seancesAInserer: SeanceEntity[] = [];
   for (const edt of creneaux) {
     if (edt.statut !== "publie") continue;
-    const semestre = edt.semestreId === s1.id ? s1 : s2;
+    const semestre = semestreParId.get(edt.semestreId)!;
     for (const date of datesDesSeances(edt.jour, semestre.dateDebut, semestre.dateFin)) {
       seancesAInserer.push({
         id: genererId("sea"),

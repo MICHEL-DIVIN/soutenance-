@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, ChevronDown, LogOut, Menu, UserRound, X } from "lucide-react";
+import { Bell, BookOpen, ChevronDown, GraduationCap, LogOut, Menu, Search, UserRound, X } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Modal } from "@/components/ui/Modal";
 import { StatusDot } from "@/components/ui/Badge";
-import { useDonnees } from "@/lib/client/api";
+import { useDonnees, useReferentiel } from "@/lib/client/api";
 import { ROLE_LIBELLE, type ProfilSession, type Role } from "@/lib/domain";
-import type { Notification } from "@/lib/api-types";
+import type { EtudiantVue, Notification } from "@/lib/api-types";
 import { useSidebar } from "./SidebarContext";
 import { deconnecter } from "./deconnexion";
 
@@ -27,7 +27,13 @@ export function Topbar({ role, profil }: { role: Role; profil: ProfilSession }) 
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const [recherche, setRecherche] = useState("");
+  const [rechercheActive, setRechercheActive] = useState(false);
+  const [rechercheDebouncee, setRechercheDebouncee] = useState("");
+  const { referentiel } = useReferentiel();
   const { donnees: notifications } = useDonnees<Notification[]>("notifications", 30_000);
+  const { donnees: etudiants } = useDonnees<EtudiantVue[]>(role === "scolarite" && rechercheDebouncee.length >= 2 ? `etudiants?q=${encodeURIComponent(rechercheDebouncee)}` : null);
   const nomComplet = `${profil.prenom} ${profil.nom}`;
   const libelleRole = role === "etudiant" && profil.estDelegue ? "Étudiant · délégué" : ROLE_LIBELLE[role];
 
@@ -39,6 +45,25 @@ export function Topbar({ role, profil }: { role: Role; profil: ProfilSession }) 
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
   }, [profileOpen]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setRechercheDebouncee(recherche.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [recherche]);
+
+  useEffect(() => {
+    if (!rechercheActive) return;
+    const onClick = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) setRechercheActive(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setRechercheActive(false);
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [rechercheActive]);
 
   const handleToggle = () => (window.innerWidth >= 1024 ? toggleSidebar() : toggleMobileSidebar());
   const nombre = notifications?.length ?? 0;
@@ -59,7 +84,47 @@ export function Topbar({ role, profil }: { role: Role; profil: ProfilSession }) 
         <p className="mt-0.5 text-[12px] font-medium uppercase tracking-[0.08em] text-ink-muted">{dateDuJour()}</p>
       </div>
 
-      <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4">
+      <div ref={searchRef} className="relative ml-auto hidden w-full max-w-[340px] flex-1 md:block">
+        <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" />
+        <input
+          type="search"
+          role="combobox"
+          aria-label="Rechercher dans l’application"
+          aria-haspopup="listbox"
+          aria-controls="recherche-resultats"
+          aria-expanded={rechercheActive && recherche.trim().length > 0}
+          onFocus={() => setRechercheActive(true)}
+          onChange={(e) => setRecherche(e.target.value)}
+          value={recherche}
+          placeholder={role === "scolarite" ? "Rechercher un élève, une classe…" : "Rechercher une classe, une UE…"}
+          className="h-11 w-full rounded-full border border-border/70 bg-surface pl-11 pr-4 text-sm text-ink shadow-sm outline-none transition placeholder:text-ink-muted focus:border-accent/40 focus:ring-4 focus:ring-accent/10"
+        />
+        {rechercheActive && recherche.trim() && (
+          <div id="recherche-resultats" role="listbox" className="select-panel-enter absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-border bg-surface p-2 shadow-xl">
+            {role === "scolarite" && (etudiants ?? []).slice(0, 4).map((etudiant) => (
+              <Link key={etudiant.id} href={`/scolarite/etudiants/${etudiant.id}`} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><GraduationCap size={17} /></span>
+                <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink">{etudiant.prenom} {etudiant.nom}</span><span className="block truncate text-xs text-ink-muted">{etudiant.matricule} · {etudiant.inscription?.classe ?? "Sans classe"}</span></span>
+              </Link>
+            ))}
+            {(referentiel?.classes ?? []).filter((c) => c.nom.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).slice(0, 3).map((c) => (
+              <Link key={c.id} href={role === "scolarite" ? `/scolarite/etudiants?classeId=${encodeURIComponent(c.id)}` : role === "enseignant" ? `/enseignant/seances?classeId=${encodeURIComponent(c.id)}` : role === "etudiant" ? "/etudiant/emploi-du-temps" : `/direction/emploi-du-temps?classeId=${encodeURIComponent(c.id)}`} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-ink-muted"><GraduationCap size={17} /></span><span className="text-sm font-medium text-ink">{c.nom}<span className="ml-2 text-xs font-normal text-ink-muted">Classe</span></span>
+              </Link>
+            ))}
+            {(referentiel?.ues ?? []).filter((ue) => `${ue.code} ${ue.nom}`.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).slice(0, 3).map((ue) => (
+              <Link key={ue.id} href={role === "enseignant" ? `/enseignant/seances?ueId=${encodeURIComponent(ue.id)}` : role === "etudiant" ? "/etudiant/emploi-du-temps" : role === "scolarite" ? "/scolarite/etudiants" : "/direction/ues"} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-ink-muted"><BookOpen size={17} /></span><span className="min-w-0 truncate text-sm font-medium text-ink">{ue.code} · {ue.nom}<span className="ml-2 text-xs font-normal text-ink-muted">UE</span></span>
+              </Link>
+            ))}
+            {(!referentiel || ((referentiel.classes.filter((c) => c.nom.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).length === 0) && (referentiel.ues.filter((ue) => `${ue.code} ${ue.nom}`.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).length === 0) && (role !== "scolarite" || !etudiants?.length))) && (
+              <p className="px-3 py-3 text-sm text-ink-muted">Aucun résultat pour « {recherche.trim()} »</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4 md:ml-0">
         <button
           type="button"
           onClick={() => setNotifOpen(true)}

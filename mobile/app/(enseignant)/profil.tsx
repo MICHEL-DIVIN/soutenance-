@@ -11,6 +11,7 @@ import { StudentIDCard } from "@/components/StudentIDCard";
 import { api, useApi } from "@/lib/api";
 import { useAvatar } from "@/lib/avatar";
 import { dateISO } from "@/lib/dates";
+import { debutPeriodeTousCycles } from "@/lib/lmd";
 import { fermerSession, useSession } from "@/lib/session";
 import type { FicheVue, MesUE, Notification, Referentiel, SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
@@ -36,8 +37,9 @@ export default function ProfilEnseignant() {
   const { donnees: fiches } = useApi<FicheVue[]>("fiches?statut=toutes");
   const { donnees: notifications } = useApi<Notification[]>("notifications");
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
-  const semestreActuel = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId);
-  const { donnees: effectuees } = useApi<SeanceVue[]>(semestreActuel ? `seances?du=${semestreActuel.dateDebut}&au=${dateISO()}&statut=effectuee` : null);
+  // Un enseignant peut assurer des UE de licence ET de master, deux calendriers distincts — voir lib/lmd.ts.
+  const debutPeriode = referentiel ? debutPeriodeTousCycles(referentiel) : undefined;
+  const { donnees: effectuees } = useApi<SeanceVue[]>(debutPeriode ? `seances?du=${debutPeriode}&au=${dateISO()}&statut=effectuee` : null);
 
   if (!profil) return null;
 

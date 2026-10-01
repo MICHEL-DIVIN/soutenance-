@@ -146,6 +146,10 @@ function dossier(ctx: Contexte): DossierEtudiant {
           role: b.role,
           dateElection: b.dateElection,
         })),
+      notifications: base.envois
+        .filter((e) => e.etudiantId === u.id && (e.objet === "absence" || e.objet === "regularisation"))
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((e) => ({ id: e.id, date: e.date, destinataire: e.destinataire, message: e.message, statut: e.statut, objet: e.objet })),
     };
   });
 }

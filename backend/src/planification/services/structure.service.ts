@@ -11,7 +11,7 @@ import { SemestreEntity } from "../entities/semestre.entity.js";
 import { SeanceEntity } from "../entities/seance.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
-import { IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
+import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import type { CreerDepartementDto, ModifierDepartementDto } from "../dto/departement.dto.js";
 import type { CreerClasseDto, ModifierClasseDto } from "../dto/classe.dto.js";
 import type { CreerUeDto, ModifierUeDto } from "../dto/ue.dto.js";
@@ -162,13 +162,25 @@ export class StructureService {
     await avecContrainteFk(() => this.annees.delete({ id }), "Cette année académique est encore référencée par un semestre.");
   }
 
-  creerSemestre(dto: CreerSemestreDto) {
+  /** Une année a toujours exactement un semestre d'`ordre` 1 et un d'`ordre` 2 — c'est cet `ordre` (pas le
+   * `libelle`, saisi librement) qui sert à dériver le numéro LMD par niveau côté web (`numeroSemestreLmd`). */
+  async creerSemestre(dto: CreerSemestreDto) {
+    await this.verifierOrdreLibre(dto.anneeId, dto.cycle, dto.ordre);
     return this.semestres.save(this.semestres.create(Object.assign({ id: genererId("sem") }, dto)));
   }
   async modifierSemestre(id: string, dto: ModifierSemestreDto) {
     const s = await this.trouver(this.semestres, id, "Semestre introuvable.");
+    if ((dto.ordre !== undefined && dto.ordre !== s.ordre) || (dto.cycle !== undefined && dto.cycle !== s.cycle)) {
+      await this.verifierOrdreLibre(dto.anneeId ?? s.anneeId, dto.cycle ?? s.cycle, dto.ordre ?? s.ordre, id);
+    }
     Object.assign(s, dto);
     return this.semestres.save(s);
+  }
+  /** Un (année, cycle) a toujours au plus un semestre d'`ordre` donné — licences et masters ont chacun leur
+   * propre couple 1/2, voir `SemestreEntity`. */
+  private async verifierOrdreLibre(anneeId: string, cycle: SemestreEntity["cycle"], ordre: 1 | 2, saufId?: string): Promise<void> {
+    const conflit = await this.semestres.findOne({ where: { anneeId, cycle, ordre } });
+    if (conflit && conflit.id !== saufId) throw new ConflitException(`Cette année a déjà un semestre ${cycle} d'ordre ${ordre} (${conflit.libelle}).`);
   }
   async supprimerSemestre(id: string) {
     await this.trouver(this.semestres, id, "Semestre introuvable.");

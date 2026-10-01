@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useDonnees } from "@/lib/client/api";
 
 export type MesUE = { ue: { id: string; code: string; nom: string }; titulaire: boolean; classes: { id: string; nom: string }[] }[];
@@ -19,9 +20,20 @@ export type FiltresEnseignement = ReturnType<typeof useFiltresEnseignement>;
  * `actif: false` : la page est partagée avec l'étudiant (emploi du temps) ; rien n'est demandé au serveur.
  */
 export function useFiltresEnseignement({ ueObligatoire = false, actif = true }: { ueObligatoire?: boolean; actif?: boolean } = {}) {
+  const searchParams = useSearchParams();
   const { donnees: ues } = useDonnees<MesUE>(actif ? "enseignant/ues" : null);
-  const [ueChoisie, setUeChoisie] = useState("");
-  const [classeChoisie, setClasseChoisie] = useState("");
+  const [ueChoisie, setUeChoisie] = useState(() => searchParams.get("ueId") ?? "");
+  const [classeChoisie, setClasseChoisie] = useState(() => searchParams.get("classeId") ?? "");
+  // Resynchronise depuis l'URL quand elle change (navigation via un lien avec ueId/classeId, retour arrière) —
+  // ajustement pendant le rendu plutôt que dans un effet (pattern React officiel pour dériver un état d'une
+  // prop externe qui change) : pas de rendu supplémentaire en cascade.
+  const paramsActuels = searchParams.toString();
+  const [derniersParams, setDerniersParams] = useState(paramsActuels);
+  if (paramsActuels !== derniersParams) {
+    setDerniersParams(paramsActuels);
+    setUeChoisie(searchParams.get("ueId") ?? "");
+    setClasseChoisie(searchParams.get("classeId") ?? "");
+  }
   const liste = ues ?? [];
 
   const ueId = liste.some((m) => m.ue.id === ueChoisie) ? ueChoisie : ueObligatoire ? (liste[0]?.ue.id ?? "") : "";

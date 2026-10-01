@@ -4,6 +4,7 @@ import type {
   Classe,
   Departement,
   EmploiDuTemps,
+  EvenementAcademique,
   ModeValidation,
   RoleBureau,
   Salle,
@@ -22,6 +23,8 @@ export type Ref = { id: string; libelle: string };
 
 export type EnseignantRef = { id: string; nom: string; prenom: string; matricule: string; specialite: string; statutCompte: StatutCompte };
 
+export type CompteEnseignantVue = EnseignantRef & { identifiant: string; contact: string; roleAdministratif: string | null; identifiantAppareil: string | null };
+
 export type Referentiel = {
   annees: AnneeAcademique[];
   semestres: Semestre[];
@@ -31,6 +34,7 @@ export type Referentiel = {
   chapitres: Chapitre[];
   salles: Salle[];
   enseignants: EnseignantRef[];
+  evenementsAcademiques: EvenementAcademique[];
   anneeCouranteId: string | null;
   semestreCourantId: string | null;
   aujourdhui: string;
@@ -203,13 +207,13 @@ export type EtudiantVue = {
 export type DossierEtudiant = EtudiantVue & {
   inscriptions: { id: string; annee: string; anneeId: string; classe: string; classeId: string; statut: StatutInscription; dateInscription: string }[];
   mandats: { annee: string; classe: string; role: RoleBureau; dateElection: string }[];
+  notifications: { id: string; date: string; destinataire: string; message: string; statut: StatutEnvoiSms; objet: string }[];
 };
 
 export type AssiduiteEtudiant = {
   etudiant: EtudiantVue;
   lignes: PresenceEtudiantVue[];
   totaux: { seances: number; presents: number; absents: number; justifiees: number; enAttente: number; taux: number };
-  notifications: { date: string; destinataire: string; message: string; statut: StatutEnvoiSms }[];
 };
 
 export type MandatVue = {

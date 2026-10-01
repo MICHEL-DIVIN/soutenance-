@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Check, MessageSquareText, Plus, X } from "lucide-react";
+import { ArrowLeft, Check, MessageSquareText, Pencil, Plus, Send, Trash2, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alerte, BadgeCompte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
@@ -38,6 +38,11 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
   const { referentiel } = useReferentiel();
   const [parentOuvert, setParentOuvert] = useState(false);
   const [parent, setParent] = useState({ nom: dossier.nom, prenom: "", contact: "", lienFiliation: "Mère" });
+  const [parentEnEdition, setParentEnEdition] = useState<{ id: string; nom: string; prenom: string; contact: string; lienFiliation: string } | null>(null);
+  const [identiteOuverte, setIdentiteOuverte] = useState(false);
+  const [identite, setIdentite] = useState({ nom: dossier.nom, prenom: dossier.prenom, dateNaissance: dossier.dateNaissance, contact: dossier.contact });
+  const [messageA, setMessageA] = useState<{ id: string; prenom: string; nom: string } | null>(null);
+  const [texteMessage, setTexteMessage] = useState("");
   const [edition, setEdition] = useState<{ id: string; statut: StatutInscription; classeId: string } | null>(null);
   const [enCours, setEnCours] = useState(false);
 
@@ -59,7 +64,21 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
   return (
     <div className="grid gap-6 xl:grid-cols-3">
       <Card>
-        <h2 className="mb-2 text-base font-semibold text-ink">Identité</h2>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Identité</h2>
+          <Bouton
+            taille="sm"
+            variante="fantome"
+            icone={<Pencil size={13} />}
+            aria-label="Modifier"
+            onClick={() => {
+              setIdentite({ nom: dossier.nom, prenom: dossier.prenom, dateNaissance: dossier.dateNaissance, contact: dossier.contact });
+              setIdentiteOuverte(true);
+            }}
+          >
+            Modifier
+          </Bouton>
+        </div>
         <Ligne libelle="Matricule" valeur={dossier.matricule} />
         <Ligne libelle="Date de naissance" valeur={formatDateLongue(dossier.dateNaissance)} />
         <Ligne libelle="Téléphone" valeur={dossier.contact} />
@@ -116,11 +135,67 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
         {dossier.parents.length === 0 && <p className="text-sm text-ink-muted">Aucun parent : les absences ne pourront pas être notifiées.</p>}
         <ul className="divide-y divide-line">
           {dossier.parents.map((p) => (
-            <li key={p.id} className="py-2.5 text-sm">
-              <p className="font-medium text-ink">
-                {p.prenom} {p.nom} <span className="font-normal text-ink-muted">· {p.lienFiliation}</span>
-              </p>
-              <p className="text-xs text-ink-muted">{p.contact}</p>
+            <li key={p.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+              <div>
+                <p className="font-medium text-ink">
+                  {p.prenom} {p.nom} <span className="font-normal text-ink-muted">· {p.lienFiliation}</span>
+                </p>
+                <p className="text-xs text-ink-muted">{p.contact}</p>
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <Bouton
+                  taille="sm"
+                  variante="fantome"
+                  icone={<Send size={13} />}
+                  onClick={() => {
+                    setTexteMessage("");
+                    setMessageA({ id: p.id, prenom: p.prenom, nom: p.nom });
+                  }}
+                >
+                  Message
+                </Bouton>
+                <Bouton taille="sm" variante="fantome" icone={<Pencil size={13} />} aria-label="Modifier" onClick={() => setParentEnEdition({ id: p.id, nom: p.nom, prenom: p.prenom, contact: p.contact, lienFiliation: p.lienFiliation })} />
+                <Bouton
+                  taille="sm"
+                  variante="fantome"
+                  icone={<Trash2 size={13} />}
+                  aria-label="Retirer"
+                  chargement={enCours}
+                  onClick={() => {
+                    if (confirm(`Retirer ${p.prenom} ${p.nom} des parents de cet étudiant ?`)) executer(() => api(`etudiants/${dossier.id}/parents/${p.id}`, { methode: "DELETE" }), "Parent retiré.");
+                  }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card className="self-start">
+        <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-ink">
+          <MessageSquareText size={16} className="text-accent" /> Notifications aux parents
+        </h2>
+        {(dossier.notifications ?? []).length === 0 && <p className="text-sm text-ink-muted">Aucune notification envoyée.</p>}
+        <ul className="flex flex-col gap-3">
+          {(dossier.notifications ?? []).slice(0, 12).map((n) => (
+            <li key={n.id} className="rounded-xl bg-paper px-3 py-2 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-ink-muted">
+                  {formatHorodatage(n.date)} → {n.destinataire} · {LIBELLE_ENVOI[n.statut]}
+                </p>
+                {n.objet === "message_scolarite" && n.statut === "en_attente" && (
+                  <button
+                    type="button"
+                    className="shrink-0 text-[11px] font-medium text-danger hover:underline"
+                    onClick={() => {
+                      if (confirm("Annuler ce message pas encore envoyé ?")) executer(() => api(`etudiants/${dossier.id}/messages/${n.id}`, { methode: "DELETE" }), "Message annulé.");
+                    }}
+                  >
+                    Annuler
+                  </button>
+                )}
+              </div>
+              <p className="mt-0.5 text-ink">{n.message}</p>
             </li>
           ))}
         </ul>
@@ -152,6 +227,36 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
         )}
       </Modal>
 
+      <Modal open={identiteOuverte} onClose={() => setIdentiteOuverte(false)} title="Modifier l'identité" description="Corrige une coquille à l'inscription — matricule et historique restent inchangés.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Nom">
+            <input className={inputClasses} value={identite.nom} onChange={(e) => setIdentite({ ...identite, nom: e.target.value })} />
+          </FormField>
+          <FormField label="Prénom">
+            <input className={inputClasses} value={identite.prenom} onChange={(e) => setIdentite({ ...identite, prenom: e.target.value })} />
+          </FormField>
+          <FormField label="Date de naissance">
+            <input type="date" className={inputClasses} value={identite.dateNaissance} onChange={(e) => setIdentite({ ...identite, dateNaissance: e.target.value })} />
+          </FormField>
+          <FormField label="Téléphone">
+            <input className={inputClasses} value={identite.contact} onChange={(e) => setIdentite({ ...identite, contact: e.target.value })} inputMode="tel" />
+          </FormField>
+        </div>
+        <ModalFooter>
+          <Bouton variante="secondaire" onClick={() => setIdentiteOuverte(false)}>
+            Annuler
+          </Bouton>
+          <Bouton
+            chargement={enCours}
+            onClick={async () => {
+              if (await executer(() => api(`etudiants/${dossier.id}`, { methode: "PATCH", corps: identite }), "Identité modifiée.")) setIdentiteOuverte(false);
+            }}
+          >
+            Enregistrer
+          </Bouton>
+        </ModalFooter>
+      </Modal>
+
       <Modal open={parentOuvert} onClose={() => setParentOuvert(false)} title="Ajouter un parent">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Nom">
@@ -164,7 +269,16 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
             <input className={inputClasses} value={parent.contact} onChange={(e) => setParent({ ...parent, contact: e.target.value })} inputMode="tel" />
           </FormField>
           <FormField label="Lien de filiation">
-            <Select value={parent.lienFiliation} onChange={(v) => setParent({ ...parent, lienFiliation: v })} options={["Mère", "Père", "Tuteur"].map((l) => ({ value: l, label: l }))} />
+            <Select
+              value={parent.lienFiliation}
+              onChange={(v) => setParent({ ...parent, lienFiliation: v })}
+              options={["Mère", "Père", "Tuteur"].map((l) => ({
+                value: l,
+                label: l,
+                // "Mère"/"Père" : un seul par étudiant (contrôle refait côté serveur de toute façon).
+                disabled: l !== "Tuteur" && dossier.parents.some((p) => p.lienFiliation === l),
+              }))}
+            />
           </FormField>
         </div>
         <ModalFooter>
@@ -180,6 +294,92 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
             Ajouter
           </Bouton>
         </ModalFooter>
+      </Modal>
+
+      <Modal open={parentEnEdition !== null} onClose={() => setParentEnEdition(null)} title="Modifier un parent">
+        {parentEnEdition && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Nom">
+                <input className={inputClasses} value={parentEnEdition.nom} onChange={(e) => setParentEnEdition({ ...parentEnEdition, nom: e.target.value })} />
+              </FormField>
+              <FormField label="Prénom">
+                <input className={inputClasses} value={parentEnEdition.prenom} onChange={(e) => setParentEnEdition({ ...parentEnEdition, prenom: e.target.value })} />
+              </FormField>
+              <FormField label="Téléphone">
+                <input className={inputClasses} value={parentEnEdition.contact} onChange={(e) => setParentEnEdition({ ...parentEnEdition, contact: e.target.value })} inputMode="tel" />
+              </FormField>
+              <FormField label="Lien de filiation">
+                <Select
+                  value={parentEnEdition.lienFiliation}
+                  onChange={(v) => setParentEnEdition({ ...parentEnEdition, lienFiliation: v })}
+                  options={["Mère", "Père", "Tuteur"].map((l) => ({
+                    value: l,
+                    label: l,
+                    disabled: l !== "Tuteur" && l !== parentEnEdition.lienFiliation && dossier.parents.some((p) => p.lienFiliation === l),
+                  }))}
+                />
+              </FormField>
+            </div>
+            <ModalFooter>
+              <Bouton variante="secondaire" onClick={() => setParentEnEdition(null)}>
+                Annuler
+              </Bouton>
+              <Bouton
+                chargement={enCours}
+                onClick={async () => {
+                  const { id, ...corps } = parentEnEdition;
+                  if (await executer(() => api(`etudiants/${dossier.id}/parents/${id}`, { methode: "PATCH", corps }), "Parent modifié.")) setParentEnEdition(null);
+                }}
+              >
+                Enregistrer
+              </Bouton>
+            </ModalFooter>
+          </>
+        )}
+      </Modal>
+
+      <Modal open={messageA !== null} onClose={() => setMessageA(null)} title={messageA ? `Message à ${messageA.prenom} ${messageA.nom}` : ""}>
+        {messageA && (
+          <>
+            <FormField label="Message">
+              <textarea
+                className={inputClasses}
+                rows={4}
+                maxLength={300}
+                value={texteMessage}
+                onChange={(e) => setTexteMessage(e.target.value)}
+                placeholder="Ponctuel — hors absences et régularisations, déjà notifiées automatiquement."
+              />
+            </FormField>
+            <p className="mt-1 text-right text-xs text-ink-muted">{texteMessage.length}/300</p>
+            <ModalFooter>
+              <Bouton variante="secondaire" onClick={() => setMessageA(null)}>
+                Annuler
+              </Bouton>
+              <Bouton
+                icone={<Send size={13} />}
+                chargement={enCours}
+                onClick={async () => {
+                  const parentId = messageA.id;
+                  setEnCours(true);
+                  try {
+                    const r = await api<{ statut: StatutEnvoiSms }>(`etudiants/${dossier.id}/parents/${parentId}/message`, { methode: "POST", corps: { message: texteMessage } });
+                    notifier(r.statut === "envoye" ? "Message envoyé." : `Message enregistré (${LIBELLE_ENVOI[r.statut]}).`, r.statut === "envoye" ? "success" : "danger");
+                    recharger();
+                    setMessageA(null);
+                  } catch (e) {
+                    notifier(messageErreur(e), "danger");
+                  } finally {
+                    setEnCours(false);
+                  }
+                }}
+              >
+                Envoyer
+              </Bouton>
+            </ModalFooter>
+          </>
+        )}
       </Modal>
     </div>
   );
@@ -251,7 +451,7 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
           </Card>
         ))}
       </div>
-      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+      <div>
         <Card className="p-0">
           {donnees.lignes.length === 0 ? (
             <EtatVide titre="Aucune présence enregistrée sur la période" />
@@ -296,22 +496,6 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
               ))}
             </ul>
           )}
-        </Card>
-        <Card className="self-start">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-ink">
-            <MessageSquareText size={16} className="text-accent" /> Notifications aux parents
-          </h2>
-          {donnees.notifications.length === 0 && <p className="text-sm text-ink-muted">Aucune notification envoyée.</p>}
-          <ul className="flex flex-col gap-3">
-            {donnees.notifications.slice(0, 12).map((n, i) => (
-              <li key={i} className="rounded-xl bg-paper px-3 py-2 text-xs">
-                <p className="text-ink-muted">
-                  {formatHorodatage(n.date)} → {n.destinataire} · {LIBELLE_ENVOI[n.statut]}
-                </p>
-                <p className="mt-0.5 text-ink">{n.message}</p>
-              </li>
-            ))}
-          </ul>
         </Card>
       </div>
     </div>

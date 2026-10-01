@@ -173,8 +173,8 @@ export function construireJeuDeDemonstration(maintenant: Date = new Date()): Bas
     dateFin: `${anneeDebut + 1}-07-15`,
   };
   base.annees.push(annee);
-  const s1: Semestre = { id: nouvelId("sem"), anneeId: annee.id, libelle: "Semestre 1", dateDebut: `${anneeDebut}-09-01`, dateFin: `${anneeDebut + 1}-01-31` };
-  const s2: Semestre = { id: nouvelId("sem"), anneeId: annee.id, libelle: "Semestre 2", dateDebut: `${anneeDebut + 1}-02-01`, dateFin: `${anneeDebut + 1}-07-15` };
+  const s1: Semestre = { id: nouvelId("sem"), anneeId: annee.id, libelle: "Semestre 1", cycle: "licence", ordre: 1, dateDebut: `${anneeDebut}-09-01`, dateFin: `${anneeDebut + 1}-01-31` };
+  const s2: Semestre = { id: nouvelId("sem"), anneeId: annee.id, libelle: "Semestre 2", cycle: "licence", ordre: 2, dateDebut: `${anneeDebut + 1}-02-01`, dateFin: `${anneeDebut + 1}-07-15` };
   base.semestres.push(s1, s2);
 
   const compte = (u: Omit<UtilisateurStocke, "dernierAcces" | "motDePasseHash" | "identifiantAppareil" | "motDePasseAChanger" | "statutCompte"> & Partial<UtilisateurStocke>): UtilisateurStocke => {

@@ -42,6 +42,8 @@ function referentiel(ctx: Contexte): Referentiel {
     chapitres: base.chapitres,
     salles: base.salles,
     enseignants: base.utilisateurs.filter((u) => u.type === "enseignant").map(enseignantRef),
+    // Legacy : ce module en mémoire n'a jamais porté le calendrier académique (CU37, ajouté côté backend réel) — jamais vide en pratique, `web/` ne parle qu'à `backend/`.
+    evenementsAcademiques: [],
     anneeCouranteId: anneeCourante(base, ctx.aujourdhui)?.id ?? null,
     semestreCourantId: semestreCourant(base, ctx.aujourdhui)?.id ?? null,
     aujourdhui: ctx.aujourdhui,

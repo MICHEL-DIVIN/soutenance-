@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from "typeorm";
 import { transformerChiffre } from "../../common/util/transformer-chiffre.js";
 
-export const OBJET_SMS = ["absence", "regularisation", "mot_de_passe_temporaire", "code_verification", "compte", "changement_telephone"] as const;
+export const OBJET_SMS = ["absence", "regularisation", "mot_de_passe_temporaire", "code_verification", "compte", "changement_telephone", "message_scolarite"] as const;
 export type ObjetSms = (typeof OBJET_SMS)[number];
 
 export const STATUT_ENVOI_SMS = ["en_attente", "envoye", "echec", "non_configure", "bloque", "simule"] as const;

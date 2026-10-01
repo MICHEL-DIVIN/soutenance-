@@ -60,12 +60,17 @@ export default function PageSeance() {
   // Étudiants pour lesquels l'enseignant a coché « Sans téléphone » avant de les marquer présents (CU6).
   const [sansTelephone, setSansTelephone] = useState<Set<string>>(new Set());
 
-  // Pendant la séance, la feuille d'appel se met à jour au fil des scans.
+  // Pendant la séance, la feuille d'appel se met à jour au fil des scans (4 s). Avant le démarrage, un
+  // rythme plus lent (20 s) suffit — mais reste nécessaire : sans lui, le bouton « Démarrer » (gated par
+  // `peutDemarrer`, qui dépend de l'heure actuelle) ne se réévalue jamais si l'onglet reste ouvert depuis
+  // avant l'ouverture de la fenêtre des 30 minutes, tant que rien d'autre ne déclenche un rendu. Idem si la
+  // Direction annule/reporte la séance entre-temps (CU12/13) : sans ce sondage, la page resterait figée sur
+  // un état périmé jusqu'au rechargement manuel.
   useEffect(() => {
-    if (!enCours) return;
-    const intervalle = setInterval(() => void rechargerAppel(), 4_000);
+    if (seance?.statut !== "prevue" && !enCours) return;
+    const intervalle = setInterval(() => void rechargerAppel(), enCours ? 4_000 : 20_000);
     return () => clearInterval(intervalle);
-  }, [enCours, rechargerAppel]);
+  }, [enCours, seance?.statut, rechargerAppel]);
 
   if (erreur) return <Alerte>{erreur}</Alerte>;
   if (!appel || !seance) return <Chargement />;

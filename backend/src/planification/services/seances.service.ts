@@ -5,13 +5,16 @@ import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "../entities/seance.entity.js";
 import { SemestreEntity } from "../entities/semestre.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
+import { ClasseEntity } from "../entities/classe.entity.js";
+import { EvenementAcademiqueEntity } from "../entities/evenement-academique.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { ajouterJours, lundiDe } from "../../common/util/dates.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { ConflitException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
-import { chevauche, datesDesSeances, periodeCourante } from "../regles.js";
+import { chevauche, datesDesSeances, pariteSemestreLmd, periodeCourante } from "../regles.js";
+import { suspendLesCours } from "../entities/enums.js";
 import type { Role } from "../../auth/roles.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "./seance-vue.service.js";
 
@@ -28,6 +31,8 @@ export class SeancesService {
     @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
     @InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>,
     @InjectRepository(EnseignantEntity) private readonly enseignants: Repository<EnseignantEntity>,
+    @InjectRepository(ClasseEntity) private readonly classes: Repository<ClasseEntity>,
+    @InjectRepository(EvenementAcademiqueEntity) private readonly evenementsAcademiques: Repository<EvenementAcademiqueEntity>,
     private readonly dataSource: DataSource,
     private readonly seanceVues: SeanceVueService,
   ) {}
@@ -103,9 +108,12 @@ export class SeancesService {
     return this.seanceVues.une(seance);
   }
 
-  /** CU11 : publie tous les créneaux `brouillon` du semestre puis matérialise les séances manquantes de TOUS
-   * ses créneaux (déjà publiés ou tout juste publiés) — idempotent, ne régénère jamais une date existante. */
-  async publierSemestre(semestreId: string): Promise<{ creneauxPublies: number; seancesCreees: number }> {
+  /** CU11/CU37 : publie tous les créneaux `brouillon` du semestre puis matérialise les séances manquantes de
+   * TOUS ses créneaux (déjà publiés ou tout juste publiés) — idempotent, ne régénère jamais une date existante.
+   * Saute les dates couvertes par un congé/une session d'examens/de rattrapage (calendrier académique, CU37)
+   * qui concerne la parité LMD de la classe du créneau (ou tout le monde) : pas de séance générée un jour où
+   * les cours sont officiellement suspendus. */
+  async publierSemestre(semestreId: string): Promise<{ creneauxPublies: number; seancesCreees: number; datesSuspendues: number }> {
     return this.dataSource.transaction(async (manager) => {
       const semestre = await manager.getRepository(SemestreEntity).findOne({ where: { id: semestreId } });
       if (!semestre) throw new IntrouvableException("Semestre introuvable.");
@@ -115,12 +123,27 @@ export class SeancesService {
 
       const tousLesCreneaux = await repoCreneaux.find({ where: { semestreId } });
       const repoSeances = manager.getRepository(SeanceEntity);
+      const repoClasses = manager.getRepository(ClasseEntity);
+      const repoEvenements = manager.getRepository(EvenementAcademiqueEntity);
+
+      const evenementsSuspendants = (await repoEvenements.find({ where: { anneeId: semestre.anneeId } })).filter((e) => suspendLesCours(e.type));
+      const classesParId = new Map((await repoClasses.find()).map((c) => [c.id, c]));
+
       let seancesCreees = 0;
+      let datesSuspendues = 0;
 
       for (const creneau of tousLesCreneaux) {
+        const niveau = classesParId.get(creneau.classeId)?.niveau;
+        const parite = niveau ? pariteSemestreLmd(niveau, semestre.ordre) : null;
+        const suspendueA = (date: string) => evenementsSuspendants.some((e) => e.dateDebut <= date && date <= e.dateFin && (e.semestresConcernes === null || e.semestresConcernes === parite));
+
         const datesExistantes = new Set((await repoSeances.find({ where: { emploiDuTempsId: creneau.id }, select: { date: true } })).map((s) => s.date));
-        const dates = datesDesSeances(creneau.jour, semestre.dateDebut, semestre.dateFin).filter((d) => !datesExistantes.has(d));
-        for (const date of dates) {
+        const datesPossibles = datesDesSeances(creneau.jour, semestre.dateDebut, semestre.dateFin).filter((d) => !datesExistantes.has(d));
+        for (const date of datesPossibles) {
+          if (suspendueA(date)) {
+            datesSuspendues++;
+            continue;
+          }
           await repoSeances.save(
             repoSeances.create({ id: genererId("sea"), emploiDuTempsId: creneau.id, date, heureDebut: creneau.heureDebut, heureFin: creneau.heureFin, statut: "prevue" }),
           );
@@ -128,7 +151,7 @@ export class SeancesService {
         }
       }
 
-      return { creneauxPublies: resultatMaj.affected ?? 0, seancesCreees };
+      return { creneauxPublies: resultatMaj.affected ?? 0, seancesCreees, datesSuspendues };
     });
   }
 

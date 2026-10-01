@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
 import { Roles } from "../auth/decorators/roles.decorator.js";
@@ -29,6 +29,13 @@ export class PresencesController {
   justifier(@Param("id") id: string, @CurrentUser() etudiant: EtudiantEntity, @Body() dto: JustifierDto, @UploadedFile() fichier?: Express.Multer.File) {
     if (!fichier) throw new InvalideException("Fichier justificatif manquant.");
     return this.justificatifs.justifier(id, etudiant.id, dto.motif, { buffer: fichier.buffer, mimetype: fichier.mimetype, size: fichier.size });
+  }
+
+  @Roles("etudiant")
+  @Delete(":id/justificatif")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  retirerJustificatif(@Param("id") id: string, @CurrentUser() etudiant: EtudiantEntity) {
+    return this.justificatifs.retirer(id, etudiant.id);
   }
 
   @Roles("scolarite")

@@ -1,22 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, FileClock, Percent, UserX } from "lucide-react";
+import { CalendarCheck, FileClock, Percent, SlidersHorizontal, UserX, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
-import { ActionsExport, Alerte, BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
+import { Alerte, BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { Select } from "@/components/ui/Select";
+import { CalendrierWidget } from "@/components/dashboard/CalendrierWidget";
 import { useDonnees, useReferentiel } from "@/lib/client/api";
 import type { TableauDeBord } from "@/lib/api-types";
 import { formatDateCourte } from "@/lib/dates";
 import { FiltresPeriode } from "./FiltresPeriode";
+import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 
 const tonTaux = (t: number) => (t < 75 ? "danger" : t < 88 ? "warning" : "accent");
 
 /** CU22 — Tableau de bord des présences, en lecture seule, partagé Scolarité / Direction. */
 export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "direction" }) {
   const { referentiel } = useReferentiel();
+  const [filtresOuverts, setFiltresOuverts] = useState(false);
+  const filtresRef = useRef<HTMLDivElement>(null);
   const [classeId, setClasseId] = useState("");
   const [ueId, setUeId] = useState("");
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
@@ -25,6 +29,23 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
   const au = periode?.au ?? referentiel?.aujourdhui ?? "";
   const query = new URLSearchParams({ du, au, ...(classeId && { classeId }), ...(ueId && { ueId }) });
   const { donnees: t, erreur } = useDonnees<TableauDeBord>(referentiel ? `tableau-de-bord?${query}` : null);
+  const classeChoisie = referentiel?.classes.find((c) => c.id === classeId);
+  const ueChoisie = referentiel?.ues.find((u) => u.id === ueId);
+  const nombreFiltresActifs = Number(Boolean(classeId)) + Number(Boolean(ueId)) + Number(Boolean(periode));
+
+  useEffect(() => {
+    if (!filtresOuverts) return;
+    const onClick = (event: MouseEvent) => {
+      if (filtresRef.current && !filtresRef.current.contains(event.target as Node)) setFiltresOuverts(false);
+    };
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setFiltresOuverts(false);
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [filtresOuverts]);
 
   return (
     <div>
@@ -36,24 +57,50 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
             ? "Suivi agrégé de l'assiduité pour le dossier administratif des étudiants."
             : "Indicateurs d'assiduité pour le pilotage pédagogique — consultation seule, aucune donnée étudiant n'est modifiable ici."
         }
-        actions={<ActionsExport parametres={{ etat: "tableau-de-bord", du, au, classeId, ueId }} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div ref={filtresRef} className="relative">
+              <button type="button" aria-expanded={filtresOuverts} onClick={() => setFiltresOuverts((ouvert) => !ouvert)} className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition ${filtresOuverts ? "border-accent/40 bg-accent-soft/50 text-accent" : "border-border bg-surface text-ink hover:bg-paper"}`}>
+                <SlidersHorizontal size={15} /><span>Filtres</span>
+                {nombreFiltresActifs > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white">{nombreFiltresActifs}</span>}
+              </button>
+              {filtresOuverts && (
+                <div className="select-panel-enter absolute right-0 top-full z-30 mt-2 w-[min(92vw,430px)] rounded-2xl border border-border bg-surface p-4 shadow-xl sm:p-5">
+                  <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-ink">Périmètre du tableau</h2>
+                      <p className="mt-0.5 text-xs text-ink-muted">{du ? `${formatDateCourte(du)} – ${formatDateCourte(au)}` : "Période"}{classeChoisie ? ` · ${classeChoisie.nom}` : ""}{ueChoisie ? ` · ${ueChoisie.code}` : ""}</p>
+                    </div>
+                    <button type="button" aria-label="Fermer les filtres" onClick={() => setFiltresOuverts(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink"><X size={17} /></button>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="min-w-0"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
+                    <div className="min-w-0"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: u.nom }))]} /></div>
+                    {du && <div className="sm:col-span-2"><FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} /></div>}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        }
       />
-      <div className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:gap-4 sm:px-5">
-        <Select variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} />
-        <Select variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: u.nom }))]} />
-        {du && <FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} />}
-      </div>
+
 
       {erreur && <Alerte>{erreur}</Alerte>}
       {!t && !erreur && <Chargement />}
       {t && t.seancesEffectuees === 0 && <EtatVide titre="Aucune séance effectuée sur ce périmètre" />}
       {t && t.seancesEffectuees > 0 && (
         <div className="flex flex-col gap-6">
-          <div className="stagger-in grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <StatCard variant="tile" tone="green" label="Taux de présence" value={String(t.taux)} suffix="%" icon={Percent} footLabel="Séances effectuées" footValue={String(t.seancesEffectuees)} />
-            <StatCard variant="tile" tone="orange" label="Absences non justifiées" value={String(t.absencesNonJustifiees)} icon={UserX} footLabel="Absences au total" footValue={String(t.absences)} />
-            <StatCard variant="tile" tone="purple" label="Justificatifs en attente" value={String(t.justificatifsEnAttente)} icon={FileClock} footLabel="À traiter par la Scolarité" />
-            <StatCard variant="tile" tone="blue" label="Présences enregistrées" value={String(t.presences)} icon={CalendarCheck} footLabel="Période" footValue={`${formatDateCourte(t.perimetre.du)} → ${formatDateCourte(t.perimetre.au)}`} />
+          {/* Tuiles stat + mini-calendrier alignés sur une même rangée, comme le reste de l'app le fait déjà
+              pour les tuiles entre elles (stagger-in) — le calendrier est un widget de coin, pas une section. */}
+          <div className="stagger-in flex flex-wrap items-start gap-4">
+            <div className="grid flex-1 grid-cols-2 gap-4 xl:grid-cols-4">
+              <StatCard variant="tile" tone="green" label="Taux de présence" value={String(t.taux)} suffix="%" icon={Percent} footLabel="Séances effectuées" footValue={String(t.seancesEffectuees)} />
+              <StatCard variant="tile" tone="orange" label="Absences non justifiées" value={String(t.absencesNonJustifiees)} icon={UserX} footLabel="Absences au total" footValue={String(t.absences)} />
+              <StatCard variant="tile" tone="purple" label="Justificatifs en attente" value={String(t.justificatifsEnAttente)} icon={FileClock} footLabel="À traiter par la Scolarité" />
+              <StatCard variant="tile" tone="blue" label="Présences enregistrées" value={String(t.presences)} icon={CalendarCheck} footLabel="Période" footValue={`${formatDateCourte(t.perimetre.du)} → ${formatDateCourte(t.perimetre.au)}`} />
+            </div>
+            <CalendrierWidget />
           </div>
 
           <Card>
