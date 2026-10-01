@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CalendarPlus, Send, Trash2 } from "lucide-react";
-import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alerte, Bouton, Chargement, PageHeader, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
@@ -11,32 +11,72 @@ import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api
 import type { CreneauVue } from "@/lib/api-types";
 import { JOURS, type Jour } from "@/lib/domain";
 import { chevauche, formatDateCourte, minutes } from "@/lib/dates";
+import { cycleDuNiveau, libelleSemestreLmd } from "@/lib/lmd";
+import { GrilleHoraire, type BlocHoraire, type ColonneHoraire } from "@/components/ui/GrilleHoraire";
+import { TONE_COLORS, type TileTone } from "@/components/ui/ToneBadge";
+import { attribuerTeintes } from "@/lib/teintes";
+
+/** Un simple trait de couleur à gauche identifie la matière (sans collision sur l'ensemble affiché, voir
+ * `attribuerTeintes`) — fond neutre, pas un aplat pastel par matière (jugé trop voyant/« IA » à l'essai) : la
+ * couleur reste un repère, jamais la couleur dominante du bloc. Le brouillon/publié reste visible via le
+ * style du trait (pointillé et légèrement atténué vs plein) : les deux signaux (matière + statut) restent
+ * lisibles en même temps. */
+function styleCreneau(c: CreneauVue, teintesParUe: Map<string, TileTone>) {
+  const teinte = TONE_COLORS[teintesParUe.get(c.ue.code)!];
+  return {
+    className: `border border-border bg-surface border-l-[3px] ${c.statut === "brouillon" ? "border-dashed opacity-80" : ""}`,
+    style: { borderLeftColor: teinte.fg },
+  };
+}
+
+function ajouterHeures(heure: string, h: number): string {
+  const total = Math.min(minutes(heure) + h * 60, 23 * 60 + 59);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
 
 type Formulaire = { id?: string; statut?: string; ueId: string; salleId: string; jour: Jour; heureDebut: string; heureFin: string };
-
-const DEBUT = 7 * 60 + 30;
-const FIN = 19 * 60 + 30;
-const ECHELLE = 0.9;
 
 /** CU11 — Planifier puis publier l'emploi du temps, à partir des affectations actées par CU10. */
 export default function PageEmploiDuTempsDirection() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
+  const searchParams = useSearchParams();
   const [semestreChoisi, setSemestreChoisi] = useState("");
-  const [classeChoisie, setClasseChoisie] = useState("");
+  const [classeChoisie, setClasseChoisie] = useState(() => searchParams.get("classeId") ?? "");
   const [formulaire, setFormulaire] = useState<Formulaire | null>(null);
   const [publication, setPublication] = useState(false);
   const [erreurFormulaire, setErreurFormulaire] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
 
-  const semestreId = semestreChoisi || referentiel?.semestreCourantId || "";
+  // Reprend ?classeId= de l'URL (ex. lien "aller à l'emploi du temps de cette classe" depuis la recherche du
+  // Topbar) — ajustement pendant le rendu plutôt que dans un effet, pas de rendu supplémentaire en cascade.
+  const paramsActuels = searchParams.toString();
+  const [derniersParams, setDerniersParams] = useState(paramsActuels);
+  if (paramsActuels !== derniersParams) {
+    setDerniersParams(paramsActuels);
+    const classeDemandee = searchParams.get("classeId");
+    if (classeDemandee) setClasseChoisie(classeDemandee);
+  }
+
   const classeId = classeChoisie || referentiel?.classes[0]?.id || "";
+  const classeActuelle = referentiel?.classes.find((c) => c.id === classeId);
+  // CIRAS : les licences (L1/L2/L3) partagent un calendrier de semestre, les masters (M1/M2) ont le leur — le
+  // sélecteur de semestre n'affiche donc QUE les semestres du cycle de la classe choisie, jamais les deux
+  // mélangés (sinon on pourrait publier un créneau de M1 sur les dates du calendrier licence par erreur).
+  const cycle = classeActuelle ? cycleDuNiveau(classeActuelle.niveau) : "licence";
+  const semestresDuCycle = (referentiel?.semestres ?? []).filter((s) => s.cycle === cycle).sort((a, b) => a.ordre - b.ordre);
+  const semestreCourantDuCycle = semestresDuCycle.find((s) => s.id === referentiel?.semestreCourantId) ?? semestresDuCycle[0];
+  const semestreId = (semestreChoisi && semestresDuCycle.some((s) => s.id === semestreChoisi) ? semestreChoisi : semestreCourantDuCycle?.id) ?? "";
   const { donnees: creneaux, recharger } = useDonnees<CreneauVue[]>(semestreId ? `creneaux?semestreId=${semestreId}` : null);
 
   const duSemestre = useMemo(() => creneaux ?? [], [creneaux]);
   const deLaClasse = duSemestre.filter((c) => c.classeId === classeId);
+  const teintesParUe = attribuerTeintes(deLaClasse.map((c) => c.ue.code));
   const brouillons = duSemestre.filter((c) => c.statut === "brouillon");
   const semestre = referentiel?.semestres.find((s) => s.id === semestreId);
+  // S5 pour un L3, S7 pour un M1... : le semestre saisi (« Semestre 1 »/« Semestre 2 », ordre dans son cycle)
+  // n'est pas le numéro LMD, qui dépend du niveau de LA CLASSE affichée — voir lib/lmd.ts.
+  const semestreLmd = classeActuelle && semestre ? libelleSemestreLmd(classeActuelle.niveau, semestre) : null;
 
   if (!referentiel) return <Chargement />;
 
@@ -96,8 +136,11 @@ export default function PageEmploiDuTempsDirection() {
   const publier = async () => {
     setEnCours(true);
     try {
-      const r = await api<{ creneauxPublies: number; seancesCreees: number }>(`semestres/${semestreId}/publication`, { methode: "POST" });
-      notifier(`${r.creneauxPublies} créneau(x) publié(s), ${r.seancesCreees} séance(s) générée(s).`);
+      const r = await api<{ creneauxPublies: number; seancesCreees: number; datesSuspendues: number }>(`semestres/${semestreId}/publication`, { methode: "POST" });
+      notifier(
+        `${r.creneauxPublies} créneau(x) publié(s), ${r.seancesCreees} séance(s) générée(s)` +
+          (r.datesSuspendues > 0 ? `, ${r.datesSuspendues} non générée(s) — congé(s)/session(s) d'examens du calendrier académique.` : "."),
+      );
       setPublication(false);
       await recharger();
     } catch (e) {
@@ -106,9 +149,6 @@ export default function PageEmploiDuTempsDirection() {
       setEnCours(false);
     }
   };
-
-  const heures = Array.from({ length: 12 }, (_, i) => 8 + i);
-  const hauteur = (FIN - DEBUT) * ECHELLE;
 
   return (
     <div>
@@ -127,84 +167,67 @@ export default function PageEmploiDuTempsDirection() {
           </>
         }
       />
-      <section aria-label="Filtres de l’emploi du temps" className="mb-5 flex flex-col gap-4 rounded-2xl border border-[#e7ebef] bg-white p-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Semestre</span>
-            <Select className="w-full sm:min-w-[230px]" variant="field" value={semestreId} onChange={setSemestreChoisi} options={referentiel.semestres.map((s) => ({ value: s.id, label: `${s.libelle} (${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)})` }))} />
+      <section aria-label="Filtres de l’emploi du temps" className="mb-3 flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Semestre · {cycle === "licence" ? "calendrier licences" : "calendrier masters"}</span>
+            <Select className="w-full sm:w-[265px]" variant="pill" value={semestreId} onChange={setSemestreChoisi} options={semestresDuCycle.map((s) => ({ value: s.id, label: `${s.libelle} (${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)})` }))} />
           </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Classe</span>
-            <Select className="w-full sm:min-w-[190px]" variant="field" value={classeId} onChange={setClasseChoisie} options={referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))} />
+            <Select className="w-full sm:w-[230px]" variant="pill" value={classeId} onChange={setClasseChoisie} options={referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))} />
+            {semestreLmd && (
+              <span className="text-[11px] text-ink-muted">
+                Semestre LMD : <span className="font-semibold text-accent">{semestreLmd}</span>
+              </span>
+            )}
           </div>
         </div>
-        <span className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#eef1f3] pt-3 text-[11px] text-[#697789] sm:border-0 sm:pt-0">
-          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-dashed border-[#bf985d] align-middle" /> Brouillon</span>
-          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-[#526b84] bg-[#526b84] align-middle" /> Publié</span>
+        <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2 pb-2 text-[11px] text-ink-muted">
+          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-dashed border-ink-muted align-middle" /> Brouillon</span>
+          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-ink-muted align-middle" /> Publié</span>
+          <span className="text-ink-muted/70">· couleur = matière</span>
+          <span className="hidden text-ink-muted/70 sm:inline">· clique une case vide pour créer un créneau</span>
         </span>
       </section>
 
       {!creneaux ? (
         <Chargement />
       ) : (
-        <Card className="overflow-x-auto p-0 shadow-[0_8px_28px_rgba(30,42,59,0.07)]">
-          <div className="min-w-[960px]">
-            <div className="sticky top-0 z-20 grid grid-cols-[72px_repeat(6,minmax(0,1fr))] border-b border-[#e1e7ec] bg-[#f8fafb]">
-              <span className="flex items-center justify-center text-[9px] font-bold uppercase tracking-[0.13em] text-[#9aa6b4]">Heure</span>
-              {JOURS.map((j) => (
-                <p key={j} className="border-l border-[#e8edf0] py-3.5 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-[#24446c] sm:text-xs">
-                  {j}
-                </p>
-              ))}
-            </div>
-            <div className="grid grid-cols-[72px_repeat(6,minmax(0,1fr))] bg-white">
-              <div className="relative" style={{ height: hauteur }}>
-                {heures.map((h) => (
-                  <span key={h} className="tabular absolute right-3 -translate-y-1/2 bg-white px-1 text-[10px] font-medium tracking-tight text-[#8290a0]" style={{ top: (h * 60 - DEBUT) * ECHELLE }}>
-                    {String(h).padStart(2, "0")}:00
-                  </span>
-                ))}
-              </div>
-              {JOURS.map((jour) => (
-                <div key={jour} className="relative border-l border-[#e8edf0] bg-[linear-gradient(90deg,rgba(247,249,250,0.5),transparent_12px)]" style={{ height: hauteur }}>
-                  {heures.map((h) => (
-                    <span key={h} className={`absolute inset-x-0 border-t ${h % 2 === 0 ? "border-[#e5eaee]" : "border-dashed border-[#eef1f3]"}`} style={{ top: (h * 60 - DEBUT) * ECHELLE }} />
-                  ))}
-                  {deLaClasse
-                    .filter((c) => c.jour === jour)
-                    .map((c) => {
-                      return (
-                        <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => {
-                              setErreurFormulaire(null);
-                              setFormulaire({ id: c.id, statut: c.statut, ueId: c.ueId, salleId: c.salleId, jour: c.jour, heureDebut: c.heureDebut, heureFin: c.heureFin });
-                            }}
-                            title={`${c.ue.nom} · ${c.heureDebut}–${c.heureFin} · ${c.enseignant.nom} · ${c.salle.nom}`}
-                            className={`absolute inset-x-1.5 overflow-hidden rounded-[7px] border px-2.5 py-1.5 text-left transition-colors focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#315276] sm:px-3 ${
-                              c.statut === "brouillon" ? "border-[#c6a66f] border-dashed bg-white hover:bg-[#fffdf8]" : "border-[#d9e0e7] bg-white hover:border-[#aab8c5] hover:bg-[#fbfcfd]"
-                            }`}
-                            style={{ top: (minutes(c.heureDebut) - DEBUT) * ECHELLE + 3, height: Math.max(60, (minutes(c.heureFin) - minutes(c.heureDebut)) * ECHELLE - 6) }}
-                          >
-                            <p className="tabular mb-0.5 flex items-center justify-between gap-1 text-[9px] font-semibold tracking-[0.06em] text-[#7b8794] sm:text-[10px]">
-                              <span className="truncate">{c.ue.nom}</span>
-                              <span className="shrink-0 tracking-normal">{c.heureDebut}–{c.heureFin}</span>
-                            </p>
-                            <p className="truncate text-[11px] font-semibold leading-4 text-[#26384c] sm:text-xs">{c.ue.nom}</p>
-                            <p className="mt-0.5 truncate text-[10px] leading-4 text-[#7a8592] sm:text-[11px]">
-                              {c.enseignant.nom} · {c.salle.nom}
-                            </p>
-                        </button>
-                      );
-                    })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </Card>
+        <GrilleHoraire
+          colonnes={JOURS.map((jour): ColonneHoraire => ({ cle: jour, libelle: jour.slice(0, 3) }))}
+          blocs={deLaClasse.map((c): BlocHoraire => {
+            const { className, style } = styleCreneau(c, teintesParUe);
+            return {
+              id: c.id,
+              colonne: c.jour,
+              heureDebut: c.heureDebut,
+              heureFin: c.heureFin,
+              titre: `${c.ue.nom} · ${c.heureDebut}–${c.heureFin} · ${c.enseignant.nom} · ${c.salle.nom} · ${c.statut === "brouillon" ? "Brouillon" : "Publié"}`,
+              className,
+              style,
+              onClick: () => {
+                setErreurFormulaire(null);
+                setFormulaire({ id: c.id, statut: c.statut, ueId: c.ueId, salleId: c.salleId, jour: c.jour, heureDebut: c.heureDebut, heureFin: c.heureFin });
+              },
+              contenu: (
+                <>
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate text-[11px] font-semibold leading-tight text-ink">{c.ue.nom}</p>
+                    {c.statut === "brouillon" && <span className="shrink-0 text-[9px] font-semibold uppercase tracking-wide text-warning">Brouillon</span>}
+                  </div>
+                  <p className="tabular truncate text-[10px] leading-tight text-ink-muted">{c.heureDebut}–{c.heureFin}</p>
+                  <p className="truncate text-[10px] leading-tight text-ink-muted">{c.enseignant.nom} · {c.salle.nom}</p>
+                </>
+              ),
+            };
+          })}
+          onCliquerVide={(jour, heure) => {
+            setErreurFormulaire(null);
+            setFormulaire({ ueId: "", salleId: referentiel.salles[0]?.id ?? "", jour: jour as Jour, heureDebut: heure, heureFin: ajouterHeures(heure, 2) });
+          }}
+        />
       )}
-
       <Modal
         open={formulaire !== null}
         onClose={() => setFormulaire(null)}
