@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, FileClock, Percent, UserX } from "lucide-react";
+import { CalendarCheck, FileClock, Percent, SlidersHorizontal, UserX, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
 import { ActionsExport, Alerte, BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
@@ -20,6 +20,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
   const [classeId, setClasseId] = useState("");
   const [ueId, setUeId] = useState("");
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
+  const [filtresOuverts, setFiltresOuverts] = useState(false);
   const semestre = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId);
   const du = periode?.du ?? semestre?.dateDebut ?? "";
   const au = periode?.au ?? referentiel?.aujourdhui ?? "";
@@ -38,10 +39,40 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
         }
         actions={<ActionsExport parametres={{ etat: "tableau-de-bord", du, au, classeId, ueId }} />}
       />
-      <div className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:gap-4 sm:px-5">
-        <Select variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} />
-        <Select variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: u.nom }))]} />
-        {du && <FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} />}
+      <div className="relative mb-6 flex justify-end">
+        <button
+          type="button"
+          aria-expanded={filtresOuverts}
+          aria-controls="filtres-tableau-presences"
+          onClick={() => setFiltresOuverts((ouvert) => !ouvert)}
+          className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50/60 px-5 py-2.5 text-sm font-medium text-emerald-500 transition-colors hover:bg-emerald-50"
+        >
+          <SlidersHorizontal size={16} /> Filtres
+        </button>
+        {filtresOuverts && (
+          <div id="filtres-tableau-presences" className="absolute right-0 top-full z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-4 shadow-xl sm:w-80">
+            <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
+              <h2 className="text-sm font-semibold text-ink">Options de recherche</h2>
+              <button type="button" aria-label="Fermer les filtres" onClick={() => setFiltresOuverts(false)} className="rounded-full p-1.5 text-ink-muted hover:bg-paper hover:text-ink"><X size={16} /></button>
+            </div>
+            <div className="flex flex-col gap-4">
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-muted">
+                Classe
+                <Select variant="field" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} />
+              </label>
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-ink-muted">
+                Enseignement
+                <Select variant="field" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: u.nom }))]} />
+              </label>
+              {du && (
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-xs font-medium text-ink-muted">Période</span>
+                  <FiltresPeriode compact du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {erreur && <Alerte>{erreur}</Alerte>}
