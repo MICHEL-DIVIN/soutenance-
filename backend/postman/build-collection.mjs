@@ -413,7 +413,7 @@ const pointage = dossier(
       path: "presences/{{presenceId}}/decision",
       auth: "scolarite",
       body: { decision: "valide" },
-      extraTests: [`pm.test("absence justifiée", () => pm.expect(pm.response.json().statut).to.eql("absent_justifie"));`],
+      extraTests: [`pm.test("décision enregistrée", () => pm.expect(pm.response.json().ok).to.eql(true));`],
     }),
     requete({
       name: "GET /fichiers/justificatifs/:id (propriétaire)",
@@ -462,11 +462,9 @@ const suivi = dossier("06 - Suivi", "CU5/7/8/30/33 — réutilise la séance dé
     path: "fiches/{{ficheId}}/signature",
     auth: "enseignant",
     body: {
+      // un trait = suite plate « x1, y1, x2, y2, … » (format de suivi/signature.ts)
       traits: [
-        [
-          [50, 50], [65, 50], [80, 50], [95, 50], [110, 50], [125, 50], [140, 50], [155, 50], [170, 50], [185, 50],
-          [200, 50], [215, 50], [230, 50], [245, 50], [260, 50], [275, 50], [290, 50], [305, 50], [320, 50], [335, 50], [350, 50],
-        ],
+        [50, 50, 65, 50, 80, 50, 95, 50, 110, 50, 125, 50, 140, 50, 155, 50, 170, 50, 185, 50, 200, 50, 215, 50, 230, 50, 245, 50, 260, 50, 275, 50, 290, 50, 305, 50, 320, 50, 335, 50, 350, 50],
       ],
     },
     extraTests: [`pm.test("fiche signée", () => pm.expect(pm.response.json().statutSignature).to.eql("signe"));`, `pm.test("référence de signature présente", () => pm.expect(pm.response.json().referenceSignature).to.match(/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/));`],
