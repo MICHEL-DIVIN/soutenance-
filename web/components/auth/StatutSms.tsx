@@ -7,6 +7,9 @@ import { Alerte } from "@/components/ui/Kit";
  */
 export function StatutSms({ sms }: { sms: ReponseSms["sms"] | undefined | null }) {
   if (!sms) return null;
+  if (sms.statut === "sans_telephone") {
+    return <Alerte ton="warning">Aucun numéro de téléphone : remettez le matricule à l&apos;étudiant en main propre. Le numéro pourra être complété dans son dossier.</Alerte>;
+  }
   if (sms.statut === "envoye") return <Alerte ton="success">SMS envoyé au {sms.destinataire}.</Alerte>;
   if (sms.statut === "en_attente") {
     return <Alerte ton="info">SMS en cours d&apos;envoi au {sms.destinataire}. En cas de coupure du fournisseur, l&apos;envoi est retenté automatiquement.</Alerte>;

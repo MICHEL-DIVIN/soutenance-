@@ -26,11 +26,28 @@ export type CompteEtudiantVue = {
   matricule: string;
   identifiant: string;
   statutCompte: string;
-  identifiantAppareil: string | null;
+  dernierAcces: string | null;
+  /** L'identifiant technique de l'appareil ne sort pas du serveur : la page n'a besoin que de savoir s'il y en a un. */
+  appareilAssocie: boolean;
+  appareilDecrit: string | null;
+  activeLe: string | null;
+  telephoneRenseigne: boolean;
 };
 
 function versVue(e: EtudiantEntity): CompteEtudiantVue {
-  return { id: e.id, nom: e.nom, prenom: e.prenom, matricule: e.matricule, identifiant: e.identifiant, statutCompte: e.statutCompte, identifiantAppareil: e.identifiantAppareil };
+  return {
+    id: e.id,
+    nom: e.nom,
+    prenom: e.prenom,
+    matricule: e.matricule,
+    identifiant: e.identifiant,
+    statutCompte: e.statutCompte,
+    dernierAcces: e.dernierAcces ? e.dernierAcces.toISOString() : null,
+    appareilAssocie: e.identifiantAppareil !== null,
+    appareilDecrit: e.appareilDecrit,
+    activeLe: e.activeLe ? e.activeLe.toISOString() : null,
+    telephoneRenseigne: e.contact !== null,
+  };
 }
 
 @Injectable()
@@ -122,6 +139,23 @@ export class ComptesService {
     if (etudiant.statutCompte !== "suspendu") throw new ConflitException("Seul un compte suspendu peut être réactivé.");
     etudiant.statutCompte = "actif";
     await this.etudiants.save(etudiant);
+  }
+
+  /**
+   * CU24 : l'activation se fait sans la Scolarité. Si un étudiant signale que son compte a été activé par
+   * quelqu'un d'autre (matricule deviné), la Scolarité l'annule : mot de passe, appareil et sessions sont
+   * effacés, et l'étudiant refait l'activation depuis son propre téléphone. Les présences restent intactes.
+   */
+  async annulerActivation(id: string): Promise<void> {
+    const etudiant = await this.trouverEtudiant(id);
+    if (etudiant.statutCompte !== "actif") throw new ConflitException("Seul un compte actif peut voir son activation annulée.");
+    etudiant.statutCompte = "en_attente_activation";
+    etudiant.motDePasseHash = null;
+    etudiant.identifiantAppareil = null;
+    etudiant.appareilDecrit = null;
+    etudiant.activeLe = null;
+    await this.etudiants.save(etudiant);
+    await this.sessions.supprimerToutesDe(etudiant.id);
   }
 
   async reinitialiserAppareil(id: string): Promise<void> {

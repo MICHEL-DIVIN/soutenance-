@@ -87,7 +87,7 @@ export default function ProfilEnseignant() {
         <GroupCard>
           <InfoRow icon="id-card-outline" label="Matricule" value={profil.matricule ?? profil.identifiant} />
           <InfoRow icon="library-outline" label="UE assurées" value={ues && ues.length > 0 ? ues.map((m) => m.ue.code).join(", ") : "—"} />
-          <InfoRow icon="call-outline" label="Téléphone" value={profil.contact} last />
+          <InfoRow icon="call-outline" label="Téléphone" value={profil.contact ?? "Non renseigné"} last />
         </GroupCard>
 
         <GroupTitle>Mon espace</GroupTitle>

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Platform } from "react-native";
+import Constants from "expo-constants";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { ProfilSession } from "./types";
 
@@ -62,6 +64,21 @@ export function useSession() {
  * Identifiant unique de cette installation, associé au compte à l'activation (CU24)
  * et contrôlé à chaque scan (CU17) : il ne change pas tant que l'app n'est pas réinstallée.
  */
+/**
+ * Description lisible de ce téléphone (marque, modèle, système), envoyée à l'activation (CU24) : elle figure
+ * dans le SMS de confirmation et sur la page Comptes de la Scolarité. Rien de secret : ce sont les informations
+ * que n'importe quelle application lit, et l'identifiant d'installation reste à part.
+ */
+export function descriptionAppareil(): string {
+  const c = Platform.constants as unknown as Record<string, string | number | undefined>;
+  if (Platform.OS === "android") {
+    const nom = [c.Brand ?? c.Manufacturer, c.Model].filter(Boolean).join(" ") || "Téléphone Android";
+    return `${nom} · Android ${c.Release ?? Platform.Version}`;
+  }
+  if (Platform.OS === "ios") return `${Constants.deviceName ?? "iPhone"} · iOS ${Platform.Version}`;
+  return `Navigateur (${Platform.OS})`;
+}
+
 export async function identifiantAppareil(): Promise<string> {
   const existant = await AsyncStorage.getItem(CLE_APPAREIL);
   if (existant) return existant;

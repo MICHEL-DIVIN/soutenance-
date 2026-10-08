@@ -3,15 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Check, MessageSquareText, Plus, X } from "lucide-react";
+import { ArrowLeft, Check, MessageSquareText, Phone, Plus, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alerte, BadgeCompte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { FiltresPeriode } from "@/components/restitution/FiltresPeriode";
+import { StatutSms } from "@/components/auth/StatutSms";
 import { api, messageErreur, urlApi, useDonnees, useReferentiel } from "@/lib/client/api";
-import type { AssiduiteEtudiant, DossierEtudiant, StatutEnvoiSms } from "@/lib/api-types";
+import type { AssiduiteEtudiant, DossierEtudiant, EtudiantVue, ReponseSms, StatutEnvoiSms } from "@/lib/api-types";
 import { LIBELLE_INSCRIPTION, LIBELLE_ROLE_BUREAU, type StatutInscription } from "@/lib/domain";
 import { formatDateLongue, formatHorodatage } from "@/lib/dates";
 
@@ -40,6 +41,24 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
   const [parent, setParent] = useState({ nom: dossier.nom, prenom: "", contact: "", lienFiliation: "Mère" });
   const [edition, setEdition] = useState<{ id: string; statut: StatutInscription; classeId: string } | null>(null);
   const [enCours, setEnCours] = useState(false);
+  const [telephone, setTelephone] = useState<string | null>(null);
+  const [smsTelephone, setSmsTelephone] = useState<ReponseSms["sms"]>();
+  // Avant activation, la Scolarité complète ou corrige le numéro ; après, l'étudiant le change lui-même (CU34).
+  const telephoneModifiable = dossier.statutCompte === "en_attente_activation";
+
+  const enregistrerTelephone = async () => {
+    setEnCours(true);
+    try {
+      const r = await api<{ etudiant: EtudiantVue } & ReponseSms>(`etudiants/${dossier.id}/telephone`, { methode: "PATCH", corps: { contact: telephone } });
+      setSmsTelephone(r.sms);
+      notifier("Numéro enregistré, matricule envoyé par SMS.");
+      recharger();
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+    } finally {
+      setEnCours(false);
+    }
+  };
 
   const executer = async (fn: () => Promise<unknown>, message: string) => {
     setEnCours(true);
@@ -62,7 +81,17 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
         <h2 className="mb-2 text-base font-semibold text-ink">Identité</h2>
         <Ligne libelle="Matricule" valeur={dossier.matricule} />
         <Ligne libelle="Date de naissance" valeur={formatDateLongue(dossier.dateNaissance)} />
-        <Ligne libelle="Téléphone" valeur={dossier.contact} />
+        <div className="flex items-center justify-between gap-4 border-b border-line py-2.5 text-sm">
+          <span className="text-ink-muted">Téléphone</span>
+          <span className="flex items-center gap-2">
+            {dossier.contact ? <span className="font-medium text-ink">{dossier.contact}</span> : <Badge tone="warning">À compléter</Badge>}
+            {telephoneModifiable && (
+              <Bouton taille="sm" variante="fantome" icone={<Phone size={13} />} onClick={() => setTelephone(dossier.contact ?? "")}>
+                {dossier.contact ? "Corriger" : "Compléter"}
+              </Bouton>
+            )}
+          </span>
+        </div>
         <div className="flex items-center justify-between py-2.5 text-sm">
           <span className="text-ink-muted">Compte</span>
           <BadgeCompte statut={dossier.statutCompte} />
@@ -125,6 +154,46 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
           ))}
         </ul>
       </Card>
+
+      <Modal
+        open={telephone !== null}
+        onClose={() => {
+          setTelephone(null);
+          setSmsTelephone(undefined);
+        }}
+        title="Téléphone de l'étudiant"
+        description="Le matricule lui est envoyé par SMS à ce numéro. Il activera ensuite son compte depuis l'application mobile."
+      >
+        {smsTelephone ? (
+          <div className="flex flex-col gap-4">
+            <StatutSms sms={smsTelephone} />
+            <ModalFooter>
+              <Bouton
+                onClick={() => {
+                  setTelephone(null);
+                  setSmsTelephone(undefined);
+                }}
+              >
+                Terminer
+              </Bouton>
+            </ModalFooter>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <FormField label="Numéro">
+              <input className={inputClasses} value={telephone ?? ""} onChange={(e) => setTelephone(e.target.value)} placeholder="+242 06 …" inputMode="tel" />
+            </FormField>
+            <ModalFooter>
+              <Bouton variante="secondaire" onClick={() => setTelephone(null)}>
+                Annuler
+              </Bouton>
+              <Bouton chargement={enCours} disabled={!telephone?.trim()} onClick={enregistrerTelephone}>
+                Enregistrer et envoyer le matricule
+              </Bouton>
+            </ModalFooter>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={edition !== null} onClose={() => setEdition(null)} title="Modifier l'inscription">
         {edition && (

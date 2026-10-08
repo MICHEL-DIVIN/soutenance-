@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { EtudiantsService } from "./services/etudiants.service.js";
-import { AjouterParentDto, InscrireEtudiantDto } from "./dto/etudiant.dto.js";
+import { AjouterParentDto, InscrireEtudiantDto, RenseignerTelephoneDto } from "./dto/etudiant.dto.js";
 
 /** CU9 (comptes étudiants, parents) / CU31 (dossier d'assiduité) — scolarité uniquement. */
 @Roles("scolarite")
@@ -22,6 +22,11 @@ export class EtudiantsController {
   @Get(":id")
   dossier(@Param("id") id: string) {
     return this.etudiants.dossier(id);
+  }
+
+  @Patch(":id/telephone")
+  renseignerTelephone(@Param("id") id: string, @Body() dto: RenseignerTelephoneDto) {
+    return this.etudiants.renseignerTelephone(id, dto.contact);
   }
 
   @Post(":id/parents")

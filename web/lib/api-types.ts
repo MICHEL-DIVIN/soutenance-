@@ -192,7 +192,8 @@ export type EtudiantVue = {
   nom: string;
   prenom: string;
   dateNaissance: string;
-  contact: string;
+  /** `null` : inscrit sans téléphone (liste de la secrétaire), numéro à compléter. */
+  contact: string | null;
   statutCompte: StatutCompte;
   dernierAcces: string | null;
   appareilAssocie: boolean;
@@ -254,4 +255,42 @@ export type Notification = { ton: "warning" | "danger" | "accent"; texte: string
 export type StatutEnvoiSms = "en_attente" | "envoye" | "echec" | "non_configure" | "bloque" | "simule";
 
 /** Ce que l'API dit d'un SMS qu'elle vient de provoquer : son état, jamais son contenu (code de vérification, mot de passe temporaire). */
-export type ReponseSms = { sms?: { destinataire: string; statut: StatutEnvoiSms; erreur: string | null } };
+export type ReponseSms = { sms?: { destinataire: string | null; statut: StatutEnvoiSms | "sans_telephone"; erreur: string | null } };
+
+/** CU35 — ligne de `GET /comptes-etudiants` (pas une `EtudiantVue` : ni inscription ni parents). */
+export type CompteEtudiantVue = {
+  id: string;
+  nom: string;
+  prenom: string;
+  matricule: string;
+  identifiant: string;
+  statutCompte: StatutCompte;
+  dernierAcces: string | null;
+  appareilAssocie: boolean;
+  appareilDecrit: string | null;
+  activeLe: string | null;
+  telephoneRenseigne: boolean;
+};
+
+/** CU9 — verdict d'une ligne de la liste des inscriptions importée. */
+export type VerdictImport = "creation" | "reinscription" | "deja_inscrit" | "doublon" | "rejet";
+
+export type RapportImport = {
+  annee: { id: string; libelle: string };
+  /** Comment les dates ont été lues (« JJ/MM/AAAA » ou « MM/JJ/AAAA (Excel réglé à l'américaine) »). */
+  formatDates: string;
+  /** Ligne d'en-tête trouvée dans le fichier (un titre au-dessus est permis). */
+  ligneEntete: number;
+  lignes: {
+    ligne: number;
+    nom: string;
+    prenom: string;
+    classe: string;
+    telephone: string | null;
+    verdict: VerdictImport;
+    motifs: string[];
+    avertissements: string[];
+    matricule: string | null;
+  }[];
+  totaux: Record<VerdictImport, number> & { sansTelephone: number };
+};

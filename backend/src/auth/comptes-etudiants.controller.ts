@@ -27,6 +27,13 @@ export class ComptesEtudiantsController {
     return { ok: true };
   }
 
+  @Post(":id/annulation-activation")
+  @HttpCode(HttpStatus.OK)
+  async annulerActivation(@Param("id") id: string) {
+    await this.comptes.annulerActivation(id);
+    return { ok: true };
+  }
+
   @Post(":id/reinitialisation-appareil")
   @HttpCode(HttpStatus.OK)
   async reinitialiserAppareil(@Param("id") id: string) {

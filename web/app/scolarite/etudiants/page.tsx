@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, GraduationCap, Plus, Search, Trash2, UserPlus } from "lucide-react";
+import { ChevronRight, FileUp, GraduationCap, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatutSms } from "@/components/auth/StatutSms";
+import { ImportInscriptions } from "@/components/dossier/ImportInscriptions";
 import { Alerte, BadgeCompte, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
@@ -39,7 +40,12 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
     try {
       const r = await api<{ etudiant: EtudiantVue } & ReponseSms>("etudiants", {
         methode: "POST",
-        corps: { ...form, dateInscription: form.dateInscription || referentiel?.aujourdhui, parents: parents.filter((p) => p.nom || p.contact) },
+        corps: {
+          ...form,
+          contact: form.contact.trim() || undefined,
+          dateInscription: form.dateInscription || referentiel?.aujourdhui,
+          parents: parents.filter((p) => p.nom || p.contact),
+        },
       });
       setResultat(r);
       notifier(`${r.etudiant.prenom} ${r.etudiant.nom} inscrit(e) — matricule ${r.etudiant.matricule}.`);
@@ -54,7 +60,13 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
   const champ = (cle: keyof typeof form) => ({ value: form[cle], onChange: (e: { target: { value: string } }) => setForm({ ...form, [cle]: e.target.value }) });
 
   return (
-    <Modal open={ouvert} onClose={fermer} width="max-w-2xl" title="Inscrire un nouvel étudiant" description="Première inscription : un matricule unique est attribué et le compte est ouvert en attente d'activation.">
+    <Modal
+      open={ouvert}
+      onClose={fermer}
+      width="max-w-2xl"
+      title="Inscrire un étudiant"
+      description="Pour une inscription tardive ou isolée — la liste de la secrétaire s'importe en une fois. Un matricule unique est attribué et le compte est ouvert en attente d'activation."
+    >
       {resultat ? (
         <div className="flex flex-col gap-4">
           <Alerte ton="success">
@@ -78,7 +90,7 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
             <FormField label="Date de naissance">
               <input type="date" className={inputClasses} {...champ("dateNaissance")} />
             </FormField>
-            <FormField label="Téléphone de l'étudiant">
+            <FormField label="Téléphone de l'étudiant (facultatif)">
               <input className={inputClasses} placeholder="+242 06 …" inputMode="tel" {...champ("contact")} />
             </FormField>
             <FormField label={`Classe (${referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId)?.libelle ?? "année en cours"})`}>
@@ -128,6 +140,7 @@ export default function PageInscriptions() {
   const [q, setQ] = useState("");
   const [classeId, setClasseId] = useState("");
   const [ouvert, setOuvert] = useState(false);
+  const [importOuvert, setImportOuvert] = useState(false);
   const query = new URLSearchParams({ ...(q && { q }), ...(classeId && { classeId }) });
   const { donnees, erreur, recharger } = useDonnees<EtudiantVue[]>(`etudiants?${query}`);
 
@@ -136,11 +149,16 @@ export default function PageInscriptions() {
       <PageHeader
         titre="Inscriptions"
         cas="CU9 · CU31"
-        description="Le dossier de chaque étudiant : inscription annuelle, parents, historique et dossier d'assiduité."
+        description="La liste des inscriptions tenue par la secrétaire s'importe ici ; chaque dossier réunit l'inscription annuelle, les parents, l'historique et l'assiduité."
         actions={
-          <Bouton icone={<UserPlus size={15} />} onClick={() => setOuvert(true)}>
-            Inscrire un étudiant
-          </Bouton>
+          <div className="flex flex-wrap gap-2">
+            <Bouton variante="secondaire" icone={<UserPlus size={15} />} onClick={() => setOuvert(true)}>
+              Inscrire un étudiant
+            </Bouton>
+            <Bouton icone={<FileUp size={15} />} onClick={() => setImportOuvert(true)}>
+              Importer la liste
+            </Bouton>
+          </div>
         }
       />
       <div className="mb-5 flex flex-wrap gap-2">
@@ -173,7 +191,10 @@ export default function PageInscriptions() {
                     <Link href={`/scolarite/etudiants/${e.id}`} className="font-medium text-ink hover:text-accent">
                       {e.nom} {e.prenom}
                     </Link>
-                    <p className="font-mono text-[11px] text-ink-muted">{e.matricule}</p>
+                    <p className="font-mono text-[11px] text-ink-muted">
+                      {e.matricule}
+                      {!e.contact && <span className="font-sans text-warning"> · téléphone à compléter</span>}
+                    </p>
                   </td>
                   <td className="px-3 py-3 text-ink">{e.inscription?.classe ?? "—"}</td>
                   <td className="px-3 py-3">{e.inscription ? <Badge tone={e.inscription.statut === "actif" ? "success" : "warning"}>{LIBELLE_INSCRIPTION[e.inscription.statut]}</Badge> : "—"}</td>
@@ -193,6 +214,7 @@ export default function PageInscriptions() {
         </Card>
       )}
       <ModalInscription ouvert={ouvert} onFermer={() => setOuvert(false)} onInscrit={() => void recharger()} />
+      <ImportInscriptions ouvert={importOuvert} onFermer={() => setImportOuvert(false)} onImporte={() => void recharger()} />
     </div>
   );
 }

@@ -91,6 +91,30 @@ export class SmsGatewayService {
   }
 
   /**
+   * Envoi différé, pour les envois en nombre (import de la liste des inscriptions, CU9) : rien n'est envoyé
+   * pendant la requête, la ligne part `en_attente` et `drainer` l'expédie au prochain passage. Mêmes états
+   * terminaux qu'`envoyer` pour un numéro invalide, hors liste démo ou une passerelle absente.
+   */
+  async mettreEnFile(destinataire: string, message: string, objet: ObjetSms, etudiantId: string | null = null): Promise<void> {
+    const numero = versE164(destinataire);
+    const envoi = this.envois.create({ id: genererId("sms"), destinataire: numero ?? destinataire, message, objet, etudiantId });
+    if (!numero) {
+      envoi.statut = "echec";
+      envoi.erreur = "Numéro de téléphone invalide.";
+      this.effacerContenu(envoi);
+    } else if (!numeroAutorise(numero, this.config.get("CIRAS_SMS_DESTINATAIRES_AUTORISES", { infer: true }))) {
+      envoi.statut = "bloque";
+      this.effacerContenu(envoi);
+    } else if (!this.fournisseur) {
+      envoi.statut = "non_configure";
+    } else {
+      envoi.statut = "en_attente";
+      envoi.prochaineTentative = new Date();
+    }
+    await this.envois.save(envoi);
+  }
+
+  /**
    * Drainage périodique (voir `SchedulerModule`, appelé toutes les 5s) : reprend les envois `en_attente` dont
    * la prochaine tentative est due, avec le même barème de recul que l'original `[30s, 2min, 10min]`, jusqu'à
    * `TENTATIVES_MAX` essais avant abandon définitif.

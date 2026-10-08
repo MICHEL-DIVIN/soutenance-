@@ -34,9 +34,10 @@ export class InscrireEtudiantDto {
   @IsDateString()
   dateNaissance!: string;
 
+  /** Facultatif : la secrétaire ne note pas toujours le numéro (complété plus tard, voir `renseignerTelephone`). */
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  contact!: string;
+  contact?: string;
 
   @IsString()
   @IsNotEmpty()
@@ -53,6 +54,12 @@ export class InscrireEtudiantDto {
 }
 
 export class AjouterParentDto extends ParentSaisiDto {}
+
+export class RenseignerTelephoneDto {
+  @IsString()
+  @IsNotEmpty()
+  contact!: string;
+}
 
 export class ModifierInscriptionExistanteDto {
   @IsIn(STATUT_INSCRIPTION)

@@ -19,7 +19,7 @@ export type ProfilSession = {
   prenom: string;
   identifiant: string;
   matricule: string | null;
-  contact: string;
+  contact: string | null;
   motDePasseAChanger: boolean;
   estDelegue: boolean;
   classeId: string | null;
