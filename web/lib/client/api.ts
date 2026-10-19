@@ -44,6 +44,25 @@ function urlBaseApi(): string {
   return url;
 }
 
+/** Hostname de l'API effectivement utilisé pour cette requête — en dev, calé sur celui de la page courante.
+ * Le cookie de session est `SameSite=Lax` (voir `backend/src/auth/jeton.ts`), ce qui suppose web et API sur
+ * le même SITE : si la page est servie via `localhost:3000` mais que `NEXT_PUBLIC_API_URL` pointe sur une IP
+ * LAN (ou l'inverse), ce sont deux sites différents pour le navigateur et le cookie n'est jamais envoyé côté
+ * client (alors que le SSR, lui, le rejoue manuellement et paraît donc toujours fonctionner) — d'où une boucle
+ * de redirection vers /connexion qui ne se referme jamais. En production, une seule origine est déployée :
+ * aucun ajustement n'est nécessaire ni souhaitable.
+ */
+function urlBaseApi(): string {
+  if (process.env.NODE_ENV === "production" || typeof window === "undefined") return API_URL;
+  try {
+    const url = new URL(API_URL);
+    url.hostname = window.location.hostname;
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return API_URL;
+  }
+}
+
 /** Construit l'URL absolue d'une ressource API — pour un lien direct (`<a href>`, `window.open`), quand
  * `fetch`/`api()` ne conviennent pas (ex. téléchargement d'un justificatif). */
 export function urlApi(chemin: string): string {

@@ -3,7 +3,7 @@
 import { inputClasses } from "@/components/ui/Modal";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 
-export function FiltresPeriode({ du, au, onChange }: { du: string; au: string; onChange: (du: string, au: string) => void }) {
+export function FiltresPeriode({ du, au, onChange, compact = false }: { du: string; au: string; onChange: (du: string, au: string) => void; compact?: boolean }) {
   return (
     <div className="print:hidden">
       <LibelleFiltre>Période</LibelleFiltre>

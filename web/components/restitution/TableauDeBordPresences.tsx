@@ -24,6 +24,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
   const [classeId, setClasseId] = useState("");
   const [ueId, setUeId] = useState("");
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
+  const [filtresOuverts, setFiltresOuverts] = useState(false);
   const semestre = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId);
   const du = periode?.du ?? semestre?.dateDebut ?? "";
   const au = periode?.au ?? referentiel?.aujourdhui ?? "";
