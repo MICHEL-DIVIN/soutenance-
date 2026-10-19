@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { EtudiantsService } from "./services/etudiants.service.js";
-import { AjouterParentDto, InscrireEtudiantDto } from "./dto/etudiant.dto.js";
+import { AjouterParentDto, InscrireEtudiantDto, MessageParentDto, ModifierEtudiantDto, ModifierParentDto } from "./dto/etudiant.dto.js";
 
 /** CU9 (comptes étudiants, parents) / CU31 (dossier d'assiduité) — scolarité uniquement. */
 @Roles("scolarite")
@@ -24,9 +25,38 @@ export class EtudiantsController {
     return this.etudiants.dossier(id);
   }
 
+  @Patch(":id")
+  modifier(@Param("id") id: string, @Body() dto: ModifierEtudiantDto) {
+    return this.etudiants.modifierEtudiant(id, dto);
+  }
+
   @Post(":id/parents")
   ajouterParent(@Param("id") id: string, @Body() dto: AjouterParentDto) {
     return this.etudiants.ajouterParent(id, dto);
+  }
+
+  @Patch(":id/parents/:parentId")
+  modifierParent(@Param("id") id: string, @Param("parentId") parentId: string, @Body() dto: ModifierParentDto) {
+    return this.etudiants.modifierParent(id, parentId, dto);
+  }
+
+  @Delete(":id/parents/:parentId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  retirerParent(@Param("id") id: string, @Param("parentId") parentId: string) {
+    return this.etudiants.retirerParent(id, parentId);
+  }
+
+  /** Envoi libre, hors notifications automatiques — throttlé pour rester un usage ponctuel, pas un canal de masse. */
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post(":id/parents/:parentId/message")
+  envoyerMessage(@Param("id") id: string, @Param("parentId") parentId: string, @Body() dto: MessageParentDto) {
+    return this.etudiants.envoyerMessageParent(id, parentId, dto.message);
+  }
+
+  @Delete(":id/messages/:envoiId")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  annulerMessage(@Param("id") id: string, @Param("envoiId") envoiId: string) {
+    return this.etudiants.annulerMessage(id, envoiId);
   }
 
   @Get(":id/assiduite")

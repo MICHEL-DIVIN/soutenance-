@@ -13,6 +13,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { Bandeau } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { dateHeure, dateISO, formatCourt, libelleRelatif, nomJour } from "@/lib/dates";
+import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
 import { useSession } from "@/lib/session";
 import type { Notification, PresenceEtudiantVue, Referentiel, SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
@@ -46,9 +47,12 @@ export default function AccueilEtudiant() {
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
   const { donnees: aRediger } = useApi<SeanceVue[]>(profil?.estDelegue ? "delegue/seances" : null);
 
-  const classe = referentiel?.classes.find((c) => c.id === profil?.classeId)?.nom;
-  const semestreActuel = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId);
-  const semestreLibelle = semestreActuel?.libelle ?? "ce semestre";
+  const classeInfo = referentiel?.classes.find((c) => c.id === profil?.classeId);
+  const classe = classeInfo?.nom;
+  // CIRAS : le calendrier de semestre diffère entre licences et masters — jamais `semestreCourantId` seul,
+  // qui peut pointer vers l'autre cycle que celui de l'étudiant. Voir lib/lmd.ts.
+  const semestreActuel = classeInfo && referentiel ? semestreCourantDuCycle(referentiel, cycleDuNiveau(classeInfo.niveau)) : undefined;
+  const semestreLibelle = (classeInfo && semestreActuel && libelleSemestreLmd(classeInfo.niveau, semestreActuel.ordre)) || semestreActuel?.libelle || "ce semestre";
 
   // "Mes matières" et "Dernières séances" ne portent que sur le semestre en cours ;
   // la recherche, elle, porte sur tout l'historique (comme sur l'ancien accueil).

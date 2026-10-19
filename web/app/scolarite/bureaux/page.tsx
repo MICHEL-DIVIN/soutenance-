@@ -65,18 +65,20 @@ export default function PageBureaux() {
                   Élection
                 </Bouton>
               </div>
-              {(["delegue", "sous_delegue"] as RoleBureau[]).map((r) => {
-                const titulaire = enExercice.find((m) => m.role === r);
-                return (
-                  <div key={r} className="flex items-center justify-between rounded-2xl bg-paper px-4 py-3">
-                    <div>
-                      <p className="text-xs text-ink-muted">{LIBELLE_ROLE_BUREAU[r]}</p>
-                      <p className="text-sm font-medium text-ink">{titulaire ? `${titulaire.etudiant.prenom} ${titulaire.etudiant.nom}` : "Poste vacant"}</p>
-                    </div>
-                    {titulaire ? <span className="text-xs text-ink-muted">élu le {titulaire.dateElection}</span> : <Badge tone="warning">À pourvoir</Badge>}
-                  </div>
-                );
-              })}
+              <ul className="divide-y divide-line">
+                {(["delegue", "sous_delegue"] as RoleBureau[]).map((r) => {
+                  const titulaire = enExercice.find((m) => m.role === r);
+                  return (
+                    <li key={r} className="flex items-center justify-between py-2.5">
+                      <div>
+                        <p className="text-xs text-ink-muted">{LIBELLE_ROLE_BUREAU[r]}</p>
+                        <p className="text-sm font-medium text-ink">{titulaire ? `${titulaire.etudiant.prenom} ${titulaire.etudiant.nom}` : "Poste vacant"}</p>
+                      </div>
+                      {titulaire ? <span className="text-xs text-ink-muted">élu le {titulaire.dateElection}</span> : <Badge tone="warning">À pourvoir</Badge>}
+                    </li>
+                  );
+                })}
+              </ul>
               {historique.length > 0 && (
                 <div>
                   <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">

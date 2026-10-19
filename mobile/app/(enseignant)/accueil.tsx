@@ -14,6 +14,7 @@ import { Bandeau } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { useAvatar } from "@/lib/avatar";
 import { dateHeure, dateISO, formatCourt, libelleRelatif, peutDemarrer } from "@/lib/dates";
+import { debutPeriodeTousCycles } from "@/lib/lmd";
 import { useDemarrerSeance } from "@/lib/seances";
 import { useSession } from "@/lib/session";
 import type { FicheVue, MesUE, Notification, Referentiel, SeanceVue } from "@/lib/types";
@@ -41,8 +42,11 @@ export default function AccueilEnseignant() {
   const { donnees: ues } = useApi<MesUE>("enseignant/ues");
   const { donnees: notifications } = useApi<Notification[]>("notifications");
 
-  const semestre = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId);
-  const { donnees: effectuees, recharger: rechargerEffectuees } = useApi<SeanceVue[]>(semestre ? `seances?du=${semestre.dateDebut}&au=${aujourdhui}&statut=effectuee` : null);
+  // Un enseignant peut assurer des UE de licence ET de master, deux calendriers distincts (voir lib/lmd.ts) :
+  // la période « ce semestre » démarre donc au plus tôt des deux, jamais au début d'un seul cycle choisi
+  // arbitrairement (qui exclurait à tort les séances de l'autre).
+  const debutPeriode = referentiel ? debutPeriodeTousCycles(referentiel) : undefined;
+  const { donnees: effectuees, recharger: rechargerEffectuees } = useApi<SeanceVue[]>(debutPeriode ? `seances?du=${debutPeriode}&au=${aujourdhui}&statut=effectuee` : null);
 
   // Séances réellement animées par l'enseignant (un remplaçant peut avoir pris la place du titulaire).
   const miennes = useMemo(
@@ -137,7 +141,7 @@ export default function AccueilEnseignant() {
   heroSlides.push({
     id: "assiduite",
     accent: colors.success,
-    content: <AssiduiteCoursCard semestre={semestre?.libelle ?? "ce semestre"} taux={taux} seances={miennes.length} recentes={recentes} onPress={() => router.push("/assiduite")} />,
+    content: <AssiduiteCoursCard semestre="ce semestre" taux={taux} seances={miennes.length} recentes={recentes} onPress={() => router.push("/assiduite")} />,
   });
 
   const ueParCode = new Map((ues ?? []).map((m) => [m.ue.code, m.ue.id]));

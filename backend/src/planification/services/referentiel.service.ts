@@ -8,6 +8,7 @@ import { ChapitreEntity } from "../entities/chapitre.entity.js";
 import { SalleEntity } from "../entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
 import { SemestreEntity } from "../entities/semestre.entity.js";
+import { EvenementAcademiqueEntity } from "../entities/evenement-academique.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { periodeCourante, periodeCouranteOuProchaine } from "../regles.js";
 
@@ -24,11 +25,12 @@ export class ReferentielService {
     @InjectRepository(ChapitreEntity) private readonly chapitres: Repository<ChapitreEntity>,
     @InjectRepository(SalleEntity) private readonly salles: Repository<SalleEntity>,
     @InjectRepository(EnseignantEntity) private readonly enseignants: Repository<EnseignantEntity>,
+    @InjectRepository(EvenementAcademiqueEntity) private readonly evenementsAcademiques: Repository<EvenementAcademiqueEntity>,
   ) {}
 
   async obtenir() {
     const maintenant = new Date().toISOString().slice(0, 10);
-    const [annees, semestres, departements, classes, ues, chapitres, salles, enseignants] = await Promise.all([
+    const [annees, semestres, departements, classes, ues, chapitres, salles, enseignants, evenementsAcademiques] = await Promise.all([
       this.annees.find({ order: { dateDebut: "DESC" } }),
       this.semestres.find({ order: { dateDebut: "DESC" } }),
       this.departements.find({ order: { nom: "ASC" } }),
@@ -38,6 +40,7 @@ export class ReferentielService {
       this.salles.find({ order: { nom: "ASC" } }),
       // Tri en mémoire : `nom` est chiffré au repos sur UtilisateurEntity, pas de ORDER BY SQL possible dessus.
       this.enseignants.find().then((l) => l.sort((a, b) => a.nom.localeCompare(b.nom))),
+      this.evenementsAcademiques.find({ order: { dateDebut: "ASC" } }),
     ]);
 
     return {
@@ -49,6 +52,7 @@ export class ReferentielService {
       chapitres,
       salles,
       enseignants: enseignants.map((e) => ({ id: e.id, nom: e.nom, prenom: e.prenom, specialite: e.specialite })),
+      evenementsAcademiques,
       anneeCouranteId: periodeCourante(annees, maintenant)?.id ?? null,
       semestreCourantId: periodeCouranteOuProchaine(semestres, maintenant)?.id ?? null,
       aujourdhui: maintenant,

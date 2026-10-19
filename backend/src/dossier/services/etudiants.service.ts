@@ -17,8 +17,9 @@ import { SequenceService } from "../../common/services/sequence.service.js";
 import { SmsGatewayService } from "../../auth/services/sms/sms-gateway.service.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { erreurFormatTelephone, normaliserTelephone } from "../../auth/securite.js";
-import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
-import type { AjouterParentDto, InscrireEtudiantDto } from "../dto/etudiant.dto.js";
+import { ConflitException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
+import { LIENS_FILIATION_UNIQUES } from "../entities/enums.js";
+import type { AjouterParentDto, InscrireEtudiantDto, ModifierEtudiantDto, ModifierParentDto } from "../dto/etudiant.dto.js";
 
 /**
  * CU9 (le reste : compte étudiant, parents) + CU31 (dossier d'assiduité individuel) — scolarité uniquement,
@@ -77,6 +78,15 @@ export class EtudiantsService {
     return etudiant;
   }
 
+  /** Coquille la plus fréquente à la saisie : année inversée ou tapée par erreur (ex. l'année en cours). Partagé
+   * entre `inscrireNouvelEtudiant` et `modifierEtudiant` — même règle à la création et à la correction. */
+  private validerDateNaissance(dateNaissance: string): void {
+    const naissance = new Date(dateNaissance);
+    const ageAns = (Date.now() - naissance.getTime()) / (365.25 * 24 * 3600 * 1000);
+    if (naissance.getTime() > Date.now()) throw new InvalideException("La date de naissance ne peut pas être dans le futur.");
+    if (ageAns < 14 || ageAns > 100) throw new InvalideException("Date de naissance invraisemblable (âge attendu entre 14 et 100 ans).");
+  }
+
   /** `nom`/`prenom` chiffrés au repos (non déterministe) : recherche et tri en mémoire après déchiffrement
    * transparent, voir le commentaire équivalent sur `ComptesService.listerComptesEtudiants`. */
   async lister(q?: string, classeId?: string) {
@@ -98,11 +108,20 @@ export class EtudiantsService {
   async inscrireNouvelEtudiant(dto: InscrireEtudiantDto) {
     const contact = normaliserTelephone(dto.contact);
     if (erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
+
+    this.validerDateNaissance(dto.dateNaissance);
+
     const parentsSaisis = (dto.parents ?? [])
-      .map((p) => ({ nom: p.nom.trim(), prenom: p.prenom.trim(), contact: normaliserTelephone(p.contact), lienFiliation: p.lienFiliation.trim() }))
+      .map((p) => ({ nom: p.nom.trim(), prenom: p.prenom.trim(), contact: normaliserTelephone(p.contact), lienFiliation: p.lienFiliation }))
       .filter((p) => p.nom || p.contact);
     if (parentsSaisis.some((p) => !p.nom || !p.prenom || !p.lienFiliation || erreurFormatTelephone(p.contact))) {
       throw new InvalideException("Chaque parent doit avoir un nom, un prénom, un lien de filiation et un téléphone valide.");
+    }
+    const liensUniquesVus = new Set<string>();
+    for (const p of parentsSaisis) {
+      if (!LIENS_FILIATION_UNIQUES.includes(p.lienFiliation)) continue;
+      if (liensUniquesVus.has(p.lienFiliation)) throw new InvalideException(`Un étudiant ne peut avoir qu'un seul parent enregistré comme « ${p.lienFiliation} ».`);
+      liensUniquesVus.add(p.lienFiliation);
     }
 
     const etudiant = await this.dataSource.transaction(async (manager) => {
@@ -164,38 +183,157 @@ export class EtudiantsService {
     return { etudiant: await this.versVue(await this.chargerEtudiant(etudiant.id)), sms };
   }
 
+  /** Corrige l'identité de l'étudiant lui-même (coquille au moment de l'inscription — nom, prénom, date de
+   * naissance, contact) : rien ne permettait de revenir dessus jusqu'ici, contrairement aux parents
+   * (`modifierParent`). Le contact reste unique tous types de compte confondus (même règle que
+   * `ComptesService.modifierEnseignant`/`AuthService.telephone`), pas seulement parmi les étudiants. */
+  async modifierEtudiant(id: string, dto: ModifierEtudiantDto) {
+    const etudiant = await this.chargerEtudiant(id);
+    if (dto.dateNaissance !== undefined) this.validerDateNaissance(dto.dateNaissance);
+
+    if (dto.contact !== undefined) {
+      const contact = normaliserTelephone(dto.contact);
+      if (erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
+      if (contact !== etudiant.contact) {
+        const existant = await this.utilisateurs.findOne({ where: { contact } });
+        if (existant && existant.id !== id) throw new ConflitException("Ce numéro de téléphone est déjà associé à un autre compte.");
+      }
+      etudiant.contact = contact;
+    }
+    if (dto.nom !== undefined) etudiant.nom = dto.nom;
+    if (dto.prenom !== undefined) etudiant.prenom = dto.prenom;
+    if (dto.dateNaissance !== undefined) etudiant.dateNaissance = dto.dateNaissance;
+
+    await this.etudiants.save(etudiant);
+    return this.versVue(await this.chargerEtudiant(id));
+  }
+
   async dossier(id: string) {
     const etudiant = await this.chargerEtudiant(id);
-    const [vue, inscriptions, mandats] = await Promise.all([
+    const [vue, inscriptions, mandats, notifications] = await Promise.all([
       this.versVue(etudiant),
       this.inscriptions.find({ where: { etudiantId: id }, relations: { classe: true, annee: true }, order: { dateInscription: "DESC" } }),
       this.bureaux.find({ where: { etudiantId: id }, relations: { classe: true, annee: true } }),
+      this.envois.find({ where: { etudiantId: id, objet: In(["absence", "regularisation", "message_scolarite"]) }, order: { date: "DESC" } }),
     ]);
     return {
       ...vue,
       inscriptions: inscriptions.map((i) => ({ id: i.id, anneeId: i.anneeId, annee: i.annee.libelle, classeId: i.classeId, classe: i.classe.nom, statut: i.statut, dateInscription: i.dateInscription })),
       mandats: mandats.map((m) => ({ annee: m.annee.libelle, classe: m.classe.nom, role: m.role, dateElection: m.dateElection })),
+      notifications: notifications.map((n) => ({ id: n.id, date: n.date.toISOString(), destinataire: n.destinataire, message: n.message, statut: n.statut, objet: n.objet })),
     };
   }
 
   async ajouterParent(etudiantId: string, dto: AjouterParentDto) {
     const contact = normaliserTelephone(dto.contact);
-    if (!dto.nom.trim() || !dto.prenom.trim() || !dto.lienFiliation.trim() || erreurFormatTelephone(contact)) {
+    if (!dto.nom.trim() || !dto.prenom.trim() || erreurFormatTelephone(contact)) {
       throw new InvalideException("Nom, prénom, lien de filiation et téléphone valide sont requis.");
     }
     const etudiant = await this.chargerEtudiant(etudiantId);
+    if (LIENS_FILIATION_UNIQUES.includes(dto.lienFiliation)) {
+      const conflit = etudiant.parents.find((p) => p.lienFiliation === dto.lienFiliation && p.contact !== contact);
+      if (conflit) throw new ConflitException(`Cet étudiant a déjà un parent enregistré comme « ${dto.lienFiliation} » (${conflit.prenom} ${conflit.nom}).`);
+    }
     await this.dataSource.transaction(async (manager) => {
       const repoParents = manager.getRepository(ParentEntity);
       const existant = await repoParents.findOne({ where: { contact } });
-      const parentId = existant?.id ?? (await repoParents.save(repoParents.create({ id: genererId("par"), nom: dto.nom.trim(), prenom: dto.prenom.trim(), contact, lienFiliation: dto.lienFiliation.trim() }))).id;
+      const parentId = existant?.id ?? (await repoParents.save(repoParents.create({ id: genererId("par"), nom: dto.nom.trim(), prenom: dto.prenom.trim(), contact, lienFiliation: dto.lienFiliation }))).id;
       const dejaLie = etudiant.parents.some((p) => p.id === parentId);
       if (!dejaLie) await manager.createQueryBuilder().relation(EtudiantEntity, "parents").of(etudiantId).add(parentId);
     });
     return this.versVue(await this.chargerEtudiant(etudiantId));
   }
 
+  /** Corrige un parent déjà enregistré (coquille sur le nom, mauvais numéro...) — rien à l'inscription initiale
+   * ne permettait de revenir dessus. Le contact reste unique tous parents confondus (dédoublonnage utilisé par
+   * `ajouterParent`) : le changer vers un numéro déjà pris par un AUTRE parent est refusé plutôt que de fusionner
+   * silencieusement deux personnes. `ParentEntity` pouvant être partagée entre plusieurs enfants (fratrie), la
+   * correction s'applique à tous les étudiants qui le partagent — c'est la même personne partout. */
+  async modifierParent(etudiantId: string, parentId: string, dto: ModifierParentDto) {
+    const etudiant = await this.chargerEtudiant(etudiantId);
+    const parent = etudiant.parents.find((p) => p.id === parentId);
+    if (!parent) throw new IntrouvableException("Ce parent n'est pas rattaché à cet étudiant.");
+
+    const contact = dto.contact !== undefined ? normaliserTelephone(dto.contact) : parent.contact;
+    if (dto.contact !== undefined && erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
+    if (dto.nom !== undefined && !dto.nom.trim()) throw new InvalideException("Le nom ne peut pas être vide.");
+    if (dto.prenom !== undefined && !dto.prenom.trim()) throw new InvalideException("Le prénom ne peut pas être vide.");
+
+    const lienFiliation = dto.lienFiliation ?? parent.lienFiliation;
+    if (LIENS_FILIATION_UNIQUES.includes(lienFiliation)) {
+      const conflit = etudiant.parents.find((p) => p.id !== parentId && p.lienFiliation === lienFiliation);
+      if (conflit) throw new ConflitException(`Cet étudiant a déjà un parent enregistré comme « ${lienFiliation} » (${conflit.prenom} ${conflit.nom}).`);
+    }
+
+    if (dto.contact !== undefined && contact !== parent.contact) {
+      const autrePorteur = await this.parents.findOne({ where: { contact } });
+      if (autrePorteur && autrePorteur.id !== parentId) {
+        throw new ConflitException(`Ce numéro est déjà utilisé par un autre parent (${autrePorteur.prenom} ${autrePorteur.nom}) — fusion non automatique.`);
+      }
+    }
+
+    await this.parents.update(
+      { id: parentId },
+      {
+        ...(dto.nom !== undefined && { nom: dto.nom.trim() }),
+        ...(dto.prenom !== undefined && { prenom: dto.prenom.trim() }),
+        ...(dto.contact !== undefined && { contact }),
+        ...(dto.lienFiliation !== undefined && { lienFiliation: dto.lienFiliation }),
+      },
+    );
+    return this.versVue(await this.chargerEtudiant(etudiantId));
+  }
+
+  /** Détache un parent de CET étudiant uniquement — jamais de suppression de `ParentEntity`, potentiellement
+   * partagée avec une fratrie. Un étudiant sans aucun parent reste un état valide (les absences ne seront
+   * simplement notifiées à personne, voir CU16) : pas de minimum imposé ici. */
+  async retirerParent(etudiantId: string, parentId: string): Promise<void> {
+    const etudiant = await this.chargerEtudiant(etudiantId);
+    if (!etudiant.parents.some((p) => p.id === parentId)) throw new IntrouvableException("Ce parent n'est pas rattaché à cet étudiant.");
+    await this.dataSource.createQueryBuilder().relation(EtudiantEntity, "parents").of(etudiantId).remove(parentId);
+  }
+
+  /** Annule un message qui n'a pas encore réellement quitté le système — en attente d'une nouvelle tentative
+   * après un échec transitoire de la passerelle (voir `SmsGatewayService.drainer`). Un SMS déjà envoyé, en
+   * échec définitif ou bloqué ne peut plus être « supprimé » : il a déjà eu son effet (ou son non-effet)
+   * réel, l'historique le garde tel quel plutôt que de le faire disparaître. */
+  async annulerMessage(etudiantId: string, envoiId: string) {
+    const envoi = await this.envois.findOne({ where: { id: envoiId, etudiantId } });
+    if (!envoi) throw new IntrouvableException("Message introuvable.");
+    // Volontairement restreint au message libre (CU36) : les notifications automatiques (absence, CU16) ne se
+    // laissent pas interrompre par un appel direct, seul le mécanisme qui les déclenche en décide.
+    if (envoi.objet !== "message_scolarite") throw new InterditException();
+    if (envoi.statut !== "en_attente") throw new InvalideException("Seul un message encore en attente d'envoi peut être annulé.");
+    envoi.statut = "echec";
+    envoi.erreur = "Annulé par la Scolarité avant envoi.";
+    envoi.prochaineTentative = null;
+    await this.envois.save(envoi);
+  }
+
+  /**
+   * Envoi libre d'un SMS ponctuel de la Scolarité vers un parent — en complément des notifications
+   * automatiques (absence CU16/28, régularisation), jamais à leur place : celles-ci restent immédiates/groupées
+   * sans intervention humaine (voir `PointageService.notifierAbsenceParent`). Même politique d'échec que le
+   * reste (`inscrireNouvelEtudiant`) : un SMS qui échoue ne fait pas échouer la requête, le statut réel de
+   * l'envoi est relu et renvoyé tel quel à l'appelant.
+   */
+  async envoyerMessageParent(etudiantId: string, parentId: string, message: string) {
+    const etudiant = await this.chargerEtudiant(etudiantId);
+    const parent = etudiant.parents.find((p) => p.id === parentId);
+    if (!parent) throw new IntrouvableException("Ce parent n'est pas rattaché à cet étudiant.");
+
+    try {
+      await this.sms.envoyer(parent.contact, message, "message_scolarite", etudiantId);
+    } catch {
+      // Le statut réel (échec compris) est relu juste après — jamais d'exception non gérée pour un envoi manuel.
+    }
+    const dernierEnvoi = await this.envois.findOne({ where: { etudiantId, objet: "message_scolarite" }, order: { date: "DESC" } });
+    return dernierEnvoi ? { statut: dernierEnvoi.statut, erreur: dernierEnvoi.erreur } : { statut: "echec" as const, erreur: "Envoi introuvable." };
+  }
+
   /** CU31 : dossier d'assiduité individuel — toutes les présences de l'étudiant sur l'année (et, en option,
-   * la période) demandée, plus l'historique des notifications envoyées à ses parents. */
+   * la période) demandée. L'historique des notifications envoyées à ses parents est porté par `dossier()`,
+   * affiché à côté de la fiche Parents plutôt qu'ici. */
   async assiduite(id: string, filtres: { anneeId?: string; du?: string; au?: string }) {
     const etudiant = await this.chargerEtudiant(id);
     const anneeId = filtres.anneeId ?? (await this.anneeCouranteId());
@@ -222,7 +360,6 @@ export class EtudiantsService {
     });
 
     const presents = lignes.filter((p) => p.statut === "present").length;
-    const notifications = await this.envois.find({ where: { etudiantId: id, objet: In(["absence", "regularisation"]) }, order: { date: "DESC" } });
 
     return {
       etudiant: await this.versVue(etudiant),
@@ -246,7 +383,6 @@ export class EtudiantsService {
         enAttente: lignes.filter((p) => p.statutValidationJustificatif === "en_attente").length,
         taux: lignes.length ? Math.round((presents / lignes.length) * 100) : 100,
       },
-      notifications: notifications.map((n) => ({ date: n.date.toISOString(), destinataire: n.destinataire, message: n.message, statut: n.statut })),
     };
   }
 }

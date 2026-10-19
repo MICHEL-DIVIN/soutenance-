@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Ban, KeyRound, RotateCcw, Search, Smartphone, SmartphoneNfc } from "lucide-react";
+import { Ban, KeyRound, RotateCcw, Smartphone, SmartphoneNfc } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeCompte, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
 import { api, messageErreur, useDonnees } from "@/lib/client/api";
 import type { EtudiantVue } from "@/lib/api-types";
 import { formatHorodatage } from "@/lib/dates";
+import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
+import { ChampRecherche } from "@/components/ui/ChampRecherche";
 
 type Action = { etudiant: EtudiantVue; type: "suspension" | "reactivation" | "reinitialisation-appareil" };
 
@@ -58,10 +60,9 @@ export default function PageComptesEtudiants() {
         cas="CU35"
         description="Suspendre ou réactiver l'accès d'un étudiant, et réassocier son appareil de pointage lorsqu'il change de téléphone — acte administratif qui protège le contrôle anti-fraude du scan."
       />
-      <div className="relative mb-5 w-full max-w-xs">
-        <Search size={15} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" />
-        <input className="w-full rounded-full border border-border bg-surface py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30" placeholder="Nom ou matricule" value={q} onChange={(e) => setQ(e.target.value)} />
-      </div>
+      <BarreFiltres>
+        <div className="w-full min-w-[220px] flex-1 sm:max-w-sm"><LibelleFiltre>Recherche</LibelleFiltre><ChampRecherche label="Rechercher un compte par nom ou matricule" placeholder="Nom ou matricule" value={q} onChange={setQ} /></div>
+      </BarreFiltres>
       {erreur && <Alerte>{erreur}</Alerte>}
       {!donnees && !erreur && <Chargement />}
       {donnees && donnees.length === 0 && <EtatVide icone={<KeyRound size={20} />} titre="Aucun compte trouvé" />}

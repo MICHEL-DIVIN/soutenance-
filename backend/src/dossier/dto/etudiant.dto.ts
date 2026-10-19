@@ -1,6 +1,7 @@
+import { PartialType } from "@nestjs/mapped-types";
 import { Type } from "class-transformer";
-import { IsArray, IsDateString, IsIn, IsNotEmpty, IsOptional, IsString, ValidateNested } from "class-validator";
-import { STATUT_INSCRIPTION, type StatutInscription } from "../entities/enums.js";
+import { IsArray, IsDateString, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from "class-validator";
+import { LIENS_FILIATION, STATUT_INSCRIPTION, type LienFiliation, type StatutInscription } from "../entities/enums.js";
 
 export class ParentSaisiDto {
   @IsString()
@@ -15,9 +16,8 @@ export class ParentSaisiDto {
   @IsNotEmpty()
   contact!: string;
 
-  @IsString()
-  @IsNotEmpty()
-  lienFiliation!: string;
+  @IsIn(LIENS_FILIATION)
+  lienFiliation!: LienFiliation;
 }
 
 /** CU9 — première inscription : crée le compte étudiant (`en_attente_activation`) + sa première inscription,
@@ -53,6 +53,43 @@ export class InscrireEtudiantDto {
 }
 
 export class AjouterParentDto extends ParentSaisiDto {}
+
+/** Correction de l'identité de l'étudiant lui-même (coquille au moment de l'inscription) — mêmes contrôles que
+ * la création (téléphone valide, date de naissance plausible), voir `EtudiantsService.modifierEtudiant`. */
+export class ModifierEtudiantDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  nom?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  prenom?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dateNaissance?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  contact?: string;
+}
+
+/** Correction d'un parent déjà enregistré (coquille sur le nom, mauvais numéro...) — mêmes contrôles que la
+ * création (téléphone valide, lien de filiation dans l'énumération, unicité Mère/Père), voir
+ * `EtudiantsService.modifierParent`. */
+export class ModifierParentDto extends PartialType(ParentSaisiDto) {}
+
+/** Envoi libre d'un SMS ponctuel de la Scolarité vers un parent, en dehors des notifications automatiques
+ * (absence, régularisation) — voir `EtudiantsService.envoyerMessageParent`. */
+export class MessageParentDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(300)
+  message!: string;
+}
 
 export class ModifierInscriptionExistanteDto {
   @IsIn(STATUT_INSCRIPTION)

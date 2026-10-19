@@ -15,6 +15,7 @@ import { peutDemarrer } from "@/lib/client/seances";
 import type { SeanceVue } from "@/lib/api-types";
 import { LIBELLE_STATUT_SEANCE, type StatutSeance } from "@/lib/domain";
 import { ajouterJours, dateISO, formatDateLongue, lundiDe } from "@/lib/dates";
+import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 
 export default function PageMesSeances() {
   const router = useRouter();
@@ -55,15 +56,15 @@ export default function PageMesSeances() {
         actions={<NavigationSemaine lundi={lundi} onChange={setLundi} />}
       />
 
-      <div className="mb-5 flex flex-wrap gap-2">
+      <BarreFiltres>
         <FiltresEnseignement filtres={filtres} />
-        <Select
+        <div className="min-w-[180px]"><LibelleFiltre>Statut</LibelleFiltre><Select
           variant="pill"
           value={statut}
           onChange={setStatut}
           options={[{ value: "", label: "Tous les statuts" }, ...(Object.keys(LIBELLE_STATUT_SEANCE) as StatutSeance[]).map((s) => ({ value: s, label: LIBELLE_STATUT_SEANCE[s] }))]}
-        />
-      </div>
+        /></div>
+      </BarreFiltres>
 
       {erreur && <Alerte>{erreur}</Alerte>}
       {chargement && !seances && <Chargement />}

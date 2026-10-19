@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, FileClock, FileUp, ListChecks, Paperclip, Smartphone, XCircle } from "lucide-react";
+import { CheckCircle2, FileClock, FileUp, ListChecks, Paperclip, Smartphone, X, XCircle } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
 import { Alerte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
@@ -75,11 +75,27 @@ function ModalJustification({ presence, onFermer, onSoumis }: { presence: Presen
 }
 
 export default function PageMesPresences() {
+  const notifier = useToast();
   const { donnees, erreur, recharger } = useDonnees<PresenceEtudiantVue[]>("presences/moi");
   const [filtre, setFiltre] = useState<Filtre>("toutes");
   const [aJustifier, setAJustifier] = useState<PresenceEtudiantVue | null>(null);
+  const [retraitEnCours, setRetraitEnCours] = useState<string | null>(null);
 
   const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse");
+
+  /** CU4 (retrait) : le justificatif n'a pas encore été tranché par la Scolarité, l'étudiant peut encore le retirer. */
+  const retirerJustificatif = async (p: PresenceEtudiantVue) => {
+    setRetraitEnCours(p.id);
+    try {
+      await api(`presences/${p.id}/justificatif`, { methode: "DELETE" });
+      notifier("Justificatif retiré.");
+      await recharger();
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+    } finally {
+      setRetraitEnCours(null);
+    }
+  };
   const stats = useMemo(() => {
     const liste = donnees ?? [];
     const presents = liste.filter((p) => p.statut === "present").length;
@@ -156,6 +172,11 @@ export default function PageMesPresences() {
                   {justifiable(p) && (
                     <Bouton taille="sm" icone={<FileUp size={13} />} onClick={() => setAJustifier(p)}>
                       Justifier
+                    </Bouton>
+                  )}
+                  {p.statutValidationJustificatif === "en_attente" && (
+                    <Bouton taille="sm" variante="fantome" icone={<X size={13} />} chargement={retraitEnCours === p.id} onClick={() => retirerJustificatif(p)}>
+                      Retirer
                     </Bouton>
                   )}
                 </div>

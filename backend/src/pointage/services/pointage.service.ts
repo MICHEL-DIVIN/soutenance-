@@ -420,7 +420,10 @@ export class PointageService {
       .getCount();
 
     if (autresAbsencesDuJour === 0) {
-      const n = await this.envoyerAuxParents(etudiant, `CIRAS : ${etudiant.prenom} ${etudiant.nom} a été marqué(e) absent(e) à la séance du ${seance.date}.`);
+      const n = await this.envoyerAuxParents(
+        etudiant,
+        `CIRAS : ${etudiant.prenom} ${etudiant.nom} a été marqué(e) absent(e) au cours du ${seance.date} de ${seance.heureDebut} à ${seance.heureFin}.`,
+      );
       presence.parentNotifie = true;
       await this.presences.save(presence);
       return n;
@@ -441,7 +444,11 @@ export class PointageService {
     );
     if (enAttente.length === 0) return 0;
 
-    const n = await this.envoyerAuxParents(etudiant, `CIRAS : ${etudiant.prenom} ${etudiant.nom} a été marqué(e) absent(e) à ${enAttente.length} séances aujourd'hui (${seance.date}).`);
+    const horaires = enAttente.map((p) => `${p.seance.heureDebut}-${p.seance.heureFin}`).join(", ");
+    const n = await this.envoyerAuxParents(
+      etudiant,
+      `CIRAS : ${etudiant.prenom} ${etudiant.nom} a été marqué(e) absent(e) à ${enAttente.length} séances le ${seance.date} (${horaires}).`,
+    );
     for (const p of enAttente) {
       p.parentNotifie = true;
       await this.presences.save(p);

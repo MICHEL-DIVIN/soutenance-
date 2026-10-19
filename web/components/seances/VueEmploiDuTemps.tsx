@@ -28,7 +28,7 @@ export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "e
         actions={<NavigationSemaine lundi={lundi} onChange={setLundi} />}
       />
       {perspective === "enseignant" && (
-        <div className="mb-4 flex flex-wrap gap-2">
+        <div className="mb-3 flex flex-wrap items-end gap-3">
           <FiltresEnseignement filtres={filtres} />
         </div>
       )}

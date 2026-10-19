@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { BarChart3 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BarChart3, SlidersHorizontal, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { TraceSignature } from "@/components/ui/BlocSignature";
 import { ArbreProgression, ResumeProgression } from "@/components/suivi/ArbreProgression";
@@ -13,6 +13,7 @@ import { useDonnees, useReferentiel } from "@/lib/client/api";
 import type { FicheVue, LigneAvancement, ProgressionUE, SeanceVue } from "@/lib/api-types";
 import { formatDateLongue } from "@/lib/dates";
 import { retardProgramme } from "@/lib/progression";
+import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 
 type Detail = { progression: ProgressionUE; seances: { seance: SeanceVue; fiche: FicheVue | null }[] };
 
@@ -21,6 +22,8 @@ const retardDe = (l: LigneAvancement) => retardProgramme(l.taux, l.heuresEffectu
 /** CU33 — Contrôler l'avancement des programmes à partir des fiches de cours signées. */
 export default function PageAvancement() {
   const { referentiel } = useReferentiel();
+  const [filtresOuverts, setFiltresOuverts] = useState(false);
+  const filtresRef = useRef<HTMLDivElement>(null);
   const [departementId, setDepartementId] = useState("");
   const [classeId, setClasseId] = useState("");
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
@@ -31,6 +34,23 @@ export default function PageAvancement() {
   const query = new URLSearchParams({ du, au, ...(departementId && { departementId }), ...(classeId && { classeId }) });
   const { donnees: lignes, erreur } = useDonnees<LigneAvancement[]>(referentiel ? `avancement?${query}` : null);
   const { donnees: detail } = useDonnees<Detail>(ouverte ? `avancement/detail?ueId=${ouverte.ue.id}&classeId=${ouverte.classe.id}&du=${du}&au=${au}` : null);
+  const departementChoisi = referentiel?.departements.find((d) => d.id === departementId);
+  const classeChoisie = referentiel?.classes.find((c) => c.id === classeId);
+  const nombreFiltresActifs = Number(Boolean(departementId)) + Number(Boolean(classeId)) + Number(Boolean(periode));
+
+  useEffect(() => {
+    if (!filtresOuverts) return;
+    const onClick = (event: MouseEvent) => {
+      if (filtresRef.current && !filtresRef.current.contains(event.target as Node)) setFiltresOuverts(false);
+    };
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setFiltresOuverts(false);
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [filtresOuverts]);
 
   return (
     <div>
@@ -38,18 +58,35 @@ export default function PageAvancement() {
         titre="Avancement des programmes"
         cas="CU33 · CU29"
         description="Chapitres prévus au référentiel confrontés aux fiches de cours signées. Les fiches en attente ou contestées sont comptées à part : seul le contenu validé fait foi."
-        actions={<ActionsExport parametres={{ etat: "avancement", du, au, departementId, classeId }} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div ref={filtresRef} className="relative">
+              <button type="button" aria-expanded={filtresOuverts} onClick={() => setFiltresOuverts((ouvert) => !ouvert)} className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition ${filtresOuverts ? "border-accent/40 bg-accent-soft/50 text-accent" : "border-border bg-surface text-ink hover:bg-paper"}`}>
+                <SlidersHorizontal size={15} /><span>Filtres</span>
+                {nombreFiltresActifs > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white">{nombreFiltresActifs}</span>}
+              </button>
+              {filtresOuverts && (
+                <div className="select-panel-enter absolute right-0 top-full z-30 mt-2 w-[min(92vw,430px)] rounded-2xl border border-border bg-surface p-4 shadow-xl sm:p-5">
+                  <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-ink">Périmètre de l’avancement</h2>
+                      <p className="mt-0.5 text-xs text-ink-muted">{du ? `${formatDateLongue(du)} – ${formatDateLongue(au)}` : "Période"}{departementChoisi ? ` · ${departementChoisi.nom}` : ""}{classeChoisie ? ` · ${classeChoisie.nom}` : ""}</p>
+                    </div>
+                    <button type="button" aria-label="Fermer les filtres" onClick={() => setFiltresOuverts(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink"><X size={17} /></button>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="min-w-0"><LibelleFiltre>Département</LibelleFiltre><Select className="w-full" variant="pill" value={departementId} onChange={(id) => { setDepartementId(id); setClasseId(""); }} options={[{ value: "", label: "Tous les départements" }, ...(referentiel?.departements ?? []).map((d) => ({ value: d.id, label: d.nom }))]} /></div>
+                    <div className="min-w-0"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).filter((c) => !departementId || c.departementId === departementId).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
+                    {du && <div className="sm:col-span-2"><FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} /></div>}
+                  </div>
+                </div>
+              )}
+            </div>
+            <ActionsExport parametres={{ etat: "avancement", du, au, departementId, classeId }} />
+          </div>
+        }
       />
-      <div className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:gap-4 sm:px-5">
-        <Select variant="pill" value={departementId} onChange={setDepartementId} options={[{ value: "", label: "Tous les départements" }, ...(referentiel?.departements ?? []).map((d) => ({ value: d.id, label: d.nom }))]} />
-        <Select
-          variant="pill"
-          value={classeId}
-          onChange={setClasseId}
-          options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).filter((c) => !departementId || c.departementId === departementId).map((c) => ({ value: c.id, label: c.nom }))]}
-        />
-        {du && <FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} />}
-      </div>
+
       {erreur && <Alerte>{erreur}</Alerte>}
       {!lignes && !erreur && <Chargement />}
       {lignes && lignes.length === 0 && <EtatVide icone={<BarChart3 size={20} />} titre="Aucune UE planifiée sur ce périmètre" />}

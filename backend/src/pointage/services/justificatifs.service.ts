@@ -39,6 +39,26 @@ export class JustificatifsService {
     return this.presences.save(presence);
   }
 
+  /** CU4 (retrait avant décision) : symétrique de `justifier` — l'étudiant s'est trompé de fichier/motif et
+   * veut le retirer avant que la scolarité ne tranche. Une fois décidé, plus de retour en arrière (même
+   * verrou que `decider`) : la pièce jointe est supprimée du stockage, l'absence redevient une absence simple
+   * non justifiée (comme si le justificatif n'avait jamais été déposé). */
+  async retirer(presenceId: string, etudiantId: string): Promise<void> {
+    const presence = await this.presences.findOne({ where: { id: presenceId } });
+    if (!presence) throw new IntrouvableException("Présence introuvable.");
+    if (presence.etudiantId !== etudiantId) throw new InterditException();
+    if (!presence.statutValidationJustificatif) throw new InvalideException("Aucun justificatif à retirer pour cette absence.");
+    if (presence.statutValidationJustificatif !== "en_attente") throw new InvalideException("Ce justificatif a déjà été traité, il ne peut plus être retiré.");
+
+    const chemin = presence.fichierJustificatif;
+    presence.motifJustificatif = null;
+    presence.fichierJustificatif = null;
+    presence.statutValidationJustificatif = null;
+    presence.dateValidationJustificatif = null;
+    await this.presences.save(presence);
+    if (chemin) await this.stockage.supprimer(chemin);
+  }
+
   /** CU14, lecture — par défaut les justificatifs encore en attente ; scolarité uniquement (voir le guard). */
   async lister(statut: "en_attente" | "valide" | "refuse" | "tous" = "en_attente") {
     const presences = await this.presences.find({

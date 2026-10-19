@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chevauche, datesDesSeances, periodeCourante, periodeCouranteOuProchaine } from "./regles.js";
+import { chevauche, datesDesSeances, numeroSemestreLmd, pariteSemestreLmd, periodeCourante, periodeCouranteOuProchaine } from "./regles.js";
 
 const annees = [
   { id: "a2024", dateDebut: "2024-09-01", dateFin: "2025-07-31" },
@@ -77,5 +77,39 @@ describe("datesDesSeances", () => {
 
   it("renvoie un tableau vide si les bornes sont inversées", () => {
     expect(datesDesSeances("lundi", "2025-09-22", "2025-09-01")).toEqual([]);
+  });
+});
+
+describe("numeroSemestreLmd", () => {
+  it("dérive S1/S2 pour L1, S3/S4 pour L2, S5/S6 pour L3, S7/S8 pour M1, S9/S10 pour M2", () => {
+    expect(numeroSemestreLmd("L1", 1)).toBe(1);
+    expect(numeroSemestreLmd("L1", 2)).toBe(2);
+    expect(numeroSemestreLmd("L2", 1)).toBe(3);
+    expect(numeroSemestreLmd("L2", 2)).toBe(4);
+    expect(numeroSemestreLmd("L3", 1)).toBe(5);
+    expect(numeroSemestreLmd("L3", 2)).toBe(6);
+    expect(numeroSemestreLmd("M1", 1)).toBe(7);
+    expect(numeroSemestreLmd("M1", 2)).toBe(8);
+    expect(numeroSemestreLmd("M2", 1)).toBe(9);
+    expect(numeroSemestreLmd("M2", 2)).toBe(10);
+  });
+
+  it("n'a pas de numéro LMD standard pour le doctorat", () => {
+    expect(numeroSemestreLmd("D1", 1)).toBeNull();
+    expect(numeroSemestreLmd("D2", 2)).toBeNull();
+  });
+});
+
+describe("pariteSemestreLmd", () => {
+  it("classe L1/L3/M1 en semestres impairs (S1/S5/S7) et L2/M2 en pairs (S4/S10) selon l'ordre", () => {
+    expect(pariteSemestreLmd("L1", 1)).toBe("impairs");
+    expect(pariteSemestreLmd("L3", 1)).toBe("impairs");
+    expect(pariteSemestreLmd("M1", 1)).toBe("impairs");
+    expect(pariteSemestreLmd("L2", 2)).toBe("pairs");
+    expect(pariteSemestreLmd("M2", 2)).toBe("pairs");
+  });
+
+  it("n'assigne jamais de parité au doctorat — jamais concerné par un événement scopé impairs/pairs", () => {
+    expect(pariteSemestreLmd("D3", 1)).toBeNull();
   });
 });

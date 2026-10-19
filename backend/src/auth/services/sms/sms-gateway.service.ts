@@ -24,6 +24,12 @@ import { SmsNonEnvoyeException } from "../../exceptions.js";
 const DELAIS_REPRISE_MS = [30_000, 120_000, 600_000]; // 30s, 2min, 10min — identique à lib/server/notifications.ts
 const TENTATIVES_MAX = 4;
 
+/** Objets dont le texte porte un secret réutilisable (code OTP, mot de passe temporaire) : leur contenu est
+ * effacé une fois l'envoi terminal. Les autres (absence, régularisation, message libre, compte, changement de
+ * téléphone) ne sont que des communications opérationnelles — les effacer romprait l'historique consulté par
+ * la Scolarité (dossier étudiant) sans réduire aucun risque, puisqu'ils ne contiennent aucun secret. */
+const OBJETS_SENSIBLES: readonly ObjetSms[] = ["code_verification", "mot_de_passe_temporaire"];
+
 @Injectable()
 export class SmsGatewayService {
   private readonly logger = new Logger(SmsGatewayService.name);
@@ -34,8 +40,10 @@ export class SmsGatewayService {
     @Optional() @Inject(SMS_PROVIDER) private readonly fournisseur: SmsProvider | null,
   ) {}
 
-  /** Après un envoi terminal, ne conserver que le statut et les métadonnées, jamais le numéro ou le texte secret. */
+  /** Après un envoi terminal, efface le numéro et le texte — mais seulement pour les objets qui portent un
+   * secret (voir OBJETS_SENSIBLES) ; les autres restent lisibles pour l'historique de la Scolarité. */
   private effacerContenu(envoi: EnvoiSmsEntity): void {
+    if (!OBJETS_SENSIBLES.includes(envoi.objet)) return;
     envoi.destinataire = "[effacé]";
     envoi.message = "[effacé]";
   }

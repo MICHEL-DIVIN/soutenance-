@@ -157,30 +157,29 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export const useToast = () => useContext(ToastContext);
 
-/** CU29 — Exporter l'état consulté : CSV reconstruit par le serveur, PDF par impression de la vue. */
+/** CU29 — Exporter l'état consulté : CSV et PDF sont tous deux générés par le backend (`GET /export`,
+ * `ExportService`), jamais côté client — ni reconstruction locale, ni `window.print()` de la vue à l'écran. */
 export function ActionsExport({ parametres }: { parametres: Record<string, string | null | undefined> }) {
   const notifier = useToast();
-  const [enCours, setEnCours] = useState(false);
+  const [formatEnCours, setFormatEnCours] = useState<"csv" | "pdf" | null>(null);
+
+  const exporter = async (format: "csv" | "pdf") => {
+    setFormatEnCours(format);
+    try {
+      await telechargerExport(parametres, format);
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+    } finally {
+      setFormatEnCours(null);
+    }
+  };
+
   return (
     <>
-      <Bouton
-        variante="secondaire"
-        icone={<FileDown size={15} />}
-        chargement={enCours}
-        onClick={async () => {
-          setEnCours(true);
-          try {
-            await telechargerExport(parametres);
-          } catch (e) {
-            notifier(messageErreur(e), "danger");
-          } finally {
-            setEnCours(false);
-          }
-        }}
-      >
+      <Bouton variante="secondaire" icone={<FileDown size={15} />} chargement={formatEnCours === "csv"} onClick={() => exporter("csv")}>
         CSV
       </Bouton>
-      <Bouton variante="secondaire" icone={<Printer size={15} />} onClick={() => window.print()}>
+      <Bouton variante="secondaire" icone={<Printer size={15} />} chargement={formatEnCours === "pdf"} onClick={() => exporter("pdf")}>
         PDF
       </Bouton>
     </>

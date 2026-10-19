@@ -1,5 +1,6 @@
 import { Column, Entity, ManyToMany, PrimaryColumn } from "typeorm";
 import { transformerChiffre, transformerChiffreDeterministe } from "../../common/util/transformer-chiffre.js";
+import type { LienFiliation } from "../../dossier/entities/enums.js";
 import { EtudiantEntity } from "./etudiant.entity.js";
 
 @Entity({ name: "parents" })
@@ -18,8 +19,10 @@ export class ParentEntity {
   @Column("text", { transformer: transformerChiffreDeterministe })
   contact!: string;
 
+  /** Colonne texte libre (pas d'enum Postgres) — les valeurs admises sont contrôlées côté DTO, voir
+   * `dossier/entities/enums.ts`. « Mère »/« Père » sont uniques par étudiant, jamais « Tuteur ». */
   @Column("text")
-  lienFiliation!: string;
+  lienFiliation!: LienFiliation;
 
   @ManyToMany(() => EtudiantEntity, (etudiant) => etudiant.parents)
   etudiants!: EtudiantEntity[];

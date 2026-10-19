@@ -10,6 +10,7 @@ import { AnneeAcademiqueEntity } from "./entities/annee-academique.entity.js";
 import { SemestreEntity } from "./entities/semestre.entity.js";
 import { EmploiDuTempsEntity } from "./entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "./entities/seance.entity.js";
+import { EvenementAcademiqueEntity } from "./entities/evenement-academique.entity.js";
 import { InscriptionEntity } from "../dossier/entities/inscription.entity.js";
 import { PresenceEntity } from "../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
@@ -19,12 +20,14 @@ import { CreneauxService } from "./services/creneaux.service.js";
 import { SeancesService } from "./services/seances.service.js";
 import { ChargeService } from "./services/charge.service.js";
 import { SeanceVueService } from "./services/seance-vue.service.js";
+import { EvenementsAcademiquesService } from "./services/evenements-academiques.service.js";
 import { ReferentielController } from "./referentiel.controller.js";
 import { StructureController } from "./structure.controller.js";
 import { CreneauxController } from "./creneaux.controller.js";
 import { SemestresController } from "./semestres.controller.js";
 import { SeancesController } from "./seances.controller.js";
 import { ChargeController } from "./charge.controller.js";
+import { EvenementsAcademiquesController } from "./evenements-academiques.controller.js";
 
 /**
  * CU9(structure)/10/11/12/13/32 — structure académique, créneaux, séances, charge enseignants.
@@ -47,13 +50,14 @@ import { ChargeController } from "./charge.controller.js";
       SemestreEntity,
       EmploiDuTempsEntity,
       SeanceEntity,
+      EvenementAcademiqueEntity,
       InscriptionEntity,
       PresenceEntity,
       FicheDeCoursEntity,
     ]),
   ],
-  controllers: [ReferentielController, StructureController, CreneauxController, SemestresController, SeancesController, ChargeController],
-  providers: [ReferentielService, StructureService, CreneauxService, SeancesService, ChargeService, SeanceVueService],
+  controllers: [ReferentielController, StructureController, CreneauxController, SemestresController, SeancesController, ChargeController, EvenementsAcademiquesController],
+  providers: [ReferentielService, StructureService, CreneauxService, SeancesService, ChargeService, SeanceVueService, EvenementsAcademiquesService],
   exports: [TypeOrmModule, SeancesService, CreneauxService, SeanceVueService],
 })
 export class PlanificationModule {}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Building2, DoorOpen, Pencil, Plus, School, Trash2 } from "lucide-react";
+import { Building2, CalendarRange, DoorOpen, Pencil, Plus, School, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Bouton, Chargement, PageHeader, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
@@ -12,10 +12,12 @@ import { NIVEAUX } from "@/lib/domain";
 type Edition =
   | { type: "departement"; id?: string; valeurs: { nom: string } }
   | { type: "classe"; id?: string; valeurs: { nom: string; filiere: string; niveau: string; departementId: string } }
-  | { type: "salle"; id?: string; valeurs: { nom: string; capacite: string; batiment: string } };
+  | { type: "salle"; id?: string; valeurs: { nom: string; capacite: string; batiment: string } }
+  | { type: "annee"; id?: string; valeurs: { libelle: string; dateDebut: string; dateFin: string } }
+  | { type: "semestre"; id?: string; valeurs: { anneeId: string; libelle: string; cycle: string; ordre: string; dateDebut: string; dateFin: string } };
 
-const RESSOURCE = { departement: "departements", classe: "classes", salle: "salles" } as const;
-const LIBELLE = { departement: "département", classe: "classe", salle: "salle" } as const;
+const RESSOURCE = { departement: "departements", classe: "classes", salle: "salles", annee: "annees", semestre: "semestres" } as const;
+const LIBELLE = { departement: "département", classe: "classe", salle: "salle", annee: "année académique", semestre: "semestre" } as const;
 
 function Section({ titre, icone, onAjouter, children }: { titre: string; icone: ReactNode; onAjouter: () => void; children: ReactNode }) {
   return (
@@ -50,7 +52,9 @@ function Ligne({ titre, detail, onModifier, onSupprimer }: { titre: string; deta
   );
 }
 
-/** CU10 — Structure académique : départements, classes et salles (référentiel secondaire). */
+/** CU10 — Structure académique : départements, classes, salles, années académiques et semestres
+ * (référentiel secondaire). L'`ordre` d'un semestre (1er/2e de l'année) sert à dériver son numéro LMD par
+ * niveau (S1/S7/…, voir `lib/lmd.ts`), affiché sur la page Emploi du temps. */
 export default function PageStructure() {
   const notifier = useToast();
   const { referentiel, rafraichir } = useReferentiel();
@@ -63,7 +67,12 @@ export default function PageStructure() {
     if (!edition) return;
     setEnCours(true);
     try {
-      const corps = edition.type === "salle" ? { ...edition.valeurs, capacite: Number(edition.valeurs.capacite) } : edition.valeurs;
+      const corps =
+        edition.type === "salle"
+          ? { ...edition.valeurs, capacite: Number(edition.valeurs.capacite) }
+          : edition.type === "semestre"
+            ? { ...edition.valeurs, ordre: Number(edition.valeurs.ordre) }
+            : edition.valeurs;
       await api(edition.id ? `${RESSOURCE[edition.type]}/${edition.id}` : RESSOURCE[edition.type], { methode: edition.id ? "PATCH" : "POST", corps });
       notifier(`${LIBELLE[edition.type].charAt(0).toUpperCase()}${LIBELLE[edition.type].slice(1)} ${edition.id ? "modifié(e)" : "créé(e)"}.`);
       setEdition(null);
@@ -92,7 +101,7 @@ export default function PageStructure() {
       <PageHeader
         titre="Structure académique"
         cas="CU10"
-        description="Départements, classes et salles qui structurent l'offre pédagogique. Les UE, leurs chapitres et leurs titulaires se gèrent dans « UE et affectations »."
+        description="Départements, classes, salles, années académiques et semestres qui structurent l'offre pédagogique. Les UE, leurs chapitres et leurs titulaires se gèrent dans « UE et affectations »."
       />
       <div className="grid gap-6 xl:grid-cols-3">
         <Section titre="Départements" icone={<Building2 size={17} className="text-accent" />} onAjouter={() => setEdition({ type: "departement", valeurs: { nom: "" } })}>
@@ -132,6 +141,36 @@ export default function PageStructure() {
             />
           ))}
         </Section>
+        <Section
+          titre="Années académiques"
+          icone={<CalendarRange size={17} className="text-accent" />}
+          onAjouter={() => setEdition({ type: "annee", valeurs: { libelle: "", dateDebut: "", dateFin: "" } })}
+        >
+          {referentiel.annees.map((a) => (
+            <Ligne
+              key={a.id}
+              titre={a.libelle}
+              detail={`Du ${a.dateDebut} au ${a.dateFin}${a.id === referentiel.anneeCouranteId ? " · en cours" : ""}`}
+              onModifier={() => setEdition({ type: "annee", id: a.id, valeurs: { libelle: a.libelle, dateDebut: a.dateDebut, dateFin: a.dateFin } })}
+              onSupprimer={() => supprimer("annee", a.id)}
+            />
+          ))}
+        </Section>
+        <Section
+          titre="Semestres"
+          icone={<CalendarRange size={17} className="text-accent" />}
+          onAjouter={() => setEdition({ type: "semestre", valeurs: { anneeId: referentiel.anneeCouranteId ?? referentiel.annees[0]?.id ?? "", libelle: "", cycle: "licence", ordre: "1", dateDebut: "", dateFin: "" } })}
+        >
+          {referentiel.semestres.map((s) => (
+            <Ligne
+              key={s.id}
+              titre={`${s.libelle} · ${s.cycle === "licence" ? "Licences" : "Masters"}`}
+              detail={`${referentiel.annees.find((a) => a.id === s.anneeId)?.libelle ?? "—"} · ordre ${s.ordre} · du ${s.dateDebut} au ${s.dateFin}`}
+              onModifier={() => setEdition({ type: "semestre", id: s.id, valeurs: { anneeId: s.anneeId, libelle: s.libelle, cycle: s.cycle, ordre: String(s.ordre), dateDebut: s.dateDebut, dateFin: s.dateFin } })}
+              onSupprimer={() => supprimer("semestre", s.id)}
+            />
+          ))}
+        </Section>
       </div>
 
       <Modal open={edition !== null} onClose={() => setEdition(null)} title={edition ? `${edition.id ? "Modifier" : "Nouveau/nouvelle"} ${LIBELLE[edition.type]}` : ""}>
@@ -168,6 +207,57 @@ export default function PageStructure() {
             </FormField>
             <FormField label="Bâtiment">
               <input className={inputClasses} value={edition.valeurs.batiment} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, batiment: e.target.value } })} />
+            </FormField>
+          </div>
+        )}
+        {edition?.type === "annee" && (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <FormField label="Libellé">
+              <input className={inputClasses} value={edition.valeurs.libelle} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, libelle: e.target.value } })} placeholder="2026-2027" />
+            </FormField>
+            <FormField label="Début">
+              <input type="date" className={inputClasses} value={edition.valeurs.dateDebut} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, dateDebut: e.target.value } })} />
+            </FormField>
+            <FormField label="Fin">
+              <input type="date" className={inputClasses} value={edition.valeurs.dateFin} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, dateFin: e.target.value } })} />
+            </FormField>
+          </div>
+        )}
+        {edition?.type === "semestre" && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <FormField label="Année académique">
+                <Select value={edition.valeurs.anneeId} onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, anneeId: v } })} options={referentiel.annees.map((a) => ({ value: a.id, label: a.libelle }))} />
+              </FormField>
+            </div>
+            <FormField label="Libellé">
+              <input className={inputClasses} value={edition.valeurs.libelle} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, libelle: e.target.value } })} placeholder="Semestre 1" />
+            </FormField>
+            <FormField label="Cycle">
+              <Select
+                value={edition.valeurs.cycle}
+                onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, cycle: v } })}
+                options={[
+                  { value: "licence", label: "Licences (L1/L2/L3)" },
+                  { value: "master", label: "Masters (M1/M2)" },
+                ]}
+              />
+            </FormField>
+            <FormField label="Ordre dans le cycle">
+              <Select
+                value={edition.valeurs.ordre}
+                onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, ordre: v } })}
+                options={[
+                  { value: "1", label: "1er semestre du cycle" },
+                  { value: "2", label: "2e semestre du cycle" },
+                ]}
+              />
+            </FormField>
+            <FormField label="Début">
+              <input type="date" className={inputClasses} value={edition.valeurs.dateDebut} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, dateDebut: e.target.value } })} />
+            </FormField>
+            <FormField label="Fin">
+              <input type="date" className={inputClasses} value={edition.valeurs.dateFin} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, dateFin: e.target.value } })} />
             </FormField>
           </div>
         )}

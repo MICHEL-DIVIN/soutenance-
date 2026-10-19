@@ -11,6 +11,7 @@ import { useDonnees, useReferentiel } from "@/lib/client/api";
 import { useFiltresEnseignement } from "@/lib/client/filtres-enseignement";
 import type { AssiduiteCours } from "@/lib/api-types";
 import { formatDateCourte } from "@/lib/dates";
+import { BarreFiltres } from "@/components/ui/BarreFiltres";
 
 const CELLULE = {
   present: { texte: "P", classe: "bg-success-soft text-success" },
@@ -37,10 +38,10 @@ export default function PageAssiduiteCours() {
         description="Historique nominatif des présences sur les seules séances que vous avez assurées. Lecture seule : la validation des justificatifs reste à la Scolarité."
         actions={<ActionsExport parametres={{ etat: "assiduite-cours", du, au, ueId, classeId }} />}
       />
-      <div className="mb-5 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:gap-4 sm:px-5">
+      <BarreFiltres>
         <FiltresEnseignement filtres={filtres} />
         {du && <FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} />}
-      </div>
+      </BarreFiltres>
       {erreur && <Alerte>{erreur}</Alerte>}
       {!donnees && !erreur && <Chargement />}
       {donnees && donnees.seances.length === 0 && <EtatVide icone={<ClipboardList size={20} />} titre="Aucune séance effectuée sur ce périmètre" />}

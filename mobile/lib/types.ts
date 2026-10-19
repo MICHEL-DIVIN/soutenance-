@@ -9,6 +9,10 @@ export type StatutPresence = "present" | "absent" | "absent_justifie";
 export type ModeValidation = "automatique" | "manuel";
 export type StatutJustificatif = "en_attente" | "valide" | "refuse";
 export type StatutSignature = "en_attente" | "signe" | "conteste";
+export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2" | "D1" | "D2" | "D3";
+/** CIRAS : les licences (L1/L2/L3) partagent un calendrier de semestre, les masters (M1/M2) le leur — voir
+ * `lib/lmd.ts`. */
+export type Cycle = "licence" | "master";
 
 export type ProfilSession = {
   id: string;
@@ -107,12 +111,13 @@ export type Chapitre = { id: string; ueId: string; parentId: string | null; titr
 
 export type Referentiel = {
   chapitres: Chapitre[];
-  classes: { id: string; nom: string }[];
+  classes: { id: string; nom: string; niveau: Niveau }[];
   annees: { id: string; libelle: string }[];
   anneeCouranteId: string | null;
   aujourdhui: string;
   semestreCourantId: string | null;
-  semestres: { id: string; libelle: string; dateDebut: string; dateFin: string }[];
+  /** `ordre` : 1er ou 2e semestre DU CYCLE — voir `lib/lmd.ts`. */
+  semestres: { id: string; libelle: string; cycle: Cycle; ordre: 1 | 2; dateDebut: string; dateFin: string }[];
 };
 
 export type CahierEntree = {

@@ -10,6 +10,7 @@ import { NavigationSemaine } from "@/components/seances/GrilleEmploiDuTemps";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { EnseignantRef, SeanceVue } from "@/lib/api-types";
 import { ajouterJours, dateISO, formatDateLongue, lundiDe } from "@/lib/dates";
+import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 
 type Action =
   | { type: "annulation"; seance: SeanceVue }
@@ -69,10 +70,10 @@ export default function PageSeancesDirection() {
         description="Traiter une séance précise sans toucher au créneau récurrent : annulation, report, changement de salle exceptionnel ou désignation d'un remplaçant."
         actions={<NavigationSemaine lundi={lundi} onChange={setLundi} />}
       />
-      <div className="mb-5 flex flex-wrap gap-2">
-        <Select variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))]} />
-        <Select variant="pill" value={enseignantId} onChange={setEnseignantId} options={[{ value: "", label: "Tous les enseignants" }, ...referentiel.enseignants.map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom}` }))]} />
-      </div>
+      <BarreFiltres>
+        <div className="min-w-[180px]"><LibelleFiltre>Classe</LibelleFiltre><Select variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))]} /></div>
+        <div className="min-w-[200px]"><LibelleFiltre>Enseignant</LibelleFiltre><Select variant="pill" value={enseignantId} onChange={setEnseignantId} options={[{ value: "", label: "Tous les enseignants" }, ...referentiel.enseignants.map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom}` }))]} /></div>
+      </BarreFiltres>
       {erreurChargement && <Alerte>{erreurChargement}</Alerte>}
       {!seances && !erreurChargement && <Chargement />}
       {seances && seances.length === 0 && <EtatVide icone={<CalendarClock size={20} />} titre="Aucune séance sur cette période" />}

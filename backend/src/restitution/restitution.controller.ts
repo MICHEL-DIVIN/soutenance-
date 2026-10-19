@@ -37,13 +37,15 @@ export class RestitutionController {
 
   /**
    * CU29 : le contrôle de rôle par état vit dans `ExportService`, pas ici — un même endpoint sert 4 états
-   * dont les rôles autorisés diffèrent (voir `ROLES_PAR_ETAT`). Le `Content-Type: text/csv` est posé ICI,
-   * seulement en cas de succès — le poser via `@Header()` l'aurait appliqué aussi sur une réponse d'erreur,
-   * empêchant le client de lire le JSON `{erreur, code}` du filtre global.
+   * dont les rôles autorisés diffèrent (voir `ROLES_PAR_ETAT`), et deux formats (`csv` par défaut, `pdf`) qui
+   * partagent la même construction de données. Le `Content-Type` est posé ICI, seulement en cas de succès —
+   * le poser via `@Header()` l'aurait appliqué aussi sur une réponse d'erreur, empêchant le client de lire le
+   * JSON `{erreur, code}` du filtre global.
    */
   @Get("export")
   async exporter(
     @Query("etat") etat: string,
+    @Query("format") format: string | undefined,
     @Query("ueId") ueId: string | undefined,
     @Query("classeId") classeId: string | undefined,
     @Query("du") du: string | undefined,
@@ -53,8 +55,8 @@ export class RestitutionController {
     @Req() requete: RequeteAuthentifiee,
     @Res() reponse: Response,
   ) {
-    const { nomFichier, contenu } = await this.export_.exporter(etat, requete.roles ?? [], utilisateur.id, ueId, classeId, du, au, departementId);
-    reponse.setHeader("Content-Type", "text/csv; charset=utf-8");
+    const { nomFichier, contentType, contenu } = await this.export_.exporter(etat, format, requete.roles ?? [], utilisateur.id, ueId, classeId, du, au, departementId);
+    reponse.setHeader("Content-Type", contentType);
     reponse.setHeader("Content-Disposition", `attachment; filename="${nomFichier}"`);
     reponse.send(contenu);
   }

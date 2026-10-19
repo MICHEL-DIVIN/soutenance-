@@ -10,6 +10,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Bandeau, Chargement, PastilleSeance } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { ajouterJours, dateISO, formatCourt, libelleMois, lundiDe, parseDate } from "@/lib/dates";
+import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
 import { iconeUE, teinteUE } from "@/lib/subjectVisuals";
 import { useSession } from "@/lib/session";
 import type { PresenceEtudiantVue, Referentiel, SeanceVue } from "@/lib/types";
@@ -47,8 +48,13 @@ export default function EmploiDuTempsEtudiant() {
 
   if (!profil) return null;
 
-  const classe = referentiel?.classes.find((c) => c.id === profil.classeId)?.nom ?? "";
-  const semestre = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId)?.libelle;
+  const classeInfo = referentiel?.classes.find((c) => c.id === profil.classeId);
+  const classe = classeInfo?.nom ?? "";
+  // CIRAS : le calendrier de semestre diffère entre licences et masters — jamais `semestreCourantId` seul,
+  // qui peut pointer vers l'autre cycle que celui de l'étudiant. Le numéro LMD (S5, S7...) dépend du niveau
+  // de sa classe, pas juste de l'ordre du semestre dans l'année — voir lib/lmd.ts.
+  const semestreDuCycle = classeInfo && referentiel ? semestreCourantDuCycle(referentiel, cycleDuNiveau(classeInfo.niveau)) : null;
+  const semestre = classeInfo && semestreDuCycle ? (libelleSemestreLmd(classeInfo.niveau, semestreDuCycle.ordre) ?? semestreDuCycle.libelle) : undefined;
   const semaineCourante = semaineDebut === lundiDe(dateISO());
   // Les compteurs ne comptent que les séances qui auront lieu ; la liste du jour, elle, signale aussi les annulées et les reportées (CU2, étape 4).
   const parJour = (iso: string) => (seances ?? []).filter((s) => s.date === iso && s.statut !== "annulee").sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));

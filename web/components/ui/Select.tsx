@@ -49,7 +49,7 @@ export function Select({
     "flex items-center gap-2 text-left text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-60";
   const triggerVariant =
     variant === "pill"
-      ? "justify-between whitespace-nowrap rounded-full border border-border bg-surface px-4 py-2.5 text-ink hover:bg-ink/[0.02]"
+      ? `justify-between whitespace-nowrap rounded-full border border-border bg-surface px-4 py-2.5 text-ink hover:bg-ink/[0.02] ${className.includes("w-full") ? "w-full" : ""}`
       : `w-full justify-between rounded-xl border bg-paper px-3 py-2.5 ${
           error ? "border-danger ring-1 ring-danger/30" : open ? "border-accent" : "border-border"
         } ${selected ? "text-ink" : "text-ink-muted"}`;
@@ -64,7 +64,7 @@ export function Select({
         />
       </button>
       {open && (
-        <div className="select-panel-enter absolute left-0 top-full z-20 mt-2 max-h-64 w-max min-w-full overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-lg">
+        <div className="select-panel-enter scrollbar-hide absolute left-0 top-full z-40 mt-2 max-h-64 w-max min-w-full overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-lg">
           {options.length === 0 && <p className="px-3 py-2 text-sm text-ink-muted">Aucune option.</p>}
           {options.map((o) => (
             <button

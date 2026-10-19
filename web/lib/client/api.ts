@@ -22,11 +22,27 @@ type Options = { methode?: "GET" | "POST" | "PATCH" | "DELETE"; corps?: unknown;
  * Les appels partent SANS le préfixe `/api` — celui-ci n'existait que pour distinguer les routes API des
  * pages sur une même origine Next.js, il n'a plus de raison d'être une fois l'API sur son propre domaine.
  */
-const API_URL = (() => {
+function urlBaseApi(): string {
   const url = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
   if (!url) throw new Error("NEXT_PUBLIC_API_URL doit être renseignée (voir .env.example).");
+  // Hors production : le navigateur peut charger le site par `localhost` OU par l'IP réseau (téléphone sur le
+  // même Wi-Fi) — on réaligne l'hôte de l'API sur celui utilisé pour charger LA PAGE ACTUELLE, sinon le
+  // cookie de session (posé par l'hôte qui a répondu à la connexion) n'est jamais renvoyé par le navigateur
+  // sur la page suivante si elle est chargée sous un hôte différent (ex. connecté via l'IP réseau, puis
+  // navigation vers une page ouverte depuis `localhost` : deux hôtes distincts pour le navigateur, même
+  // machine physiquement). Jamais appliqué en production, où l'API est sur un domaine public réellement
+  // distinct de celui du site.
+  if (process.env.NODE_ENV !== "production" && typeof window !== "undefined") {
+    try {
+      const u = new URL(url);
+      u.hostname = window.location.hostname;
+      return u.toString().replace(/\/$/, "");
+    } catch {
+      // URL mal formée : on garde la valeur telle quelle plutôt que de planter l'appel.
+    }
+  }
   return url;
-})();
+}
 
 /** Hostname de l'API effectivement utilisé pour cette requête — en dev, calé sur celui de la page courante.
  * Le cookie de session est `SameSite=Lax` (voir `backend/src/auth/jeton.ts`), ce qui suppose web et API sur
@@ -151,14 +167,17 @@ export function useReferentiel() {
   return { referentiel, rafraichir };
 }
 
-export function telechargerExport(parametres: Record<string, string | null | undefined>) {
-  const query = new URLSearchParams(Object.entries(parametres).filter((e): e is [string, string] => Boolean(e[1])));
+/** CU29 : tout export (CSV, PDF) est généré côté backend (`GET /export?format=...`), jamais côté client —
+ * `format` par défaut `"csv"` si omis. */
+export function telechargerExport(parametres: Record<string, string | null | undefined>, format: "csv" | "pdf" = "csv") {
+  const tousLesParametres: Record<string, string | null | undefined> = { ...parametres, format };
+  const query = new URLSearchParams(Object.entries(tousLesParametres).filter((e): e is [string, string] => Boolean(e[1])));
   return fetch(`${urlApi("export")}?${query}`, { credentials: "include" }).then(async (reponse) => {
     if (!reponse.ok) {
       const donnees = await reponse.json().catch(() => null);
       throw new ErreurClient(donnees?.erreur ?? "Export impossible.", reponse.status, donnees?.code);
     }
-    const nom = reponse.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "export.csv";
+    const nom = reponse.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `export.${format}`;
     const url = URL.createObjectURL(await reponse.blob());
     const lien = document.createElement("a");
     lien.href = url;
