@@ -38,6 +38,12 @@ export class PresenceEntity {
   @Column("boolean", { default: false })
   sansTelephone!: boolean;
 
+  /** CU16/28 : `true` dès que cette absence a été couverte par un SMS aux parents — soit tout de suite (1ʳᵉ
+   * absence de l'étudiant ce jour-là), soit dans le récapitulatif envoyé à la dernière séance non close de sa
+   * classe ce même jour (voir `PointageService.notifierAbsenceParent`) — jamais un SMS par séance manquée. */
+  @Column("boolean", { default: false })
+  parentNotifie!: boolean;
+
   @Column("text", { nullable: true, transformer: transformerChiffre })
   motifJustificatif!: string | null;
 

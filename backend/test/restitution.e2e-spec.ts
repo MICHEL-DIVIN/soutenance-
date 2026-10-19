@@ -202,7 +202,7 @@ describe("Restitution (e2e)", () => {
 
     const notifsEns = await request(app.getHttpServer()).get("/notifications").set("Cookie", cookieEnseignant).expect(200);
     const aSigner = notifsEns.body.find((n: { texte: string }) => n.texte.includes("à signer"));
-    expect(aSigner).toEqual({ ton: "warning", texte: "1 fiche à signer.", lien: "/enseignant/fiches" });
+    expect(aSigner).toEqual({ ton: "warning", texte: "1 fiche de cours à signer.", lien: "/enseignant/fiches" });
 
     // Justificatif sur l'absence posée en `beforeAll` : la scolarité doit le voir en attente...
     const mesPresences = await request(app.getHttpServer()).get("/presences/moi").set("Cookie", cookieEtudiant).expect(200);
@@ -229,9 +229,11 @@ describe("Restitution (e2e)", () => {
 
   it("CU27 : l'assiduité des cours de l'enseignant reflète le taux de présence réel", async () => {
     const r = await request(app.getHttpServer()).get("/assiduite-cours").set("Cookie", cookieEnseignant).expect(200);
-    expect(r.body.seances).toHaveLength(1);
+    // 2 séances "effectuee" réelles sur ce créneau à ce stade : celle posée en `beforeAll` (2024-01-08) et
+    // `seanceNonSignee` (2024-02-05, test précédent « notifications »), toutes deux dans la fenêtre du semestre.
+    expect(r.body.seances).toHaveLength(2);
     expect(r.body.etudiants).toHaveLength(1);
-    expect(r.body.etudiants[0].taux).toBe(0); // le seul étudiant de la classe est marqué absent
+    expect(r.body.etudiants[0].taux).toBe(0); // absent sur l'unique séance où il a une présence enregistrée
   });
 
   it("CU29 : export CSV avec le bon contrôle de rôle par état", async () => {

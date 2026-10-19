@@ -325,14 +325,19 @@ export class PointageService {
 
     const etaitAbsent = existante?.statut === "absent";
     const sansTelephone = ligne.statut === "present" ? (ligne.sansTelephone ?? false) : false; // effacé si requalifié en absent
+    let presenceActuelle: PresenceEntity;
     if (existante) {
       existante.statut = ligne.statut;
       existante.modeValidation = "manuel";
       existante.sansTelephone = sansTelephone;
       existante.heureValidation = new Date();
-      await this.presences.save(existante);
+      // Remis à zéro à chaque (re)passage à `absent` : une correction tardive (ex. présent → absent après une
+      // première erreur de saisie) ne doit jamais hériter d'un ancien indicateur, sous peine de rester "vue
+      // comme déjà notifiée" sans qu'aucun SMS n'ait couvert CETTE absence-ci.
+      if (ligne.statut === "absent") existante.parentNotifie = false;
+      presenceActuelle = await this.presences.save(existante);
     } else {
-      await this.presences.save(
+      presenceActuelle = await this.presences.save(
         this.presences.create({
           id: genererId("pre"),
           seanceId,
@@ -341,6 +346,7 @@ export class PointageService {
           modeValidation: "manuel",
           sansTelephone,
           heureValidation: new Date(),
+          parentNotifie: false,
         }),
       );
     }
@@ -348,14 +354,7 @@ export class PointageService {
     let parentsNotifies = 0;
     if (ligne.statut === "absent" && !etaitAbsent) {
       const etudiant = await this.etudiants.findOne({ where: { id: ligne.etudiantId }, relations: { parents: true } });
-      for (const parent of etudiant?.parents ?? []) {
-        try {
-          await this.sms.envoyer(parent.contact, `CIRAS : ${etudiant!.prenom} ${etudiant!.nom} a été marqué(e) absent(e) à la séance du ${seance.date}.`, "absence", ligne.etudiantId);
-          parentsNotifies++;
-        } catch {
-          // Une notification qui échoue ne doit jamais bloquer la saisie — déjà journalisée dans l'outbox.
-        }
-      }
+      if (etudiant) parentsNotifies = await this.notifierAbsenceParent(presenceActuelle, etudiant, seance);
     }
     return { ok: true, parentsNotifies };
   }
@@ -386,7 +385,7 @@ export class PointageService {
     const etudiants = await this.etudiants.find({ where: nonPointesIds.map((id) => ({ id })), relations: { parents: true } });
 
     for (const etudiant of etudiants) {
-      await this.presences.save(
+      const presence = await this.presences.save(
         this.presences.create({
           id: genererId("pre"),
           seanceId: seance.id,
@@ -395,18 +394,73 @@ export class PointageService {
           modeValidation: "automatique",
           sansTelephone: false,
           heureValidation: new Date(),
+          parentNotifie: false,
         }),
       );
+      await this.notifierAbsenceParent(presence, etudiant, seance);
+    }
+  }
 
-      for (const parent of etudiant.parents) {
-        try {
-          await this.sms.envoyer(parent.contact, `CIRAS : ${etudiant.prenom} ${etudiant.nom} a été marqué(e) absent(e) à la séance du ${seance.date}.`, "absence", etudiant.id);
-        } catch {
-          // Une notification qui échoue ne doit jamais bloquer la clôture de la séance — déjà journalisée
-          // dans l'outbox par SmsGatewayService, à charge du drainage périodique de la réessayer.
-        }
+  /**
+   * CU16/28 — jamais un SMS par séance manquée : la 1ʳᵉ absence de l'étudiant dans la journée prévient tout de
+   * suite son/ses parent(s) (signal rapide, cas le plus fréquent) ; les suivantes le même jour sont mises en
+   * attente (`parentNotifie=false`) et regroupées en un seul récapitulatif, envoyé dès qu'il ne reste plus de
+   * séance à venir aujourd'hui pour la classe — que ce soit à la clôture qui déclenche cette absence-ci ou,
+   * pour une saisie manuelle tardive (jusqu'à 24h après coup), à l'appel qui la constate.
+   * Retourne le nombre de SMS réellement envoyés à l'instant (0 si l'absence vient d'être mise en attente).
+   */
+  private async notifierAbsenceParent(presence: PresenceEntity, etudiant: EtudiantEntity, seance: SeanceEntity): Promise<number> {
+    const autresAbsencesDuJour = await this.presences
+      .createQueryBuilder("p")
+      .innerJoin("p.seance", "s")
+      .where("p.etudiantId = :etudiantId", { etudiantId: etudiant.id })
+      .andWhere("s.date = :date", { date: seance.date })
+      .andWhere("p.statut = 'absent'")
+      .andWhere("p.id != :id", { id: presence.id })
+      .getCount();
+
+    if (autresAbsencesDuJour === 0) {
+      const n = await this.envoyerAuxParents(etudiant, `CIRAS : ${etudiant.prenom} ${etudiant.nom} a été marqué(e) absent(e) à la séance du ${seance.date}.`);
+      presence.parentNotifie = true;
+      await this.presences.save(presence);
+      return n;
+    }
+
+    const resteAujourdhui = await this.seances
+      .createQueryBuilder("s")
+      .innerJoin("s.emploiDuTemps", "edt")
+      .where("edt.classeId = :classeId", { classeId: seance.emploiDuTemps.classeId })
+      .andWhere("s.date = :date", { date: seance.date })
+      .andWhere("s.statut IN ('prevue', 'en_cours')")
+      .andWhere("s.id != :id", { id: seance.id })
+      .getCount();
+    if (resteAujourdhui > 0) return 0; // encore des cours prévus aujourd'hui : on attend la fin de journée
+
+    const enAttente = (await this.presences.find({ where: { etudiantId: etudiant.id, statut: "absent", parentNotifie: false }, relations: { seance: true } })).filter(
+      (p) => p.seance.date === seance.date,
+    );
+    if (enAttente.length === 0) return 0;
+
+    const n = await this.envoyerAuxParents(etudiant, `CIRAS : ${etudiant.prenom} ${etudiant.nom} a été marqué(e) absent(e) à ${enAttente.length} séances aujourd'hui (${seance.date}).`);
+    for (const p of enAttente) {
+      p.parentNotifie = true;
+      await this.presences.save(p);
+    }
+    return n;
+  }
+
+  private async envoyerAuxParents(etudiant: EtudiantEntity, message: string): Promise<number> {
+    let envoyes = 0;
+    for (const parent of etudiant.parents ?? []) {
+      try {
+        await this.sms.envoyer(parent.contact, message, "absence", etudiant.id);
+        envoyes++;
+      } catch {
+        // Une notification qui échoue ne doit jamais bloquer le pointage — déjà journalisée dans l'outbox
+        // par SmsGatewayService, à charge du drainage périodique de la réessayer.
       }
     }
+    return envoyes;
   }
 
   // --- CU3 : mes présences (étudiant) ---
