@@ -1,4 +1,5 @@
 import { erreurFormatTelephone, normaliserTelephone } from "../../auth/securite.js";
+import { normaliserLibelle } from "../../common/util/texte.js";
 
 /**
  * CU9 — lecture de la liste des inscriptions tenue par la secrétaire (CSV enregistré depuis Excel). Fonctions pures,
@@ -69,15 +70,8 @@ export function decoderFichier(contenu: Uint8Array): string {
   }
 }
 
-/** Minuscules, sans accents, tout ce qui n'est ni lettre ni chiffre devient « _ ». */
-export function normaliserLibelle(texte: string): string {
-  return texte
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-}
+/** Déplacée dans `common/util/texte.ts` (partagée avec les contrôles de doublons de la structure académique). */
+export { normaliserLibelle };
 
 /** Clé d'identité d'un étudiant (doublons, réinscription) : nom et prénom sans casse ni accents + naissance. */
 export function cleIdentite(nom: string, prenom: string, dateNaissance: string): string {

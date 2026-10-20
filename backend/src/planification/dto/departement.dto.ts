@@ -1,7 +1,9 @@
 import { PartialType } from "@nestjs/mapped-types";
 import { IsNotEmpty, IsOptional, IsString } from "class-validator";
+import { TexteNettoye } from "../../common/validation/decorateurs.js";
 
 export class CreerDepartementDto {
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   nom!: string;

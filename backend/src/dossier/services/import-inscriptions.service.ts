@@ -12,6 +12,7 @@ import { genererId } from "../../common/util/id-generator.js";
 import { IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { EtudiantsService } from "./etudiants.service.js";
 import { analyserListe, cleIdentite, decoderFichier, normaliserLibelle, type SaisieInscription } from "../import/liste-inscriptions.js";
+import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
 export type Verdict = "creation" | "reinscription" | "deja_inscrit" | "doublon" | "rejet";
 
@@ -58,14 +59,14 @@ export class ImportInscriptionsService {
   /** Inscriptions faites avant la rentrée : l'année en cours, sinon la prochaine (jamais une année close). */
   private async anneeCible(manager: EntityManager, anneeId?: string): Promise<AnneeAcademiqueEntity> {
     const annees = await manager.getRepository(AnneeAcademiqueEntity).find();
-    const annee = anneeId ? annees.find((a) => a.id === anneeId) : periodeCouranteOuProchaine(annees, new Date().toISOString().slice(0, 10));
+    const annee = anneeId ? annees.find((a) => a.id === anneeId) : periodeCouranteOuProchaine(annees, dateDuJour());
     if (!annee) throw anneeId ? new IntrouvableException("Année académique introuvable.") : new InvalideException("Aucune année académique n'est configurée.");
     return annee;
   }
 
   private async evaluer(manager: EntityManager, contenu: Buffer, anneeId?: string): Promise<{ annee: AnneeAcademiqueEntity; plans: Plan[]; lecture: { formatDates: string; ligneEntete: number } }> {
     const annee = await this.anneeCible(manager, anneeId);
-    const { erreurFichier, lignes, formatDates, ligneEntete } = analyserListe(decoderFichier(contenu), new Date().toISOString().slice(0, 10));
+    const { erreurFichier, lignes, formatDates, ligneEntete } = analyserListe(decoderFichier(contenu), dateDuJour());
     if (erreurFichier) throw new InvalideException(erreurFichier);
 
     const [classes, etudiants, inscriptions, comptes] = await Promise.all([
@@ -163,7 +164,7 @@ export class ImportInscriptionsService {
   }
 
   async importer(contenu: Buffer, anneeId?: string): Promise<RapportImport> {
-    const aujourdhui = new Date().toISOString().slice(0, 10);
+    const aujourdhui = dateDuJour();
     const { annee, plans, lecture, aPrevenir } = await this.dataSource.transaction(async (manager) => {
       // Deux imports simultanés verraient chacun l'autre comme absent et créeraient des doublons.
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext('ciras_import_inscriptions'))`);

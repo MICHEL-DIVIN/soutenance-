@@ -9,6 +9,7 @@ import { EnvoiSmsEntity } from "../src/auth/entities/envoi-sms.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 import type { DataSource, Repository } from "typeorm";
+import { numeroTest } from "./utils/numeros.js";
 
 describe("Comptes (e2e)", () => {
   let app: INestApplication;
@@ -25,7 +26,7 @@ describe("Comptes (e2e)", () => {
       identifiant: `e2e_direction_${Date.now()}`,
       nom: "Test",
       prenom: "Direction",
-      contact: "+242060000001",
+      contact: numeroTest(),
       fonction: "Direction",
       statutCompte: "actif",
       motDePasseHash: await hacherMotDePasse("Azerty12"),
@@ -41,7 +42,7 @@ describe("Comptes (e2e)", () => {
       identifiant: `e2e_scolarite_${Date.now()}`,
       nom: "Test",
       prenom: "Scolarité",
-      contact: "+242060000002",
+      contact: numeroTest(),
       fonction: "Gestionnaire de scolarité",
       statutCompte: "actif",
       motDePasseHash: await hacherMotDePasse("Azerty12"),
@@ -58,7 +59,7 @@ describe("Comptes (e2e)", () => {
       matricule: `CIRAS-E2E-${Date.now()}`,
       nom: "Étudiant",
       prenom: "Test",
-      contact: "+242060000099",
+      contact: numeroTest(),
       dateNaissance: "2002-01-01",
       statutCompte: "actif",
       ...overrides,
@@ -215,7 +216,7 @@ describe("Comptes (e2e)", () => {
     it("refuse la création à un rôle qui n'est pas direction", async () => {
       const scolarite = await creerScolarite();
       const cookie = await connexionCookie(scolarite.identifiant, "Azerty12");
-      await request(app.getHttpServer()).post("/enseignants").set("Cookie", cookie).send({ nom: "N", prenom: "P", contact: "+242060000010", specialite: "Info" }).expect(403);
+      await request(app.getHttpServer()).post("/enseignants").set("Cookie", cookie).send({ nom: "N", prenom: "P", contact: numeroTest(), specialite: "Info" }).expect(403);
     });
 
     it("crée un enseignant, envoie le mot de passe temporaire par SMS, puis force le changement de mot de passe", async () => {
@@ -225,7 +226,7 @@ describe("Comptes (e2e)", () => {
       const creation = await request(app.getHttpServer())
         .post("/enseignants")
         .set("Cookie", cookie)
-        .send({ nom: "Nzila", prenom: "Test", contact: "+242060000011", specialite: "Réseaux" })
+        .send({ nom: "Nzila", prenom: "Test", contact: numeroTest(), specialite: "Réseaux" })
         .expect(201);
       const matricule = creation.body.matricule as string;
       idsCrees.push((await utilisateurs.findOneOrFail({ where: { identifiant: matricule } })).id);

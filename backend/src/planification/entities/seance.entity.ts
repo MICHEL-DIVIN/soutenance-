@@ -1,4 +1,4 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
 import { EmploiDuTempsEntity } from "./emploi-du-temps.entity.js";
 import { SalleEntity } from "./salle.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
@@ -9,6 +9,7 @@ import { STATUT_SEANCE, type StatutSeance } from "./enums.js";
  * filet de sécurité qui empêche un report d'atterrir sur une date déjà occupée par ce même créneau. */
 @Entity({ name: "seances" })
 @Index(["emploiDuTempsId", "date"], { unique: true })
+@Check("CHK_seances_heures", `"heureFin" > "heureDebut"`)
 export class SeanceEntity {
   @PrimaryColumn("text")
   id!: string;

@@ -76,7 +76,8 @@ Voir `.env.example` pour le détail ; résumé :
 | `CIRAS_CLE_CHIFFREMENT` | oui | Clé AES-256 (32 octets, base64url) pour le chiffrement au repos (identité, justificatifs) — voir [Sécurité](#sécurité). Secret de premier ordre, jamais dans le dépôt |
 | `PORT` | non (déf. 3001) | Port HTTP |
 | `NODE_ENV` | non (déf. development) | `development` / `test` / `production` |
-| `CORS_ORIGINS` | non | Origines autorisées, séparées par des virgules ; vide = aucune restriction (dev uniquement) |
+| `CORS_ORIGINS` | **oui en production** | Origines autorisées, séparées par des virgules ; vide = aucune restriction, toléré en développement et en test seulement (le démarrage échoue en production sans elle) |
+| `TZ` / `CIRAS_FUSEAU` | non (déf. `Africa/Brazzaville`) | Fuseau horaire des heures de séance (voir `src/config/fuseau.ts`) ; `TZ` défini par l'hébergeur garde la priorité |
 | `CIRAS_CAMPUS_LAT` / `CIRAS_CAMPUS_LNG` | ensemble ou pas du tout | Centre du périmètre géofencé (CU17) — actif seulement si les deux sont renseignées |
 | `CIRAS_CAMPUS_RAYON` | non (déf. 300m) | Rayon du périmètre |
 | `CIRAS_GEOFENCE` | non (déf. on) | `on`/`off` — coupe-circuit du contrôle de position |
@@ -107,11 +108,38 @@ Historique des migrations (`src/database/migrations/`) : `InitSchema` → `Ajout
 → `CreneauxEtSeances` → `InscriptionsEtPointage` → `SuiviFichesDeCours` → `ModeHorsLigne` (secret de séance HMAC
 + traçabilité des scans + index unique anti-fraude sur l'appareil, voir plus bas) → `ChiffrementDonneesSensibles`
 (chiffrement au repos de l'identité — celle-ci n'est pas qu'un changement de schéma, elle rechiffre les lignes
-déjà en base : voir le commentaire en tête du fichier avant de la rejouer).
+déjà en base : voir le commentaire en tête du fichier avant de la rejouer) → `ChiffrementMotifsJustificatifs` →
+`ProtectionDonneesAuthentification` → `RecapitulatifAbsencesParents` → `ImportInscriptionsActivationDirecte` →
+`IntegriteDonnees` (voir [Intégrité des données](#intégrité-des-données) : elle cherche d'abord les doublons et
+incohérences déjà présents et s'arrête en les listant, sans rien modifier, s'il y en a).
+
+### Intégrité des données
+
+Aucun doublon ni aucune incohérence ne passe ; chaque refus est un 400/404/409 explicite, jamais une erreur 500.
+Deux niveaux : le service contrôle et explique (message clair), la base garantit (index uniques, `CHECK`,
+exclusion), y compris entre deux requêtes simultanées.
+
+| Règle | Service | Base |
+|---|---|---|
+| Libellés uniques : départements, classes (dans tout l'établissement), salles, UE, années ; semestres dans leur année ; chapitres entre frères | Casse, accents, espaces et ponctuation ignorés (`normaliserLibelle`) | `UQ_*` sur `lower(btrim(...))` |
+| Un étudiant inscrit une seule fois par année ; l'étudiant et l'année d'une inscription ne se modifient pas | 409 / 400 | `IDX_a9ef…` unique |
+| Un étudiant n'est créé qu'une fois (nom, prénom, date de naissance — même règle que l'import) | 409, sous le verrou de l'import | (chiffré : contrôle applicatif) |
+| Un numéro de téléphone par compte, par parent | 409, numéro normalisé et validé (enseignants compris) | `UQ_utilisateurs_contact`, `UQ_parents_contact` |
+| Une fiche de cours par séance | 409 entre deux soumissions simultanées | `UQ_fiches_seance` |
+| Élections : élu étudiant et inscrit dans la classe, date dans l'année et pas dans le futur, pas de réélection ni de cumul délégué/sous-délégué | 400 / 409 | `UQ_bureaux_election` |
+| Références existantes et du bon type (titulaire et enseignant d'un créneau = enseignant ; inscrit et élu = étudiant) | 404 / 400 | clés étrangères |
+| Dates réelles `AAAA-MM-JJ` (`@EstDate`), filtres `du`/`au` compris (`periodeFiltre`) | 400 | type `date` |
+| Années sans chevauchement, semestre dans son année et sans chevauchement, fin jamais avant le début, créneau et séance qui finissent après avoir commencé | 400 / 409 | `CHK_*`, `EXCL_annees_periode` |
+| Arbre des chapitres sans cycle, parent dans la même UE, pas de changement d'UE | 400 | `CHK_chapitres_parent` |
+| Créneau publié (séances générées) non modifiable ; report vérifié à la nouvelle date (classe, enseignant, salle libres) | 409 | — |
+
+Les entités déclarent tous ces index et contraintes (`synchronize: false` pour les index sur expression) :
+`npm run migration:generate` sur une base migrée ne trouve aucune différence.
 
 **Comptes de démonstration** : `npm run seed` crée les 4 comptes de base (`DIRECTION`/`SCOLARITE`/`ENS-0001`/
-`CIRAS-0001`, mot de passe `Demo2026!`) ; `npm run seed:demo` reconstruit par-dessus un jeu de données riche
-(classes, créneaux, séances passées avec présences, fiches de cours) — idempotent, se relance sans dupliquer.
+`CIRAS-0001`, mot de passe `Demo2026!`) ; `npm run seed:demo` ajoute un jeu de données riche (classes, créneaux,
+séances passées effectuées avec présences, fiches de cours) — sur une base sans classes uniquement : il s'arrête
+s'il en trouve.
 
 **Règle absolue de cette base** : les scripts de seed, les migrations générées et les suites de tests ne
 doivent **jamais** s'exécuter contre Supabase sans confirmation explicite préalable — voir

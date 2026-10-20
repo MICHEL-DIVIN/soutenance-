@@ -1,8 +1,10 @@
-import { Column, Entity, ManyToMany, PrimaryColumn } from "typeorm";
+import { Column, Entity, Index, ManyToMany, PrimaryColumn } from "typeorm";
 import { transformerChiffre, transformerChiffreDeterministe } from "../../common/util/transformer-chiffre.js";
 import { EtudiantEntity } from "./etudiant.entity.js";
 
+/** Un parent est identifié par son numéro : frères et sœurs partagent la même fiche, jamais dupliquée. */
 @Entity({ name: "parents" })
+@Index("UQ_parents_contact", ["contact"], { unique: true })
 export class ParentEntity {
   @PrimaryColumn("text")
   id!: string;

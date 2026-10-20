@@ -11,6 +11,7 @@ import { DepartementEntity } from "../src/planification/entities/departement.ent
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 import { SeanceEntity } from "../src/planification/entities/seance.entity.js";
+import { numeroTest } from "./utils/numeros.js";
 
 const JOURS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
 function formatDate(d: Date): string {
@@ -64,7 +65,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       identifiant: `e2e_sv_${fonction === "Direction" ? "dir" : "scol"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       nom: "Test",
       prenom: fonction,
-      contact: "+242060000001",
+      contact: numeroTest(),
       fonction,
       statutCompte: "actif",
       motDePasseHash: await hacherMotDePasse("Azerty12"),
@@ -89,7 +90,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       identifiant: identifiantEns,
       nom: "Enseignant",
       prenom: "Test",
-      contact: "+242060000003",
+      contact: numeroTest(),
       matricule: identifiantEns,
       specialite: "Info",
       statutCompte: "actif",
@@ -106,7 +107,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       identifiant: identifiantEtu,
       nom: "Etudiant",
       prenom: "Delegue",
-      contact: "+242060000004",
+      contact: numeroTest(),
       matricule: identifiantEtu,
       dateNaissance: "2003-01-01",
       statutCompte: "actif",

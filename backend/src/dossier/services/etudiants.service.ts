@@ -1,3 +1,4 @@
+import { cleIdentite } from "../import/liste-inscriptions.js";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, In, Repository, type EntityManager } from "typeorm";
@@ -19,6 +20,7 @@ import { genererId } from "../../common/util/id-generator.js";
 import { erreurFormatTelephone, normaliserTelephone } from "../../auth/securite.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import type { AjouterParentDto, InscrireEtudiantDto } from "../dto/etudiant.dto.js";
+import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
 /**
  * CU9 (le reste : compte étudiant, parents) + CU31 (dossier d'assiduité individuel) — scolarité uniquement,
@@ -45,7 +47,7 @@ export class EtudiantsService {
   ) {}
 
   private async anneeCouranteId(): Promise<string | null> {
-    return periodeCourante(await this.annees.find(), new Date().toISOString().slice(0, 10))?.id ?? null;
+    return periodeCourante(await this.annees.find(), dateDuJour())?.id ?? null;
   }
 
   private async versVue(etudiant: EtudiantEntity) {
@@ -107,12 +109,23 @@ export class EtudiantsService {
     }
 
     const etudiant = await this.dataSource.transaction(async (manager) => {
+      // Même verrou que l'import des inscriptions : le contrôle « étudiant déjà connu » se fait en mémoire (nom et
+      // prénom chiffrés, donc sans index unique possible) ; sans verrou, deux saisies simultanées du même étudiant
+      // passeraient toutes les deux, comme deux imports simultanés.
+      await manager.query(`SELECT pg_advisory_xact_lock(hashtext('ciras_import_inscriptions'))`);
       const classe = await manager.getRepository(ClasseEntity).findOne({ where: { id: dto.classeId } });
       if (!classe) throw new IntrouvableException("Classe introuvable.");
-      const annee = periodeCourante(await manager.getRepository(AnneeAcademiqueEntity).find(), new Date().toISOString().slice(0, 10));
+      const annee = periodeCourante(await manager.getRepository(AnneeAcademiqueEntity).find(), dateDuJour());
       if (!annee) throw new ConflitException("Aucune année académique n'est configurée.");
       if (contact && (await manager.getRepository(UtilisateurEntity).findOne({ where: { contact } }))) {
         throw new ConflitException("Ce numéro de téléphone est déjà associé à un compte.");
+      }
+      // Même règle que l'import : un étudiant est reconnu par son nom, son prénom et sa date de naissance.
+      // Nom et prénom étant chiffrés de façon non déterministe, la comparaison se fait en mémoire.
+      const cle = cleIdentite(dto.nom, dto.prenom, dto.dateNaissance);
+      const existant = (await manager.getRepository(EtudiantEntity).find()).find((e) => cleIdentite(e.nom, e.prenom, e.dateNaissance) === cle);
+      if (existant) {
+        throw new ConflitException(`Cet étudiant existe déjà (matricule ${existant.matricule}) : réinscrivez-le depuis son dossier plutôt que de lui créer un second compte.`);
       }
       return this.creerDansTransaction(manager, annee, {
         nom: dto.nom,

@@ -5,13 +5,60 @@ import { BureauDeClasseEntity, type RoleBureau } from "../entities/bureau-de-cla
 import { genererId } from "../../common/util/id-generator.js";
 import { filtresDefinis } from "../../common/util/filtres.js";
 import type { CreerElectionDto } from "../dto/bureau.dto.js";
+import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
+import { ClasseEntity } from "../../planification/entities/classe.entity.js";
+import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
+import { InscriptionsService } from "./inscriptions.service.js";
+import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
+import { aujourdhui } from "../../common/util/dates.js";
+import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
+
+const LIBELLE_ROLE: Record<RoleBureau, string> = { delegue: "délégué", sous_delegue: "sous-délégué" };
 
 @Injectable()
 export class BureauService {
-  constructor(@InjectRepository(BureauDeClasseEntity) private readonly bureaux: Repository<BureauDeClasseEntity>) {}
+  constructor(
+    @InjectRepository(BureauDeClasseEntity) private readonly bureaux: Repository<BureauDeClasseEntity>,
+    @InjectRepository(EtudiantEntity) private readonly etudiants: Repository<EtudiantEntity>,
+    @InjectRepository(ClasseEntity) private readonly classes: Repository<ClasseEntity>,
+    @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
+    private readonly inscriptions: InscriptionsService,
+  ) {}
 
+  /**
+   * CU15. L'élu est un ÉTUDIANT inscrit (actif ou redoublant) dans cette classe pour cette année ; la date
+   * d'élection tombe dans l'année et n'est pas dans le futur (une élection datée de demain évincerait dès
+   * aujourd'hui le délégué en place). Pas de doublon : une seule élection par rôle et par jour, pas de
+   * réélection du titulaire déjà en exercice, et le délégué ne peut pas être en même temps sous-délégué.
+   */
   async creerElection(dto: CreerElectionDto) {
-    const cree = await this.bureaux.save(this.bureaux.create(Object.assign({ id: genererId("bur") }, dto)));
+    if (!(await this.classes.exists({ where: { id: dto.classeId } }))) throw new IntrouvableException("Classe introuvable.");
+    const annee = await this.annees.findOne({ where: { id: dto.anneeId } });
+    if (!annee) throw new IntrouvableException("Année académique introuvable.");
+    if (!(await this.etudiants.exists({ where: { id: dto.etudiantId } }))) throw new IntrouvableException("Étudiant introuvable.");
+    if (!(await this.inscriptions.estInscrit(dto.etudiantId, dto.classeId, dto.anneeId))) {
+      throw new InvalideException("Cet étudiant n'est pas inscrit dans cette classe pour cette année.");
+    }
+    if (dto.dateElection < annee.dateDebut || dto.dateElection > annee.dateFin) {
+      throw new InvalideException(`La date d'élection doit tomber dans l'année « ${annee.libelle} » (${annee.dateDebut} → ${annee.dateFin}).`);
+    }
+    if (dto.dateElection > aujourdhui()) throw new InvalideException("La date d'élection ne peut pas être dans le futur.");
+
+    const role = LIBELLE_ROLE[dto.role];
+    const derniere = await this.bureaux.findOne({ where: { classeId: dto.classeId, anneeId: dto.anneeId, role: dto.role }, order: { dateElection: "DESC" } });
+    if (derniere?.etudiantId === dto.etudiantId) throw new ConflitException(`Cet étudiant est déjà ${role} en exercice de cette classe.`);
+    if (derniere && derniere.dateElection >= dto.dateElection) {
+      throw new ConflitException(`Une élection de ${role} du ${derniere.dateElection} existe déjà : une nouvelle élection doit être postérieure.`);
+    }
+    const autreRole: RoleBureau = dto.role === "delegue" ? "sous_delegue" : "delegue";
+    if ((await this.detenteurActuel(dto.classeId, dto.anneeId, autreRole)) === dto.etudiantId) {
+      throw new ConflitException(`Cet étudiant est déjà ${LIBELLE_ROLE[autreRole]} de cette classe : un même étudiant ne cumule pas les deux mandats.`);
+    }
+
+    const cree = await avecContrainteFk(
+      () => this.bureaux.save(this.bureaux.create(Object.assign({ id: genererId("bur") }, dto))),
+      `Une élection de ${role} existe déjà à cette date pour cette classe.`,
+    );
     const avecEtudiant = await this.bureaux.findOne({ where: { id: cree.id }, relations: { etudiant: true } });
     return this.versVue(avecEtudiant as BureauDeClasseEntity);
   }

@@ -7,9 +7,10 @@ import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { SequenceService } from "../../common/services/sequence.service.js";
 import { SmsGatewayService } from "./sms/sms-gateway.service.js";
 import { SessionService } from "./session.service.js";
-import { hacherMotDePasse } from "../securite.js";
+import { erreurFormatTelephone, hacherMotDePasse, normaliserTelephone } from "../securite.js";
+import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
-import { ConflitException, IntrouvableException } from "../../common/exceptions/domain-exception.js";
+import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 
 /** `"{3 chiffres}Ci{3 chiffres}ra"` — format fixe garantissant `erreurRobustesse` (lettres + chiffres), pas
  * besoin de le revalider. Porte le format de `lib/server/modules/comptes.ts` (CU21). */
@@ -69,9 +70,18 @@ export class ComptesService {
    * la création est annulée — comportement volontairement identique à l'original plutôt qu'une « fausse saga ».
    */
   async creerEnseignant(donnees: { nom: string; prenom: string; contact: string; specialite: string; roleAdministratif?: string }): Promise<{ matricule: string }> {
+    // Même règle que pour un étudiant : numéro valide, normalisé (chiffres et « + »), et propre à un seul compte —
+    // c'est aussi ce qui empêche de créer deux fois le même enseignant.
+    const contact = normaliserTelephone(donnees.contact);
+    const erreurNumero = erreurFormatTelephone(contact);
+    if (erreurNumero) throw new InvalideException(erreurNumero);
+    donnees = { ...donnees, contact };
     const motDePasseTemporaire = genererMotDePasseTemporaire();
 
     const matricule = await this.dataSource.transaction(async (manager) => {
+      if (await manager.getRepository(UtilisateurEntity).exists({ where: { contact } })) {
+        throw new ConflitException("Ce numéro de téléphone est déjà associé à un compte.");
+      }
       const n = await this.sequences.prochaineValeur(manager, "enseignant_matricule");
       const matricule = `ENS-${String(n).padStart(4, "0")}`;
       const enseignant = manager.create(EnseignantEntity, {

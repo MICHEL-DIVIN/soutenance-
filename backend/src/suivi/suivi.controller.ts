@@ -1,3 +1,4 @@
+import { periodeFiltre } from "../common/validation/decorateurs.js";
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
@@ -82,18 +83,21 @@ export class SuiviController {
   @Roles("etudiant")
   @Get("cahier-de-texte")
   cahierDeTexte(@CurrentUser() etudiant: EtudiantEntity, @Query("ueId") ueId?: string, @Query("du") du?: string, @Query("au") au?: string) {
+    ({ du, au } = periodeFiltre(du, au));
     return this.suivi.cahierDeTexte(etudiant.id, { ueId, du, au });
   }
 
   @Roles("direction")
   @Get("avancement")
   avancement(@Query("departementId") departementId?: string, @Query("classeId") classeId?: string, @Query("ueId") ueId?: string, @Query("du") du?: string, @Query("au") au?: string) {
+    ({ du, au } = periodeFiltre(du, au));
     return this.suivi.avancement({ departementId, classeId, ueId, du, au });
   }
 
   @Roles("direction")
   @Get("avancement/detail")
   detailAvancement(@Query("ueId") ueId?: string, @Query("classeId") classeId?: string, @Query("du") du?: string, @Query("au") au?: string) {
+    ({ du, au } = periodeFiltre(du, au));
     if (!ueId || !classeId) throw new InvalideException("Précisez l'UE et la classe.");
     return this.suivi.detailAvancement(ueId, classeId, { du, au });
   }

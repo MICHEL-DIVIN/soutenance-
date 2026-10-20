@@ -1,7 +1,10 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
 import { AnneeAcademiqueEntity } from "./annee-academique.entity.js";
 
+/** Libellé unique dans son année ; inclusion dans l'année et non-chevauchement contrôlés par le service. */
 @Entity({ name: "semestres" })
+@Index("UQ_semestres_libelle", { synchronize: false })
+@Check("CHK_semestres_dates", `"dateFin" >= "dateDebut"`)
 export class SemestreEntity {
   @PrimaryColumn("text")
   id!: string;

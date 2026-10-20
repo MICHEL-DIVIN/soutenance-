@@ -1,4 +1,4 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
 import { UeEntity } from "./ue.entity.js";
 import { ClasseEntity } from "./classe.entity.js";
 import { SalleEntity } from "./salle.entity.js";
@@ -10,6 +10,7 @@ import { JOURS, STATUT_EMPLOI_DU_TEMPS, type Jour, type StatutEmploiDuTemps } fr
  * par semaine une fois le semestre publié (voir `genererSeances`). */
 @Entity({ name: "emplois_du_temps" })
 @Index(["semestreId", "jour"])
+@Check("CHK_creneaux_heures", `"heureFin" > "heureDebut"`)
 export class EmploiDuTempsEntity {
   @PrimaryColumn("text")
   id!: string;

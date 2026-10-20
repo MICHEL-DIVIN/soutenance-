@@ -6,6 +6,7 @@ import { versCsv } from "../csv.js";
 import { InterditException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import type { Role } from "../../auth/roles.js";
 import type { StatutPresence } from "../../pointage/entities/enums.js";
+import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
 const LIBELLE_STATUT_PRESENCE: Record<StatutPresence, string> = {
   present: "Présent",
@@ -47,7 +48,7 @@ export class ExportService {
     if (!rolesAutorises.some((r) => roles.includes(r))) throw new InterditException();
 
     const contenu = await this.construire(etat as EtatExportable, utilisateurId, roles, ueId, classeId, du, au, departementId);
-    return { nomFichier: `${etat}-${new Date().toISOString().slice(0, 10)}.csv`, contenu };
+    return { nomFichier: `${etat}-${dateDuJour()}.csv`, contenu };
   }
 
   private async construire(

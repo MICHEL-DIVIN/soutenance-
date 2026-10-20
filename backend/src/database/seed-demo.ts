@@ -1,4 +1,5 @@
 import "dotenv/config";
+import "../config/fuseau.js";
 import { DataSource } from "typeorm";
 import { sslPourUrl } from "./ssl.js";
 import { genererId } from "../common/util/id-generator.js";
@@ -419,8 +420,6 @@ async function main() {
       } as SeanceEntity);
     }
   }
-  // Insertion par lots (des centaines de lignes, un semestre entier).
-  for (let i = 0; i < seancesAInserer.length; i += 200) await seanceRepo.insert(seancesAInserer.slice(i, i + 200));
 
   // ---- Historique : séances passées, présences, fiches de cours ----
   const classeDeCreneau = new Map(creneaux.map((c) => [c.id, c]));
@@ -517,6 +516,10 @@ async function main() {
     ficheAContester.motifContestation = "Le diagramme de séquence n'a été qu'introduit : merci de ne cocher que le chapitre effectivement traité.";
   }
 
+  // Insertion par lots (des centaines de lignes, un semestre entier) — APRÈS la boucle de l'historique, qui passe
+  // les séances passées à « effectuee » avec leurs horodatages : insérées avant, elles restaient toutes « prevue »
+  // en base malgré leurs présences et leurs fiches (tableau de bord, cahier de texte et avancement vides).
+  for (let i = 0; i < seancesAInserer.length; i += 200) await seanceRepo.insert(seancesAInserer.slice(i, i + 200));
   for (let i = 0; i < presencesAInserer.length; i += 200) await presenceRepo.insert(presencesAInserer.slice(i, i + 200));
   for (let i = 0; i < fichesAInserer.length; i += 200) await ficheRepo.insert(fichesAInserer.slice(i, i + 200));
   for (const [ficheId, chapitreId] of fichesChapitres) {
@@ -552,7 +555,9 @@ async function main() {
     const seanceExistante = await seanceRepo.findOne({ where: { emploiDuTempsId: creneauDemo.id, date: aujourdhui } });
     const heureDebut = heureHM(debutDemo);
     const heureFin = dateISO(finDemo) === aujourdhui ? heureHM(finDemo) : "23:59";
-    if (seanceExistante) {
+    if (heureFin <= heureDebut) {
+      console.log("Séance de démonstration du jour non créée : trop tard dans la journée.");
+    } else if (seanceExistante) {
       await seanceRepo.update(seanceExistante.id, { statut: "prevue", heureDebut, heureFin, horodatageDemarrage: null, horodatageCloture: null });
     } else {
       await seanceRepo.insert({ id: genererId("sea"), emploiDuTempsId: creneauDemo.id, date: aujourdhui, heureDebut, heureFin, statut: "prevue", horodatageDemarrage: null, horodatageCloture: null, secretSeance: null, remplacantId: null, salleId: null, reportDeId: null } as SeanceEntity);

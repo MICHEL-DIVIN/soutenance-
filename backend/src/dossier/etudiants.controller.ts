@@ -1,3 +1,4 @@
+import { periodeFiltre } from "../common/validation/decorateurs.js";
 import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { EtudiantsService } from "./services/etudiants.service.js";
@@ -36,6 +37,7 @@ export class EtudiantsController {
 
   @Get(":id/assiduite")
   assiduite(@Param("id") id: string, @Query("anneeId") anneeId?: string, @Query("du") du?: string, @Query("au") au?: string) {
+    ({ du, au } = periodeFiltre(du, au));
     return this.etudiants.assiduite(id, { anneeId, du, au });
   }
 }

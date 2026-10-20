@@ -5,7 +5,7 @@ import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { UeEntity } from "../entities/ue.entity.js";
 import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
 import { SemestreEntity } from "../entities/semestre.entity.js";
-import { minutes } from "../../common/util/dates.js";
+import { minutes, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { periodeCourante } from "../regles.js";
 import { creneauVue, RELATIONS_CRENEAU_VUE } from "./creneau-vue.js";
 
@@ -23,7 +23,7 @@ export class ChargeService {
   ) {}
 
   async obtenir(filtres: FiltresCharge = {}) {
-    const semestreId = filtres.semestreId ?? periodeCourante(await this.semestres.find(), new Date().toISOString().slice(0, 10))?.id;
+    const semestreId = filtres.semestreId ?? periodeCourante(await this.semestres.find(), dateDuJour())?.id;
 
     const [enseignants, ues, creneaux] = await Promise.all([
       // Tri en mémoire : `nom` est chiffré au repos sur UtilisateurEntity, pas de ORDER BY SQL possible dessus.

@@ -12,7 +12,8 @@ import { STATUT_INSCRIPTION, type StatutInscription } from "./enums.js";
  * une passe « Dossier » dédiée.
  */
 @Entity({ name: "inscriptions" })
-@Index(["etudiantId", "anneeId"])
+/** Une seule inscription par étudiant et par année : un changement de classe modifie l'inscription existante. */
+@Index(["etudiantId", "anneeId"], { unique: true })
 export class InscriptionEntity {
   @PrimaryColumn("text")
   id!: string;

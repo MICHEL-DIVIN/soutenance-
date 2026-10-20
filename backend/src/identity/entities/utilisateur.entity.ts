@@ -9,7 +9,14 @@ import { STATUT_COMPTE, type StatutCompte } from "./enums.js";
  * `PersonnelAdministratif`) + `UtilisateurStocke` de `lib/server/db.ts` (qui ajoute `motDePasseHash`, jamais
  * exposé dans les DTO renvoyés aux clients — voir `ProfilSession`).
  */
+/** Un numéro de téléphone n'appartient qu'à un compte (le chiffrement déterministe du contact rend l'index
+ * possible) ; identifiant unique sans tenir compte de la casse, comme la recherche à la connexion. */
 @Entity({ name: "utilisateurs" })
+@Index("UQ_utilisateurs_contact", ["contact"], { unique: true, where: `"contact" IS NOT NULL` })
+@Index("UQ_utilisateurs_identifiant_ci", { synchronize: false })
+/** Index partiel anti-fraude « un téléphone, un étudiant » (migration ModeHorsLigne) : déclaré pour que
+ * `migration:generate` ne propose jamais de le supprimer. */
+@Index("IDX_appareil_unique_etudiant", { synchronize: false })
 @TableInheritance({ column: { type: "varchar", name: "type" } })
 export abstract class UtilisateurEntity {
   @PrimaryColumn("text")

@@ -1,14 +1,15 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, Repository } from "typeorm";
+import { DataSource, EntityManager, Repository } from "typeorm";
 import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "../entities/seance.entity.js";
 import { SemestreEntity } from "../entities/semestre.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
+import { SalleEntity } from "../entities/salle.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
-import { ajouterJours, lundiDe } from "../../common/util/dates.js";
+import { ajouterJours, lundiDe, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { ConflitException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { chevauche, datesDesSeances, periodeCourante } from "../regles.js";
@@ -36,7 +37,7 @@ export class SeancesService {
    * Doublon volontaire de `InscriptionsService.classeActuelle` (module Dossier) : importer `DossierModule` ici
    * créerait un cycle (Dossier a besoin de `SeanceVueService`, exporté par ce module). */
   private async classeActuelleDe(etudiantId: string): Promise<string | null> {
-    const annee = periodeCourante(await this.annees.find(), new Date().toISOString().slice(0, 10));
+    const annee = periodeCourante(await this.annees.find(), dateDuJour());
     if (!annee) return null;
     const inscription = await this.inscriptions.findOne({ where: { etudiantId, anneeId: annee.id } });
     return inscription && (inscription.statut === "actif" || inscription.statut === "redoublant") ? inscription.classeId : null;
@@ -45,7 +46,7 @@ export class SeancesService {
   /** CU2/CU20 : un créneau au brouillon n'est visible ni des étudiants ni des enseignants ; un étudiant ne
    * voit que sa classe ; un enseignant sans rôle administratif ne voit que ses propres séances. */
   async lister(filtres: { semestreId?: string; enseignantId?: string; classeId?: string; ueId?: string; statut?: string; du?: string; au?: string } = {}, appelant: ContexteAppelant) {
-    const du = filtres.du ?? lundiDe(new Date().toISOString().slice(0, 10));
+    const du = filtres.du ?? lundiDe(dateDuJour());
     const au = filtres.au ?? ajouterJours(du, 6);
     const personnel = appelant.roles.includes("direction") || appelant.roles.includes("scolarite");
 
@@ -155,9 +156,21 @@ export class SeancesService {
       if (original.statut !== "prevue") throw new InvalideException("Seule une séance à venir peut être reportée.");
 
       const semestre = await manager.getRepository(SemestreEntity).findOne({ where: { id: original.emploiDuTemps.semestreId } });
-      const aujourdhui = new Date().toISOString().slice(0, 10);
+      const aujourdhui = dateDuJour();
+      if (nouvelleDate === original.date) throw new InvalideException("La nouvelle date est celle de la séance : rien à reporter.");
       if (nouvelleDate < aujourdhui) throw new InvalideException("Impossible de reporter une séance dans le passé.");
+      if (semestre && nouvelleDate < semestre.dateDebut) throw new InvalideException("Impossible de reporter une séance avant le début du semestre.");
       if (semestre && nouvelleDate > semestre.dateFin) throw new InvalideException("Impossible de reporter une séance au-delà de la fin du semestre.");
+      if (new Date(`${nouvelleDate}T12:00:00`).getDay() === 0) throw new InvalideException("Impossible de reporter une séance un dimanche.");
+      // Même créneau horaire à la nouvelle date : la classe, l'enseignant et la salle doivent y être libres.
+      await this.exigerCreneauLibre(manager, {
+        date: nouvelleDate,
+        heureDebut: original.heureDebut,
+        heureFin: original.heureFin,
+        classeId: original.emploiDuTemps.classeId,
+        enseignantId: original.remplacantId ?? original.emploiDuTemps.enseignantId,
+        salleId: original.salleId ?? original.emploiDuTemps.salleId,
+      });
 
       void motif; // conservé pour une future colonne "motif de report" si le besoin est confirmé.
 
@@ -180,6 +193,7 @@ export class SeancesService {
 
   async changerSalle(id: string, salleId: string): Promise<SeanceEntity> {
     const seance = await this.obtenir(id);
+    if (!(await this.dataSource.getRepository(SalleEntity).exists({ where: { id: salleId } }))) throw new IntrouvableException("Salle introuvable.");
     if (seance.statut !== "prevue" && seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est plus modifiable.");
 
     const conflit = await this.seances
@@ -193,6 +207,26 @@ export class SeancesService {
 
     seance.salleId = salleId;
     return this.seances.save(seance);
+  }
+
+  /** Refuse une date où la classe, l'enseignant (remplaçant compris) ou la salle (salle modifiée comprise) ont
+   * déjà une séance prévue ou en cours qui chevauche l'horaire — utilisé par le report. */
+  private async exigerCreneauLibre(
+    manager: EntityManager,
+    cible: { date: string; heureDebut: string; heureFin: string; classeId: string; enseignantId: string; salleId: string },
+  ): Promise<void> {
+    const autres = await manager
+      .getRepository(SeanceEntity)
+      .createQueryBuilder("s")
+      .innerJoinAndSelect("s.emploiDuTemps", "edt")
+      .where("s.date = :date", { date: cible.date })
+      .andWhere("s.statut IN (:...statuts)", { statuts: ["prevue", "en_cours"] })
+      .getMany();
+    for (const a of autres.filter((x) => chevauche(cible, x))) {
+      if (a.emploiDuTemps.classeId === cible.classeId) throw new ConflitException(`La classe a déjà une séance le ${cible.date} à cette heure.`);
+      if ((a.remplacantId ?? a.emploiDuTemps.enseignantId) === cible.enseignantId) throw new ConflitException(`L'enseignant a déjà une séance le ${cible.date} à cette heure.`);
+      if ((a.salleId ?? a.emploiDuTemps.salleId) === cible.salleId) throw new ConflitException(`La salle est déjà occupée le ${cible.date} à cette heure.`);
+    }
   }
 
   /** CU13, lecture : enseignants sans conflit d'horaire ce jour-là (hors titulaire du créneau). */

@@ -1,6 +1,8 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
 import type { Response } from "express";
 import { DomainException } from "../exceptions/domain-exception.js";
+import { QueryFailedError } from "typeorm";
+import { CODE_PG, codePostgres } from "../util/avec-contrainte-fk.js";
 
 /**
  * Filtre global (voir `main.ts`) : transforme toute exception, qu'elle vienne de nos `DomainException`, d'une
@@ -27,9 +29,38 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return;
     }
 
+    // Filet de sécurité : une contrainte de la base qu'aucun contrôle applicatif n'a anticipée (doublon arrivé
+    // entre deux requêtes simultanées, valeur mal formée) reste un refus explicite, jamais une erreur 500.
+    const refus = this.refusDeLaBase(exception);
+    if (refus) {
+      this.logger.warn(`Contrainte de la base : ${exception instanceof Error ? exception.message : String(exception)}`);
+      response.status(refus.status).json({ erreur: refus.erreur, code: refus.code });
+      return;
+    }
+
     // Erreur non anticipée : jamais de détail interne renvoyé au client, mais tracée côté serveur.
     this.logger.error(exception instanceof Error ? exception.stack : exception);
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ erreur: "Erreur interne.", code: "ERREUR_INTERNE" });
+  }
+
+  private refusDeLaBase(exception: unknown): { status: number; erreur: string; code: string } | null {
+    if (!(exception instanceof QueryFailedError)) return null;
+    switch (codePostgres(exception)) {
+      case CODE_PG.unicite:
+      case CODE_PG.exclusion:
+        return { status: HttpStatus.CONFLICT, erreur: "Cet enregistrement existe déjà.", code: "CONFLIT" };
+      case CODE_PG.cleEtrangere:
+        return { status: HttpStatus.CONFLICT, erreur: "Élément référencé introuvable, ou encore utilisé ailleurs.", code: "CONFLIT" };
+      case CODE_PG.verification:
+        return { status: HttpStatus.BAD_REQUEST, erreur: "Valeur incohérente : vérifiez les dates, les heures et les quantités saisies.", code: "INVALIDE" };
+      case "22007": // format de date/heure invalide
+      case "22008": // date/heure hors limites
+      case "22P02": // représentation textuelle invalide
+      case "22001": // texte trop long
+        return { status: HttpStatus.BAD_REQUEST, erreur: "Valeur invalide.", code: "INVALIDE" };
+      default:
+        return null;
+    }
   }
 
   private messageDe(corps: string | object): string {
