@@ -1,3 +1,4 @@
+import { AvisPushService } from "../../push/avis-push.service.js";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
@@ -49,6 +50,7 @@ export class PointageService {
     private readonly sms: SmsGatewayService,
     private readonly config: ConfigService<EnvVariables, true>,
     private readonly seanceVues: SeanceVueService,
+    private readonly avis: AvisPushService,
   ) {}
 
   private async chargerSeance(id: string): Promise<SeanceEntity> {
@@ -355,6 +357,7 @@ export class PointageService {
     if (ligne.statut === "absent" && !etaitAbsent) {
       const etudiant = await this.etudiants.findOne({ where: { id: ligne.etudiantId }, relations: { parents: true } });
       if (etudiant) parentsNotifies = await this.notifierAbsenceParent(presenceActuelle, etudiant, seance);
+      void this.avis.absenceEnregistree(presenceActuelle.id);
     }
     return { ok: true, parentsNotifies };
   }
@@ -369,7 +372,9 @@ export class PointageService {
 
     seance.statut = "effectuee";
     seance.horodatageCloture = new Date();
-    return this.seances.save(seance);
+    const cloturee = await this.seances.save(seance);
+    if (!utilisateurId) void this.avis.clotureAutomatique(seance.id);
+    return cloturee;
   }
 
   /** CU16/CU28 : matérialise un `absent` pour chaque inscrit non encore pointé, puis notifie ses parents. */
@@ -398,6 +403,7 @@ export class PointageService {
         }),
       );
       await this.notifierAbsenceParent(presence, etudiant, seance);
+      void this.avis.absenceEnregistree(presence.id);
     }
   }
 

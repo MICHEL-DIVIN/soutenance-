@@ -8,6 +8,7 @@ import { api, useApi } from "@/lib/api";
 import { useAvatar } from "@/lib/avatar";
 import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
 import { fermerSession, useSession } from "@/lib/session";
+import { retirerPush } from "@/lib/push";
 import type { Notification, PresenceEtudiantVue, Referentiel } from "@/lib/types";
 import type { IoniconName } from "@/lib/icons";
 import { StudentIDCard } from "@/components/StudentIDCard";
@@ -61,6 +62,7 @@ export default function ProfilEtudiant() {
   };
 
   const deconnecter = async () => {
+    await retirerPush();
     await api("auth/deconnexion", { methode: "POST" }).catch(() => null);
     fermerSession();
     router.replace("/connexion");

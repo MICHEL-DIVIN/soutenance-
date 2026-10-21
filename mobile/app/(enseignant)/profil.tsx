@@ -13,6 +13,7 @@ import { useAvatar } from "@/lib/avatar";
 import { dateISO } from "@/lib/dates";
 import { debutPeriodeTousCycles } from "@/lib/lmd";
 import { fermerSession, useSession } from "@/lib/session";
+import { retirerPush } from "@/lib/push";
 import type { FicheVue, MesUE, Notification, Referentiel, SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
@@ -57,6 +58,7 @@ export default function ProfilEnseignant() {
   };
 
   const deconnecter = async () => {
+    await retirerPush();
     await api("auth/deconnexion", { methode: "POST" }).catch(() => null);
     fermerSession();
     router.replace("/connexion");

@@ -24,6 +24,14 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#1DA75F",
+          "defaultChannel": "default"
+        }
+      ],
       "expo-font",
       "expo-splash-screen",
       [

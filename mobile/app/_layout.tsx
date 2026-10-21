@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { colors } from "@/theme/colors";
@@ -12,12 +12,38 @@ import {
   Inter_800ExtraBold,
 } from "@expo-google-fonts/inter";
 import { demarrerSynchronisation } from "@/lib/synchronisation";
+import { enregistrerPush, ecouterNotificationsTouchees } from "@/lib/push";
+import { ecranMobile } from "@/lib/liens";
+import { useSession } from "@/lib/session";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // CU17 hors ligne : câblé une seule fois, quel que soit le profil (étudiant comme enseignant) — vide la file
 // de scans mis en attente dès que le réseau revient.
 demarrerSynchronisation();
+
+/**
+ * Notifications push : le téléphone est enregistré dès qu'une session est ouverte (connexion, activation, ou
+ * session restaurée au démarrage) ; toucher une notification ouvre l'écran correspondant.
+ */
+function NotificationsPush() {
+  const { token, profil } = useSession();
+  const pret = Boolean(token && profil && !profil.motDePasseAChanger);
+
+  useEffect(() => {
+    if (pret) void enregistrerPush();
+  }, [pret, token]);
+
+  useEffect(() => {
+    if (!pret) return;
+    return ecouterNotificationsTouchees((lien) => {
+      const ecran = ecranMobile(lien);
+      if (ecran) setTimeout(() => router.push(ecran), 0); // laisse la navigation se monter au démarrage à froid
+    });
+  }, [pret]);
+
+  return null;
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -37,6 +63,7 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="dark" />
+      <NotificationsPush />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }} />
     </>
   );

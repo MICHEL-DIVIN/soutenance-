@@ -7,6 +7,7 @@ import { validate } from "./config/env.validation.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { AuthModule } from "./auth/auth.module.js";
+import { PushModule } from "./push/push.module.js";
 import { PlanificationModule } from "./planification/planification.module.js";
 import { DossierModule } from "./dossier/dossier.module.js";
 import { PointageModule } from "./pointage/pointage.module.js";
@@ -29,6 +30,7 @@ import { RestitutionModule } from "./restitution/restitution.module.js";
     // un identifiant d'enseignant (404). Les gardes globaux, eux, ne dépendent pas de cet ordre.
     PlanificationModule,
     AuthModule,
+    PushModule,
     DossierModule,
     PointageModule,
     SchedulerModule,

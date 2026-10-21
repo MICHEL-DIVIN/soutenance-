@@ -1,0 +1,229 @@
+import { Injectable, Logger } from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { In, Repository } from "typeorm";
+import { PushService, type MessagePush } from "./push.service.js";
+import { SeanceEntity } from "../planification/entities/seance.entity.js";
+import { SalleEntity } from "../planification/entities/salle.entity.js";
+import { InscriptionEntity } from "../dossier/entities/inscription.entity.js";
+import { PresenceEntity } from "../pointage/entities/presence.entity.js";
+import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
+import { aujourdhui } from "../common/util/dates.js";
+
+const RELATIONS = { emploiDuTemps: { ue: true, classe: true, semestre: true } } as const;
+
+/** « lundi 20 octobre » — la date d'une séance telle qu'un étudiant la dit. */
+function jour(dateIso: string): string {
+  const [a, m, j] = dateIso.split("-").map(Number);
+  return new Date(a, m - 1, j).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+}
+
+function tronquer(texte: string, max = 120): string {
+  return texte.length > max ? `${texte.slice(0, max - 1)}…` : texte;
+}
+
+/**
+ * Traduit les événements qui comptent pour un étudiant ou un enseignant en notifications push : qui prévenir,
+ * avec quel texte, et quel écran ouvrir au toucher. Chaque méthode s'appelle sans attendre (`void`) juste après
+ * l'action qui la déclenche ; elle ne lève jamais d'erreur, l'action est déjà enregistrée.
+ *
+ * La Scolarité et la Direction ne sont pas concernées : elles travaillent sur le site web, sans application.
+ */
+@Injectable()
+export class AvisPushService {
+  private readonly logger = new Logger(AvisPushService.name);
+
+  constructor(
+    private readonly push: PushService,
+    @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
+    @InjectRepository(SalleEntity) private readonly salles: Repository<SalleEntity>,
+    @InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>,
+    @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
+    @InjectRepository(FicheDeCoursEntity) private readonly fiches: Repository<FicheDeCoursEntity>,
+  ) {}
+
+  /** CU14 : la Scolarité a validé ou refusé le justificatif d'une absence. */
+  justificatifDecide(presenceId: string): Promise<void> {
+    return this.sansErreur("justificatif", async () => {
+      const p = await this.presences.findOne({ where: { id: presenceId }, relations: { seance: RELATIONS } });
+      if (!p) return;
+      const quoi = `${jour(p.seance.date)} en ${p.seance.emploiDuTemps.ue.nom}`;
+      const valide = p.statutValidationJustificatif === "valide";
+      await this.envoyer([p.etudiantId], {
+        titre: valide ? "Justificatif validé" : "Justificatif refusé",
+        corps: valide ? `Votre absence du ${quoi} est maintenant justifiée.` : `Votre justificatif pour l'absence du ${quoi} a été refusé.`,
+        lien: "/etudiant/presences",
+        type: "JUSTIFICATIF",
+      });
+    });
+  }
+
+  /** CU19/CU28/CU6 : une absence vient d'être enregistrée (clôture ou saisie de secours). */
+  absenceEnregistree(presenceId: string): Promise<void> {
+    return this.sansErreur("absence", async () => {
+      const p = await this.presences.findOne({ where: { id: presenceId }, relations: { seance: RELATIONS } });
+      if (!p || p.statut !== "absent") return;
+      await this.envoyer([p.etudiantId], {
+        titre: "Absence enregistrée",
+        corps: `Vous êtes noté absent à la séance de ${p.seance.emploiDuTemps.ue.nom} du ${jour(p.seance.date)} (${p.seance.heureDebut}). Vous pouvez déposer un justificatif.`,
+        lien: "/etudiant/presences",
+        type: "ABSENCE",
+      });
+    });
+  }
+
+  /** CU5 : le délégué a soumis (ou corrigé) la fiche de cours d'une séance. */
+  ficheASigner(ficheId: string): Promise<void> {
+    return this.sansErreur("fiche à signer", async () => {
+      const f = await this.fiches.findOne({ where: { id: ficheId }, relations: { seance: RELATIONS } });
+      if (!f) return;
+      const edt = f.seance.emploiDuTemps;
+      await this.envoyer([f.signataireId], {
+        titre: "Fiche de cours à signer",
+        corps: `Le délégué de ${edt.classe.nom} a rédigé la fiche de ${edt.ue.nom} du ${jour(f.seance.date)}.`,
+        lien: "/enseignant/fiches",
+        type: "FICHE_A_SIGNER",
+      });
+    });
+  }
+
+  /** CU7 : l'enseignant a contesté la fiche ; le délégué qui l'a rédigée doit la corriger. */
+  ficheContestee(ficheId: string): Promise<void> {
+    return this.sansErreur("fiche contestée", async () => {
+      const f = await this.fiches.findOne({ where: { id: ficheId }, relations: { seance: RELATIONS } });
+      if (!f) return;
+      const motif = f.motifContestation ? ` : « ${tronquer(f.motifContestation)} »` : ".";
+      await this.envoyer([f.redacteurId], {
+        titre: "Fiche de cours contestée",
+        corps: `La fiche de ${f.seance.emploiDuTemps.ue.nom} du ${jour(f.seance.date)} est à corriger${motif}`,
+        lien: "/etudiant/fiches-de-cours",
+        type: "FICHE_CONTESTEE",
+      });
+    });
+  }
+
+  /** CU28 : la séance a été clôturée par le serveur à l'heure de fin, faute de clôture par l'enseignant. */
+  clotureAutomatique(seanceId: string): Promise<void> {
+    return this.sansErreur("clôture automatique", async () => {
+      const s = await this.charger(seanceId);
+      if (!s) return;
+      await this.envoyer([s.remplacantId ?? s.emploiDuTemps.enseignantId], {
+        titre: "Séance clôturée automatiquement",
+        corps: `${s.emploiDuTemps.ue.nom}, ${s.emploiDuTemps.classe.nom}, ${jour(s.date)} : vérifiez les absences.`,
+        lien: `/enseignant/seances/${s.id}`,
+        type: "CLOTURE_AUTOMATIQUE",
+      });
+    });
+  }
+
+  /** CU12 : séance annulée — la classe et l'enseignant sont prévenus. */
+  seanceAnnulee(seanceId: string): Promise<void> {
+    return this.sansErreur("séance annulée", async () => {
+      const s = await this.charger(seanceId);
+      if (!s) return;
+      await this.prevenirSeance(s, "SEANCE_ANNULEE", "Séance annulée", `${s.emploiDuTemps.ue.nom} du ${jour(s.date)} (${s.heureDebut}-${s.heureFin}) n'aura pas lieu.`);
+    });
+  }
+
+  /** CU12 : séance reportée à une autre date. */
+  seanceReportee(origineId: string, nouvelleId: string): Promise<void> {
+    return this.sansErreur("séance reportée", async () => {
+      const [origine, nouvelle] = await Promise.all([this.charger(origineId), this.charger(nouvelleId)]);
+      if (!origine || !nouvelle) return;
+      await this.prevenirSeance(
+        nouvelle,
+        "SEANCE_REPORTEE",
+        "Séance reportée",
+        `${nouvelle.emploiDuTemps.ue.nom} du ${jour(origine.date)} est reportée au ${jour(nouvelle.date)} (${nouvelle.heureDebut}-${nouvelle.heureFin}).`,
+      );
+    });
+  }
+
+  /** CU13 : la séance change de salle. */
+  salleChangee(seanceId: string): Promise<void> {
+    return this.sansErreur("salle changée", async () => {
+      const s = await this.charger(seanceId);
+      if (!s?.salleId || s.date < aujourdhui()) return;
+      const salle = await this.salles.findOne({ where: { id: s.salleId } });
+      if (!salle) return;
+      await this.prevenirSeance(s, "SALLE_CHANGEE", "Changement de salle", `${s.emploiDuTemps.ue.nom} du ${jour(s.date)} (${s.heureDebut}) aura lieu en salle ${salle.nom}.`);
+    });
+  }
+
+  /** CU13 : un enseignant est désigné remplaçant d'une séance. */
+  remplacantDesigne(seanceId: string): Promise<void> {
+    return this.sansErreur("remplaçant désigné", async () => {
+      const s = await this.charger(seanceId);
+      if (!s?.remplacantId) return;
+      await this.envoyer([s.remplacantId], {
+        titre: "Séance à assurer",
+        corps: `Vous assurez ${s.emploiDuTemps.ue.nom} pour ${s.emploiDuTemps.classe.nom}, le ${jour(s.date)} (${s.heureDebut}-${s.heureFin}).`,
+        lien: `/enseignant/seances/${s.id}`,
+        type: "REMPLACEMENT",
+      });
+    });
+  }
+
+  /** CU37 : un congé ou une session d'examens a annulé des séances déjà générées — un seul message par personne. */
+  seancesSuspendues(seanceIds: string[], libelleEvenement: string): Promise<void> {
+    return this.sansErreur("séances suspendues", async () => {
+      if (seanceIds.length === 0) return;
+      const seances = await this.seances.find({ where: { id: In(seanceIds) }, relations: RELATIONS });
+      const parPersonne = new Map<string, { nombre: number; lien: string }>();
+      const compter = (id: string, lien: string) => parPersonne.set(id, { nombre: (parPersonne.get(id)?.nombre ?? 0) + 1, lien });
+      for (const s of seances) {
+        for (const e of await this.etudiantsDe(s)) compter(e, "/etudiant/emploi-du-temps");
+        for (const e of this.enseignantsDe(s)) compter(e, "/enseignant/seances");
+      }
+      await Promise.all(
+        [...parPersonne].map(([id, { nombre, lien }]) =>
+          this.envoyer([id], {
+            titre: "Séances annulées",
+            corps: `${libelleEvenement} : ${nombre} séance${nombre > 1 ? "s" : ""} de votre emploi du temps ${nombre > 1 ? "sont annulées" : "est annulée"}.`,
+            lien,
+            type: "SEANCES_SUSPENDUES",
+          }),
+        ),
+      );
+    });
+  }
+
+  // --- outils ---
+
+  private charger(seanceId: string): Promise<SeanceEntity | null> {
+    return this.seances.findOne({ where: { id: seanceId }, relations: RELATIONS });
+  }
+
+  /** Étudiants inscrits (actifs ou redoublants) dans la classe de la séance, pour l'année de son semestre. */
+  private async etudiantsDe(s: SeanceEntity): Promise<string[]> {
+    const lignes = await this.inscriptions.find({
+      where: { classeId: s.emploiDuTemps.classeId, anneeId: s.emploiDuTemps.semestre.anneeId, statut: In(["actif", "redoublant"]) },
+      select: { etudiantId: true },
+    });
+    return lignes.map((l) => l.etudiantId);
+  }
+
+  /** Le titulaire du créneau et, le cas échéant, le remplaçant désigné. */
+  private enseignantsDe(s: SeanceEntity): string[] {
+    return [s.emploiDuTemps.enseignantId, s.remplacantId].filter((id): id is string => Boolean(id));
+  }
+
+  /** Même nouvelle pour toute la classe (vers son emploi du temps) et pour le ou les enseignants (vers la séance). */
+  private async prevenirSeance(s: SeanceEntity, type: string, titre: string, corps: string): Promise<void> {
+    await Promise.all([
+      this.envoyer(await this.etudiantsDe(s), { titre, corps, lien: "/etudiant/emploi-du-temps", type }),
+      this.envoyer(this.enseignantsDe(s), { titre, corps, lien: `/enseignant/seances/${s.id}`, type }),
+    ]);
+  }
+
+  private envoyer(destinataires: string[], message: MessagePush): Promise<void> {
+    return this.push.envoyer(destinataires, message);
+  }
+
+  private async sansErreur(quoi: string, action: () => Promise<void>): Promise<void> {
+    try {
+      await action();
+    } catch (erreur) {
+      this.logger.warn(`Notification push « ${quoi} » non envoyée : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+    }
+  }
+}
