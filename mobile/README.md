@@ -12,6 +12,31 @@ npx expo start
 `EXPO_PUBLIC_API_URL` (voir `lib/config.ts`) pointe par défaut vers l'IP locale détectée par Expo en
 développement ; à définir explicitement pour un appareil physique hors réseau local ou en production.
 
+## Notifications push
+
+Le code est en place (`lib/push.ts`, branché dans `app/_layout.tsx`) : à l'ouverture d'une session, l'application
+demande l'autorisation, enregistre le téléphone auprès du serveur, et ouvre le bon écran quand on touche une
+notification. Voir `backend/README.md` (« Notifications push ») pour la liste des événements.
+
+**Elles ne marchent pas dans Expo Go** (retiré par Expo depuis le SDK 53) : il faut un APK. Ailleurs, l'application
+fonctionne normalement, sans push. Mise en service, une seule fois :
+
+1. **Projet EAS** : `npx eas-cli login` (compte Expo), puis `npx eas-cli init` dans `mobile/`. Cela ajoute
+   `extra.eas.projectId` dans `app.json` — sans lui, Expo ne délivre aucun jeton et l'application n'enregistre
+   jamais le téléphone (sans erreur visible).
+2. **Nom de paquet Android** : à fixer dans `app.json` → `android.package` (ex. `cg.ciras.eduka`) ; `eas build` le
+   demande sinon au premier build.
+3. **Firebase (Android)** : Expo Push passe par FCM. Dans la console Firebase, ajouter une application Android
+   avec ce nom de paquet, télécharger `google-services.json` à la racine de `mobile/` et le déclarer dans
+   `app.json` (`android.googleServicesFile`) ; créer une clé de compte de service (FCM v1) et la déposer avec
+   `npx eas-cli credentials` (Android → Google Service Account → FCM V1).
+4. **Build** : `npx eas-cli build --profile preview --platform android` produit un APK à installer sur le
+   téléphone. Renseigner `EXPO_PUBLIC_API_URL` (adresse de l'API en ligne) dans `eas.json` ou les variables
+   d'environnement EAS, faute de quoi l'APK cherche l'API sur `localhost`.
+
+Pour tester un envoi sans passer par une action métier : l'outil https://expo.dev/notifications avec le jeton
+`ExponentPushToken[…]` lu dans la table `jetons_push`.
+
 ## À refaire : rebuild natif pour restaurer le chiffrement du stockage local et la détection réseau native
 
 **Contexte** : dans le cadre du mode hors ligne du pointage (CU17/18) et du chiffrement des données sensibles,

@@ -1,3 +1,4 @@
+import { AvisPushService } from "../../push/avis-push.service.js";
 import { Inject, Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { IsNull, Not, Repository } from "typeorm";
@@ -13,6 +14,7 @@ export class JustificatifsService {
   constructor(
     @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
     @Inject(STORAGE_PROVIDER) private readonly stockage: StorageProvider,
+    private readonly avis: AvisPushService,
   ) {}
 
   /** CU4 : un étudiant ne peut justifier que SA propre absence, non encore décidée. */
@@ -93,6 +95,7 @@ export class JustificatifsService {
     if (decision === "valide") presence.statut = "absent_justifie";
 
     await this.presences.save(presence);
+    void this.avis.justificatifDecide(presenceId);
     return { ok: true };
   }
 

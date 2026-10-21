@@ -37,6 +37,10 @@ const schema = z
     CIRAS_SMS_SECRET: z.string().optional(),
     CIRAS_SMS_EXPEDITEUR: z.string().optional(),
     CIRAS_SMS_URL: z.string().url().optional(),
+
+    // Notifications push : jeton d'accès Expo, facultatif (n'est exigé que si la « sécurité renforcée des
+    // notifications » est activée sur le projet Expo).
+    EXPO_ACCESS_TOKEN: z.string().optional(),
     CIRAS_SMS_DESTINATAIRES_AUTORISES: z.string().optional(),
 
     // Périmètre du campus (CU17, géofencing) : actif seulement si LAT et LNG sont tous les deux renseignés.

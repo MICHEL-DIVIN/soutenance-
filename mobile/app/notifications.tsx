@@ -1,24 +1,13 @@
 import { StyleSheet, Text, View } from "react-native";
-import { router, type Href } from "expo-router";
+import { router } from "expo-router";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Bandeau, Carte, Chargement, Ecran } from "@/components/Ui";
 import { useApi } from "@/lib/api";
+import { ecranMobile } from "@/lib/liens";
 import type { Notification } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
-
-// Les liens de l'API désignent des pages web : on les traduit vers les écrans mobiles équivalents.
-function ecranMobile(lien: string): Href | null {
-  if (lien.startsWith("/enseignant/seances/")) return `/seance/${lien.split("/").pop()}` as Href;
-  const correspondances: Record<string, Href> = {
-    "/enseignant/fiches": "/(enseignant)/fiches",
-    "/enseignant/seances": "/(enseignant)/seances",
-    "/etudiant/fiches-de-cours": "/fiches-de-cours",
-    "/etudiant/presences": "/(etudiant)/presences",
-  };
-  return correspondances[lien] ?? null;
-}
 
 export default function NotificationsScreen() {
   const { donnees, erreur, chargement, recharger } = useApi<Notification[]>("notifications");

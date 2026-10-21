@@ -37,6 +37,7 @@ export class SessionAuthGuard implements CanActivate {
 
     requete.utilisateur = session.utilisateur;
     requete.roles = deriverRoles(session.utilisateur);
+    requete.sessionId = session.id;
     return true;
   }
 }

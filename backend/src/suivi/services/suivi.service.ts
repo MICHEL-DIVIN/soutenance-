@@ -1,3 +1,4 @@
+import { AvisPushService } from "../../push/avis-push.service.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -47,6 +48,7 @@ export class SuiviService {
     private readonly inscriptions: InscriptionsService,
     private readonly bureau: BureauService,
     private readonly seanceVues: SeanceVueService,
+    private readonly avis: AvisPushService,
   ) {}
 
   private async anneeCouranteId(): Promise<string | null> {
@@ -157,6 +159,7 @@ export class SuiviService {
     // L'index unique sur la séance tranche entre deux soumissions simultanées (délégué et sous-délégué) : la
     // seconde reçoit un 409 au lieu de créer une deuxième fiche pour la même séance.
     const sauvegardee = await avecContrainteFk(() => this.fiches.save(fiche), "Une fiche vient d'être soumise pour cette séance : rechargez-la avant de la modifier.");
+    void this.avis.ficheASigner(sauvegardee.id);
     return this.versFicheVue((await this.fiches.findOne({ where: { id: sauvegardee.id }, relations: RELATIONS_FICHE_VUE }))!);
   }
 
@@ -203,6 +206,7 @@ export class SuiviService {
     fiche.statutSignature = "conteste";
     fiche.motifContestation = motif;
     await this.fiches.save(fiche);
+    void this.avis.ficheContestee(fiche.id);
     return this.versFicheVue(fiche);
   }
 

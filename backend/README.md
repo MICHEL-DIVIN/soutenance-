@@ -85,6 +85,7 @@ Voir `.env.example` pour le détail ; résumé :
 | `CIRAS_SMS_COMPTE` / `CIRAS_SMS_SECRET` | avec `CIRAS_SMS_FOURNISSEUR` | Identifiants du fournisseur SMS |
 | `CIRAS_SMS_EXPEDITEUR` | avec Twilio | Numéro expéditeur |
 | `CIRAS_SMS_URL` | non | Surcharge d'URL (tests) |
+| `EXPO_ACCESS_TOKEN` | non | Jeton d'accès Expo pour les notifications push, seulement si la sécurité renforcée des notifications est activée sur le projet EAS |
 | `CIRAS_SMS_DESTINATAIRES_AUTORISES` | non | Liste blanche (environnements de test du fournisseur) |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | ensemble ou pas du tout | Bucket privé Supabase Storage pour les justificatifs ; sans eux, repli sur disque local (dev/tests uniquement — jamais en production, le système de fichiers de Render est éphémère) |
 | `SUPABASE_STORAGE_BUCKET` | non (déf. `justificatifs`) | Nom du bucket |
@@ -149,6 +150,34 @@ s'il en trouve.
 doivent **jamais** s'exécuter contre Supabase sans confirmation explicite préalable — voir
 [Pièges connus](#pièges-connus) pour le déroulé sûr (Postgres jetable local d'abord, Supabase seulement sur
 demande explicite, migration relue avant application).
+
+## Notifications push
+
+L'application mobile (étudiant, enseignant) reçoit des notifications push via **Expo Push** (`src/push/`),
+qui relaie vers FCM sur Android et APNs sur iOS. Elles complètent les notifications in-app (`GET /notifications`,
+calculées à la demande) et les SMS aux parents : elles préviennent sans que l'application soit ouverte.
+
+| Événement | Destinataires | Écran ouvert au toucher |
+|---|---|---|
+| Justificatif validé ou refusé (CU14) | l'étudiant | Présences |
+| Absence enregistrée — clôture ou saisie de secours (CU19, CU28, CU6) | l'étudiant | Présences |
+| Fiche de cours soumise par le délégué (CU5) | l'enseignant signataire | Fiches à signer |
+| Fiche contestée (CU7) | le délégué rédacteur | Fiches de cours |
+| Séance clôturée automatiquement (CU28) | l'enseignant | La séance |
+| Séance annulée, reportée, changement de salle (CU12, CU13) | la classe et l'enseignant | Emploi du temps / la séance |
+| Remplaçant désigné (CU13) | le remplaçant | La séance |
+| Congé ou session d'examens qui annule des séances (CU37) | chaque personne concernée, un seul message | Emploi du temps / séances |
+
+- **Jetons** : table `jetons_push` (migration `JetonsPush`), un jeton par téléphone, rattaché à la **session** qui
+  l'a enregistré (`POST /notifications/push-token`, rôles étudiant et enseignant). La session supprimée —
+  déconnexion, mot de passe changé, suspension, expiration — supprime le jeton en cascade : un téléphone
+  déconnecté ne reçoit plus rien.
+- **Jamais bloquant** : chaque envoi part sans être attendu, après l'action qui le déclenche, et ne lève jamais
+  d'erreur. Un téléphone qu'Expo déclare inconnu (`DeviceNotRegistered`, application désinstallée) voit son
+  jeton supprimé.
+- **Tests** : `test/push.e2e-spec.ts` remplace le transport (`TRANSPORT_PUSH`) par un faux qui enregistre les
+  messages — aucun test ne joint les serveurs d'Expo.
+- **Mise en service** côté mobile (projet EAS, Firebase, build) : voir `mobile/README.md`.
 
 ## Sécurité
 

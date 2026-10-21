@@ -1,3 +1,4 @@
+import { AvisPushService } from "../../push/avis-push.service.js";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
@@ -22,6 +23,7 @@ export class EvenementsAcademiquesService {
     @InjectRepository(EvenementAcademiqueEntity) private readonly evenements: Repository<EvenementAcademiqueEntity>,
     @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
     @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
+    private readonly avis: AvisPushService,
   ) {}
 
   async creer(dto: CreerEvenementAcademiqueDto) {
@@ -101,7 +103,10 @@ export class EvenementsAcademiquesService {
       })
       .map((s) => s.id);
 
-    if (idsAAnnuler.length > 0) await this.seances.update({ id: In(idsAAnnuler) }, { statut: "annulee" });
+    if (idsAAnnuler.length > 0) {
+      await this.seances.update({ id: In(idsAAnnuler) }, { statut: "annulee" });
+      void this.avis.seancesSuspendues(idsAAnnuler, evenement.libelle);
+    }
     return idsAAnnuler.length;
   }
 }

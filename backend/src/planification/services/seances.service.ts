@@ -1,3 +1,4 @@
+import { AvisPushService } from "../../push/avis-push.service.js";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, Repository } from "typeorm";
@@ -36,6 +37,7 @@ export class SeancesService {
     @InjectRepository(EvenementAcademiqueEntity) private readonly evenementsAcademiques: Repository<EvenementAcademiqueEntity>,
     private readonly dataSource: DataSource,
     private readonly seanceVues: SeanceVueService,
+    private readonly avis: AvisPushService,
   ) {}
 
   /** Classe où l'étudiant est inscrit (actif/redoublant) pour l'année académique courante — `null` si aucune.
@@ -166,13 +168,15 @@ export class SeancesService {
     const seance = await this.obtenir(id);
     if (seance.statut !== "prevue") throw new InvalideException("Seule une séance à venir peut être annulée.");
     seance.statut = "annulee";
-    return this.seances.save(seance);
+    const annulee = await this.seances.save(seance);
+    void this.avis.seanceAnnulee(seance.id);
+    return annulee;
   }
 
   /** CU12 : ne mute jamais la séance d'origine au-delà de son statut — crée une nouvelle ligne, trace d'audit
    * complète. Refuse un report dans le passé ou au-delà de la fin du semestre du créneau. */
   async reporter(id: string, nouvelleDate: string, motif?: string): Promise<SeanceEntity> {
-    return this.dataSource.transaction(async (manager) => {
+    const nouvelle = await this.dataSource.transaction(async (manager) => {
       const repoSeances = manager.getRepository(SeanceEntity);
       const original = await repoSeances.findOne({ where: { id }, relations: { emploiDuTemps: true } });
       if (!original) throw new IntrouvableException("Séance introuvable.");
@@ -212,6 +216,9 @@ export class SeancesService {
       await repoSeances.save(original);
       return nouvelle;
     });
+    // Après la validation de la transaction : le service de notification relit les deux séances.
+    void this.avis.seanceReportee(id, nouvelle.id);
+    return nouvelle;
   }
 
   async changerSalle(id: string, salleId: string): Promise<SeanceEntity> {
@@ -229,7 +236,9 @@ export class SeancesService {
     if (conflit.some((c) => chevauche(seance, c))) throw new ConflitException("Cette salle est déjà occupée à cette heure.");
 
     seance.salleId = salleId;
-    return this.seances.save(seance);
+    const enregistree = await this.seances.save(seance);
+    void this.avis.salleChangee(seance.id);
+    return enregistree;
   }
 
   /** Refuse une date où la classe, l'enseignant (remplaçant compris) ou la salle (salle modifiée comprise) ont
@@ -285,6 +294,8 @@ export class SeancesService {
     const possibles = await this.remplacantsPossibles(id);
     if (!possibles.some((e) => e.id === enseignantId)) throw new ConflitException("Cet enseignant n'est pas disponible sur ce créneau.");
     seance.remplacantId = enseignantId;
-    return this.seances.save(seance);
+    const enregistree = await this.seances.save(seance);
+    void this.avis.remplacantDesigne(seance.id);
+    return enregistree;
   }
 }
