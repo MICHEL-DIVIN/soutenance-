@@ -29,6 +29,10 @@ export function useOnboarding() {
 
   useEffect(() => {
     listeners.push(setState);
+    // La lecture d'AsyncStorage a pu se terminer entre le premier rendu et cet abonnement : sans cette ligne,
+    // l'écran resterait sur l'état initial (`hydrated: false`) pour toujours — écran blanc au démarrage de l'APK,
+    // où cette lecture est assez rapide pour tomber dans cet intervalle (même correctif que lib/session.ts).
+    setState(current);
     return () => {
       listeners = listeners.filter((listener) => listener !== setState);
     };
