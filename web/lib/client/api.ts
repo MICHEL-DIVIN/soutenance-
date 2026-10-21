@@ -25,6 +25,9 @@ type Options = { methode?: "GET" | "POST" | "PATCH" | "DELETE"; corps?: unknown;
 function urlBaseApi(): string {
   const url = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
   if (!url) throw new Error("NEXT_PUBLIC_API_URL doit être renseignée (voir .env.example).");
+  // Chemin relatif (ex. `/api-ciras`) : l'API est relayée par le site lui-même (voir `next.config.ts`), donc sur la
+  // MÊME origine que les pages — rien à réaligner, et le cookie de session est posé sur le domaine du site.
+  if (url.startsWith("/")) return url;
   // Hors production : le navigateur peut charger le site par `localhost` OU par l'IP réseau (téléphone sur le
   // même Wi-Fi) — on réaligne l'hôte de l'API sur celui utilisé pour charger LA PAGE ACTUELLE, sinon le
   // cookie de session (posé par l'hôte qui a répondu à la connexion) n'est jamais renvoyé par le navigateur

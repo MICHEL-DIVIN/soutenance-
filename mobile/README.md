@@ -11,6 +11,8 @@ npx expo start
 
 `EXPO_PUBLIC_API_URL` (voir `lib/config.ts`) pointe par défaut vers l'IP locale détectée par Expo en
 développement ; à définir explicitement pour un appareil physique hors réseau local ou en production.
+Les builds EAS (`eas.json`, profils `preview` et `production`) l'ont déjà : l'APK appelle l'API en ligne
+(`https://soutenance-rw9h.onrender.com`), alors que `npx expo start` garde l'API locale.
 
 ## Notifications push
 

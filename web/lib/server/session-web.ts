@@ -7,9 +7,13 @@ const COOKIE_SESSION = "ciras_session";
 // Voir lib/client/api.ts : même variable, toujours renseignée (le backend NestJS est la seule API — voir
 // .env.example). Les pages serveur (SSR) ne peuvent pas utiliser `fetch(..., {credentials:"include"})` comme
 // le client : le cookie httpOnly est lu ici directement et rejoué explicitement dans l'en-tête `Cookie`.
+//
+// Côté serveur, l'adresse doit être absolue : `API_URL` (celle de l'API, utilisée aussi par le relais de
+// `next.config.ts`) prime ; sinon `NEXT_PUBLIC_API_URL`, qui est absolue tant que le relais n'est pas utilisé.
 const API_URL = (() => {
-  const url = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
-  if (!url) throw new Error("NEXT_PUBLIC_API_URL doit être renseignée (voir .env.example).");
+  const url = (process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL)?.replace(/\/$/, "");
+  if (!url) throw new Error("API_URL ou NEXT_PUBLIC_API_URL doit être renseignée (voir .env.example).");
+  if (url.startsWith("/")) throw new Error("NEXT_PUBLIC_API_URL est un chemin relatif (relais) : renseignez aussi API_URL, l'adresse absolue de l'API.");
   return url;
 })();
 
