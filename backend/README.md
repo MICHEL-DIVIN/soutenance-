@@ -76,7 +76,7 @@ Voir `.env.example` pour le détail ; résumé :
 | `CIRAS_CLE_CHIFFREMENT` | oui | Clé AES-256 (32 octets, base64url) pour le chiffrement au repos (identité, justificatifs) — voir [Sécurité](#sécurité). Secret de premier ordre, jamais dans le dépôt |
 | `PORT` | non (déf. 3001) | Port HTTP |
 | `NODE_ENV` | non (déf. development) | `development` / `test` / `production` |
-| `CORS_ORIGINS` | **oui en production** | Origines autorisées, séparées par des virgules ; vide = aucune restriction, toléré en développement et en test seulement (le démarrage échoue en production sans elle) |
+| `CORS_ORIGINS` | non | Origines web autorisées, séparées par des virgules. **Vide : CORS désactivé en production** (aucun site tiers ne peut lire une réponse — suffisant pour l'application mobile, que CORS ne concerne pas, et pour un site web qui passe par son relais `/api-ciras`) ; ouvert à toutes les origines hors production. À renseigner seulement si le site appelle l'API directement depuis le navigateur |
 | `TZ` / `CIRAS_FUSEAU` | non (déf. `Africa/Brazzaville`) | Fuseau horaire des heures de séance (voir `src/config/fuseau.ts`) ; `TZ` défini par l'hébergeur garde la priorité |
 | `CIRAS_CAMPUS_LAT` / `CIRAS_CAMPUS_LNG` | ensemble ou pas du tout | Centre du périmètre géofencé (CU17) — actif seulement si les deux sont renseignées |
 | `CIRAS_CAMPUS_RAYON` | non (déf. 300m) | Rayon du périmètre |
@@ -198,8 +198,9 @@ calculées à la demande) et les SMS aux parents : elles préviennent sans que l
 - **Validation d'entrée** : `class-validator`/`class-transformer` en global (`ValidationPipe({whitelist,
   forbidNonWhitelisted, transform})`) ; le filtre d'exception global (`HttpExceptionFilter`) renvoie toujours
   l'enveloppe `{erreur, code}` attendue par les deux clients.
-- **En-têtes/CORS** : `helmet()`, `trust proxy` (Render est derrière un reverse proxy), liste blanche CORS
-  explicite avec `credentials:true` — jamais de wildcard, le cookie de session est httpOnly.
+- **En-têtes/CORS** : `helmet()`, `trust proxy` (Render est derrière un reverse proxy), CORS :
+  liste blanche explicite avec `credentials:true` — jamais de wildcard, le cookie de session est httpOnly —, ou
+  désactivé en production quand `CORS_ORIGINS` est vide (`config/cors.ts` : fermé par défaut, jamais ouvert).
 - **Chiffrement au repos** (`common/util/chiffrement.ts`, AES-256-GCM, clé `CIRAS_CLE_CHIFFREMENT`) :
   - Identité — `nom`/`prénom`/`contact`/`date de naissance` sur `UtilisateurEntity` (donc enseignants,
     étudiants, personnel) et sur `ParentEntity`. `nom`/`prénom`/`date de naissance` sont chiffrés en mode
