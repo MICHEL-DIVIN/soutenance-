@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
+import { Apparition, Flottement, PAS_CASCADE, useSecousse } from "@/components/Animations";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { Bandeau, Ecran } from "@/components/Ui";
@@ -29,6 +30,7 @@ export default function ConnexionScreen() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
   const { width } = useWindowDimensions();
+  const secousse = useSecousse();
   const largeurImage = Math.min(width * 0.94, 440);
   const hauteurImage = largeurImage / ILLUSTRATION_RATIO;
   const hauteurFondu = hauteurImage * 0.48;
@@ -45,6 +47,7 @@ export default function ConnexionScreen() {
       router.replace("/");
     } catch (e) {
       setErreur(messageErreur(e));
+      secousse.secouer();
     } finally {
       setEnCours(false);
     }
@@ -53,13 +56,18 @@ export default function ConnexionScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Ecran bas={40}>
-        <Image source={require("../assets/images/logo_eduka.png")} style={styles.logo} resizeMode="contain" />
-        <View style={[styles.hero, { height: hauteurImage }]}>
-          <Image
-            source={require("../assets/images/hero_connexion_etudiants.png")}
-            style={{ width: largeurImage, height: hauteurImage }}
-            resizeMode="contain"
-          />
+        {/* Entrée en cascade : logo, illustration, titre, puis le formulaire. */}
+        <Apparition decalage={-12}>
+          <Image source={require("../assets/images/logo_eduka.png")} style={styles.logo} resizeMode="contain" />
+        </Apparition>
+        <Apparition delai={PAS_CASCADE} decalage={28} duree={700} style={[styles.hero, { height: hauteurImage }]}>
+          <Flottement amplitude={5} duree={3000}>
+            <Image
+              source={require("../assets/images/hero_connexion_etudiants.png")}
+              style={{ width: largeurImage, height: hauteurImage }}
+              resizeMode="contain"
+            />
+          </Flottement>
           {/* Le PNG est coupé net au niveau des bustes : un fondu vers le fond de l'écran efface cette coupure. */}
           <LinearGradient
             pointerEvents="none"
@@ -67,25 +75,36 @@ export default function ConnexionScreen() {
             locations={[0, 0.6, 1]}
             style={[styles.fondu, { height: hauteurFondu }]}
           />
-        </View>
-        <View style={[styles.entete, { marginTop: -hauteurFondu * 0.36 }]}>
+        </Apparition>
+        <Apparition delai={3 * PAS_CASCADE} style={[styles.entete, { marginTop: -hauteurFondu * 0.36 }]}>
           <Text style={styles.titre}>Connexion</Text>
           <Text style={styles.sous}>Étudiant ou enseignant du CFI-CIRAS</Text>
-        </View>
-        {erreur && <Bandeau texte={erreur} />}
-        <Input label="Identifiant (matricule)" icon="person-outline" autoCapitalize="characters" autoCorrect={false} value={identifiant} onChangeText={setIdentifiant} />
-        <Input label="Mot de passe" icon="lock-closed-outline" secureTextEntry value={motDePasse} onChangeText={setMotDePasse} onSubmitEditing={connecter} />
-        <Button label="Se connecter" icon="log-in-outline" loading={enCours} disabled={!identifiant || !motDePasse} onPress={connecter} />
+        </Apparition>
+        {/* Identifiants refusés : le formulaire « secoue », comme un non de la tête. */}
+        <Animated.View style={secousse.style}>
+          {erreur && <Bandeau texte={erreur} />}
+          <Apparition delai={4 * PAS_CASCADE}>
+            <Input label="Identifiant (matricule)" icon="person-outline" autoCapitalize="characters" autoCorrect={false} value={identifiant} onChangeText={setIdentifiant} />
+          </Apparition>
+          <Apparition delai={5 * PAS_CASCADE}>
+            <Input label="Mot de passe" icon="lock-closed-outline" secureTextEntry value={motDePasse} onChangeText={setMotDePasse} onSubmitEditing={connecter} />
+          </Apparition>
+          <Apparition delai={6 * PAS_CASCADE}>
+            <Button label="Se connecter" icon="log-in-outline" loading={enCours} disabled={!identifiant || !motDePasse} onPress={connecter} />
+          </Apparition>
+        </Animated.View>
 
-        <Pressable onPress={() => router.push("/mot-de-passe-oublie")} style={styles.lien}>
-          <Text style={styles.lienTexte}>Mot de passe oublié ?</Text>
-        </Pressable>
+        <Apparition delai={7 * PAS_CASCADE}>
+          <Pressable onPress={() => router.push("/mot-de-passe-oublie")} style={styles.lien}>
+            <Text style={styles.lienTexte}>Mot de passe oublié ?</Text>
+          </Pressable>
+        </Apparition>
 
-        <View style={styles.activation}>
+        <Apparition delai={8 * PAS_CASCADE} style={styles.activation}>
           <Text style={styles.activationTitre}>Nouvel étudiant ?</Text>
           <Text style={styles.activationTexte}>Activez votre compte avec le matricule reçu à l&apos;inscription et votre numéro de téléphone.</Text>
           <Button label="Activer mon compte" variant="outline" icon="sparkles-outline" onPress={() => router.push("/activation")} style={{ marginTop: 12 }} />
-        </View>
+        </Apparition>
         <Text style={styles.serveur}>Serveur : {API_URL}</Text>
       </Ecran>
     </KeyboardAvoidingView>

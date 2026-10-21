@@ -15,6 +15,7 @@ import { demarrerSynchronisation } from "@/lib/synchronisation";
 import { enregistrerPush, ecouterNotificationsTouchees } from "@/lib/push";
 import { ecranMobile } from "@/lib/liens";
 import { useSession } from "@/lib/session";
+import { IntroAnimee } from "@/components/Animations";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -54,17 +55,16 @@ export default function RootLayout() {
     Inter_800ExtraBold,
   });
 
-  useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
-  }, [fontsLoaded]);
-
   if (!fontsLoaded) return null;
 
+  // L'écran de démarrage natif est masqué par l'intro elle-même, à sa première mise en page : elle reprend le
+  // même logo à la même place, le passage est invisible.
   return (
     <>
       <StatusBar style="dark" />
       <NotificationsPush />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }} />
+      <IntroAnimee pret={() => SplashScreen.hideAsync().catch(() => {})} />
     </>
   );
 }
