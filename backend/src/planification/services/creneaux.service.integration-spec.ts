@@ -83,7 +83,7 @@ describe("CreneauxService — concurrence réelle", () => {
     anneeId = annee.id;
 
     const semestres = dataSource.getRepository(SemestreEntity);
-    const semestre = await semestres.save(semestres.create({ id: genererId("sem"), anneeId: annee.id, libelle: "Test", dateDebut: "2025-09-01", dateFin: "2025-12-31" }));
+    const semestre = await semestres.save(semestres.create({ id: genererId("sem"), anneeId: annee.id, libelle: "Test", cycle: "licence", ordre: 1, dateDebut: "2025-09-01", dateFin: "2025-12-31" }));
     semestreId = semestre.id;
 
     const utilisateurs = dataSource.getRepository(UtilisateurEntity);
