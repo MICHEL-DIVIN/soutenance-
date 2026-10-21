@@ -20,6 +20,7 @@ import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useOnboarding } from "@/lib/onboarding";
 import { EduArrow } from "@/components/EduIcons";
+import { Apparition, Flottement, PAS_CASCADE, attenteIntro, useMouvementReduit } from "@/components/Animations";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
@@ -61,6 +62,19 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const { markSeen } = useOnboarding();
   const listRef = useRef<FlatList<Step>>(null);
+  // Position du défilement, suivie sur le fil natif : parallaxe des illustrations, fondu des textes et
+  // remplissage de la barre de progression suivent le doigt, image par image.
+  const scrollX = useRef(new Animated.Value(0)).current;
+  const reduit = useMouvementReduit();
+  const entree = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    // Le panneau bleu descend en place à l'ouverture (après l'intro du lancement).
+    if (reduit) return entree.setValue(1);
+    Animated.sequence([
+      Animated.delay(attenteIntro()),
+      Animated.spring(entree, { toValue: 1, damping: 16, stiffness: 110, mass: 0.9, useNativeDriver: true }),
+    ]).start();
+  }, [entree, reduit]);
   const [active, setActive] = useState(0);
   const panelH = Math.round(height * 0.56);
   const frameSize = Math.min(width * 0.7, panelH * 0.62);
@@ -88,7 +102,7 @@ export default function OnboardingScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <FlatList
+      <Animated.FlatList
         ref={listRef}
         data={STEPS}
         keyExtractor={(s) => s.id}
@@ -97,38 +111,67 @@ export default function OnboardingScreen() {
         bounces={false}
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onMomentumScrollEnd}
-        renderItem={({ item, index }) => (
-          <View style={{ width }}>
-            <View style={[styles.panel, { height: panelH }]}>
-              <ScanFrame size={frameSize} top={frameTop} animated={item.id === "scan"} />
-              {item.image ? (
-                <Image
-                  source={item.image}
-                  resizeMode="contain"
-                  style={{
-                    position: "absolute",
-                    bottom: 0,
-                    alignSelf: "center",
-                    width: width * 0.96,
-                    height: Math.min((width * 0.96) / (item.ratio ?? 1.4), panelH * 0.78),
-                  }}
-                />
-              ) : (
-                <View style={[styles.qrWrap, { top: frameTop, height: frameSize }]}>
-                  <Ionicons name="qr-code" size={Math.min(width * 0.3, 130)} color="rgba(255,255,255,0.95)" />
-                </View>
-              )}
-            </View>
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true })}
+        scrollEventThrottle={16}
+        renderItem={({ item, index }) => {
+          // Page à droite, page affichée, page à gauche.
+          const plage = [(index - 1) * width, index * width, (index + 1) * width];
+          const derive = (d: number) => scrollX.interpolate({ inputRange: plage, outputRange: [-d, 0, d], extrapolate: "clamp" });
+          const visible = scrollX.interpolate({ inputRange: plage, outputRange: [0, 1, 0], extrapolate: "clamp" });
+          const cadre = scrollX.interpolate({ inputRange: plage, outputRange: [0.82, 1, 0.82], extrapolate: "clamp" });
+          return (
+            <View style={{ width }}>
+              <Animated.View
+                style={[
+                  styles.panel,
+                  { height: panelH },
+                  index === 0 && {
+                    transform: [{ translateY: entree.interpolate({ inputRange: [0, 1], outputRange: [-panelH * 0.18, 0] }) }],
+                  },
+                ]}
+              >
+                <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: cadre }] }]}>
+                  <ScanFrame size={frameSize} top={frameTop} animated={item.id === "scan"} />
+                </Animated.View>
+                {item.image ? (
+                  // Parallaxe : l'illustration glisse moins vite que la page, et flotte doucement.
+                  <Animated.View style={[styles.imageWrap, { opacity: visible, transform: [{ translateX: derive(width * 0.35) }] }]}>
+                    <Flottement amplitude={7}>
+                      <Image
+                        source={item.image}
+                        resizeMode="contain"
+                        style={{
+                          width: width * 0.96,
+                          height: Math.min((width * 0.96) / (item.ratio ?? 1.4), panelH * 0.78),
+                        }}
+                      />
+                    </Flottement>
+                  </Animated.View>
+                ) : (
+                  <Animated.View style={[styles.qrWrap, { top: frameTop, height: frameSize, opacity: visible, transform: [{ scale: cadre }] }]}>
+                    <Flottement amplitude={5} duree={1800}>
+                      <Ionicons name="qr-code" size={Math.min(width * 0.3, 130)} color="rgba(255,255,255,0.95)" />
+                    </Flottement>
+                  </Animated.View>
+                )}
+              </Animated.View>
 
-            <View style={styles.textBlock}>
-              <Text style={styles.step}>
-                Étape {index + 1} sur {STEPS.length}
-              </Text>
-              <Text style={styles.title}>{item.title}</Text>
-              <Text style={styles.text}>{item.text}</Text>
+              <Animated.View style={[styles.textBlock, { opacity: visible, transform: [{ translateX: derive(width * 0.18) }] }]}>
+                <Apparition delai={index === 0 ? 260 : 0}>
+                  <Text style={styles.step}>
+                    Étape {index + 1} sur {STEPS.length}
+                  </Text>
+                </Apparition>
+                <Apparition delai={index === 0 ? 260 + PAS_CASCADE : 0}>
+                  <Text style={styles.title}>{item.title}</Text>
+                </Apparition>
+                <Apparition delai={index === 0 ? 260 + 2 * PAS_CASCADE : 0}>
+                  <Text style={styles.text}>{item.text}</Text>
+                </Apparition>
+              </Animated.View>
             </View>
-          </View>
-        )}
+          );
+        }}
       />
 
       <View style={[styles.topBar, { top: insets.top + 12 }]} pointerEvents="box-none">
@@ -140,10 +183,18 @@ export default function OnboardingScreen() {
         )}
       </View>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
+      <Apparition delai={520} style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
         <View style={styles.progress}>
           {STEPS.map((s, i) => (
-            <View key={s.id} style={[styles.segment, i < active && styles.segmentDone, i === active && styles.segmentActive]} />
+            // La barre se remplit en suivant le doigt, étape après étape.
+            <View key={s.id} style={styles.segment}>
+              <Animated.View
+                style={[
+                  styles.segmentFill,
+                  { opacity: scrollX.interpolate({ inputRange: [(i - 1) * width, i * width], outputRange: [0, 1], extrapolate: "clamp" }) },
+                ]}
+              />
+            </View>
           ))}
         </View>
         <Pressable
@@ -152,10 +203,14 @@ export default function OnboardingScreen() {
           accessibilityLabel={last ? "Commencer" : "Étape suivante"}
           style={({ pressed }) => [styles.nextBtn, last && styles.nextBtnWide, pressed && { transform: [{ scale: 0.96 }] }]}
         >
-          {last && <Text style={styles.nextText}>Commencer</Text>}
+          {last && (
+            <Apparition decalage={0} duree={260}>
+              <Text style={styles.nextText}>Commencer</Text>
+            </Apparition>
+          )}
           <EduArrow size={24} color={colors.white} strokeWidth={2.5} />
         </Pressable>
-      </View>
+      </Apparition>
     </View>
   );
 }
@@ -208,6 +263,7 @@ const styles = StyleSheet.create({
   cBL: { bottom: 0, left: 0, borderBottomWidth: 5, borderLeftWidth: 5, borderBottomLeftRadius: 26 },
   scanLine: { position: "absolute", left: 14, right: 14, top: 0 },
   qrWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center" },
+  imageWrap: { position: "absolute", bottom: 0, left: 0, right: 0, alignItems: "center" },
 
   topBar: {
     position: "absolute",
@@ -236,9 +292,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   progress: { flexDirection: "row", gap: 6 },
-  segment: { width: 18, height: 6, borderRadius: 3, backgroundColor: colors.border },
-  segmentDone: { backgroundColor: colors.primarySoftStrong },
-  segmentActive: { width: 34, backgroundColor: colors.primary },
+  segment: { width: 26, height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: "hidden" },
+  segmentFill: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.primary },
   nextBtn: {
     height: 60,
     minWidth: 60,
