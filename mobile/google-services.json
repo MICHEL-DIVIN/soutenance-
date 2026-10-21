@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "207626842416",
+    "project_id": "cgciraseduka",
+    "storage_bucket": "cgciraseduka.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:207626842416:android:efd3ee54997ca566a0d8f5",
+        "android_client_info": {
+          "package_name": "cg.ciras.eduka"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBGkRW9xOJjIuEu0D-avCUYZV94pBYdEBk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

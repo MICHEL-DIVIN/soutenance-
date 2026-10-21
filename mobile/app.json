@@ -2,15 +2,19 @@
   "expo": {
     "name": "eduKa Étudiant",
     "slug": "eduka-etudiant",
+    "owner": "michelbdm",
     "scheme": "eduka-etudiant",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
+      "bundleIdentifier": "cg.ciras.eduka",
       "supportsTablet": true
     },
     "android": {
+      "package": "cg.ciras.eduka",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -61,6 +65,12 @@
           "speechRecognitionPermission": "eduKa utilise la reconnaissance vocale pour rechercher une séance ou une matière."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "c472df41-bb3b-4a3c-9f05-75356c244844"
+      }
+    }
   }
 }
