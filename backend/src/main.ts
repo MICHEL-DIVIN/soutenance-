@@ -1,6 +1,7 @@
 import "./config/fuseau.js"; // en premier : fixe le fuseau horaire avant toute manipulation de date
 import { NestFactory } from "@nestjs/core";
 import { ConfigService } from "@nestjs/config";
+import { origineCors } from "./config/cors.js";
 import { Logger, ValidationPipe } from "@nestjs/common";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
@@ -18,11 +19,9 @@ async function bootstrap() {
   // la vraie IP de l'appelant plutôt que celle du proxy.
   app.getHttpAdapter().getInstance().set("trust proxy", 1);
 
-  const origines = config.get("CORS_ORIGINS", { infer: true });
+  // Voir config/cors.ts : liste blanche si renseignée ; vide = désactivé en production, ouvert en développement.
   app.enableCors({
-    // Aucune restriction si CORS_ORIGINS est vide (développement) ; liste blanche explicite sinon — jamais de
-    // wildcard, puisque `credentials: true` est nécessaire pour le cookie de session httpOnly du client web.
-    origin: origines ? origines.split(",").map((o) => o.trim()) : true,
+    origin: origineCors(config.get("CORS_ORIGINS", { infer: true }), config.get("NODE_ENV", { infer: true }) === "production"),
     credentials: true,
   });
 
