@@ -5,7 +5,7 @@ import { SeanceEntity } from "../../planification/entities/seance.entity.js";
 import { SemestreEntity } from "../../planification/entities/semestre.entity.js";
 import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
-import { ajouterJours } from "../../common/util/dates.js";
+import { ajouterJours, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { periodeCourante } from "../../planification/regles.js";
 import { SeanceVueService } from "../../planification/services/seance-vue.service.js";
 import type { StatutPresence, ModeValidation, StatutJustificatif } from "../../pointage/entities/enums.js";
@@ -27,7 +27,7 @@ export class AssiduiteService {
   ) {}
 
   async assiduiteCours(enseignantId: string, filtres: FiltresAssiduite = {}) {
-    const aujourdhui = new Date().toISOString().slice(0, 10);
+    const aujourdhui = dateDuJour();
     const semestreCourant = periodeCourante(await this.semestres.find(), aujourdhui);
     const du = filtres.du ?? semestreCourant?.dateDebut ?? ajouterJours(aujourdhui, -30);
     const au = filtres.au ?? aujourdhui;

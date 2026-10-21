@@ -1,3 +1,4 @@
+import { periodeFiltre } from "../common/validation/decorateurs.js";
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req } from "@nestjs/common";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { SeancesService } from "./services/seances.service.js";
@@ -21,6 +22,7 @@ export class SeancesController {
     @Query("du") du?: string,
     @Query("au") au?: string,
   ) {
+    ({ du, au } = periodeFiltre(du, au));
     return this.seances.lister({ semestreId, enseignantId, classeId, ueId, statut, du, au }, { roles: requete.roles ?? [], utilisateurId: requete.utilisateur?.id });
   }
 

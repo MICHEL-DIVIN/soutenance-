@@ -11,6 +11,7 @@ import { SemestreEntity } from "../entities/semestre.entity.js";
 import { EvenementAcademiqueEntity } from "../entities/evenement-academique.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { periodeCourante, periodeCouranteOuProchaine } from "../regles.js";
+import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
 /** Porte `Referentiel` de `lib/api-types.ts` — tout ce dont les clients ont besoin pour peupler leurs listes
  * déroulantes en une seule requête, mis en cache côté client. */
@@ -29,7 +30,7 @@ export class ReferentielService {
   ) {}
 
   async obtenir() {
-    const maintenant = new Date().toISOString().slice(0, 10);
+    const maintenant = dateDuJour();
     const [annees, semestres, departements, classes, ues, chapitres, salles, enseignants, evenementsAcademiques] = await Promise.all([
       this.annees.find({ order: { dateDebut: "DESC" } }),
       this.semestres.find({ order: { dateDebut: "DESC" } }),

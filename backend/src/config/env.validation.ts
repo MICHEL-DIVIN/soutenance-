@@ -28,6 +28,8 @@ const schema = z
     // Origines autorisées en CORS pour le front web (Next.js), séparées par des virgules.
     // Vide en développement : aucune restriction (utile pour tester depuis Metro/Expo web, Postman, etc.).
     CORS_ORIGINS: z.string().optional(),
+    // Fuseau horaire de l'établissement (voir config/fuseau.ts) — lu avant ConfigModule, déclaré ici pour mémoire.
+    CIRAS_FUSEAU: z.string().optional(),
 
     // Passerelle SMS (CU16/21/26/34) : voir lib/server/passerelle-sms.ts côté Next.js, logique portée à l'identique.
     CIRAS_SMS_FOURNISSEUR: z.enum(["twilio", "africastalking"]).optional(),
@@ -61,6 +63,13 @@ const schema = z
   .refine((v) => (v.CIRAS_CAMPUS_LAT === undefined) === (v.CIRAS_CAMPUS_LNG === undefined), {
     message: "CIRAS_CAMPUS_LAT et CIRAS_CAMPUS_LNG doivent être renseignés ensemble, ou pas du tout.",
     path: ["CIRAS_CAMPUS_LAT"],
+  })
+  // Sans liste blanche, CORS reflète n'importe quelle origine avec les identifiants de session (credentials) ;
+  // combiné au cookie SameSite=None de la production, un site tiers pourrait lire les données d'un utilisateur
+  // connecté. Toléré en développement et en test seulement.
+  .refine((v) => v.NODE_ENV !== "production" || !!v.CORS_ORIGINS?.trim(), {
+    message: "CORS_ORIGINS est obligatoire en production (origines du site web, séparées par des virgules).",
+    path: ["CORS_ORIGINS"],
   })
   .refine((v) => (v.SUPABASE_URL === undefined) === (v.SUPABASE_SERVICE_ROLE_KEY === undefined), {
     message: "SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY doivent être renseignés ensemble, ou pas du tout.",

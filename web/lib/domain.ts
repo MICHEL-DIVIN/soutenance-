@@ -271,7 +271,8 @@ export type ProfilSession = {
   prenom: string;
   identifiant: string;
   matricule: string | null;
-  contact: string;
+  /** `null` : étudiant inscrit sans téléphone, qui ne l'a pas encore renseigné. */
+  contact: string | null;
   motDePasseAChanger: boolean;
   estDelegue: boolean;
   classeId: string | null;

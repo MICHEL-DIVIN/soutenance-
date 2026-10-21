@@ -7,16 +7,18 @@ import { Input } from "@/components/Input";
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { Bandeau, Ecran } from "@/components/Ui";
 import { api, messageErreur } from "@/lib/api";
-import { identifiantAppareil, ouvrirSession } from "@/lib/session";
+import { descriptionAppareil, identifiantAppareil, ouvrirSession } from "@/lib/session";
 import type { ProfilSession } from "@/lib/types";
 
 // Ratio réel du PNG (1448×1086).
 const ILLUSTRATION_RATIO = 1448 / 1086;
 
-/** CU24 — Activer son compte : matricule + téléphone de l'inscription, choix du mot de passe, association de l'appareil. */
+/**
+ * CU24 — Activer son compte : le matricule suffit (l'étudiant a pu être inscrit sans téléphone). Il choisit son
+ * mot de passe ; ce téléphone devient son appareil de pointage, et sa description est gardée par le serveur.
+ */
 export default function ActivationScreen() {
   const [matricule, setMatricule] = useState("");
-  const [contact, setContact] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export default function ActivationScreen() {
     try {
       const r = await api<{ token: string; profil: ProfilSession }>("auth/activation", {
         methode: "POST",
-        corps: { matricule: matricule.trim(), contact, motDePasse, identifiantAppareil: await identifiantAppareil() },
+        corps: { matricule: matricule.trim(), motDePasse, identifiantAppareil: await identifiantAppareil(), appareilDecrit: descriptionAppareil() },
       });
       ouvrirSession(r.token, r.profil);
       router.replace("/");
@@ -58,10 +60,9 @@ export default function ActivationScreen() {
         </View>
         {erreur && <Bandeau texte={erreur} />}
         <Input label="Matricule reçu à l'inscription" icon="id-card-outline" autoCapitalize="characters" autoCorrect={false} value={matricule} onChangeText={setMatricule} />
-        <Input label="Numéro de téléphone donné à l'inscription" icon="call-outline" keyboardType="phone-pad" value={contact} onChangeText={setContact} placeholder="+242 06 …" />
         <Input label="Choisissez un mot de passe (8 caractères, lettres et chiffres)" icon="lock-closed-outline" secureTextEntry value={motDePasse} onChangeText={setMotDePasse} />
         <Input label="Confirmez le mot de passe" icon="lock-closed-outline" secureTextEntry value={confirmation} onChangeText={setConfirmation} />
-        <Button label="Activer" icon="checkmark-circle-outline" loading={enCours} disabled={!matricule || !contact || !motDePasse} onPress={activer} />
+        <Button label="Activer" icon="checkmark-circle-outline" loading={enCours} disabled={!matricule || !motDePasse} onPress={activer} />
       </Ecran>
     </KeyboardAvoidingView>
   );

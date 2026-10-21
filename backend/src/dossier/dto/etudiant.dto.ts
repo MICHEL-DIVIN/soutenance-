@@ -1,17 +1,21 @@
 import { PartialType } from "@nestjs/mapped-types";
 import { Type } from "class-transformer";
-import { IsArray, IsDateString, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from "class-validator";
+import { IsArray, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from "class-validator";
+import { EstDate, TexteNettoye } from "../../common/validation/decorateurs.js";
 import { LIENS_FILIATION, STATUT_INSCRIPTION, type LienFiliation, type StatutInscription } from "../entities/enums.js";
 
 export class ParentSaisiDto {
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   nom!: string;
 
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   prenom!: string;
 
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   contact!: string;
@@ -23,26 +27,29 @@ export class ParentSaisiDto {
 /** CU9 — première inscription : crée le compte étudiant (`en_attente_activation`) + sa première inscription,
  * lui attribue un matricule et envoie le SMS d'activation (voir `EtudiantsService.inscrireNouvelEtudiant`). */
 export class InscrireEtudiantDto {
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   nom!: string;
 
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   prenom!: string;
 
-  @IsDateString()
+  @EstDate()
   dateNaissance!: string;
 
+  /** Facultatif : la secrétaire ne note pas toujours le numéro (complété plus tard, voir `renseignerTelephone`). */
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  contact!: string;
+  contact?: string;
 
   @IsString()
   @IsNotEmpty()
   classeId!: string;
 
-  @IsDateString()
+  @EstDate()
   dateInscription!: string;
 
   @IsOptional()
@@ -55,23 +62,27 @@ export class InscrireEtudiantDto {
 export class AjouterParentDto extends ParentSaisiDto {}
 
 /** Correction de l'identité de l'étudiant lui-même (coquille au moment de l'inscription) — mêmes contrôles que
- * la création (téléphone valide, date de naissance plausible), voir `EtudiantsService.modifierEtudiant`. */
+ * la création (téléphone valide, date de naissance plausible, identité pas déjà prise), voir
+ * `EtudiantsService.modifierEtudiant`. */
 export class ModifierEtudiantDto {
   @IsOptional()
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   nom?: string;
 
   @IsOptional()
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   prenom?: string;
 
   @IsOptional()
-  @IsDateString()
+  @EstDate()
   dateNaissance?: string;
 
   @IsOptional()
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   contact?: string;
@@ -85,10 +96,18 @@ export class ModifierParentDto extends PartialType(ParentSaisiDto) {}
 /** Envoi libre d'un SMS ponctuel de la Scolarité vers un parent, en dehors des notifications automatiques
  * (absence, régularisation) — voir `EtudiantsService.envoyerMessageParent`. */
 export class MessageParentDto {
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   @MaxLength(300)
   message!: string;
+}
+
+/** Complète le numéro d'un étudiant inscrit sans téléphone, avant son activation (voir `renseignerTelephone`). */
+export class RenseignerTelephoneDto {
+  @IsString()
+  @IsNotEmpty()
+  contact!: string;
 }
 
 export class ModifierInscriptionExistanteDto {

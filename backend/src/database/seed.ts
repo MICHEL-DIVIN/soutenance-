@@ -1,4 +1,5 @@
 import "dotenv/config";
+import "../config/fuseau.js";
 import { DataSource } from "typeorm";
 import { sslPourUrl } from "./ssl.js";
 import { genererId } from "../common/util/id-generator.js";

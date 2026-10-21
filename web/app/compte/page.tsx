@@ -118,7 +118,7 @@ export default function PageCompte() {
           <LigneIdentite libelle="Identifiant" valeur={profil.identifiant} />
           {profil.matricule && <LigneIdentite libelle="Matricule" valeur={profil.matricule} />}
           <LigneIdentite libelle="Profil" valeur={roles.map((r) => ROLE_LIBELLE[r]).join(" · ") + (profil.estDelegue ? " · délégué" : "")} />
-          <LigneIdentite libelle="Téléphone" valeur={profil.contact} />
+          <LigneIdentite libelle="Téléphone" valeur={profil.contact ?? "Non renseigné"} />
           <p className="mt-3 text-xs text-ink-muted">Une erreur sur votre nom ou votre matricule ? Adressez-vous à la Scolarité.</p>
         </Card>
         <Card>
@@ -131,7 +131,7 @@ export default function PageCompte() {
           <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-ink">
             <Phone size={17} className="text-accent" /> Téléphone
           </h2>
-          <ChangementTelephone actuel={profil.contact} onChange={(p) => setDonnees({ profil: p, roles })} />
+          <ChangementTelephone actuel={profil.contact ?? ""} onChange={(p) => setDonnees({ profil: p, roles })} />
         </Card>
       </div>
     </div>

@@ -1,16 +1,22 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, Repository } from "typeorm";
+import { DataSource, EntityManager, Repository } from "typeorm";
 import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
+import { UeEntity } from "../entities/ue.entity.js";
+import { ClasseEntity } from "../entities/classe.entity.js";
+import { SalleEntity } from "../entities/salle.entity.js";
+import { SemestreEntity } from "../entities/semestre.entity.js";
+import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
-import { ConflitException, IntrouvableException } from "../../common/exceptions/domain-exception.js";
+import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { chevauche, periodeCourante } from "../regles.js";
 import type { CreerCreneauDto, ModifierCreneauDto } from "../dto/creneau.dto.js";
 import { creneauVue, RELATIONS_CRENEAU_VUE } from "./creneau-vue.js";
 import type { ContexteAppelant } from "./seances.service.js";
+import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
 const JOURS_ORDRE = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 
@@ -33,7 +39,7 @@ export class CreneauxService {
   ) {}
 
   private async classeActuelleDe(etudiantId: string): Promise<string | null> {
-    const annee = periodeCourante(await this.annees.find(), new Date().toISOString().slice(0, 10));
+    const annee = periodeCourante(await this.annees.find(), dateDuJour());
     if (!annee) return null;
     const inscription = await this.inscriptions.findOne({ where: { etudiantId, anneeId: annee.id } });
     return inscription && (inscription.statut === "actif" || inscription.statut === "redoublant") ? inscription.classeId : null;
@@ -74,6 +80,7 @@ export class CreneauxService {
 
   async creer(dto: CreerCreneauDto) {
     const cree = await this.dataSource.transaction(async (manager) => {
+      await this.verifierReferences(manager, dto);
       await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${dto.semestreId}|${dto.jour}`]);
       await this.verifierAbsenceConflit(manager.getRepository(EmploiDuTempsEntity), dto, null);
       const creneau = manager.getRepository(EmploiDuTempsEntity).create(Object.assign({ id: genererId("edt"), statut: "brouillon" as const }, dto));
@@ -87,7 +94,13 @@ export class CreneauxService {
       const repo = manager.getRepository(EmploiDuTempsEntity);
       const existant = await repo.findOne({ where: { id } });
       if (!existant) throw new IntrouvableException("Créneau introuvable.");
-      const futur: ChampsCreneau = Object.assign({}, existant, dto);
+      // Publié = séances déjà générées d'après cet horaire, cette classe et cet enseignant : les changer ici
+      // laisserait les séances sur l'ancien horaire et déplacerait l'historique des présences vers une autre classe.
+      if (existant.statut === "publie") {
+        throw new ConflitException("Ce créneau est publié et ses séances sont générées : modifiez plutôt une séance (salle, remplaçant, report) ou annulez-la.");
+      }
+      const futur: ChampsCreneau & { ueId: string } = Object.assign({}, existant, dto);
+      await this.verifierReferences(manager, futur);
       await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${futur.semestreId}|${futur.jour}`]);
       await this.verifierAbsenceConflit(repo, futur, id);
       Object.assign(existant, dto);
@@ -100,6 +113,24 @@ export class CreneauxService {
     const existant = await this.creneaux.findOne({ where: { id } });
     if (!existant) throw new IntrouvableException("Créneau introuvable.");
     await avecContrainteFk(() => this.creneaux.delete({ id }), "Ce créneau a déjà des séances matérialisées.");
+  }
+
+  /** Toutes les références existent, l'enseignant est bien un enseignant, et le créneau finit après avoir commencé. */
+  private async verifierReferences(manager: EntityManager, c: { ueId: string; enseignantId: string; classeId: string; salleId: string; semestreId: string; heureDebut: string; heureFin: string }): Promise<void> {
+    if (c.heureFin <= c.heureDebut) throw new InvalideException("L'heure de fin du créneau doit être postérieure à son heure de début.");
+    const verifs: [unknown, string][] = [
+      [UeEntity, "UE introuvable."],
+      [ClasseEntity, "Classe introuvable."],
+      [SalleEntity, "Salle introuvable."],
+      [SemestreEntity, "Semestre introuvable."],
+    ];
+    const ids = [c.ueId, c.classeId, c.salleId, c.semestreId];
+    for (const [i, [entite, message]] of verifs.entries()) {
+      if (!(await manager.getRepository(entite as typeof UeEntity).exists({ where: { id: ids[i] } }))) throw new IntrouvableException(message);
+    }
+    if (!(await manager.getRepository(EnseignantEntity).exists({ where: { id: c.enseignantId } }))) {
+      throw new InvalideException("L'enseignant choisi n'est pas un enseignant de l'établissement.");
+    }
   }
 
   private async verifierAbsenceConflit(repo: Repository<EmploiDuTempsEntity>, champs: ChampsCreneau, idAExclure: string | null): Promise<void> {

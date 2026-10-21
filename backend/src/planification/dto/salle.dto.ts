@@ -1,7 +1,9 @@
 import { PartialType } from "@nestjs/mapped-types";
 import { IsInt, IsNotEmpty, IsPositive, IsString } from "class-validator";
+import { TexteNettoye } from "../../common/validation/decorateurs.js";
 
 export class CreerSalleDto {
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   nom!: string;
@@ -10,6 +12,7 @@ export class CreerSalleDto {
   @IsPositive()
   capacite!: number;
 
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   batiment!: string;

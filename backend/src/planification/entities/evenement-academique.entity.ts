@@ -1,4 +1,4 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
 import { AnneeAcademiqueEntity } from "./annee-academique.entity.js";
 import { PARITES_SEMESTRE, TYPES_EVENEMENT_ACADEMIQUE, type PariteSemestre, type TypeEvenementAcademique } from "./enums.js";
 
@@ -8,16 +8,17 @@ import { PARITES_SEMESTRE, TYPES_EVENEMENT_ACADEMIQUE, type PariteSemestre, type
  * à une classe précise, mais à une année académique et, le cas échéant, à une parité de semestres.
  */
 @Entity({ name: "evenements_academiques" })
+@Check("CHK_evenements_dates", `"dateFin" >= "dateDebut"`)
 export class EvenementAcademiqueEntity {
   @PrimaryColumn("text")
   id!: string;
 
-  @Index()
+  @Index("IDX_evenements_academiques_anneeId")
   @Column("text")
   anneeId!: string;
 
   @ManyToOne(() => AnneeAcademiqueEntity, { onDelete: "CASCADE", nullable: false })
-  @JoinColumn({ name: "anneeId" })
+  @JoinColumn({ name: "anneeId", foreignKeyConstraintName: "FK_evenements_academiques_annee" })
   annee!: AnneeAcademiqueEntity;
 
   @Column({ type: "enum", enum: TYPES_EVENEMENT_ACADEMIQUE, enumName: "type_evenement_academique" })

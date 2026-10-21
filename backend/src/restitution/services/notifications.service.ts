@@ -8,13 +8,13 @@ import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../../suivi/entities/fiche-de-cours.entity.js";
 import { BureauDeClasseEntity } from "../../dossier/entities/bureau-de-classe.entity.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
-import { ajouterJours } from "../../common/util/dates.js";
+import { ajouterJours, aujourdhui as dateDuJour, dateISO } from "../../common/util/dates.js";
 import type { Role } from "../../auth/roles.js";
 
 export type Notification = { ton: "warning" | "danger" | "accent"; texte: string; lien: string };
 
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
-const aujourdhui = () => new Date().toISOString().slice(0, 10);
+const aujourdhui = () => dateDuJour();
 
 /** Porte `notifications` de `lib/server/modules/restitution.ts` (CU4, CU28) — fil de notifications, propre à
  * chaque rôle que porte l'utilisateur (cumulables, voir `deriverRoles`). */
@@ -76,7 +76,7 @@ export class NotificationsService {
       const depuis = ajouterJours(aujourdhui(), -7);
       const presencesRecentes = await this.presences.find({ where: { etudiantId: utilisateurId } });
       for (const p of presencesRecentes) {
-        if (!p.dateValidationJustificatif || p.dateValidationJustificatif.toISOString().slice(0, 10) < depuis) continue;
+        if (!p.dateValidationJustificatif || dateISO(p.dateValidationJustificatif) < depuis) continue;
         if (p.statutValidationJustificatif === "valide" || p.statutValidationJustificatif === "refuse") {
           const seance = await this.seances.findOne({ where: { id: p.seanceId } });
           liste.push({

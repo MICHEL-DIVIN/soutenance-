@@ -13,6 +13,7 @@ import { EmploiDuTempsEntity } from "../src/planification/entities/emploi-du-tem
 import { PresenceEntity } from "../src/pointage/entities/presence.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
+import { numeroTest } from "./utils/numeros.js";
 
 describe("Restitution (e2e)", () => {
   let app: INestApplication;
@@ -43,7 +44,7 @@ describe("Restitution (e2e)", () => {
       identifiant: `e2e_rs_${fonction === "Direction" ? "dir" : "scol"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       nom: "Test",
       prenom: fonction,
-      contact: "+242060000001",
+      contact: numeroTest(),
       fonction,
       statutCompte: "actif",
       motDePasseHash: await hacherMotDePasse("Azerty12"),
@@ -68,7 +69,7 @@ describe("Restitution (e2e)", () => {
       identifiant: identifiantEns,
       nom: "Enseignant",
       prenom: "Test",
-      contact: "+242060000003",
+      contact: numeroTest(),
       matricule: identifiantEns,
       specialite: "Info",
       statutCompte: "actif",
@@ -85,7 +86,7 @@ describe("Restitution (e2e)", () => {
       identifiant: identifiantEtu,
       nom: "Etudiant",
       prenom: "Test",
-      contact: "+242060000004",
+      contact: numeroTest(),
       matricule: identifiantEtu,
       dateNaissance: "2003-01-01",
       statutCompte: "actif",
@@ -112,7 +113,7 @@ describe("Restitution (e2e)", () => {
     const semestre = await request(app.getHttpServer())
       .post("/semestres")
       .set("Cookie", cookieDirection)
-      .send({ anneeId: annee.body.id, libelle: "S-test", dateDebut: "2020-01-01", dateFin: "2030-12-31" })
+      .send({ anneeId: annee.body.id, libelle: "S-test", cycle: "licence", ordre: 1, dateDebut: "2020-01-01", dateFin: "2030-12-31" })
       .expect(201);
     const creneau = await request(app.getHttpServer())
       .post("/creneaux")

@@ -24,8 +24,11 @@ import { RestitutionModule } from "./restitution/restitution.module.js";
     ScheduleModule.forRoot(),
     DatabaseModule,
     HealthModule,
-    AuthModule,
+    // AVANT AuthModule : Express essaie les routes dans l'ordre d'enregistrement, et `GET /enseignants/charge`
+    // (PlanificationModule) doit passer avant `GET /enseignants/:id` (AuthModule), sinon « charge » est pris pour
+    // un identifiant d'enseignant (404). Les gardes globaux, eux, ne dépendent pas de cet ordre.
     PlanificationModule,
+    AuthModule,
     DossierModule,
     PointageModule,
     SchedulerModule,

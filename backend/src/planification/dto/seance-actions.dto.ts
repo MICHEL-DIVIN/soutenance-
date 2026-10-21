@@ -1,9 +1,9 @@
 import { IsNotEmpty, IsOptional, IsString } from "class-validator";
+import { EstDate } from "../../common/validation/decorateurs.js";
 
 export class ReporterSeanceDto {
-  @IsString()
-  @IsNotEmpty()
-  date!: string; // YYYY-MM-DD
+  @EstDate()
+  date!: string;
 
   @IsOptional()
   @IsString()

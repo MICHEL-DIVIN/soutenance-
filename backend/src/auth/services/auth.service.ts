@@ -92,22 +92,38 @@ export class AuthService {
     return { profil: profilDe(utilisateur), roles };
   }
 
-  /** CU24 : le compte doit être `en_attente_activation`, le téléphone doit correspondre à celui du dossier. */
-  async activation(matricule: string, contact: string, motDePasse: string, identifiantAppareil: string): Promise<ResultatConnexion> {
-    const utilisateur = await this.etudiants.findOne({ where: { matricule, statutCompte: "en_attente_activation" } });
-    if (!utilisateur || normaliserTelephone(utilisateur.contact) !== normaliserTelephone(contact)) {
-      throw new InvalideException("Matricule ou numéro de téléphone incorrect.");
-    }
+  /**
+   * CU24 : le matricule seul suffit (l'étudiant a pu être inscrit sans téléphone) et le compte s'ouvre aussitôt,
+   * sans intervention de la Scolarité. Le téléphone utilisé devient l'appareil de pointage ; sa description est
+   * gardée. Parades, puisque les matricules se suivent : un compte ne s'active qu'une fois (la mise à jour est
+   * conditionnée au statut, deux demandes simultanées ne peuvent pas réussir toutes les deux) ; l'étudiant est
+   * prévenu par SMS si son numéro est connu ; et la Scolarité peut annuler une activation signalée
+   * (`ComptesService.annulerActivation`).
+   */
+  async activation(matricule: string, motDePasse: string, identifiantAppareil: string, appareilDecrit: string): Promise<ResultatConnexion> {
+    const utilisateur = await this.etudiants.findOne({ where: { matricule: matricule.trim().toUpperCase(), statutCompte: "en_attente_activation" } });
+    if (!utilisateur) throw new InvalideException("Matricule inconnu, ou compte déjà activé.");
 
     const erreur = erreurRobustesse(motDePasse);
     if (erreur) throw new InvalideException(erreur);
 
-    utilisateur.motDePasseHash = await hacherMotDePasse(motDePasse);
-    utilisateur.statutCompte = "actif";
-    utilisateur.identifiantAppareil = identifiantAppareil;
-    utilisateur.motDePasseAChanger = false;
-    await this.utilisateurs.save(utilisateur);
+    const description = appareilDecrit.trim() || "Appareil non décrit";
+    const activeLe = new Date();
+    const resultat = await this.utilisateurs.update(
+      { id: utilisateur.id, statutCompte: "en_attente_activation" },
+      { motDePasseHash: await hacherMotDePasse(motDePasse), statutCompte: "actif", identifiantAppareil, appareilDecrit: description, activeLe, motDePasseAChanger: false },
+    );
+    if (resultat.affected !== 1) throw new InvalideException("Matricule inconnu, ou compte déjà activé.");
+    Object.assign(utilisateur, { statutCompte: "actif", identifiantAppareil, appareilDecrit: description, activeLe, motDePasseAChanger: false });
 
+    if (utilisateur.contact) {
+      await this.sms.mettreEnFile(
+        utilisateur.contact,
+        `CIRAS : votre compte ${utilisateur.matricule} vient d'être activé sur ${description}. Si ce n'est pas vous, signalez-le à la scolarité.`,
+        "compte",
+        utilisateur.id,
+      );
+    }
     const { jeton } = await this.sessions.creer(utilisateur.id, "mobile");
     return { profil: profilDe(utilisateur), roles: deriverRoles(utilisateur), jeton, client: "mobile" };
   }
@@ -134,7 +150,7 @@ export class AuthService {
    */
   async motDePasseOublie(identifiant: string, contact: string): Promise<void> {
     const utilisateur = await this.trouverParIdentifiant(identifiant);
-    if (!utilisateur || normaliserTelephone(utilisateur.contact) !== normaliserTelephone(contact)) return;
+    if (!utilisateur?.contact || normaliserTelephone(utilisateur.contact) !== normaliserTelephone(contact)) return;
     if (utilisateur.statutCompte === "en_attente_activation") {
       throw new InvalideException("Ce compte n'est pas encore activé : utilisez l'activation depuis l'application mobile.");
     }
@@ -180,6 +196,8 @@ export class AuthService {
     const ancienContact = utilisateur.contact;
     utilisateur.contact = ligne.nouveauContact;
     await this.utilisateurs.save(utilisateur);
+    // Premier numéro (étudiant inscrit sans téléphone) : il n'y a personne à prévenir.
+    if (!ancienContact) return;
     await this.sms.envoyer(ancienContact, "CIRAS : le numéro de téléphone de votre compte vient d'être modifié. Si vous n'êtes pas à l'origine de ce changement, contactez la scolarité.", "compte", null);
   }
 }

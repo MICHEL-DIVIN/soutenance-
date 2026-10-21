@@ -9,6 +9,7 @@ import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.j
 import { DepartementEntity } from "../src/planification/entities/departement.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
+import { numeroTest } from "./utils/numeros.js";
 
 const JOURS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
 
@@ -72,7 +73,7 @@ describe("Créneaux & séances (e2e)", () => {
       identifiant: `e2e_${fonction === "Direction" ? "direction" : "scol"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       nom: "Test",
       prenom: fonction,
-      contact: "+242060000001",
+      contact: numeroTest(),
       fonction,
       statutCompte: "actif",
       motDePasseHash: await hacherMotDePasse("Azerty12"),
@@ -89,7 +90,7 @@ describe("Créneaux & séances (e2e)", () => {
       identifiant,
       nom: "Enseignant",
       prenom: "Test",
-      contact: "+242060000003",
+      contact: numeroTest(),
       matricule: identifiant,
       specialite: "Info",
       statutCompte: "actif",
@@ -143,7 +144,7 @@ describe("Créneaux & séances (e2e)", () => {
     const semestre = await request(app.getHttpServer())
       .post("/semestres")
       .set("Cookie", cookieDirection)
-      .send({ anneeId, libelle: "S1-test", dateDebut: DATE_DEBUT_SEMESTRE, dateFin: DATE_FIN_SEMESTRE })
+      .send({ anneeId, libelle: "S1-test", cycle: "licence", ordre: 1, dateDebut: DATE_DEBUT_SEMESTRE, dateFin: DATE_FIN_SEMESTRE })
       .expect(201);
     semestreId = semestre.body.id;
 

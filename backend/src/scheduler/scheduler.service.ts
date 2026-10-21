@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Interval } from "@nestjs/schedule";
-import { Repository } from "typeorm";
+import { DataSource, Repository } from "typeorm";
 import { SeanceEntity } from "../planification/entities/seance.entity.js";
 import { PointageService } from "../pointage/services/pointage.service.js";
 import { SmsGatewayService } from "../auth/services/sms/sms-gateway.service.js";
@@ -31,7 +31,20 @@ export class SchedulerService {
     @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
     private readonly pointage: PointageService,
     private readonly sms: SmsGatewayService,
+    private readonly dataSource: DataSource,
   ) {}
+
+  /** Toutes les heures : supprime les sessions expirées et les codes de vérification utilisés ou expirés depuis
+   * plus d'un jour. Ils ne servent plus à rien (une session expirée est déjà refusée) et s'accumulaient sans fin. */
+  @Interval(60 * 60_000)
+  async purger(): Promise<void> {
+    try {
+      await this.dataSource.query(`DELETE FROM "sessions" WHERE "expiresAt" < now()`);
+      await this.dataSource.query(`DELETE FROM "codes_verification" WHERE "expireA" < now() - interval '1 day'`);
+    } catch (erreur) {
+      this.logger.error("Échec de la purge des sessions et codes expirés.", erreur instanceof Error ? erreur.stack : erreur);
+    }
+  }
 
   @Interval(5_000)
   async executer(): Promise<void> {

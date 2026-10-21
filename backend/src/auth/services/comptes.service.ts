@@ -8,7 +8,7 @@ import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js
 import { SequenceService } from "../../common/services/sequence.service.js";
 import { SmsGatewayService } from "./sms/sms-gateway.service.js";
 import { SessionService } from "./session.service.js";
-import { hacherMotDePasse, erreurFormatTelephone, normaliserTelephone } from "../securite.js";
+import { erreurFormatTelephone, hacherMotDePasse, normaliserTelephone } from "../securite.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 
@@ -27,11 +27,28 @@ export type CompteEtudiantVue = {
   matricule: string;
   identifiant: string;
   statutCompte: string;
-  identifiantAppareil: string | null;
+  dernierAcces: string | null;
+  /** L'identifiant technique de l'appareil ne sort pas du serveur : la page n'a besoin que de savoir s'il y en a un. */
+  appareilAssocie: boolean;
+  appareilDecrit: string | null;
+  activeLe: string | null;
+  telephoneRenseigne: boolean;
 };
 
 function versVue(e: EtudiantEntity): CompteEtudiantVue {
-  return { id: e.id, nom: e.nom, prenom: e.prenom, matricule: e.matricule, identifiant: e.identifiant, statutCompte: e.statutCompte, identifiantAppareil: e.identifiantAppareil };
+  return {
+    id: e.id,
+    nom: e.nom,
+    prenom: e.prenom,
+    matricule: e.matricule,
+    identifiant: e.identifiant,
+    statutCompte: e.statutCompte,
+    dernierAcces: e.dernierAcces ? e.dernierAcces.toISOString() : null,
+    appareilAssocie: e.identifiantAppareil !== null,
+    appareilDecrit: e.appareilDecrit,
+    activeLe: e.activeLe ? e.activeLe.toISOString() : null,
+    telephoneRenseigne: e.contact !== null,
+  };
 }
 
 export type CompteEnseignantVue = {
@@ -54,7 +71,7 @@ function versVueEnseignant(e: EnseignantEntity): CompteEnseignantVue {
     prenom: e.prenom,
     matricule: e.matricule,
     identifiant: e.identifiant,
-    contact: e.contact,
+    contact: e.contact ?? "", // toujours renseigné pour un enseignant (obligatoire à la création, CU21)
     specialite: e.specialite,
     roleAdministratif: e.roleAdministratif,
     statutCompte: e.statutCompte,
@@ -84,9 +101,18 @@ export class ComptesService {
    * la création est annulée — comportement volontairement identique à l'original plutôt qu'une « fausse saga ».
    */
   async creerEnseignant(donnees: { nom: string; prenom: string; contact: string; specialite: string; roleAdministratif?: string }): Promise<{ matricule: string }> {
+    // Même règle que pour un étudiant : numéro valide, normalisé (chiffres et « + »), et propre à un seul compte —
+    // c'est aussi ce qui empêche de créer deux fois le même enseignant.
+    const contact = normaliserTelephone(donnees.contact);
+    const erreurNumero = erreurFormatTelephone(contact);
+    if (erreurNumero) throw new InvalideException(erreurNumero);
+    donnees = { ...donnees, contact };
     const motDePasseTemporaire = genererMotDePasseTemporaire();
 
     const matricule = await this.dataSource.transaction(async (manager) => {
+      if (await manager.getRepository(UtilisateurEntity).exists({ where: { contact } })) {
+        throw new ConflitException("Ce numéro de téléphone est déjà associé à un compte.");
+      }
       const n = await this.sequences.prochaineValeur(manager, "enseignant_matricule");
       const matricule = `ENS-${String(n).padStart(4, "0")}`;
       const enseignant = manager.create(EnseignantEntity, {
@@ -156,6 +182,23 @@ export class ComptesService {
     await this.etudiants.save(etudiant);
   }
 
+  /**
+   * CU24 : l'activation se fait sans la Scolarité. Si un étudiant signale que son compte a été activé par
+   * quelqu'un d'autre (matricule deviné), la Scolarité l'annule : mot de passe, appareil et sessions sont
+   * effacés, et l'étudiant refait l'activation depuis son propre téléphone. Les présences restent intactes.
+   */
+  async annulerActivation(id: string): Promise<void> {
+    const etudiant = await this.trouverEtudiant(id);
+    if (etudiant.statutCompte !== "actif") throw new ConflitException("Seul un compte actif peut voir son activation annulée.");
+    etudiant.statutCompte = "en_attente_activation";
+    etudiant.motDePasseHash = null;
+    etudiant.identifiantAppareil = null;
+    etudiant.appareilDecrit = null;
+    etudiant.activeLe = null;
+    await this.etudiants.save(etudiant);
+    await this.sessions.supprimerToutesDe(etudiant.id);
+  }
+
   async reinitialiserAppareil(id: string): Promise<void> {
     const etudiant = await this.trouverEtudiant(id);
     etudiant.identifiantAppareil = null;
@@ -199,8 +242,9 @@ export class ComptesService {
       if (erreur) throw new InvalideException(erreur);
       const contactNormalise = normaliserTelephone(donnees.contact);
       const existant = await this.utilisateurs.findOne({ where: { contact: contactNormalise } });
-      if (existant && existant.id !== enseignant.id) throw new InvalideException("Ce numéro est déjà utilisé par un autre compte.");
-      enseignant.contact = donnees.contact;
+      if (existant && existant.id !== enseignant.id) throw new ConflitException("Ce numéro est déjà utilisé par un autre compte.");
+      // Toujours la forme normalisée : c'est elle que protège l'index unique (« +242 06… » et « +24206… » sont un même numéro).
+      enseignant.contact = contactNormalise;
     }
     if (donnees.nom !== undefined) enseignant.nom = donnees.nom;
     if (donnees.prenom !== undefined) enseignant.prenom = donnees.prenom;

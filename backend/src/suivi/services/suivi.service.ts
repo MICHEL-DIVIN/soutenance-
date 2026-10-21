@@ -1,3 +1,4 @@
+import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
@@ -12,7 +13,7 @@ import { InscriptionsService } from "../../dossier/services/inscriptions.service
 import { BureauService } from "../../dossier/services/bureau.service.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { filtresDefinis } from "../../common/util/filtres.js";
-import { minutes } from "../../common/util/dates.js";
+import { minutes, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { empreinteSignature, erreurSignature, referenceSignature, signatureNettoyee, type SignatureManuscrite } from "../signature.js";
 import { nomComplet, periodeCourante } from "../../planification/regles.js";
@@ -50,7 +51,7 @@ export class SuiviService {
 
   private async anneeCouranteId(): Promise<string | null> {
     const annees = await this.annees.find();
-    return periodeCourante(annees, new Date().toISOString().slice(0, 10))?.id ?? null;
+    return periodeCourante(annees, dateDuJour())?.id ?? null;
   }
 
   private async chargerSeance(id: string): Promise<SeanceEntity> {
@@ -153,7 +154,9 @@ export class SuiviService {
     fiche.motifContestation = null;
     fiche.signature = null;
     fiche.empreinteSignature = null;
-    const sauvegardee = await this.fiches.save(fiche);
+    // L'index unique sur la séance tranche entre deux soumissions simultanées (délégué et sous-délégué) : la
+    // seconde reçoit un 409 au lieu de créer une deuxième fiche pour la même séance.
+    const sauvegardee = await avecContrainteFk(() => this.fiches.save(fiche), "Une fiche vient d'être soumise pour cette séance : rechargez-la avant de la modifier.");
     return this.versFicheVue((await this.fiches.findOne({ where: { id: sauvegardee.id }, relations: RELATIONS_FICHE_VUE }))!);
   }
 

@@ -10,6 +10,7 @@ import { UeEntity } from "../src/planification/entities/ue.entity.js";
 import { ChapitreEntity } from "../src/planification/entities/chapitre.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
+import { numeroTest } from "./utils/numeros.js";
 
 describe("Structure académique (e2e)", () => {
   let app: INestApplication;
@@ -29,7 +30,7 @@ describe("Structure académique (e2e)", () => {
       identifiant: `e2e_direction_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       nom: "Test",
       prenom: "Direction",
-      contact: "+242060000001",
+      contact: numeroTest(),
       fonction: "Direction",
       statutCompte: "actif",
       motDePasseHash: await hacherMotDePasse("Azerty12"),
@@ -47,7 +48,7 @@ describe("Structure académique (e2e)", () => {
       identifiant: `e2e_scolarite_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       nom: "Test",
       prenom: "Scolarité",
-      contact: "+242060000002",
+      contact: numeroTest(),
       fonction: "Gestionnaire de scolarité",
       statutCompte: "actif",
       motDePasseHash: await hacherMotDePasse("Azerty12"),

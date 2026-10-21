@@ -2,19 +2,26 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Ban, KeyRound, RotateCcw, Smartphone, SmartphoneNfc } from "lucide-react";
+import { Ban, KeyRound, RotateCcw, Smartphone, SmartphoneNfc, Undo2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeCompte, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
 import { api, messageErreur, useDonnees } from "@/lib/client/api";
-import type { EtudiantVue } from "@/lib/api-types";
+import type { CompteEtudiantVue } from "@/lib/api-types";
 import { formatHorodatage } from "@/lib/dates";
 import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ChampRecherche } from "@/components/ui/ChampRecherche";
 
-type Action = { etudiant: EtudiantVue; type: "suspension" | "reactivation" | "reinitialisation-appareil" };
+type Action = { etudiant: CompteEtudiantVue; type: "suspension" | "reactivation" | "reinitialisation-appareil" | "annulation-activation" };
 
 const TEXTES: Record<Action["type"], { titre: string; texte: string; bouton: string; succes: string }> = {
+  "annulation-activation": {
+    titre: "Annuler l'activation ?",
+    texte:
+      "Seulement si l'étudiant signale que son compte a été activé par quelqu'un d'autre. Le mot de passe, l'appareil ci-dessous et les sessions ouvertes sont effacés ; l'étudiant refait l'activation depuis son propre téléphone. Ses présences restent intactes.",
+    bouton: "Annuler l'activation",
+    succes: "Activation annulée : l'étudiant peut activer son compte depuis son téléphone.",
+  },
   suspension: {
     titre: "Suspendre le compte ?",
     texte: "L'étudiant ne pourra plus se connecter ni pointer. Ses présences déjà enregistrées restent intactes et il continuera d'être compté absent aux séances clôturées.",
@@ -30,11 +37,12 @@ const TEXTES: Record<Action["type"], { titre: string; texte: string; bouton: str
   },
 };
 
-/** CU35 — Gérer le compte d'un étudiant : suspension, réactivation, appareil de pointage. */
+/** CU35 — Gérer le compte d'un étudiant : suspension, réactivation, appareil de pointage, et annulation d'une
+ * activation signalée comme frauduleuse (CU24 se fait sans la Scolarité, avec le seul matricule). */
 export default function PageComptesEtudiants() {
   const notifier = useToast();
   const [q, setQ] = useState("");
-  const { donnees, erreur, recharger } = useDonnees<EtudiantVue[]>(`comptes-etudiants${q ? `?recherche=${encodeURIComponent(q)}` : ""}`);
+  const { donnees, erreur, recharger } = useDonnees<CompteEtudiantVue[]>(`comptes-etudiants${q ? `?recherche=${encodeURIComponent(q)}` : ""}`);
   const [action, setAction] = useState<Action | null>(null);
   const [enCours, setEnCours] = useState(false);
 
@@ -58,7 +66,7 @@ export default function PageComptesEtudiants() {
       <PageHeader
         titre="Comptes étudiants"
         cas="CU35"
-        description="Suspendre ou réactiver l'accès d'un étudiant, et réassocier son appareil de pointage lorsqu'il change de téléphone — acte administratif qui protège le contrôle anti-fraude du scan."
+        description="Suspendre ou réactiver l'accès d'un étudiant, réassocier son appareil de pointage lorsqu'il change de téléphone, ou annuler une activation qu'il ne reconnaît pas — actes administratifs qui protègent le contrôle anti-fraude du scan."
       />
       <BarreFiltres>
         <div className="w-full min-w-[220px] flex-1 sm:max-w-sm"><LibelleFiltre>Recherche</LibelleFiltre><ChampRecherche label="Rechercher un compte par nom ou matricule" placeholder="Nom ou matricule" value={q} onChange={setQ} /></div>
@@ -86,7 +94,8 @@ export default function PageComptesEtudiants() {
                       {e.nom} {e.prenom}
                     </Link>
                     <p className="text-xs text-ink-muted">
-                      <span className="font-mono">{e.matricule}</span> · {e.inscription?.classe ?? "—"}
+                      <span className="font-mono">{e.matricule}</span>
+                      {!e.telephoneRenseigne && <span className="text-warning"> · téléphone à compléter</span>}
                     </p>
                   </td>
                   <td className="px-3 py-3">
@@ -97,8 +106,11 @@ export default function PageComptesEtudiants() {
                     {e.statutCompte === "en_attente_activation" ? (
                       <span className="text-xs text-ink-muted">Sans objet</span>
                     ) : e.appareilAssocie ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
-                        <SmartphoneNfc size={14} /> Associé
+                      <span className="text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-success">
+                          <SmartphoneNfc size={14} /> {e.appareilDecrit ?? "Associé"}
+                        </span>
+                        {e.activeLe && <span className="block text-ink-muted">activé le {formatHorodatage(e.activeLe)}</span>}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
@@ -118,9 +130,14 @@ export default function PageComptesEtudiants() {
                           Réactiver
                         </Bouton>
                       )}
-                      {e.statutCompte !== "en_attente_activation" && e.appareilAssocie && (
+                      {(e.statutCompte === "actif" || e.statutCompte === "suspendu") && e.appareilAssocie && (
                         <Bouton taille="sm" variante="fantome" icone={<Smartphone size={13} />} onClick={() => setAction({ etudiant: e, type: "reinitialisation-appareil" })}>
                           Réinitialiser l&apos;appareil
+                        </Bouton>
+                      )}
+                      {e.statutCompte === "actif" && (
+                        <Bouton taille="sm" variante="fantome" icone={<Undo2 size={13} />} onClick={() => setAction({ etudiant: e, type: "annulation-activation" })}>
+                          Annuler l&apos;activation
                         </Bouton>
                       )}
                     </div>
@@ -134,11 +151,17 @@ export default function PageComptesEtudiants() {
 
       <Modal open={action !== null} onClose={() => setAction(null)} title={action ? TEXTES[action.type].titre : ""} description={action ? `${action.etudiant.prenom} ${action.etudiant.nom} · ${action.etudiant.matricule}` : undefined}>
         {action && <p className="text-sm text-ink">{TEXTES[action.type].texte}</p>}
+        {action?.type === "annulation-activation" && action.etudiant.appareilDecrit && (
+          <p className="mt-3 rounded-lg bg-paper px-4 py-3 text-sm text-ink">
+            <Smartphone size={14} className="mr-1.5 inline" />
+            Activé sur {action.etudiant.appareilDecrit}, le {formatHorodatage(action.etudiant.activeLe)}
+          </p>
+        )}
         <ModalFooter>
           <Bouton variante="secondaire" onClick={() => setAction(null)}>
             Annuler
           </Bouton>
-          <Bouton variante={action?.type === "suspension" ? "danger" : "primaire"} chargement={enCours} onClick={confirmer}>
+          <Bouton variante={action?.type === "suspension" || action?.type === "annulation-activation" ? "danger" : "primaire"} chargement={enCours} onClick={confirmer}>
             {action ? TEXTES[action.type].bouton : ""}
           </Bouton>
         </ModalFooter>

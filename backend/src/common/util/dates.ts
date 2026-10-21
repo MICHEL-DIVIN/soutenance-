@@ -6,11 +6,25 @@ function parseDate(dateIso: string): Date {
   return new Date(a, m - 1, j);
 }
 
-function dateISO(d: Date): string {
+export function dateISO(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const j = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${j}`;
+}
+
+/** Date du jour `YYYY-MM-DD` en heure LOCALE (fuseau de l'établissement, voir `config/fuseau.ts`) — jamais
+ * `new Date().toISOString().slice(0, 10)`, qui donne la date UTC : la veille entre minuit et 1 h à Brazzaville. */
+export function aujourdhui(): string {
+  return dateISO(new Date());
+}
+
+/** Vrai pour une date de calendrier réelle au format strict `YYYY-MM-DD` (refuse « 2026-02-30 », « 2026-1-5 »). */
+export function estDateCalendrier(valeur: unknown): valeur is string {
+  if (typeof valeur !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valeur)) return false;
+  const [a, m, j] = valeur.split("-").map(Number);
+  const d = new Date(a, m - 1, j);
+  return d.getFullYear() === a && d.getMonth() === m - 1 && d.getDate() === j;
 }
 
 export function ajouterJours(dateIso: string, jours: number): string {

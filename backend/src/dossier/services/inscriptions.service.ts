@@ -2,21 +2,43 @@ import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { InscriptionEntity } from "../entities/inscription.entity.js";
+import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
+import { ClasseEntity } from "../../planification/entities/classe.entity.js";
+import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
-import { IntrouvableException } from "../../common/exceptions/domain-exception.js";
+import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
+import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import type { CreerInscriptionDto, ModifierInscriptionDto } from "../dto/inscription.dto.js";
+
+const DEJA_INSCRIT = "Cet étudiant est déjà inscrit pour cette année : changez la classe de son inscription au lieu d'en créer une seconde.";
 
 @Injectable()
 export class InscriptionsService {
-  constructor(@InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>) {}
+  constructor(
+    @InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>,
+    @InjectRepository(EtudiantEntity) private readonly etudiants: Repository<EtudiantEntity>,
+    @InjectRepository(ClasseEntity) private readonly classes: Repository<ClasseEntity>,
+    @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
+  ) {}
 
-  creer(dto: CreerInscriptionDto) {
-    return this.inscriptions.save(this.inscriptions.create(Object.assign({ id: genererId("ins"), statut: dto.statut ?? "actif" }, dto)));
+  /** Réinscription d'un étudiant connu : un compte ÉTUDIANT (jamais un enseignant ou un administratif), une
+   * classe et une année existantes, et une seule inscription par étudiant et par année — sinon l'étudiant
+   * serait dans deux classes, pointerait dans les deux et serait marqué absent dans les deux à chaque clôture. */
+  async creer(dto: CreerInscriptionDto) {
+    if (!(await this.etudiants.exists({ where: { id: dto.etudiantId } }))) throw new IntrouvableException("Étudiant introuvable.");
+    if (!(await this.classes.exists({ where: { id: dto.classeId } }))) throw new IntrouvableException("Classe introuvable.");
+    const annee = await this.annees.findOne({ where: { id: dto.anneeId } });
+    if (!annee) throw new IntrouvableException("Année académique introuvable.");
+    if (dto.dateInscription > annee.dateFin) throw new InvalideException(`La date d'inscription est postérieure à la fin de l'année « ${annee.libelle} ».`);
+    if (await this.inscriptions.exists({ where: { etudiantId: dto.etudiantId, anneeId: dto.anneeId } })) throw new ConflitException(DEJA_INSCRIT);
+    return avecContrainteFk(() => this.inscriptions.save(this.inscriptions.create(Object.assign({ id: genererId("ins"), statut: dto.statut ?? "actif" }, dto))), DEJA_INSCRIT);
   }
 
+  /** Seuls la classe, le statut et la date changent : l'étudiant et l'année d'une inscription sont fixes. */
   async modifier(id: string, dto: ModifierInscriptionDto) {
     const i = await this.inscriptions.findOne({ where: { id } });
     if (!i) throw new IntrouvableException("Inscription introuvable.");
+    if (dto.classeId !== undefined && !(await this.classes.exists({ where: { id: dto.classeId } }))) throw new IntrouvableException("Classe introuvable.");
     Object.assign(i, dto);
     return this.inscriptions.save(i);
   }

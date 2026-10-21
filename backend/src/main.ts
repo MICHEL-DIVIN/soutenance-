@@ -1,3 +1,4 @@
+import "./config/fuseau.js"; // en premier : fixe le fuseau horaire avant toute manipulation de date
 import { NestFactory } from "@nestjs/core";
 import { ConfigService } from "@nestjs/config";
 import { Logger, ValidationPipe } from "@nestjs/common";

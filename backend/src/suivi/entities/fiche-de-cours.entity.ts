@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, PrimaryColumn } from "typeorm";
+import { Column, Entity, Index, JoinColumn, JoinTable, ManyToMany, ManyToOne, PrimaryColumn } from "typeorm";
 import { transformerChiffre } from "../../common/util/transformer-chiffre.js";
 import { SeanceEntity } from "../../planification/entities/seance.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
@@ -9,7 +9,9 @@ import type { SignatureManuscrite } from "../signature.js";
 
 /** Porte `FicheDeCours` de `lib/domain.ts` (CU5, 7, 8, 30, 33). Une fiche par séance (rédigée par le délégué,
  * signée par l'enseignant). */
+/** Une seule fiche par séance, garantie par la base même entre deux soumissions simultanées. */
 @Entity({ name: "fiches_de_cours" })
+@Index("UQ_fiches_seance", ["seanceId"], { unique: true })
 export class FicheDeCoursEntity {
   @PrimaryColumn("text")
   id!: string;

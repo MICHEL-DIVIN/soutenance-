@@ -12,6 +12,7 @@ import { ClasseEntity } from "../src/planification/entities/classe.entity.js";
 import { AnneeAcademiqueEntity } from "../src/planification/entities/annee-academique.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
+import { numeroTest } from "./utils/numeros.js";
 
 function formatDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -50,7 +51,7 @@ describe("Étudiants — dossier (e2e)", () => {
       identifiant: `e2e_etu_${fonction === "Direction" ? "dir" : "scol"}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       nom: "Test",
       prenom: fonction,
-      contact: "+242060000001",
+      contact: numeroTest(),
       fonction,
       statutCompte: "actif",
       motDePasseHash: await hacherMotDePasse("Azerty12"),

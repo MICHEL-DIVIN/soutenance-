@@ -1,3 +1,4 @@
+import { periodeFiltre } from "../common/validation/decorateurs.js";
 import { Controller, Get, Query, Req, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { Roles } from "../auth/decorators/roles.decorator.js";
@@ -26,12 +27,14 @@ export class RestitutionController {
   @Roles("scolarite", "direction")
   @Get("tableau-de-bord")
   tableauDeBordVue(@Query("du") du?: string, @Query("au") au?: string, @Query("classeId") classeId?: string, @Query("ueId") ueId?: string) {
+    ({ du, au } = periodeFiltre(du, au));
     return this.tableauDeBord.obtenir({ du, au, classeId, ueId });
   }
 
   @Roles("enseignant")
   @Get("assiduite-cours")
   assiduiteCours(@CurrentUser() enseignant: UtilisateurEntity, @Query("du") du?: string, @Query("au") au?: string, @Query("classeId") classeId?: string, @Query("ueId") ueId?: string) {
+    ({ du, au } = periodeFiltre(du, au));
     return this.assiduite.assiduiteCours(enseignant.id, { du, au, classeId, ueId });
   }
 
@@ -55,6 +58,7 @@ export class RestitutionController {
     @Req() requete: RequeteAuthentifiee,
     @Res() reponse: Response,
   ) {
+    ({ du, au } = periodeFiltre(du, au));
     const { nomFichier, contentType, contenu } = await this.export_.exporter(etat, format, requete.roles ?? [], utilisateur.id, ueId, classeId, du, au, departementId);
     reponse.setHeader("Content-Type", contentType);
     reponse.setHeader("Content-Disposition", `attachment; filename="${nomFichier}"`);

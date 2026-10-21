@@ -15,6 +15,8 @@ export type RoleBureau = (typeof ROLE_BUREAU)[number];
  */
 @Entity({ name: "bureaux_de_classe" })
 @Index(["classeId", "anneeId", "role"])
+/** Une seule élection par (classe, année, rôle) et par date : deux élections le même jour seraient indépartageables. */
+@Index("UQ_bureaux_election", ["classeId", "anneeId", "role", "dateElection"], { unique: true })
 export class BureauDeClasseEntity {
   @PrimaryColumn("text")
   id!: string;

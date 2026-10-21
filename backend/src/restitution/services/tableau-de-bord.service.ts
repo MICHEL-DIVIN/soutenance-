@@ -8,7 +8,7 @@ import { UeEntity } from "../../planification/entities/ue.entity.js";
 import { SemestreEntity } from "../../planification/entities/semestre.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
-import { ajouterJours, lundiDe } from "../../common/util/dates.js";
+import { ajouterJours, lundiDe, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { periodeCourante } from "../../planification/regles.js";
 
 const taux = (presents: number, total: number) => (total ? Math.round((presents / total) * 100) : 100);
@@ -30,7 +30,7 @@ export class TableauDeBordService {
   ) {}
 
   async obtenir(filtres: FiltresTableauDeBord = {}) {
-    const aujourdhui = new Date().toISOString().slice(0, 10);
+    const aujourdhui = dateDuJour();
     const semestres = await this.semestres.find();
     const semestreCourant = periodeCourante(semestres, aujourdhui);
     const du = filtres.du ?? semestreCourant?.dateDebut ?? ajouterJours(aujourdhui, -30);

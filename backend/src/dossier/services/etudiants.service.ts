@@ -1,6 +1,7 @@
+import { cleIdentite } from "../import/liste-inscriptions.js";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, In, Repository } from "typeorm";
+import { DataSource, In, Repository, type EntityManager } from "typeorm";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { ParentEntity } from "../../identity/entities/parent.entity.js";
 import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
@@ -18,8 +19,9 @@ import { SmsGatewayService } from "../../auth/services/sms/sms-gateway.service.j
 import { genererId } from "../../common/util/id-generator.js";
 import { erreurFormatTelephone, normaliserTelephone } from "../../auth/securite.js";
 import { ConflitException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
-import { LIENS_FILIATION_UNIQUES } from "../entities/enums.js";
+import { LIENS_FILIATION_UNIQUES, type LienFiliation } from "../entities/enums.js";
 import type { AjouterParentDto, InscrireEtudiantDto, ModifierEtudiantDto, ModifierParentDto } from "../dto/etudiant.dto.js";
+import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
 /**
  * CU9 (le reste : compte étudiant, parents) + CU31 (dossier d'assiduité individuel) — scolarité uniquement,
@@ -46,7 +48,7 @@ export class EtudiantsService {
   ) {}
 
   private async anneeCouranteId(): Promise<string | null> {
-    return periodeCourante(await this.annees.find(), new Date().toISOString().slice(0, 10))?.id ?? null;
+    return periodeCourante(await this.annees.find(), dateDuJour())?.id ?? null;
   }
 
   private async versVue(etudiant: EtudiantEntity) {
@@ -103,11 +105,13 @@ export class EtudiantsService {
 
   /** CU9 : première inscription — attribue un matricule unique (`CIRAS-{année}-{n}`, compteur atomique par
    * année), ouvre le compte en `en_attente_activation` (activé plus tard par l'étudiant lui-même, CU24), et
-   * envoie un SMS avec le matricule. Le matricule reste affiché à l'écran même si le SMS échoue réellement :
-   * ce n'est pas le seul canal par lequel la scolarité peut le communiquer. */
+   * envoie un SMS avec le matricule si un numéro est connu. Le téléphone est facultatif : la secrétaire n'en
+   * note pas toujours. Le matricule reste affiché à l'écran même si le SMS échoue ou n'est pas envoyé : la
+   * Scolarité le remet alors à l'étudiant. */
   async inscrireNouvelEtudiant(dto: InscrireEtudiantDto) {
-    const contact = normaliserTelephone(dto.contact);
-    if (erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
+    // Facultatif : la secrétaire ne note pas toujours le numéro (complété plus tard, voir `renseignerTelephone`).
+    const contact = dto.contact?.trim() ? normaliserTelephone(dto.contact) : null;
+    if (contact && erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
 
     this.validerDateNaissance(dto.dateNaissance);
 
@@ -125,62 +129,122 @@ export class EtudiantsService {
     }
 
     const etudiant = await this.dataSource.transaction(async (manager) => {
+      // Même verrou que l'import des inscriptions : le contrôle « étudiant déjà connu » se fait en mémoire (nom et
+      // prénom chiffrés, donc sans index unique possible) ; sans verrou, deux saisies simultanées du même étudiant
+      // passeraient toutes les deux, comme deux imports simultanés.
+      await manager.query(`SELECT pg_advisory_xact_lock(hashtext('ciras_import_inscriptions'))`);
       const classe = await manager.getRepository(ClasseEntity).findOne({ where: { id: dto.classeId } });
       if (!classe) throw new IntrouvableException("Classe introuvable.");
-      const annee = periodeCourante(await manager.getRepository(AnneeAcademiqueEntity).find(), new Date().toISOString().slice(0, 10));
+      const annee = periodeCourante(await manager.getRepository(AnneeAcademiqueEntity).find(), dateDuJour());
       if (!annee) throw new ConflitException("Aucune année académique n'est configurée.");
-      if (await manager.getRepository(UtilisateurEntity).findOne({ where: { contact } })) {
+      if (contact && (await manager.getRepository(UtilisateurEntity).findOne({ where: { contact } }))) {
         throw new ConflitException("Ce numéro de téléphone est déjà associé à un compte.");
       }
-
-      const prefixe = `CIRAS-${annee.libelle.slice(0, 4)}-`;
-      const n = await this.sequences.prochaineValeur(manager, `etudiant_matricule_${prefixe}`);
-      const matricule = `${prefixe}${String(n).padStart(4, "0")}`;
-
-      const repoEtudiants = manager.getRepository(EtudiantEntity);
-      const etudiant = await repoEtudiants.save(
-        repoEtudiants.create({
-          id: genererId("usr"),
-          identifiant: matricule,
-          matricule,
-          nom: dto.nom,
-          prenom: dto.prenom,
-          dateNaissance: dto.dateNaissance,
-          contact,
-          statutCompte: "en_attente_activation",
-          identifiantAppareil: null,
-          motDePasseAChanger: false,
-          motDePasseHash: null,
-        }),
-      );
-
-      const repoInscriptions = manager.getRepository(InscriptionEntity);
-      await repoInscriptions.save(
-        repoInscriptions.create({ id: genererId("ins"), etudiantId: etudiant.id, classeId: dto.classeId, anneeId: annee.id, dateInscription: dto.dateInscription, statut: "actif" }),
-      );
-
-      const repoParents = manager.getRepository(ParentEntity);
-      for (const p of parentsSaisis) {
-        const existant = await repoParents.findOne({ where: { contact: p.contact } });
-        const parentId = existant?.id ?? (await repoParents.save(repoParents.create({ id: genererId("par"), ...p }))).id;
-        await manager.createQueryBuilder().relation(EtudiantEntity, "parents").of(etudiant.id).add(parentId);
+      // Même règle que l'import : un étudiant est reconnu par son nom, son prénom et sa date de naissance.
+      // Nom et prénom étant chiffrés de façon non déterministe, la comparaison se fait en mémoire.
+      const cle = cleIdentite(dto.nom, dto.prenom, dto.dateNaissance);
+      const existant = (await manager.getRepository(EtudiantEntity).find()).find((e) => cleIdentite(e.nom, e.prenom, e.dateNaissance) === cle);
+      if (existant) {
+        throw new ConflitException(`Cet étudiant existe déjà (matricule ${existant.matricule}) : réinscrivez-le depuis son dossier plutôt que de lui créer un second compte.`);
       }
-
-      return etudiant;
+      return this.creerDansTransaction(manager, annee, {
+        nom: dto.nom,
+        prenom: dto.prenom,
+        dateNaissance: dto.dateNaissance,
+        contact,
+        classeId: dto.classeId,
+        dateInscription: dto.dateInscription,
+        parents: parentsSaisis,
+      });
     });
 
-    const message = `CIRAS : ${dto.prenom} ${dto.nom}, votre matricule est ${etudiant.matricule}. Activez votre compte dans l'application mobile CIRAS avec ce matricule et ce numéro.`;
+    const sms = contact
+      ? await this.envoyerMatricule(etudiant, contact)
+      : { destinataire: null, statut: "sans_telephone" as const, erreur: "Aucun numéro : remettez le matricule à l'étudiant." };
+    return { etudiant: await this.versVue(await this.chargerEtudiant(etudiant.id)), sms };
+  }
+
+  /** Texte du SMS de matricule — partagé avec l'import en nombre (`ImportInscriptionsService`). */
+  static messageMatricule(etudiant: { prenom: string; nom: string; matricule: string }): string {
+    return `CIRAS : ${etudiant.prenom} ${etudiant.nom}, votre matricule est ${etudiant.matricule}. Activez votre compte dans l'application mobile CIRAS avec ce matricule.`;
+  }
+
+  private async envoyerMatricule(etudiant: EtudiantEntity, contact: string) {
     try {
-      await this.sms.envoyer(contact, message, "compte", etudiant.id);
+      await this.sms.envoyer(contact, EtudiantsService.messageMatricule(etudiant), "compte", etudiant.id);
     } catch {
       // Le matricule figure aussi à l'écran de la Scolarité : un SMS en échec n'empêche pas de le communiquer autrement.
     }
     const dernierEnvoi = await this.envois.findOne({ where: { etudiantId: etudiant.id, objet: "compte" }, order: { date: "DESC" } });
-    const sms = dernierEnvoi
+    return dernierEnvoi
       ? { destinataire: dernierEnvoi.destinataire, statut: dernierEnvoi.statut, erreur: dernierEnvoi.erreur }
       : { destinataire: contact, statut: "echec" as const, erreur: "Envoi introuvable." };
+  }
 
-    return { etudiant: await this.versVue(await this.chargerEtudiant(etudiant.id)), sms };
+  /**
+   * Crée le compte (matricule, `en_attente_activation`), la première inscription et les liens parents, dans la
+   * transaction de l'appelant. Ne contrôle ni la classe ni l'unicité du numéro : c'est à l'appelant de le faire
+   * avant (saisie manuelle ci-dessus, ou aperçu de l'import).
+   */
+  async creerDansTransaction(
+    manager: EntityManager,
+    annee: AnneeAcademiqueEntity,
+    saisie: { nom: string; prenom: string; dateNaissance: string; contact: string | null; classeId: string; dateInscription: string; parents: { nom: string; prenom: string; contact: string; lienFiliation: LienFiliation }[] },
+  ): Promise<EtudiantEntity> {
+    const prefixe = `CIRAS-${annee.libelle.slice(0, 4)}-`;
+    const n = await this.sequences.prochaineValeur(manager, `etudiant_matricule_${prefixe}`);
+    const matricule = `${prefixe}${String(n).padStart(4, "0")}`;
+
+    const repoEtudiants = manager.getRepository(EtudiantEntity);
+    const etudiant = await repoEtudiants.save(
+      repoEtudiants.create({
+        id: genererId("usr"),
+        identifiant: matricule,
+        matricule,
+        nom: saisie.nom,
+        prenom: saisie.prenom,
+        dateNaissance: saisie.dateNaissance,
+        contact: saisie.contact,
+        statutCompte: "en_attente_activation",
+        identifiantAppareil: null,
+        motDePasseAChanger: false,
+        motDePasseHash: null,
+      }),
+    );
+
+    const repoInscriptions = manager.getRepository(InscriptionEntity);
+    await repoInscriptions.save(
+      repoInscriptions.create({ id: genererId("ins"), etudiantId: etudiant.id, classeId: saisie.classeId, anneeId: annee.id, dateInscription: saisie.dateInscription, statut: "actif" }),
+    );
+    for (const p of saisie.parents) await this.lierParent(manager, etudiant.id, p);
+    return etudiant;
+  }
+
+  /** Un parent déjà connu par son numéro est réutilisé (frères et sœurs), jamais dupliqué. */
+  async lierParent(manager: EntityManager, etudiantId: string, p: { nom: string; prenom: string; contact: string; lienFiliation: LienFiliation }): Promise<void> {
+    const repoParents = manager.getRepository(ParentEntity);
+    const existant = await repoParents.findOne({ where: { contact: p.contact } });
+    const parentId = existant?.id ?? (await repoParents.save(repoParents.create({ id: genererId("par"), ...p }))).id;
+    const relation = manager.createQueryBuilder().relation(EtudiantEntity, "parents").of(etudiantId);
+    const deja = await relation.loadMany<ParentEntity>();
+    if (!deja.some((x) => x.id === parentId)) await relation.add(parentId);
+  }
+
+  /** Complète le numéro d'un étudiant inscrit sans téléphone (ou le corrige avant activation), puis lui envoie
+   * son matricule. Une fois le compte activé, c'est l'étudiant qui change son numéro lui-même (CU34). */
+  async renseignerTelephone(id: string, brut: string) {
+    const contact = normaliserTelephone(brut);
+    if (erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
+    const etudiant = await this.chargerEtudiant(id);
+    if (etudiant.statutCompte !== "en_attente_activation") {
+      throw new ConflitException("Compte déjà activé : l'étudiant change lui-même son numéro depuis l'application.");
+    }
+    const autre = await this.utilisateurs.findOne({ where: { contact } });
+    if (autre && autre.id !== id) throw new ConflitException("Ce numéro de téléphone est déjà associé à un compte.");
+    etudiant.contact = contact;
+    await this.etudiants.save(etudiant);
+    const sms = await this.envoyerMatricule(etudiant, contact);
+    return { etudiant: await this.versVue(await this.chargerEtudiant(id)), sms };
   }
 
   /** Corrige l'identité de l'étudiant lui-même (coquille au moment de l'inscription — nom, prénom, date de
@@ -190,6 +254,12 @@ export class EtudiantsService {
   async modifierEtudiant(id: string, dto: ModifierEtudiantDto) {
     const etudiant = await this.chargerEtudiant(id);
     if (dto.dateNaissance !== undefined) this.validerDateNaissance(dto.dateNaissance);
+    // Une correction d'identité ne doit pas faire de cet étudiant le double d'un autre (même règle qu'à la création).
+    if (dto.nom !== undefined || dto.prenom !== undefined || dto.dateNaissance !== undefined) {
+      const cle = cleIdentite(dto.nom ?? etudiant.nom, dto.prenom ?? etudiant.prenom, dto.dateNaissance ?? etudiant.dateNaissance);
+      const double = (await this.etudiants.find()).find((e) => e.id !== id && cleIdentite(e.nom, e.prenom, e.dateNaissance) === cle);
+      if (double) throw new ConflitException(`Cette identité est déjà celle d'un autre étudiant (matricule ${double.matricule}).`);
+    }
 
     if (dto.contact !== undefined) {
       const contact = normaliserTelephone(dto.contact);
@@ -234,13 +304,9 @@ export class EtudiantsService {
       const conflit = etudiant.parents.find((p) => p.lienFiliation === dto.lienFiliation && p.contact !== contact);
       if (conflit) throw new ConflitException(`Cet étudiant a déjà un parent enregistré comme « ${dto.lienFiliation} » (${conflit.prenom} ${conflit.nom}).`);
     }
-    await this.dataSource.transaction(async (manager) => {
-      const repoParents = manager.getRepository(ParentEntity);
-      const existant = await repoParents.findOne({ where: { contact } });
-      const parentId = existant?.id ?? (await repoParents.save(repoParents.create({ id: genererId("par"), nom: dto.nom.trim(), prenom: dto.prenom.trim(), contact, lienFiliation: dto.lienFiliation }))).id;
-      const dejaLie = etudiant.parents.some((p) => p.id === parentId);
-      if (!dejaLie) await manager.createQueryBuilder().relation(EtudiantEntity, "parents").of(etudiantId).add(parentId);
-    });
+    await this.dataSource.transaction((manager) =>
+      this.lierParent(manager, etudiantId, { nom: dto.nom.trim(), prenom: dto.prenom.trim(), contact, lienFiliation: dto.lienFiliation }),
+    );
     return this.versVue(await this.chargerEtudiant(etudiantId));
   }
 

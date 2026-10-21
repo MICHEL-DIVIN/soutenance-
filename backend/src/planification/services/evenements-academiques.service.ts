@@ -2,11 +2,13 @@ import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { EvenementAcademiqueEntity } from "../entities/evenement-academique.entity.js";
+import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
 import { SeanceEntity } from "../entities/seance.entity.js";
 import { suspendLesCours } from "../entities/enums.js";
 import { pariteSemestreLmd } from "../regles.js";
 import { genererId } from "../../common/util/id-generator.js";
-import { IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
+import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
+import { normaliserLibelle } from "../../common/util/texte.js";
 import type { CreerEvenementAcademiqueDto, ModifierEvenementAcademiqueDto } from "../dto/evenement-academique.dto.js";
 
 /**
@@ -19,23 +21,26 @@ export class EvenementsAcademiquesService {
   constructor(
     @InjectRepository(EvenementAcademiqueEntity) private readonly evenements: Repository<EvenementAcademiqueEntity>,
     @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
+    @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
   ) {}
 
   async creer(dto: CreerEvenementAcademiqueDto) {
     this.verifierDates(dto.dateDebut, dto.dateFin);
+    await this.verifierCoherence({ id: null, anneeId: dto.anneeId, type: dto.type, libelle: dto.libelle, dateDebut: dto.dateDebut, dateFin: dto.dateFin });
     const cree = await this.evenements.save(this.evenements.create(Object.assign({ id: genererId("eva") }, dto)));
     const seancesAnnulees = await this.annulerSeancesSuspendues(cree);
-    return { ...cree, seancesAnnulees };
+    return Object.assign({}, cree, { seancesAnnulees });
   }
 
   async modifier(id: string, dto: ModifierEvenementAcademiqueDto) {
     const e = await this.evenements.findOne({ where: { id } });
     if (!e) throw new IntrouvableException("Événement académique introuvable.");
     this.verifierDates(dto.dateDebut ?? e.dateDebut, dto.dateFin ?? e.dateFin);
+    await this.verifierCoherence(Object.assign({}, e, dto));
     Object.assign(e, dto);
     const sauvegarde = await this.evenements.save(e);
     const seancesAnnulees = await this.annulerSeancesSuspendues(sauvegarde);
-    return { ...sauvegarde, seancesAnnulees };
+    return Object.assign({}, sauvegarde, { seancesAnnulees });
   }
 
   async supprimer(id: string) {
@@ -46,6 +51,22 @@ export class EvenementsAcademiquesService {
     // annulée par lui — resurgir automatiquement une séance dont la fenêtre est peut-être déjà passée (ou
     // dont l'enseignant/la salle a été réaffecté depuis) serait plus risqué que de laisser la Scolarité la
     // rétablir à la main si besoin (CU12).
+  }
+
+  /** L'année existe et contient l'événement ; pas de doublon : même type, même libellé (casse, accents et espaces
+   * ignorés) et périodes qui se chevauchent dans la même année. */
+  private async verifierCoherence(e: { id: string | null; anneeId: string; type: string; libelle: string; dateDebut: string; dateFin: string }): Promise<void> {
+    const annee = await this.annees.findOne({ where: { id: e.anneeId } });
+    if (!annee) throw new IntrouvableException("Année académique introuvable.");
+    if (e.dateDebut < annee.dateDebut || e.dateFin > annee.dateFin) {
+      throw new InvalideException(`L'événement doit tenir dans l'année « ${annee.libelle} » (${annee.dateDebut} → ${annee.dateFin}).`);
+    }
+    const cle = normaliserLibelle(e.libelle);
+    if (!cle) throw new InvalideException("Le libellé doit contenir au moins une lettre ou un chiffre.");
+    const doublon = (await this.evenements.find({ where: { anneeId: e.anneeId, type: e.type as EvenementAcademiqueEntity["type"] } })).find(
+      (x) => x.id !== e.id && normaliserLibelle(x.libelle) === cle && x.dateDebut <= e.dateFin && e.dateDebut <= x.dateFin,
+    );
+    if (doublon) throw new ConflitException(`L'événement « ${doublon.libelle} » (${doublon.dateDebut} → ${doublon.dateFin}) existe déjà sur cette période.`);
   }
 
   private verifierDates(dateDebut: string, dateFin: string): void {

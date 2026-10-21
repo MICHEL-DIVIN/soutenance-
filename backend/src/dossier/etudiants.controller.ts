@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { Roles } from "../auth/decorators/roles.decorator.js";
+import { periodeFiltre } from "../common/validation/decorateurs.js";
 import { EtudiantsService } from "./services/etudiants.service.js";
-import { AjouterParentDto, InscrireEtudiantDto, MessageParentDto, ModifierEtudiantDto, ModifierParentDto } from "./dto/etudiant.dto.js";
+import { AjouterParentDto, InscrireEtudiantDto, MessageParentDto, ModifierEtudiantDto, ModifierParentDto, RenseignerTelephoneDto } from "./dto/etudiant.dto.js";
 
 /** CU9 (comptes étudiants, parents) / CU31 (dossier d'assiduité) — scolarité uniquement. */
 @Roles("scolarite")
@@ -28,6 +29,11 @@ export class EtudiantsController {
   @Patch(":id")
   modifier(@Param("id") id: string, @Body() dto: ModifierEtudiantDto) {
     return this.etudiants.modifierEtudiant(id, dto);
+  }
+
+  @Patch(":id/telephone")
+  renseignerTelephone(@Param("id") id: string, @Body() dto: RenseignerTelephoneDto) {
+    return this.etudiants.renseignerTelephone(id, dto.contact);
   }
 
   @Post(":id/parents")
@@ -61,6 +67,7 @@ export class EtudiantsController {
 
   @Get(":id/assiduite")
   assiduite(@Param("id") id: string, @Query("anneeId") anneeId?: string, @Query("du") du?: string, @Query("au") au?: string) {
+    ({ du, au } = periodeFiltre(du, au));
     return this.etudiants.assiduite(id, { anneeId, du, au });
   }
 }

@@ -1,4 +1,4 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
 import { AnneeAcademiqueEntity } from "./annee-academique.entity.js";
 import { CYCLES, type Cycle } from "./enums.js";
 
@@ -6,9 +6,15 @@ import { CYCLES, type Cycle } from "./enums.js";
  * CIRAS : toutes les licences (L1/L2/L3) démarrent au même moment, les masters ont leur propre rentrée —
  * deux calendriers de semestre distincts par année (`cycle`), chacun avec ses propres dates. `EmploiDuTemps`
  * pointe vers le semestre du bon cycle pour sa classe (voir `cycleDuNiveau` dans `enums.ts`).
+ *
+ * Dans un même (année, cycle) : un seul semestre d'ordre 1 et un d'ordre 2, libellé unique (index créés par les
+ * migrations CycleSemestreLicenceMaster et SemestresParCycle) ; inclusion dans l'année et non-chevauchement
+ * contrôlés par le service.
  */
 @Entity({ name: "semestres" })
-@Index(["anneeId", "cycle", "ordre"], { unique: true })
+@Index("IDX_semestres_annee_cycle_ordre", ["anneeId", "cycle", "ordre"], { unique: true })
+@Index("UQ_semestres_libelle", { synchronize: false })
+@Check("CHK_semestres_dates", `"dateFin" >= "dateDebut"`)
 export class SemestreEntity {
   @PrimaryColumn("text")
   id!: string;

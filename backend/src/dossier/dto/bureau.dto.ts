@@ -1,5 +1,6 @@
 import { IsIn, IsNotEmpty, IsString } from "class-validator";
 import { ROLE_BUREAU, type RoleBureau } from "../entities/bureau-de-classe.entity.js";
+import { EstDate } from "../../common/validation/decorateurs.js";
 
 export class CreerElectionDto {
   @IsString()
@@ -17,7 +18,6 @@ export class CreerElectionDto {
   @IsIn(ROLE_BUREAU)
   role!: RoleBureau;
 
-  @IsString()
-  @IsNotEmpty()
+  @EstDate()
   dateElection!: string;
 }

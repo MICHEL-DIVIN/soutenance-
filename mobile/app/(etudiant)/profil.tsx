@@ -91,7 +91,7 @@ export default function ProfilEtudiant() {
         <GroupCard>
           <InfoRow icon="school-outline" label="Classe" value={classe ?? "—"} />
           <InfoRow icon="id-card-outline" label="Matricule" value={profil.matricule ?? profil.identifiant} />
-          <InfoRow icon="call-outline" label="Téléphone" value={profil.contact} last />
+          <InfoRow icon="call-outline" label="Téléphone" value={profil.contact ?? "Non renseigné"} last />
         </GroupCard>
 
         <GroupTitle>Mon espace</GroupTitle>

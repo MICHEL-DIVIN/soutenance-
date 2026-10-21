@@ -1,5 +1,6 @@
 import { PartialType } from "@nestjs/mapped-types";
 import { IsIn, IsNotEmpty, IsOptional, IsString } from "class-validator";
+import { EstDate, TexteNettoye } from "../../common/validation/decorateurs.js";
 import { PARITES_SEMESTRE, TYPES_EVENEMENT_ACADEMIQUE, type PariteSemestre, type TypeEvenementAcademique } from "../entities/enums.js";
 
 export class CreerEvenementAcademiqueDto {
@@ -10,16 +11,15 @@ export class CreerEvenementAcademiqueDto {
   @IsIn(TYPES_EVENEMENT_ACADEMIQUE)
   type!: TypeEvenementAcademique;
 
+  @TexteNettoye()
   @IsString()
   @IsNotEmpty()
   libelle!: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @EstDate()
   dateDebut!: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @EstDate()
   dateFin!: string;
 
   /** Absent/`null` = concerne tout le monde (congé, conseil pédagogique, concours...). */

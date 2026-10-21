@@ -1,6 +1,11 @@
-import { Column, Entity, PrimaryColumn } from "typeorm";
+import { Check, Column, Entity, Exclusion, Index, PrimaryColumn } from "typeorm";
 
+/** Libellé unique, fin jamais avant le début, et jamais deux années qui se chevauchent : « l'année courante » doit
+ * toujours désigner une seule année (voir `periodeCourante`). */
 @Entity({ name: "annees_academiques" })
+@Index("UQ_annees_libelle", { synchronize: false })
+@Check("CHK_annees_dates", `"dateFin" >= "dateDebut"`)
+@Exclusion("EXCL_annees_periode", `USING gist (daterange("dateDebut", "dateFin", '[]') WITH &&)`)
 export class AnneeAcademiqueEntity {
   @PrimaryColumn("text")
   id!: string;

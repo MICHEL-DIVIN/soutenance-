@@ -7,6 +7,7 @@ import { versPdf } from "../pdf.js";
 import { InterditException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import type { Role } from "../../auth/roles.js";
 import type { StatutPresence } from "../../pointage/entities/enums.js";
+import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
 const LIBELLE_STATUT_PRESENCE: Record<StatutPresence, string> = {
   present: "Présent",
@@ -63,7 +64,7 @@ export class ExportService {
     if (!rolesAutorises.some((r) => roles.includes(r))) throw new InterditException();
 
     const lignes = await this.construire(etat as EtatExportable, utilisateurId, roles, ueId, classeId, du, au, departementId);
-    const date = new Date().toISOString().slice(0, 10);
+    const date = dateDuJour();
     if (formatChoisi === "pdf") {
       return { nomFichier: `${etat}-${date}.pdf`, contentType: "application/pdf", contenu: await versPdf(TITRE_ETAT[etat as EtatExportable], lignes) };
     }
