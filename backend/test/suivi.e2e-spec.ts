@@ -198,11 +198,18 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
   });
 
   it("CU5/7 : le délégué élu soumet la fiche, l'enseignant la signe après un premier tracé rejeté", async () => {
+    // Le profil porte la classe et le mandat : c'est lui qui affiche l'espace Délégué (web et mobile).
+    const avant = await request(app.getHttpServer()).get("/auth/moi").set("Cookie", cookieEtudiant).expect(200);
+    expect(avant.body.profil).toMatchObject({ estDelegue: false, classeId });
+
     await request(app.getHttpServer())
       .post("/bureaux")
       .set("Cookie", cookieScolarite)
       .send({ classeId, anneeId, etudiantId: etudiant.id, role: "delegue", dateElection: "2020-09-01" })
       .expect(201);
+
+    const apres = await request(app.getHttpServer()).get("/auth/moi").set("Cookie", cookieEtudiant).expect(200);
+    expect(apres.body.profil).toMatchObject({ estDelegue: true, classeId });
 
     const soumission = await request(app.getHttpServer())
       .post(`/seances/${seanceId}/fiche`)

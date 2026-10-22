@@ -1,10 +1,15 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, Repository } from "typeorm";
+import { DataSource, In, Repository } from "typeorm";
 import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "../../identity/entities/personnel-administratif.entity.js";
-import { profilDe, type ProfilSession } from "../../identity/profil.js";
+import { profilDe, type ProfilSession, type SituationEtudiant } from "../../identity/profil.js";
+import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
+import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
+import { BureauDeClasseEntity } from "../../dossier/entities/bureau-de-classe.entity.js";
+import { periodeCourante } from "../../planification/regles.js";
+import { aujourdhui } from "../../common/util/dates.js";
 import { deriverRoles, type Role } from "../roles.js";
 import { SessionService } from "./session.service.js";
 import { OtpService } from "./otp.service.js";
@@ -52,7 +57,35 @@ export class AuthService {
     utilisateur.dernierAcces = new Date();
     await this.utilisateurs.save(utilisateur);
 
-    return { profil: profilDe(utilisateur), roles: deriverRoles(utilisateur), jeton, client };
+    return { profil: await this.profil(utilisateur), roles: deriverRoles(utilisateur), jeton, client };
+  }
+
+  /** Profil complet : pour un étudiant, sa classe de l'année en cours et son éventuel mandat au bureau. */
+  private async profil(utilisateur: UtilisateurEntity): Promise<ProfilSession> {
+    return profilDe(utilisateur, utilisateur instanceof EtudiantEntity ? await this.situationEtudiant(utilisateur.id) : undefined);
+  }
+
+  /**
+   * Mêmes règles que celles qui autorisent la rédaction des fiches (`SuiviService.delegueSeances` :
+   * `InscriptionsService.classeActuelle` + `BureauService.detientUnMandat`) : classe = inscription active ou
+   * redoublant de l'année en cours ; délégué = titulaire en exercice (élection la plus récente) du mandat de
+   * délégué ou de sous-délégué de cette classe. Lu directement ici, le module Auth n'important pas Dossier.
+   */
+  private async situationEtudiant(etudiantId: string): Promise<SituationEtudiant> {
+    const annees = await this.dataSource.getRepository(AnneeAcademiqueEntity).find();
+    const anneeId = periodeCourante(annees, aujourdhui())?.id;
+    if (!anneeId) return { estDelegue: false, classeId: null };
+    const inscription = await this.dataSource
+      .getRepository(InscriptionEntity)
+      .findOne({ where: { etudiantId, anneeId, statut: In(["actif", "redoublant"]) } });
+    if (!inscription) return { estDelegue: false, classeId: null };
+    const bureaux = this.dataSource.getRepository(BureauDeClasseEntity);
+    const titulaires = await Promise.all(
+      (["delegue", "sous_delegue"] as const).map((role) =>
+        bureaux.findOne({ where: { classeId: inscription.classeId, anneeId, role }, order: { dateElection: "DESC" } }),
+      ),
+    );
+    return { estDelegue: titulaires.some((b) => b?.etudiantId === etudiantId), classeId: inscription.classeId };
   }
 
   /**
@@ -88,8 +121,8 @@ export class AuthService {
     if (jeton) await this.sessions.supprimerParJeton(jeton);
   }
 
-  moi(utilisateur: UtilisateurEntity, roles: Role[]): { profil: ProfilSession; roles: Role[] } {
-    return { profil: profilDe(utilisateur), roles };
+  async moi(utilisateur: UtilisateurEntity, roles: Role[]): Promise<{ profil: ProfilSession; roles: Role[] }> {
+    return { profil: await this.profil(utilisateur), roles };
   }
 
   /**
@@ -125,7 +158,7 @@ export class AuthService {
       );
     }
     const { jeton } = await this.sessions.creer(utilisateur.id, "mobile");
-    return { profil: profilDe(utilisateur), roles: deriverRoles(utilisateur), jeton, client: "mobile" };
+    return { profil: await this.profil(utilisateur), roles: deriverRoles(utilisateur), jeton, client: "mobile" };
   }
 
   /** CU25 : invalide TOUTES les sessions de l'utilisateur, y compris celle qui vient de faire l'appel. */
