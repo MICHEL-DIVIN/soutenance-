@@ -8,8 +8,8 @@ export type TypeUtilisateur = "etudiant" | "enseignant" | "personnel";
 
 /**
  * Porte `ProfilSession` de `lib/domain.ts` — jamais de hash ni de donnée serveur-only. `estDelegue`/`classeId`
- * ne peuvent être calculés qu'une fois `Inscription`/`BureauDeClasse` disponibles (module Dossier, phase
- * suivante) : renvoyés à leur valeur neutre pour l'instant, à compléter sans changer la forme du DTO.
+ * dépendent de l'inscription et du bureau de classe de l'année en cours : calculés par `AuthService`
+ * (`situationEtudiant`) et passés ici ; valeur neutre pour un enseignant ou un membre du personnel.
  */
 export type ProfilSession = {
   id: string;
@@ -26,7 +26,9 @@ export type ProfilSession = {
   fonction: string | null;
 };
 
-export function profilDe(utilisateur: UtilisateurEntity): ProfilSession {
+export type SituationEtudiant = { estDelegue: boolean; classeId: string | null };
+
+export function profilDe(utilisateur: UtilisateurEntity, situation: SituationEtudiant = { estDelegue: false, classeId: null }): ProfilSession {
   const roles = deriverRoles(utilisateur);
   return {
     id: utilisateur.id,
@@ -38,8 +40,8 @@ export function profilDe(utilisateur: UtilisateurEntity): ProfilSession {
     matricule: utilisateur instanceof EtudiantEntity || utilisateur instanceof EnseignantEntity ? utilisateur.matricule : null,
     contact: utilisateur.contact,
     motDePasseAChanger: utilisateur.motDePasseAChanger,
-    estDelegue: false,
-    classeId: null,
+    estDelegue: situation.estDelegue,
+    classeId: situation.classeId,
     fonction: utilisateur instanceof PersonnelAdministratifEntity ? utilisateur.fonction : null,
   };
 }
