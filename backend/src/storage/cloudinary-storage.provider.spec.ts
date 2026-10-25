@@ -62,8 +62,8 @@ describe("CloudinaryStorageProvider", () => {
     const provider = new CloudinaryStorageProvider(config);
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 404 })));
     expect(await provider.lire("absent")).toBeNull();
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 401 })));
-    await expect(provider.enregistrer("x", Buffer.from("a"), "image/png")).rejects.toThrow(/Cloudinary \(401\)/);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: { message: "Invalid Signature abc" } }), { status: 401 })));
+    await expect(provider.enregistrer("x", Buffer.from("a"), "image/png")).rejects.toThrow(/Cloudinary \(401\) : Invalid Signature abc/);  // la raison de Cloudinary figure dans le journal
   });
 });
 

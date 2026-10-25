@@ -42,6 +42,17 @@ export class CloudinaryStorageProvider implements StorageProvider {
     };
   }
 
+  /** La raison donnée par Cloudinary (« Invalid Signature », « Resource not found »…), pour le journal du serveur
+   * uniquement : l'utilisateur, lui, ne reçoit qu'un message générique. Jamais de secret dedans. */
+  private async raison(reponse: Response): Promise<string> {
+    const corps = await reponse.text().catch(() => "");
+    try {
+      return (JSON.parse(corps) as { error?: { message?: string } }).error?.message ?? corps.slice(0, 300);
+    } catch {
+      return corps.slice(0, 300);
+    }
+  }
+
   private async appeler(url: string, init: RequestInit): Promise<Response> {
     const controleur = new AbortController();
     const minuteur = setTimeout(() => controleur.abort(), DELAI_MAX_MS);
@@ -64,7 +75,7 @@ export class CloudinaryStorageProvider implements StorageProvider {
     formulaire.append("signature", signerCloudinary(signes, secret));
     // `overwrite` reste à sa valeur par défaut côté raw/authenticated, mais le chemin est de toute façon unique.
     const reponse = await this.appeler(`https://api.cloudinary.com/v1_1/${cloud}/raw/upload`, { method: "POST", body: formulaire });
-    if (!reponse.ok) throw new Error(`Échec de l'envoi vers Cloudinary (${reponse.status}).`);
+    if (!reponse.ok) throw new Error(`Échec de l'envoi vers Cloudinary (${reponse.status}) : ${await this.raison(reponse)}`);
   }
 
   async lire(chemin: string): Promise<{ contenu: Buffer; contentType: string } | null> {
@@ -74,7 +85,7 @@ export class CloudinaryStorageProvider implements StorageProvider {
     const requete = new URLSearchParams({ ...signes, api_key: cle, signature: signerCloudinary(signes, secret) });
     const reponse = await this.appeler(`https://api.cloudinary.com/v1_1/${cloud}/raw/download?${requete.toString()}`, { method: "GET" });
     if (reponse.status === 404) return null;
-    if (!reponse.ok) throw new Error(`Échec de la lecture depuis Cloudinary (${reponse.status}).`);
+    if (!reponse.ok) throw new Error(`Échec de la lecture depuis Cloudinary (${reponse.status}) : ${await this.raison(reponse)}`);
     return depaqueterAvecType(dechiffrerOctets(Buffer.from(await reponse.arrayBuffer())));
   }
 
