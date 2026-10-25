@@ -338,6 +338,7 @@ function listerJustificatifs(ctx: Contexte): JustificatifVue[] {
           seance: { id: seance.id, date: seance.date, heureDebut: seance.heureDebut, heureFin: seance.heureFin, ue: libelleSeance(base, seance) },
           motif: p.motifJustificatif ?? "",
           fichier: p.fichierJustificatif ? `/api/fichiers/justificatifs/${p.id}` : null,
+          fichiers: p.fichierJustificatif ? [{ id: p.id, url: `/api/fichiers/justificatifs/${p.id}` }] : [],
           statut: p.statutValidationJustificatif!,
           dateValidation: p.dateValidationJustificatif,
         };

@@ -105,6 +105,7 @@ export function presenceVue(base: Base, presence: Presence): PresenceEtudiantVue
     heureValidation: presence.heureValidation,
     motifJustificatif: presence.motifJustificatif,
     fichierJustificatif: presence.fichierJustificatif ? `/api/fichiers/justificatifs/${presence.id}` : null,
+    fichiers: presence.fichierJustificatif ? [{ id: presence.id, url: `/api/fichiers/justificatifs/${presence.id}` }] : [],
     statutValidationJustificatif: presence.statutValidationJustificatif,
     dateValidationJustificatif: presence.dateValidationJustificatif,
   };

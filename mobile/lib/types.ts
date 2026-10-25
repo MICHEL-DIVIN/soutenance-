@@ -86,7 +86,9 @@ export type PresenceEtudiantVue = {
   sansTelephone: boolean;
   heureValidation: string;
   motifJustificatif: string | null;
+  /** Pièce principale (ancien champ) ; voir `fichiers` pour toutes les pièces du justificatif. */
   fichierJustificatif: string | null;
+  fichiers?: { id: string; url: string }[];
   statutValidationJustificatif: StatutJustificatif | null;
   dateValidationJustificatif: string | null;
 };

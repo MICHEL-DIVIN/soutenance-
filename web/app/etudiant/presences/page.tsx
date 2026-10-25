@@ -9,6 +9,7 @@ import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Mod
 import { api, messageErreur, urlApi, useDonnees } from "@/lib/client/api";
 import type { PresenceEtudiantVue } from "@/lib/api-types";
 import { formatDateLongue } from "@/lib/dates";
+import { NB_MAX_PIECES, TAILLE_MAX_PIECE } from "@/lib/justificatifs";
 
 type Filtre = "toutes" | "absences" | "a_justifier";
 
@@ -16,23 +17,36 @@ type Filtre = "toutes" | "absences" | "a_justifier";
 function ModalJustification({ presence, onFermer, onSoumis }: { presence: PresenceEtudiantVue | null; onFermer: () => void; onSoumis: () => void }) {
   const notifier = useToast();
   const [motif, setMotif] = useState("");
-  const [fichier, setFichier] = useState<File | null>(null);
+  const [fichiers, setFichiers] = useState<File[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
 
+  /** Ajoute les fichiers choisis (plusieurs d'un coup possible), sans dépasser la limite ni dépasser 5 Mo l'un. */
+  const ajouter = (choisis: FileList | null) => {
+    if (!choisis) return;
+    const retenus = [...choisis];
+    const trop = retenus.find((f) => f.size > TAILLE_MAX_PIECE);
+    if (trop) setErreur(`« ${trop.name} » dépasse 5 Mo.`);
+    else if (fichiers.length + retenus.length > NB_MAX_PIECES) setErreur(`Un justificatif accepte au plus ${NB_MAX_PIECES} pièces.`);
+    else {
+      setErreur(null);
+      setFichiers([...fichiers, ...retenus]);
+    }
+  };
+
   const soumettre = async (e: FormEvent) => {
     e.preventDefault();
-    if (!presence || !fichier) return;
+    if (!presence || fichiers.length === 0) return;
     setErreur(null);
     setEnCours(true);
     const formulaire = new FormData();
     formulaire.append("motif", motif);
-    formulaire.append("fichier", fichier);
+    for (const f of fichiers) formulaire.append("fichiers", f);
     try {
       await api(`presences/${presence.id}/justificatif`, { methode: "POST", formulaire });
       notifier("Justification envoyée à la Scolarité.");
       setMotif("");
-      setFichier(null);
+      setFichiers([]);
       onSoumis();
     } catch (err) {
       setErreur(messageErreur(err));
@@ -54,18 +68,42 @@ function ModalJustification({ presence, onFermer, onSoumis }: { presence: Presen
         <FormField label="Motif">
           <textarea className={`${inputClasses} min-h-24`} value={motif} onChange={(e) => setMotif(e.target.value)} required />
         </FormField>
-        <FormField label="Pièce justificative (PDF, JPEG, PNG ou WebP, 5 Mo maximum)">
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-border bg-paper px-4 py-3 text-sm text-ink hover:border-accent">
-            <Paperclip size={16} className="text-ink-muted" />
-            <span className="truncate">{fichier ? fichier.name : "Choisir un fichier"}</span>
-            <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => setFichier(e.target.files?.[0] ?? null)} required />
-          </label>
+        <FormField label={`Pièces justificatives (jusqu'à ${NB_MAX_PIECES} : PDF, JPEG, PNG ou WebP, 5 Mo chacune)`}>
+          {fichiers.length > 0 && (
+            <ul className="mb-2 flex flex-col gap-1.5">
+              {fichiers.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-xl bg-paper px-3 py-2 text-sm text-ink">
+                  <Paperclip size={14} className="shrink-0 text-ink-muted" />
+                  <span className="truncate">{f.name}</span>
+                  <button type="button" onClick={() => setFichiers(fichiers.filter((_, j) => j !== i))} aria-label={`Retirer ${f.name}`} className="ml-auto shrink-0 text-ink-muted hover:text-danger">
+                    <X size={15} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {fichiers.length < NB_MAX_PIECES && (
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-border bg-paper px-4 py-3 text-sm text-ink hover:border-accent">
+              <Paperclip size={16} className="text-ink-muted" />
+              <span className="truncate">{fichiers.length === 0 ? "Choisir un ou plusieurs fichiers" : "Ajouter d'autres fichiers"}</span>
+              <input
+                type="file"
+                multiple
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(e) => {
+                  ajouter(e.target.files);
+                  e.target.value = ""; // permet de re-choisir le même fichier après l'avoir retiré
+                }}
+              />
+            </label>
+          )}
         </FormField>
         <ModalFooter>
           <Bouton variante="secondaire" onClick={onFermer}>
             Annuler
           </Bouton>
-          <Bouton type="submit" chargement={enCours} disabled={!fichier || !motif.trim()} icone={<FileUp size={15} />}>
+          <Bouton type="submit" chargement={enCours} disabled={fichiers.length === 0 || !motif.trim()} icone={<FileUp size={15} />}>
             Envoyer
           </Bouton>
         </ModalFooter>
@@ -164,11 +202,11 @@ export default function PageMesPresences() {
                 <div className="flex flex-wrap items-center gap-2">
                   <BadgePresence statut={p.statut} />
                   {p.statutValidationJustificatif && <BadgeJustificatif statut={p.statutValidationJustificatif} />}
-                  {p.fichierJustificatif && (
-                    <a href={urlApi(p.fichierJustificatif)} target="_blank" rel="noreferrer" className="text-xs font-medium text-accent hover:underline">
-                      Pièce jointe
+                  {p.fichiers.map((piece, i) => (
+                    <a key={piece.id} href={urlApi(piece.url)} target="_blank" rel="noreferrer" className="text-xs font-medium text-accent hover:underline">
+                      {p.fichiers.length > 1 ? `Pièce ${i + 1}` : "Pièce jointe"}
                     </a>
-                  )}
+                  ))}
                   {justifiable(p) && (
                     <Bouton taille="sm" icone={<FileUp size={13} />} onClick={() => setAJustifier(p)}>
                       Justifier
