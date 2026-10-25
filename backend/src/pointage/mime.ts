@@ -24,4 +24,6 @@ export const EXTENSIONS_PAR_TYPE: Record<string, string> = {
   "image/webp": "webp",
 };
 
-export const TAILLE_MAX_JUSTIFICATIF = 5 * 1024 * 1024; // 5 Mo, identique à l'original
+export const TAILLE_MAX_JUSTIFICATIF = 5 * 1024 * 1024; // 5 Mo par pièce, identique à l'original
+/** Nombre de pièces (photos ou PDF) d'un même justificatif. */
+export const NB_MAX_PIECES = 5;

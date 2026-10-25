@@ -30,8 +30,12 @@ async function bootstrap() {
 
   // Le repli disque local (storage/local-disk.provider.ts) n'a de sens qu'en développement/tests : le système
   // de fichiers de Render est éphémère, tout justificatif y serait perdu au prochain redéploiement.
-  if (config.get("NODE_ENV", { infer: true }) === "production" && !config.get("SUPABASE_URL", { infer: true })) {
-    new Logger("Bootstrap").warn("SUPABASE_URL absent en production : les justificatifs seraient stockés sur un disque éphémère. Configurez le stockage Supabase avant le déploiement.");
+  if (
+    config.get("NODE_ENV", { infer: true }) === "production" &&
+    !config.get("CLOUDINARY_CLOUD_NAME", { infer: true }) &&
+    !config.get("SUPABASE_URL", { infer: true })
+  ) {
+    new Logger("Bootstrap").warn("Ni Cloudinary ni Supabase configurés en production : les justificatifs seraient stockés sur un disque éphémère. Configurez le stockage avant le déploiement.");
   }
 
   await app.listen(config.get("PORT", { infer: true }));

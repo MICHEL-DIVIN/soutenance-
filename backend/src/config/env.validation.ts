@@ -55,6 +55,12 @@ const schema = z
     SUPABASE_URL: z.string().url().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
     SUPABASE_STORAGE_BUCKET: z.string().default("justificatifs"),
+
+    // Cloudinary (prioritaire sur Supabase quand il est configuré) : les trois valeurs vont ensemble. Les fichiers
+    // y sont envoyés chiffrés et en livraison privée (voir storage/cloudinary-storage.provider.ts).
+    CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
+    CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
+    CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
   })
   .refine((v) => v.CIRAS_SMS_FOURNISSEUR === undefined || (!!v.CIRAS_SMS_COMPTE && !!v.CIRAS_SMS_SECRET), {
     message: "CIRAS_SMS_COMPTE et CIRAS_SMS_SECRET sont obligatoires dès que CIRAS_SMS_FOURNISSEUR est renseigné.",
@@ -67,6 +73,10 @@ const schema = z
   .refine((v) => (v.CIRAS_CAMPUS_LAT === undefined) === (v.CIRAS_CAMPUS_LNG === undefined), {
     message: "CIRAS_CAMPUS_LAT et CIRAS_CAMPUS_LNG doivent être renseignés ensemble, ou pas du tout.",
     path: ["CIRAS_CAMPUS_LAT"],
+  })
+  .refine((v) => [v.CLOUDINARY_CLOUD_NAME, v.CLOUDINARY_API_KEY, v.CLOUDINARY_API_SECRET].filter((x) => x !== undefined).length % 3 === 0, {
+    message: "CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY et CLOUDINARY_API_SECRET doivent être renseignés ensemble, ou pas du tout.",
+    path: ["CLOUDINARY_CLOUD_NAME"],
   })
   .refine((v) => (v.SUPABASE_URL === undefined) === (v.SUPABASE_SERVICE_ROLE_KEY === undefined), {
     message: "SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY doivent être renseignés ensemble, ou pas du tout.",

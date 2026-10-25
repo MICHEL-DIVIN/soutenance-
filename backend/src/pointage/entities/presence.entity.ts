@@ -1,7 +1,8 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryColumn } from "typeorm";
 import { transformerChiffre } from "../../common/util/transformer-chiffre.js";
 import { SeanceEntity } from "../../planification/entities/seance.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
+import { PieceJustificatifEntity } from "./piece-justificatif.entity.js";
 import { STATUT_PRESENCE, MODE_VALIDATION, STATUT_JUSTIFICATIF, type StatutPresence, type ModeValidation, type StatutJustificatif } from "./enums.js";
 
 /** Porte `Presence` de `lib/domain.ts` (CU6, 14, 17, 27, 28, 31). Une ligne par (séance, étudiant). */
@@ -47,9 +48,9 @@ export class PresenceEntity {
   @Column("text", { nullable: true, transformer: transformerChiffre })
   motifJustificatif!: string | null;
 
-  /** Clé de stockage (voir `StorageModule`), jamais une URL publique directe. */
-  @Column("text", { nullable: true })
-  fichierJustificatif!: string | null;
+  /** Pièces du justificatif (photos, PDF), dans l'ordre de dépôt — vide tant qu'aucun justificatif n'est déposé. */
+  @OneToMany(() => PieceJustificatifEntity, (p) => p.presence)
+  pieces!: PieceJustificatifEntity[];
 
   @Column("timestamptz", { nullable: true })
   dateValidationJustificatif!: Date | null;

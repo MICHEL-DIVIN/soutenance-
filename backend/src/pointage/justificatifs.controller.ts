@@ -22,12 +22,25 @@ export class JustificatifsController {
 export class FichiersController {
   constructor(private readonly justificatifs: JustificatifsService) {}
 
+  /** Ancienne route : la pièce principale de la présence. */
   @Get(":id")
   @Header("X-Content-Type-Options", "nosniff")
   @Header("Cache-Control", "private, no-store")
-  async telecharger(@Param("id") id: string, @Req() requete: RequeteAuthentifiee, @Res() reponse: Response) {
+  telecharger(@Param("id") id: string, @Req() requete: RequeteAuthentifiee, @Res() reponse: Response) {
+    return this.envoyer(id, undefined, requete, reponse);
+  }
+
+  /** Une pièce précise d'un justificatif qui en compte plusieurs. */
+  @Get(":id/:pieceId")
+  @Header("X-Content-Type-Options", "nosniff")
+  @Header("Cache-Control", "private, no-store")
+  telechargerPiece(@Param("id") id: string, @Param("pieceId") pieceId: string, @Req() requete: RequeteAuthentifiee, @Res() reponse: Response) {
+    return this.envoyer(id, pieceId, requete, reponse);
+  }
+
+  private async envoyer(id: string, pieceId: string | undefined, requete: RequeteAuthentifiee, reponse: Response) {
     const roles = requete.roles ?? [];
-    const fichier = await this.justificatifs.lireFichier(id, { id: requete.utilisateur?.id ?? "", estScolarite: roles.includes("scolarite") });
+    const fichier = await this.justificatifs.lireFichier(id, { id: requete.utilisateur?.id ?? "", estScolarite: roles.includes("scolarite") }, pieceId);
     reponse.setHeader("Content-Type", fichier.contentType);
     reponse.send(fichier.contenu);
   }

@@ -33,7 +33,7 @@ les assemble et enregistre les guards globaux.
 | `database/` | `DatabaseModule` (connexion à l'exécution), `data-source.ts` (CLI de migrations), scripts `seed.ts`/`seed-demo.ts` |
 | `common/` | Filtre d'exception global, hiérarchie `DomainException`, décorateur `@Public()`, générateur d'ID, dates, chiffrement au repos |
 | `identity/` | Entités `Utilisateur`/`Enseignant`/`Etudiant`/`PersonnelAdministratif` (héritage mono-table) + `Parent` — pas de contrôleurs |
-| `storage/` | Port `StorageProvider` + adaptateurs disque local (dev) et Supabase Storage (prod), pour les justificatifs |
+| `storage/` | Port `StorageProvider` + adaptateurs disque local (dev), Supabase Storage et Cloudinary (prod), pour les justificatifs |
 | `scheduler/` | Job planifié (`@Interval(5s)`) : clôture auto des séances échues, drainage de la file SMS |
 | `health/` | `GET /health`, vérifie aussi la connexion DB |
 
@@ -89,6 +89,7 @@ Voir `.env.example` pour le détail ; résumé :
 | `CIRAS_SMS_DESTINATAIRES_AUTORISES` | non | Liste blanche (environnements de test du fournisseur) |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | ensemble ou pas du tout | Bucket privé Supabase Storage pour les justificatifs ; sans eux, repli sur disque local (dev/tests uniquement — jamais en production, le système de fichiers de Render est éphémère) |
 | `SUPABASE_STORAGE_BUCKET` | non (déf. `justificatifs`) | Nom du bucket |
+| `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | les trois ensemble ou pas du tout | Stockage Cloudinary des justificatifs, **prioritaire sur Supabase** quand il est configuré. Fichiers envoyés chiffrés, en `raw` et livraison `authenticated` (aucune URL publique). Si Supabase reste configuré, les fichiers déjà envoyés restent lisibles (repli en lecture) |
 
 ## Base de données et migrations
 
@@ -210,9 +211,11 @@ calculées à la demande) et les SMS aux parents : elles préviennent sans que l
   - Conséquence assumée : `nom`/`prénom` n'étant plus filtrables/triables en SQL, les recherches
     (`GET /comptes-etudiants?recherche=`, `GET /etudiants?q=`) et les tris par nom (`GET /referentiel`,
     `GET /enseignants/charge`, remplaçants possibles) se font en mémoire après déchiffrement, pas en base.
-  - Fichiers justificatifs (`storage/local-disk.provider.ts`, `storage/supabase-storage.provider.ts`) —
-    chiffrés au repos sur les deux backends de stockage ; côté Supabase Storage, le vrai type MIME est
-    empaqueté **dans** le contenu chiffré plutôt que laissé en clair sur le bucket.
+  - Fichiers justificatifs (`storage/local-disk.provider.ts`, `supabase-storage.provider.ts`,
+    `cloudinary-storage.provider.ts`) — chiffrés au repos sur les trois backends de stockage ; côté Supabase
+    Storage et Cloudinary, le vrai type MIME est empaqueté **dans** le contenu chiffré plutôt que laissé en clair.
+    Cloudinary ne reçoit donc que des octets opaques : pas de miniatures ni de transformations, la lecture passe
+    par le serveur, qui contrôle l'accès (propriétaire ou scolarité) puis déchiffre.
 - **Géofencing** (CU17) : Haversine, marge de tolérance GPS plafonnée à 100 m (`pointage/regles.ts`), pour ne
   pas pouvoir déjouer le périmètre en déclarant une précision GPS gonflée.
 
@@ -275,8 +278,8 @@ report/salle/remplaçant (direction), `POST /semestres/:id/publication` (directi
 **Pointage** (`pointage/`) : `POST /seances/:id/demarrage`, `GET /seances/:id/qr`, `GET /seances/:id/appel`,
 `POST /seances/:id/presences`, `POST /seances/:id/cloture` (rôle enseignant) ; `POST /pointage/scan`,
 `POST /pointage/scan-differe` (rôle étudiant) ; `GET /presences/moi`, `POST /presences/:id/justificatif` (rôle
-étudiant) ; `POST /presences/:id/decision`, `GET /justificatifs` (rôle scolarité) ;
-`GET /fichiers/justificatifs/:id` (accès contrôlé en code, pas par rôle statique — propriétaire ou scolarité).
+étudiant ; jusqu'à 5 pièces, champ `fichiers` — le champ `fichier` à pièce unique reste accepté) ; `POST /presences/:id/decision`, `GET /justificatifs` (rôle scolarité) ;
+`GET /fichiers/justificatifs/:id` (pièce principale) et `GET /fichiers/justificatifs/:id/:pieceId` (une pièce précise) (accès contrôlé en code, pas par rôle statique — propriétaire ou scolarité).
 
 **Suivi** (`suivi/`) : `GET /delegue/seances`, `POST /seances/:id/fiche` (étudiant délégué) ; `GET /fiches`,
 `POST /fiches/:id/signature` / `/contestation`, `GET /enseignant/ues` (enseignant) ; `GET /progression`

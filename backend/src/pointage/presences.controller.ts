@@ -1,12 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, UploadedFile, UseInterceptors } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, UploadedFiles, UseInterceptors } from "@nestjs/common";
+import { FileFieldsInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { CurrentUser } from "../auth/decorators/current-user.decorator.js";
 import { PointageService } from "./services/pointage.service.js";
 import { JustificatifsService } from "./services/justificatifs.service.js";
 import { DecisionJustificatifDto, JustifierDto } from "./dto/justificatif.dto.js";
-import { TAILLE_MAX_JUSTIFICATIF } from "./mime.js";
+import { NB_MAX_PIECES, TAILLE_MAX_JUSTIFICATIF } from "./mime.js";
 import { InvalideException } from "../common/exceptions/domain-exception.js";
 import type { EtudiantEntity } from "../identity/entities/etudiant.entity.js";
 
@@ -25,10 +25,25 @@ export class PresencesController {
 
   @Roles("etudiant")
   @Post(":id/justificatif")
-  @UseInterceptors(FileInterceptor("fichier", { storage: memoryStorage(), limits: { fileSize: TAILLE_MAX_JUSTIFICATIF } }))
-  justifier(@Param("id") id: string, @CurrentUser() etudiant: EtudiantEntity, @Body() dto: JustifierDto, @UploadedFile() fichier?: Express.Multer.File) {
-    if (!fichier) throw new InvalideException("Fichier justificatif manquant.");
-    return this.justificatifs.justifier(id, etudiant.id, dto.motif, { buffer: fichier.buffer, mimetype: fichier.mimetype, size: fichier.size });
+  // `fichiers` (jusqu'à NB_MAX_PIECES pièces) ; `fichier` (une seule) reste accepté pour les applications déjà installées.
+  @UseInterceptors(
+    FileFieldsInterceptor(
+      [
+        { name: "fichiers", maxCount: NB_MAX_PIECES },
+        { name: "fichier", maxCount: 1 },
+      ],
+      { storage: memoryStorage(), limits: { fileSize: TAILLE_MAX_JUSTIFICATIF, files: NB_MAX_PIECES } },
+    ),
+  )
+  justifier(
+    @Param("id") id: string,
+    @CurrentUser() etudiant: EtudiantEntity,
+    @Body() dto: JustifierDto,
+    @UploadedFiles() envoyes?: { fichiers?: Express.Multer.File[]; fichier?: Express.Multer.File[] },
+  ) {
+    const fichiers = [...(envoyes?.fichiers ?? []), ...(envoyes?.fichier ?? [])];
+    if (fichiers.length === 0) throw new InvalideException("Fichier justificatif manquant.");
+    return this.justificatifs.justifier(id, etudiant.id, dto.motif, fichiers.map((f) => ({ buffer: f.buffer, mimetype: f.mimetype, size: f.size })));
   }
 
   @Roles("etudiant")

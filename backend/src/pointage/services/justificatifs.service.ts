@@ -1,80 +1,134 @@
 import { AvisPushService } from "../../push/avis-push.service.js";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { IsNull, Not, Repository } from "typeorm";
+import { DataSource, Repository } from "typeorm";
 import { PresenceEntity } from "../entities/presence.entity.js";
+import { PieceJustificatifEntity } from "../entities/piece-justificatif.entity.js";
 import { STORAGE_PROVIDER, type StorageProvider } from "../../storage/storage-provider.interface.js";
-import { detecterTypeReel, EXTENSIONS_PAR_TYPE, TAILLE_MAX_JUSTIFICATIF } from "../mime.js";
+import { detecterTypeReel, EXTENSIONS_PAR_TYPE, NB_MAX_PIECES, TAILLE_MAX_JUSTIFICATIF } from "../mime.js";
+import { vuePieces } from "../pieces-vue.js";
+import { genererId } from "../../common/util/id-generator.js";
 import { InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 
 export type FichierEntrant = { buffer: Buffer; mimetype: string; size: number };
 
 @Injectable()
 export class JustificatifsService {
+  private readonly logger = new Logger(JustificatifsService.name);
+
   constructor(
     @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
+    @InjectRepository(PieceJustificatifEntity) private readonly pieces: Repository<PieceJustificatifEntity>,
     @Inject(STORAGE_PROVIDER) private readonly stockage: StorageProvider,
+    private readonly dataSource: DataSource,
     private readonly avis: AvisPushService,
   ) {}
 
-  /** CU4 : un étudiant ne peut justifier que SA propre absence, non encore décidée. */
-  async justifier(presenceId: string, etudiantId: string, motif: string | undefined, fichier: FichierEntrant): Promise<PresenceEntity> {
-    const presence = await this.presences.findOne({ where: { id: presenceId } });
+  /**
+   * CU4 : un étudiant ne peut justifier que SA propre absence, non encore décidée — ou refusée : il peut alors
+   * déposer un nouveau justificatif, qui remplace l'ancien (le site l'annonce déjà). Un justificatif compte
+   * de 1 à `NB_MAX_PIECES` pièces (photos ou PDF), toutes contrôlées avant le moindre envoi.
+   */
+  async justifier(presenceId: string, etudiantId: string, motif: string | undefined, fichiers: FichierEntrant[]) {
+    const presence = await this.presences.findOne({ where: { id: presenceId }, relations: { pieces: true } });
     if (!presence) throw new IntrouvableException("Présence introuvable.");
     if (presence.etudiantId !== etudiantId) throw new InterditException();
     if (presence.statut !== "absent") throw new InvalideException("Seule une absence non justifiée peut faire l'objet d'un justificatif.");
-    if (presence.statutValidationJustificatif) throw new InvalideException("Cette absence a déjà un justificatif en cours de traitement.");
-
-    if (fichier.size > TAILLE_MAX_JUSTIFICATIF) throw new InvalideException("Le fichier dépasse la taille maximale autorisée (5 Mo).");
-    const typeReel = detecterTypeReel(fichier.buffer);
-    if (!typeReel || typeReel !== fichier.mimetype) {
-      throw new InvalideException("Type de fichier non autorisé ou contenu incohérent avec l'extension déclarée.");
+    if (presence.statutValidationJustificatif && presence.statutValidationJustificatif !== "refuse") {
+      throw new InvalideException("Cette absence a déjà un justificatif en cours de traitement.");
     }
 
-    const chemin = `justificatifs/${presenceId}-${Date.now()}.${EXTENSIONS_PAR_TYPE[typeReel]}`;
-    await this.stockage.enregistrer(chemin, fichier.buffer, typeReel);
+    if (fichiers.length === 0) throw new InvalideException("Fichier justificatif manquant.");
+    if (fichiers.length > NB_MAX_PIECES) throw new InvalideException(`Un justificatif accepte au plus ${NB_MAX_PIECES} pièces.`);
+    const types = fichiers.map((fichier) => {
+      if (fichier.size > TAILLE_MAX_JUSTIFICATIF) throw new InvalideException("Un fichier dépasse la taille maximale autorisée (5 Mo).");
+      const typeReel = detecterTypeReel(fichier.buffer);
+      if (!typeReel || typeReel !== fichier.mimetype) {
+        throw new InvalideException("Type de fichier non autorisé ou contenu incohérent avec l'extension déclarée.");
+      }
+      return typeReel;
+    });
 
-    presence.motifJustificatif = motif ?? null;
-    presence.fichierJustificatif = chemin;
-    presence.statutValidationJustificatif = "en_attente";
-    presence.dateValidationJustificatif = null;
-    return this.presences.save(presence);
+    // 1) tout est envoyé d'abord ; au moindre échec, ce qui est déjà parti est retiré — pas de pièce orpheline.
+    const horodatage = Date.now();
+    const chemins = fichiers.map((_, i) => `justificatifs/${presenceId}-${horodatage}-${i}.${EXTENSIONS_PAR_TYPE[types[i]]}`);
+    const envois = await Promise.allSettled(fichiers.map((fichier, i) => this.stockage.enregistrer(chemins[i], fichier.buffer, types[i])));
+    const echec = envois.find((e): e is PromiseRejectedResult => e.status === "rejected");
+    if (echec) {
+      await this.supprimerChemins(chemins);
+      throw echec.reason;
+    }
+
+    // 2) puis la base, en une seule transaction ; en cas d'échec, les nouveaux fichiers sont retirés.
+    const anciens = presence.pieces.map((p) => p.chemin);
+    try {
+      await this.dataSource.transaction(async (gestionnaire) => {
+        await gestionnaire.delete(PieceJustificatifEntity, { presenceId });
+        await gestionnaire.insert(
+          PieceJustificatifEntity,
+          chemins.map((chemin, ordre) => ({ id: genererId("pie"), presenceId, chemin, ordre })),
+        );
+        await gestionnaire.update(PresenceEntity, { id: presenceId }, {
+          motifJustificatif: motif ?? null,
+          statutValidationJustificatif: "en_attente",
+          dateValidationJustificatif: null,
+        });
+      });
+    } catch (erreur) {
+      await this.supprimerChemins(chemins);
+      throw erreur;
+    }
+    await this.supprimerChemins(anciens); // justificatif refusé remplacé : ses anciennes pièces n'ont plus d'objet
+
+    const relue = await this.presences.findOneOrFail({ where: { id: presenceId }, relations: { pieces: true } });
+    return Object.assign(relue, vuePieces(presenceId, relue.pieces));
   }
 
   /** CU4 (retrait avant décision) : symétrique de `justifier` — l'étudiant s'est trompé de fichier/motif et
    * veut le retirer avant que la scolarité ne tranche. Une fois décidé, plus de retour en arrière (même
-   * verrou que `decider`) : la pièce jointe est supprimée du stockage, l'absence redevient une absence simple
-   * non justifiée (comme si le justificatif n'avait jamais été déposé). */
+   * verrou que `decider`) : toutes les pièces sont supprimées du stockage, l'absence redevient une absence
+   * simple non justifiée (comme si le justificatif n'avait jamais été déposé). */
   async retirer(presenceId: string, etudiantId: string): Promise<void> {
-    const presence = await this.presences.findOne({ where: { id: presenceId } });
+    const presence = await this.presences.findOne({ where: { id: presenceId }, relations: { pieces: true } });
     if (!presence) throw new IntrouvableException("Présence introuvable.");
     if (presence.etudiantId !== etudiantId) throw new InterditException();
     if (!presence.statutValidationJustificatif) throw new InvalideException("Aucun justificatif à retirer pour cette absence.");
     if (presence.statutValidationJustificatif !== "en_attente") throw new InvalideException("Ce justificatif a déjà été traité, il ne peut plus être retiré.");
 
-    const chemin = presence.fichierJustificatif;
-    presence.motifJustificatif = null;
-    presence.fichierJustificatif = null;
-    presence.statutValidationJustificatif = null;
-    presence.dateValidationJustificatif = null;
-    await this.presences.save(presence);
-    if (chemin) await this.stockage.supprimer(chemin);
+    const chemins = presence.pieces.map((p) => p.chemin);
+    await this.dataSource.transaction(async (gestionnaire) => {
+      await gestionnaire.delete(PieceJustificatifEntity, { presenceId });
+      await gestionnaire.update(PresenceEntity, { id: presenceId }, {
+        motifJustificatif: null,
+        statutValidationJustificatif: null,
+        dateValidationJustificatif: null,
+      });
+    });
+    await this.supprimerChemins(chemins);
+  }
+
+  /** Suppression au mieux : un fichier qui résiste ne doit ni faire échouer la requête ni masquer la vraie erreur. */
+  private async supprimerChemins(chemins: string[]): Promise<void> {
+    const resultats = await Promise.allSettled(chemins.map((chemin) => this.stockage.supprimer(chemin)));
+    resultats.forEach((r, i) => r.status === "rejected" && this.logger.warn(`Suppression impossible de ${chemins[i]} : ${String(r.reason)}`));
   }
 
   /** CU14, lecture — par défaut les justificatifs encore en attente ; scolarité uniquement (voir le guard). */
   async lister(statut: "en_attente" | "valide" | "refuse" | "tous" = "en_attente") {
     const presences = await this.presences.find({
-      where: { statutValidationJustificatif: statut === "tous" ? Not(IsNull()) : statut, fichierJustificatif: Not(IsNull()) },
-      relations: { etudiant: true, seance: { emploiDuTemps: { ue: true, classe: true } } },
+      where: statut === "tous" ? undefined : { statutValidationJustificatif: statut },
+      relations: { etudiant: true, pieces: true, seance: { emploiDuTemps: { ue: true, classe: true } } },
     });
     return presences
+      .filter((p) => p.statutValidationJustificatif !== null && p.pieces.length > 0)
       .map((p) => ({
         presenceId: p.id,
         etudiant: { id: p.etudiant.id, nom: p.etudiant.nom, prenom: p.etudiant.prenom, matricule: p.etudiant.matricule },
         classe: p.seance.emploiDuTemps.classe.nom,
         seance: { id: p.seance.id, date: p.seance.date, heureDebut: p.seance.heureDebut, heureFin: p.seance.heureFin, ue: `${p.seance.emploiDuTemps.ue.code} ${p.seance.emploiDuTemps.ue.nom}`.trim() },
         motif: p.motifJustificatif ?? "",
-        fichier: p.fichierJustificatif ? `fichiers/justificatifs/${p.id}` : null,
+        fichier: vuePieces(p.id, p.pieces).fichierJustificatif,
+        fichiers: vuePieces(p.id, p.pieces).fichiers,
         statut: p.statutValidationJustificatif as NonNullable<typeof p.statutValidationJustificatif>,
         dateValidation: p.dateValidationJustificatif ? p.dateValidationJustificatif.toISOString() : null,
       }))
@@ -99,13 +153,16 @@ export class JustificatifsService {
     return { ok: true };
   }
 
-  /** Contrôle d'accès : la scolarité, ou l'étudiant propriétaire de sa propre pièce — jamais un tiers. */
-  async lireFichier(presenceId: string, demandeur: { id: string; estScolarite: boolean }) {
-    const presence = await this.presences.findOne({ where: { id: presenceId } });
-    if (!presence?.fichierJustificatif) throw new IntrouvableException("Justificatif introuvable.");
+  /** Contrôle d'accès : la scolarité, ou l'étudiant propriétaire de sa propre pièce — jamais un tiers.
+   * Sans `pieceId`, la pièce principale (celle de l'ancienne route à pièce unique). */
+  async lireFichier(presenceId: string, demandeur: { id: string; estScolarite: boolean }, pieceId?: string) {
+    const presence = await this.presences.findOne({ where: { id: presenceId }, relations: { pieces: true } });
+    const triees = [...(presence?.pieces ?? [])].sort((a, b) => a.ordre - b.ordre);
+    const piece = pieceId ? triees.find((p) => p.id === pieceId) : triees[0];
+    if (!presence || !piece) throw new IntrouvableException("Justificatif introuvable.");
     if (!demandeur.estScolarite && presence.etudiantId !== demandeur.id) throw new InterditException();
 
-    const fichier = await this.stockage.lire(presence.fichierJustificatif);
+    const fichier = await this.stockage.lire(piece.chemin);
     if (!fichier) throw new IntrouvableException("Justificatif introuvable.");
     return fichier;
   }
