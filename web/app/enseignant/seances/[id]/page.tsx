@@ -14,7 +14,39 @@ import { peutDemarrer, saisieOuverte } from "@/lib/client/seances";
 import type { FeuilleAppel, LigneAppel, QRCourant, SeanceVue } from "@/lib/api-types";
 import { formatDateLongue, formatHorodatage } from "@/lib/dates";
 
+/**
+ * Écran allumé tant que le QR est affiché : une tablette ou un ordinateur posé dans la salle se met sinon en
+ * veille au bout de quelques minutes, et le QR disparaît en plein appel. Le navigateur relâche ce verrou dès que
+ * l'onglet est masqué : on le redemande quand il redevient visible. Sans effet si le navigateur ne le permet pas.
+ */
+function useEcranAllume() {
+  useEffect(() => {
+    if (!("wakeLock" in navigator)) return;
+    let verrou: WakeLockSentinel | null = null;
+    let actif = true;
+    const demander = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const obtenu = await navigator.wakeLock.request("screen");
+        if (actif) verrou = obtenu;
+        else void obtenu.release();
+      } catch {
+        // Refusé (économie d'énergie, page non visible) : l'écran suivra simplement ses réglages habituels.
+      }
+    };
+    const surVisibilite = () => void demander();
+    void demander();
+    document.addEventListener("visibilitychange", surVisibilite);
+    return () => {
+      actif = false;
+      document.removeEventListener("visibilitychange", surVisibilite);
+      void verrou?.release().catch(() => undefined);
+    };
+  }, []);
+}
+
 function ModeTablette({ qr, seance, onFermer }: { qr: QRCourant | null; seance: SeanceVue; onFermer: () => void }) {
+  useEcranAllume();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onFermer();
     document.addEventListener("keydown", onKey);
