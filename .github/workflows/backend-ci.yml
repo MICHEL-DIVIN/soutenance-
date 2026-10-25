@@ -110,4 +110,16 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm run migration:run
+      # Le serveur compilé doit démarrer : les tests (vitest) chargent les fichiers dans un autre ordre que
+      # `node dist/main` et ne voient pas une erreur d'ordre de chargement (ex. entités qui se référencent).
+      - name: Démarrage du serveur compilé
+        run: |
+          npm run build
+          PORT=3099 node dist/main > serveur.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3099/health; then echo; exit 0; fi
+            sleep 1
+          done
+          cat serveur.log
+          exit 1
       - run: npm run test:e2e

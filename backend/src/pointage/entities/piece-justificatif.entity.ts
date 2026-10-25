@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn, type Relation } from "typeorm";
 import { PresenceEntity } from "./presence.entity.js";
 
 /**
@@ -16,9 +16,12 @@ export class PieceJustificatifEntity {
   @Column("text")
   presenceId!: string;
 
+  // `Relation<>` : les deux entités se référencent. Sans lui, la métadonnée de type émise par TypeScript
+  // lit `PresenceEntity` au chargement du module, avant son initialisation (ReferenceError au démarrage du serveur
+  // compilé, que ni les tests ni `tsc` ne voient).
   @ManyToOne(() => PresenceEntity, (p) => p.pieces, { onDelete: "CASCADE", nullable: false })
   @JoinColumn({ name: "presenceId", foreignKeyConstraintName: "FK_pieces_justificatif_presence" })
-  presence!: PresenceEntity;
+  presence!: Relation<PresenceEntity>;
 
   /** Clé de stockage (voir `StorageModule`), jamais une URL publique directe. */
   @Column("text")
