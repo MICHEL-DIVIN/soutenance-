@@ -347,6 +347,119 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     await request(app.getHttpServer()).get(`/fichiers/justificatifs/${presenceId}`).set("Cookie", cookieScolarite).expect(200);
   });
 
+  describe("CU4 : justificatif à plusieurs pièces", () => {
+    const pdf = (texte: string) => Buffer.from(`%PDF-1.4 ${texte}`);
+    // Un JPEG minimal (la signature d'octets magiques suffit à la détection du type réel).
+    const jpeg = () => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
+    let cookieEtu3: string;
+    let compteur = 0;
+
+    /** Crée une nouvelle absence de l'étudiant 3 (une séance passée de plus) et renvoie l'id de sa présence. */
+    async function nouvelleAbsence(): Promise<string> {
+      const seances = dataSource.getRepository(SeanceEntity);
+      compteur += 1;
+      const seance = await seances.save(
+        seances.create({ id: genererId("sea"), emploiDuTempsId, date: `2021-07-${String(10 + compteur).padStart(2, "0")}`, heureDebut: "08:00", heureFin: "10:00", statut: "effectuee" }),
+      );
+      const presenceId = genererId("pre");
+      await dataSource.query(
+        `INSERT INTO "presences" ("id","seanceId","etudiantId","statut","heureValidation","modeValidation","sansTelephone","parentNotifie") VALUES ($1,$2,$3,'absent',now(),'automatique',false,false)`,
+        [presenceId, seance.id, etudiant3.id],
+      );
+      return presenceId;
+    }
+    const nbPieces = async (presenceId: string): Promise<number> =>
+      (await dataSource.query(`SELECT count(*)::int AS n FROM "pieces_justificatif" WHERE "presenceId" = $1`, [presenceId]))[0].n;
+
+    beforeAll(async () => {
+      cookieEtu3 = await connexion(etudiant3.identifiant);
+    });
+
+    it("dépose 3 pièces d'un coup, chacune lisible par son propriétaire et la scolarité, pas par un tiers", async () => {
+      const presenceId = await nouvelleAbsence();
+      const depot = await request(app.getHttpServer())
+        .post(`/presences/${presenceId}/justificatif`)
+        .set("Cookie", cookieEtu3)
+        .field("motif", "Certificat médical, recto-verso et ordonnance")
+        .attach("fichiers", pdf("page-1"), { filename: "p1.pdf", contentType: "application/pdf" })
+        .attach("fichiers", jpeg(), { filename: "p2.jpg", contentType: "image/jpeg" })
+        .attach("fichiers", pdf("page-3"), { filename: "p3.pdf", contentType: "application/pdf" })
+        .expect(201);
+      expect(depot.body.statutValidationJustificatif).toBe("en_attente");
+      expect(depot.body.fichiers).toHaveLength(3);
+      expect(depot.body.fichierJustificatif).toBe(`fichiers/justificatifs/${presenceId}`); // ancien champ : pièce principale
+
+      const [premiere, deuxieme] = depot.body.fichiers as { id: string; url: string }[];
+      const lue = await request(app.getHttpServer()).get(`/${deuxieme.url}`).set("Cookie", cookieEtu3).expect(200);
+      expect(lue.headers["content-type"]).toBe("image/jpeg");
+      const principale = await request(app.getHttpServer()).get(`/fichiers/justificatifs/${presenceId}`).set("Cookie", cookieEtu3).expect(200);
+      expect(principale.headers["content-type"]).toBe("application/pdf");
+      await request(app.getHttpServer()).get(`/${premiere.url}`).set("Cookie", cookieScolarite).expect(200);
+      await request(app.getHttpServer()).get(`/${deuxieme.url}`).set("Cookie", await connexion(etudiant1.identifiant)).expect(403);
+      await request(app.getHttpServer()).get(`/fichiers/justificatifs/${presenceId}/pie_inconnue`).set("Cookie", cookieScolarite).expect(404);
+
+      // La scolarité voit les 3 pièces dans sa liste, et l'historique de l'étudiant aussi.
+      const liste = await request(app.getHttpServer()).get("/justificatifs").set("Cookie", cookieScolarite).expect(200);
+      expect(liste.body.find((j: { presenceId: string }) => j.presenceId === presenceId).fichiers).toHaveLength(3);
+      const moi = await request(app.getHttpServer()).get("/presences/moi").set("Cookie", cookieEtu3).expect(200);
+      expect(moi.body.find((x: { id: string }) => x.id === presenceId).fichiers).toHaveLength(3);
+    });
+
+    it("accepte encore l'ancien envoi à pièce unique (champ « fichier »)", async () => {
+      const presenceId = await nouvelleAbsence();
+      const depot = await request(app.getHttpServer())
+        .post(`/presences/${presenceId}/justificatif`)
+        .set("Cookie", cookieEtu3)
+        .field("motif", "Une seule pièce")
+        .attach("fichier", pdf("seule"), { filename: "seule.pdf", contentType: "application/pdf" })
+        .expect(201);
+      expect(depot.body.fichiers).toHaveLength(1);
+    });
+
+    it("refuse 6 pièces, un type invalide parmi d'autres, ou aucune pièce — sans rien enregistrer", async () => {
+      const presenceId = await nouvelleAbsence();
+      let requete = request(app.getHttpServer()).post(`/presences/${presenceId}/justificatif`).set("Cookie", cookieEtu3).field("motif", "Trop");
+      for (let i = 0; i < 6; i++) requete = requete.attach("fichiers", pdf(`p${i}`), { filename: `p${i}.pdf`, contentType: "application/pdf" });
+      const trop = await requete;
+      expect([400, 413]).toContain(trop.status);
+
+      const invalide = await request(app.getHttpServer())
+        .post(`/presences/${presenceId}/justificatif`)
+        .set("Cookie", cookieEtu3)
+        .field("motif", "Un faux")
+        .attach("fichiers", pdf("bon"), { filename: "bon.pdf", contentType: "application/pdf" })
+        .attach("fichiers", Buffer.from("MZ pas une image"), { filename: "faux.jpg", contentType: "image/jpeg" })
+        .expect(400);
+      expect(invalide.body.code).toBe("INVALIDE");
+
+      await request(app.getHttpServer()).post(`/presences/${presenceId}/justificatif`).set("Cookie", cookieEtu3).field("motif", "Rien").expect(400);
+
+      expect(await nbPieces(presenceId)).toBe(0);
+      const moi = await request(app.getHttpServer()).get("/presences/moi").set("Cookie", cookieEtu3).expect(200);
+      expect(moi.body.find((x: { id: string }) => x.id === presenceId).statutValidationJustificatif).toBeNull();
+    });
+
+    it("le retrait supprime toutes les pièces ; un justificatif refusé peut être redéposé et remplace l'ancien", async () => {
+      const presenceId = await nouvelleAbsence();
+      const deposer = (n: number) => {
+        let r = request(app.getHttpServer()).post(`/presences/${presenceId}/justificatif`).set("Cookie", cookieEtu3).field("motif", "Essai");
+        for (let i = 0; i < n; i++) r = r.attach("fichiers", pdf(`x${i}`), { filename: `x${i}.pdf`, contentType: "application/pdf" });
+        return r;
+      };
+      await deposer(2).expect(201);
+      await deposer(1).expect(400); // déjà en cours de traitement
+      await request(app.getHttpServer()).delete(`/presences/${presenceId}/justificatif`).set("Cookie", cookieEtu3).expect(204);
+      expect(await nbPieces(presenceId)).toBe(0);
+
+      await deposer(2).expect(201);
+      await request(app.getHttpServer()).post(`/presences/${presenceId}/decision`).set("Cookie", cookieScolarite).send({ decision: "refuse" }).expect(200);
+      const nouveau = await deposer(3).expect(201); // refusé : l'étudiant peut en déposer un nouveau
+      expect(nouveau.body.fichiers).toHaveLength(3);
+      expect(nouveau.body.statutValidationJustificatif).toBe("en_attente");
+      expect(await nbPieces(presenceId)).toBe(3);
+    });
+  });
+
   it("CU28 : le planificateur clôture automatiquement une séance dont l'heure de fin est dépassée", async () => {
     const seances = dataSource.getRepository(SeanceEntity);
     const enRetard = await seances.save(

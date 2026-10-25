@@ -10,6 +10,7 @@ import { BureauDeClasseEntity } from "../entities/bureau-de-classe.entity.js";
 import { ClasseEntity } from "../../planification/entities/classe.entity.js";
 import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
 import { SeanceEntity } from "../../planification/entities/seance.entity.js";
+import { vuePieces } from "../../pointage/pieces-vue.js";
 import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { EnvoiSmsEntity } from "../../auth/entities/envoi-sms.entity.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
@@ -406,6 +407,7 @@ export class EtudiantsService {
 
     const qb = this.presences
       .createQueryBuilder("p")
+      .leftJoinAndSelect("p.pieces", "pieces")
       .innerJoin("p.seance", "seance")
       .innerJoin("seance.emploiDuTemps", "edt")
       .innerJoin("edt.semestre", "semestre")
@@ -437,7 +439,7 @@ export class EtudiantsService {
         sansTelephone: p.sansTelephone,
         heureValidation: p.heureValidation.toISOString(),
         motifJustificatif: p.motifJustificatif,
-        fichierJustificatif: p.fichierJustificatif ? `fichiers/justificatifs/${p.id}` : null,
+        ...vuePieces(p.id, p.pieces),
         statutValidationJustificatif: p.statutValidationJustificatif,
         dateValidationJustificatif: p.dateValidationJustificatif ? p.dateValidationJustificatif.toISOString() : null,
       })),

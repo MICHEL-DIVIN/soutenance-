@@ -5,6 +5,7 @@ import { In, Repository } from "typeorm";
 import { ConfigService } from "@nestjs/config";
 import type { EnvVariables } from "../../config/env.validation.js";
 import { SeanceEntity } from "../../planification/entities/seance.entity.js";
+import { vuePieces } from "../pieces-vue.js";
 import { PresenceEntity } from "../entities/presence.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { InscriptionsService } from "../../dossier/services/inscriptions.service.js";
@@ -478,7 +479,7 @@ export class PointageService {
 
   // --- CU3 : mes présences (étudiant) ---
   async mesPresences(etudiantId: string) {
-    const presences = await this.presences.find({ where: { etudiantId }, order: { heureValidation: "DESC" } });
+    const presences = await this.presences.find({ where: { etudiantId }, relations: { pieces: true }, order: { heureValidation: "DESC" } });
     if (presences.length === 0) return [];
     const idsSeances = [...new Set(presences.map((p) => p.seanceId))];
     const seances = await this.seances.find({ where: { id: In(idsSeances) }, relations: RELATIONS_SEANCE_VUE });
@@ -492,7 +493,7 @@ export class PointageService {
       sansTelephone: p.sansTelephone,
       heureValidation: p.heureValidation.toISOString(),
       motifJustificatif: p.motifJustificatif,
-      fichierJustificatif: p.fichierJustificatif ? `fichiers/justificatifs/${p.id}` : null,
+      ...vuePieces(p.id, p.pieces),
       statutValidationJustificatif: p.statutValidationJustificatif,
       dateValidationJustificatif: p.dateValidationJustificatif ? p.dateValidationJustificatif.toISOString() : null,
     }));

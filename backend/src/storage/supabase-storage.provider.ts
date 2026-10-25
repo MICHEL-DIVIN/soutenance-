@@ -2,23 +2,10 @@ import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { EnvVariables } from "../config/env.validation.js";
 import { chiffrerOctets, dechiffrerOctets } from "../common/util/chiffrement.js";
+import { depaqueterAvecType, empaqueterAvecType } from "./empaquetage.js";
 import type { StorageProvider } from "./storage-provider.interface.js";
 
 const DELAI_MAX_MS = 15_000;
-
-/** Empaquette le vrai content-type À L'INTÉRIEUR du contenu chiffré (préfixe `longueur(1) || type || octets`) :
- * le bucket ne voit jamais rien de significatif, ni le contenu ni le type réel du fichier — contrairement au
- * `Content-Type` HTTP de l'upload, que Supabase Storage renvoie tel quel à la lecture. */
-function empaqueterAvecType(contentType: string, contenu: Buffer): Buffer {
-  const typeOctets = Buffer.from(contentType, "utf8");
-  if (typeOctets.length > 255) throw new Error("Content-type trop long à empaqueter (max 255 octets).");
-  return Buffer.concat([Buffer.from([typeOctets.length]), typeOctets, contenu]);
-}
-
-function depaqueterAvecType(charge: Buffer): { contenu: Buffer; contentType: string } {
-  const longueur = charge[0];
-  return { contentType: charge.subarray(1, 1 + longueur).toString("utf8"), contenu: charge.subarray(1 + longueur) };
-}
 
 /** Bucket privé Supabase Storage, via son API REST (pas de SDK — même approche « fetch nu » que les
  * fournisseurs SMS, pour ne pas ajouter de dépendance lourde pour trois appels HTTP). */

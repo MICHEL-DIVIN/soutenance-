@@ -104,10 +104,16 @@ export type PresenceEtudiantVue = {
   sansTelephone: boolean;
   heureValidation: string;
   motifJustificatif: string | null;
+  /** Pièce principale (ancien champ à pièce unique) ; voir `fichiers` pour toutes les pièces. */
   fichierJustificatif: string | null;
+  /** Pièces du justificatif, dans l'ordre de dépôt. */
+  fichiers: PieceVue[];
   statutValidationJustificatif: StatutJustificatif | null;
   dateValidationJustificatif: string | null;
 };
+
+/** Une pièce d'un justificatif : `url` est un chemin de l'API (à passer à `urlApi`), jamais une adresse de stockage. */
+export type PieceVue = { id: string; url: string };
 
 export type JustificatifVue = {
   presenceId: string;
@@ -116,6 +122,7 @@ export type JustificatifVue = {
   seance: { id: string; date: string; heureDebut: string; heureFin: string; ue: string };
   motif: string;
   fichier: string | null;
+  fichiers: PieceVue[];
   statut: StatutJustificatif;
   dateValidation: string | null;
 };

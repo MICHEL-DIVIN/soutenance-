@@ -538,14 +538,14 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
                     {l.motifJustificatif && (
                       <p className="mt-0.5 text-xs text-ink-muted">
                         Motif : {l.motifJustificatif}
-                        {l.fichierJustificatif && (
-                          <>
+                        {l.fichiers.map((piece, i) => (
+                          <span key={piece.id}>
                             {" · "}
-                            <a href={urlApi(l.fichierJustificatif)} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">
-                              pièce jointe
+                            <a href={urlApi(piece.url)} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">
+                              {l.fichiers.length > 1 ? `pièce ${i + 1}` : "pièce jointe"}
                             </a>
-                          </>
-                        )}
+                          </span>
+                        ))}
                       </p>
                     )}
                   </div>

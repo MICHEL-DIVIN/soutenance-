@@ -26,6 +26,7 @@ import { cycleDuNiveau, type Jour } from "../planification/entities/enums.js";
 import { InscriptionEntity } from "../dossier/entities/inscription.entity.js";
 import { BureauDeClasseEntity } from "../dossier/entities/bureau-de-classe.entity.js";
 import { PresenceEntity } from "../pointage/entities/presence.entity.js";
+import { PieceJustificatifEntity } from "../pointage/entities/piece-justificatif.entity.js";
 import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
 
 /**
@@ -62,6 +63,7 @@ const dataSource = new DataSource({
     InscriptionEntity,
     BureauDeClasseEntity,
     PresenceEntity,
+    PieceJustificatifEntity,
     FicheDeCoursEntity,
   ],
 });
@@ -480,7 +482,6 @@ async function main() {
         modeValidation: !absent && hasard() < 0.06 ? "manuel" : "automatique",
         sansTelephone: false,
         motifJustificatif: null,
-        fichierJustificatif: null,
         dateValidationJustificatif: null,
         statutValidationJustificatif: null,
       } as PresenceEntity);

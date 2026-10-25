@@ -16,6 +16,7 @@ export default function PageJustificatifs() {
   const [onglet, setOnglet] = useState<StatutJustificatif>("en_attente");
   const { donnees, erreur, recharger } = useDonnees<JustificatifVue[]>("justificatifs?statut=tous");
   const [apercu, setApercu] = useState<JustificatifVue | null>(null);
+  const [piece, setPiece] = useState(0); // pièce affichée dans l'aperçu quand le justificatif en compte plusieurs
   const [action, setAction] = useState<string | null>(null);
 
   // "valide"/"refuse" : la valeur attendue par `DecisionJustificatifDto` côté backend, pas l'infinitif du bouton.
@@ -92,9 +93,9 @@ export default function PageJustificatifs() {
             </p>
             <p className="rounded-2xl bg-paper px-4 py-3 text-sm text-ink">« {j.motif} »</p>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {j.fichier ? (
-                <Bouton taille="sm" variante="fantome" icone={<ExternalLink size={13} />} onClick={() => setApercu(j)}>
-                  Examiner la pièce jointe
+              {j.fichiers.length > 0 ? (
+                <Bouton taille="sm" variante="fantome" icone={<ExternalLink size={13} />} onClick={() => { setApercu(j); setPiece(0); }}>
+                  {j.fichiers.length > 1 ? `Examiner les ${j.fichiers.length} pièces jointes` : "Examiner la pièce jointe"}
                 </Bouton>
               ) : (
                 <span className="text-xs text-ink-muted">Aucune pièce jointe</span>
@@ -107,11 +108,27 @@ export default function PageJustificatifs() {
       </div>
 
       <Modal open={apercu !== null} onClose={() => setApercu(null)} width="max-w-4xl" title="Pièce justificative" description={apercu ? `${apercu.etudiant.prenom} ${apercu.etudiant.nom} — ${apercu.motif}` : undefined}>
-        {apercu?.fichier && (
+        {apercu && apercu.fichiers.length > 0 && (
           <>
-            <iframe src={urlApi(apercu.fichier)} title="Pièce justificative" className="h-[60vh] w-full rounded-xl border border-border bg-paper" />
+            {apercu.fichiers.length > 1 && (
+              <div role="tablist" aria-label="Pièces du justificatif" className="mb-3 flex flex-wrap gap-2">
+                {apercu.fichiers.map((p, i) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === piece}
+                    onClick={() => setPiece(i)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${i === piece ? "bg-accent text-white" : "bg-paper text-ink hover:bg-border"}`}
+                  >
+                    Pièce {i + 1}
+                  </button>
+                ))}
+              </div>
+            )}
+            <iframe src={urlApi(apercu.fichiers[piece]?.url ?? apercu.fichiers[0].url)} title="Pièce justificative" className="h-[60vh] w-full rounded-xl border border-border bg-paper" />
             <p className="mt-2 text-xs text-ink-muted">
-              <a href={urlApi(apercu.fichier)} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+              <a href={urlApi(apercu.fichiers[piece]?.url ?? apercu.fichiers[0].url)} target="_blank" rel="noreferrer" className="text-accent hover:underline">
                 Ouvrir dans un nouvel onglet
               </a>
             </p>

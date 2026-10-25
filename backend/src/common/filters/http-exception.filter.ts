@@ -50,6 +50,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       case CODE_PG.exclusion:
         return { status: HttpStatus.CONFLICT, erreur: "Cet enregistrement existe déjà.", code: "CONFLIT" };
       case CODE_PG.cleEtrangere:
+      case CODE_PG.restriction:
         return { status: HttpStatus.CONFLICT, erreur: "Élément référencé introuvable, ou encore utilisé ailleurs.", code: "CONFLIT" };
       case CODE_PG.verification:
         return { status: HttpStatus.BAD_REQUEST, erreur: "Valeur incohérente : vérifiez les dates, les heures et les quantités saisies.", code: "INVALIDE" };
