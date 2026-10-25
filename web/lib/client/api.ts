@@ -53,17 +53,27 @@ export function urlApi(chemin: string): string {
   return `${urlBaseApi()}/${chemin.replace(/^\//, "")}`;
 }
 
+/** Messages montrés tels quels aux utilisateurs : jamais d'adresse de serveur ni de détail technique. */
+const MESSAGE_RESEAU = "Connexion impossible. Vérifiez votre connexion internet puis réessayez.";
+const MESSAGE_INDISPONIBLE = "Le service est momentanément indisponible. Réessayez dans un instant.";
+
 export async function api<T>(chemin: string, { methode = "GET", corps, formulaire }: Options = {}): Promise<T> {
-  const reponse = await fetch(urlApi(chemin), {
-    method: methode,
-    headers: corps !== undefined ? { "Content-Type": "application/json" } : undefined,
-    body: formulaire ?? (corps !== undefined ? JSON.stringify(corps) : undefined),
-    // L'API est sur son propre domaine (cross-site en production) : le cookie de session httpOnly n'est
-    // envoyé que si `credentials: "include"` — voir CORS_ORIGINS côté API, qui doit lister explicitement
-    // l'origine du site web (jamais de wildcard avec des identifiants).
-    credentials: "include",
-    cache: "no-store",
-  });
+  let reponse: Response;
+  try {
+    reponse = await fetch(urlApi(chemin), {
+      method: methode,
+      headers: corps !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: formulaire ?? (corps !== undefined ? JSON.stringify(corps) : undefined),
+      // L'API est sur son propre domaine (cross-site en production) : le cookie de session httpOnly n'est
+      // envoyé que si `credentials: "include"` — voir CORS_ORIGINS côté API, qui doit lister explicitement
+      // l'origine du site web (jamais de wildcard avec des identifiants).
+      credentials: "include",
+      cache: "no-store",
+    });
+  } catch {
+    // Coupure réseau, serveur injoignable ou appel bloqué : le navigateur ne donne qu'un « Failed to fetch ».
+    throw new ErreurClient(MESSAGE_RESEAU, 0, "RESEAU");
+  }
   const type = reponse.headers.get("content-type") ?? "";
   const donnees = type.includes("application/json") ? await reponse.json() : null;
   if (!reponse.ok) {
@@ -74,13 +84,16 @@ export async function api<T>(chemin: string, { methode = "GET", corps, formulair
     if (code === "MOT_DE_PASSE_A_CHANGER" && typeof window !== "undefined") {
       window.location.href = "/changer-mot-de-passe";
     }
-    throw new ErreurClient(donnees?.erreur ?? "Une erreur est survenue.", reponse.status, code);
+    // Pas de corps JSON : ce n'est pas notre API qui répond (hébergeur en cours de démarrage, passerelle, panne).
+    const indisponible = donnees === null && [502, 503, 504].includes(reponse.status);
+    throw new ErreurClient(donnees?.erreur ?? (indisponible ? MESSAGE_INDISPONIBLE : "Une erreur est survenue."), reponse.status, code);
   }
   return donnees as T;
 }
 
+/** Seuls nos propres messages sont montrés : une erreur inattendue (JavaScript, navigateur…) reste générique. */
 export function messageErreur(erreur: unknown): string {
-  return erreur instanceof Error ? erreur.message : "Une erreur est survenue.";
+  return erreur instanceof ErreurClient ? erreur.message : "Une erreur est survenue.";
 }
 
 /** Chargement d'une ressource de l'API, rechargeable après une action. */

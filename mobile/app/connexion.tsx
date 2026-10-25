@@ -105,7 +105,7 @@ export default function ConnexionScreen() {
           <Text style={styles.activationTexte}>Activez votre compte avec le matricule reçu à l&apos;inscription et votre numéro de téléphone.</Text>
           <Button label="Activer mon compte" variant="outline" icon="sparkles-outline" onPress={() => router.push("/activation")} style={{ marginTop: 12 }} />
         </Apparition>
-        <Text style={styles.serveur}>Serveur : {API_URL}</Text>
+        {__DEV__ && <Text style={styles.serveur}>Serveur : {API_URL}</Text>}
       </Ecran>
     </KeyboardAvoidingView>
   );
