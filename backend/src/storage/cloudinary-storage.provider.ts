@@ -8,6 +8,7 @@ import type { StorageProvider } from "./storage-provider.interface.js";
 
 const DELAI_MAX_MS = 20_000;
 const TYPE_LIVRAISON = "authenticated";
+const NOM_FICHIER_ENVOYE = "piece";
 
 /**
  * Signature des appels à l'API Cloudinary : paramètres triés par nom, joints en `nom=valeur&…`, suivis du
@@ -69,7 +70,9 @@ export class CloudinaryStorageProvider implements StorageProvider {
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signes = { public_id: chemin, timestamp, type: TYPE_LIVRAISON };
     const formulaire = new FormData();
-    formulaire.append("file", new Blob([new Uint8Array(chiffrerOctets(empaqueterAvecType(contentType, contenu)))], { type: "application/octet-stream" }), "piece.bin");
+    // Nom de fichier SANS extension : Cloudinary refuse certaines extensions (« resources with extension bin are
+    // not allowed »), et en ajoute une autre à l'identifiant (la relecture par `public_id` ne trouve plus rien).
+    formulaire.append("file", new Blob([new Uint8Array(chiffrerOctets(empaqueterAvecType(contentType, contenu)))], { type: "application/octet-stream" }), NOM_FICHIER_ENVOYE);
     for (const [nom, valeur] of Object.entries(signes)) formulaire.append(nom, valeur);
     formulaire.append("api_key", cle);
     formulaire.append("signature", signerCloudinary(signes, secret));
