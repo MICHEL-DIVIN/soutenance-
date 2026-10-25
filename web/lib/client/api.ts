@@ -23,7 +23,7 @@ type Options = { methode?: "GET" | "POST" | "PATCH" | "DELETE"; corps?: unknown;
  * pages sur une même origine Next.js, il n'a plus de raison d'être une fois l'API sur son propre domaine.
  */
 function urlBaseApi(): string {
-  const url = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+  const url = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "");
   if (!url) throw new Error("NEXT_PUBLIC_API_URL doit être renseignée (voir .env.example).");
   // Chemin relatif (ex. `/api-ciras`) : l'API est relayée par le site lui-même (voir `next.config.ts`), donc sur la
   // MÊME origine que les pages — rien à réaligner, et le cookie de session est posé sur le domaine du site.
