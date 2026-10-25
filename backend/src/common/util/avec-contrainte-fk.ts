@@ -3,6 +3,8 @@ import { ConflitException } from "../exceptions/domain-exception.js";
 /** Codes d'erreur Postgres traduits en refus métier (voir aussi le filet de sécurité de `HttpExceptionFilter`). */
 export const CODE_PG = {
   cleEtrangere: "23503",
+  /** `ON DELETE RESTRICT` : signalé en `23001` à partir de PostgreSQL 18 (avant, `23503` comme les autres). */
+  restriction: "23001",
   unicite: "23505",
   verification: "23514",
   exclusion: "23P01",
@@ -25,7 +27,7 @@ export async function avecContrainteFk<T>(action: () => Promise<T>, messageConfl
     return await action();
   } catch (erreur) {
     const code = codePostgres(erreur);
-    if (code === CODE_PG.cleEtrangere || code === CODE_PG.unicite || code === CODE_PG.exclusion) throw new ConflitException(messageConflit);
+    if (code === CODE_PG.cleEtrangere || code === CODE_PG.restriction || code === CODE_PG.unicite || code === CODE_PG.exclusion) throw new ConflitException(messageConflit);
     throw erreur;
   }
 }
