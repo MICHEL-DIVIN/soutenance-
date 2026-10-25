@@ -45,7 +45,9 @@ describe("CloudinaryStorageProvider", () => {
     expect(envoye.get("api_key")).toBe("cle-test");
     const signes = { public_id: "justificatifs/p1-0", timestamp: envoye.get("timestamp") as string, type: "authenticated" };
     expect(envoye.get("signature")).toBe(signerCloudinary(signes, "secret-test"));
-    const octets = Buffer.from(await (envoye.get("file") as Blob).arrayBuffer());
+    const fichier = envoye.get("file") as File;
+    expect(fichier.name).toBe("piece"); // sans extension : Cloudinary refuse « .bin » et décale l'identifiant sinon
+    const octets = Buffer.from(await fichier.arrayBuffer());
     expect(octets.toString("latin1")).not.toContain("certificat-medical"); // jamais en clair chez Cloudinary
 
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
@@ -62,8 +64,8 @@ describe("CloudinaryStorageProvider", () => {
     const provider = new CloudinaryStorageProvider(config);
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 404 })));
     expect(await provider.lire("absent")).toBeNull();
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 401 })));
-    await expect(provider.enregistrer("x", Buffer.from("a"), "image/png")).rejects.toThrow(/Cloudinary \(401\)/);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: { message: "Invalid Signature abc" } }), { status: 401 })));
+    await expect(provider.enregistrer("x", Buffer.from("a"), "image/png")).rejects.toThrow(/Cloudinary \(401\) : Invalid Signature abc/);  // la raison de Cloudinary figure dans le journal
   });
 });
 
