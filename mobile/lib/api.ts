@@ -8,6 +8,10 @@ import { analyserCsv, TITRE_ETAT, versHtml } from "./export";
 import { signalerResultatReseau } from "./reseau";
 import { fermerSession, tokenCourant } from "./session";
 
+/** Messages montrés tels quels aux utilisateurs : jamais d'adresse de serveur ni de détail technique. */
+const MESSAGE_RESEAU = "Connexion impossible. Vérifiez votre connexion internet puis réessayez.";
+const MESSAGE_INDISPONIBLE = "Le service est momentanément indisponible. Réessayez dans un instant.";
+
 export class ErreurApi extends Error {
   constructor(
     message: string,
@@ -36,19 +40,22 @@ export async function api<T>(chemin: string, { methode = "GET", corps, formulair
     signalerResultatReseau(true); // une réponse HTTP, même en erreur, prouve que le réseau fonctionne
   } catch {
     signalerResultatReseau(false);
-    throw new ErreurApi(`Serveur CIRAS injoignable (${API_URL}). Vérifiez que le téléphone est sur le même réseau.`, 0, "RESEAU");
+    throw new ErreurApi(MESSAGE_RESEAU, 0, "RESEAU");
   }
 
   const donnees = (reponse.headers.get("content-type") ?? "").includes("application/json") ? await reponse.json() : null;
   if (!reponse.ok) {
     const code = donnees?.code as string | undefined;
     if (reponse.status === 401 && code === "NON_AUTHENTIFIE" && token) fermerSession();
-    throw new ErreurApi(donnees?.erreur ?? "Une erreur est survenue.", reponse.status, code);
+    // Pas de corps JSON : ce n'est pas notre API qui répond (hébergeur en cours de démarrage, passerelle, panne).
+    const indisponible = donnees === null && [502, 503, 504].includes(reponse.status);
+    throw new ErreurApi(donnees?.erreur ?? (indisponible ? MESSAGE_INDISPONIBLE : "Une erreur est survenue."), reponse.status, code);
   }
   return donnees as T;
 }
 
-export const messageErreur = (e: unknown) => (e instanceof Error ? e.message : "Une erreur est survenue.");
+/** Seuls nos propres messages sont montrés : une erreur inattendue (JavaScript, module natif…) reste générique. */
+export const messageErreur = (e: unknown) => (e instanceof ErreurApi ? e.message : "Une erreur est survenue.");
 
 export type FormatExport = "csv" | "pdf";
 
@@ -63,7 +70,7 @@ export async function exporterEtat(parametres: Record<string, string | null | un
   try {
     reponse = await fetch(`${API_URL}/export?${requete}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   } catch {
-    throw new ErreurApi(`Serveur CIRAS injoignable (${API_URL}). Vérifiez que le téléphone est sur le même réseau.`, 0, "RESEAU");
+    throw new ErreurApi(MESSAGE_RESEAU, 0, "RESEAU");
   }
   if (!reponse.ok) {
     const donnees = await reponse.json().catch(() => null);

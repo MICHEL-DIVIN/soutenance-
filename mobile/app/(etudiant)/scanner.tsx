@@ -49,7 +49,7 @@ const REFUS: Record<string, { titre: string; icone: IoniconName }> = {
   POSITION_REQUISE: { titre: "Localisation nécessaire", icone: "navigate-outline" },
   POSITION_INDISPONIBLE: { titre: "Localisation nécessaire", icone: "navigate-outline" },
   APPAREIL_NON_RECONNU: { titre: "Appareil non reconnu", icone: "phone-portrait-outline" },
-  RESEAU: { titre: "Serveur injoignable", icone: "cloud-offline-outline" },
+  RESEAU: { titre: "Connexion impossible", icone: "cloud-offline-outline" },
 };
 
 /** CU17 — Se signaler présent en scannant le QR dynamique affiché sur la tablette de la salle. */
