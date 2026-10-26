@@ -29,7 +29,7 @@ const FAB = 54;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function creerTabBar(config: ConfigOnglets) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return function TabBar({ state, descriptors, navigation }: any) {
+  return function TabBar({ state, descriptors, emitter, navigateToTab }: any) {
     const insets = useSafeAreaInsets();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const route = (nom: string) => state.routes.find((r: any) => r.name === nom);
@@ -38,8 +38,10 @@ export function creerTabBar(config: ConfigOnglets) {
     const aller = (nom: string) => {
       const r = route(nom);
       if (!r) return;
-      const event = navigation.emit({ type: "tabPress", target: r.key, canPreventDefault: true });
-      if (actif !== nom && !event.defaultPrevented) navigation.navigate(nom);
+      // Expo Router 58 ne passe plus `navigation` à une barre d'onglets personnalisée : `emitter` et `navigateToTab`
+      // (même chemin que la barre par défaut) — sans quoi un clic sur un onglet plante.
+      const event = emitter.emit({ type: "tabPress", target: r.key, canPreventDefault: true });
+      if (actif !== nom && !event.defaultPrevented) navigateToTab(r.key);
     };
 
     const onglet = (nom: string) => {
