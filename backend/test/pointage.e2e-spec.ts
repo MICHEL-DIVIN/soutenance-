@@ -416,6 +416,29 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
       expect(depot.body.fichiers).toHaveLength(1);
     });
 
+    it("accepte une pièce annoncée sans type précis (application/octet-stream) si son contenu est autorisé", async () => {
+      // Cas du téléphone qui joint un fichier sans type : seul le contenu réel décide, il n'y a pas d'incohérence.
+      const presenceId = await nouvelleAbsence();
+      const depot = await request(app.getHttpServer())
+        .post(`/presences/${presenceId}/justificatif`)
+        .set("Cookie", cookieEtu3)
+        .field("motif", "Type générique")
+        .attach("fichiers", jpeg(), { filename: "photo.jpg", contentType: "application/octet-stream" })
+        .expect(201);
+      expect(depot.body.fichiers).toHaveLength(1);
+      const lue = await request(app.getHttpServer()).get(`/${depot.body.fichiers[0].url}`).set("Cookie", cookieEtu3).expect(200);
+      expect(lue.headers["content-type"]).toBe("image/jpeg"); // le type réel, pas le type annoncé
+
+      // Un contenu non autorisé reste refusé, même annoncé de façon générique.
+      const autre = await nouvelleAbsence();
+      await request(app.getHttpServer())
+        .post(`/presences/${autre}/justificatif`)
+        .set("Cookie", cookieEtu3)
+        .field("motif", "Faux")
+        .attach("fichiers", Buffer.from("MZ pas une image"), { filename: "x.bin", contentType: "application/octet-stream" })
+        .expect(400);
+    });
+
     it("refuse 6 pièces, un type invalide parmi d'autres, ou aucune pièce — sans rien enregistrer", async () => {
       const presenceId = await nouvelleAbsence();
       let requete = request(app.getHttpServer()).post(`/presences/${presenceId}/justificatif`).set("Cookie", cookieEtu3).field("motif", "Trop");

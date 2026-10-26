@@ -43,7 +43,10 @@ export class JustificatifsService {
     const types = fichiers.map((fichier) => {
       if (fichier.size > TAILLE_MAX_JUSTIFICATIF) throw new InvalideException("Un fichier dépasse la taille maximale autorisée (5 Mo).");
       const typeReel = detecterTypeReel(fichier.buffer);
-      if (!typeReel || typeReel !== fichier.mimetype) {
+      // Un type annoncé générique (fichier joint sans type par le téléphone) n'est pas une incohérence : seul le
+      // contenu réel décide alors. Un type précis qui contredit le contenu reste refusé.
+      const typeGenerique = !fichier.mimetype || fichier.mimetype === "application/octet-stream";
+      if (!typeReel || (!typeGenerique && typeReel !== fichier.mimetype)) {
         throw new InvalideException("Type de fichier non autorisé ou contenu incohérent avec l'extension déclarée.");
       }
       return typeReel;
