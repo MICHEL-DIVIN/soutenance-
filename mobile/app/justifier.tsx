@@ -8,7 +8,7 @@ import { Input } from "@/components/Input";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Bandeau, Ecran } from "@/components/Ui";
 import { api, messageErreur } from "@/lib/api";
-import { preparerPhoto } from "@/lib/photos";
+import { joindrePhoto, preparerPhoto } from "@/lib/photos";
 import { colors } from "@/theme/colors";
 import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
@@ -58,11 +58,11 @@ export default function JustifierScreen() {
     if (pieces.length === 0) return;
     setErreur(null);
     setEnCours(true);
-    const formulaire = new FormData();
-    formulaire.append("motif", motif);
-    // React Native accepte un fichier décrit par { uri, name, type } dans FormData ; le même champ, répété, porte toutes les pièces.
-    for (const p of pieces) formulaire.append("fichiers", { uri: p.uri, name: p.nom, type: p.type } as unknown as Blob);
     try {
+      const formulaire = new FormData();
+      formulaire.append("motif", motif);
+      // Le même champ, répété, porte toutes les pièces (format accepté par expo/fetch : voir lib/photos.ts).
+      for (const p of pieces) await joindrePhoto(formulaire, "fichiers", { uri: p.uri, nom: p.nom, type: "image/jpeg" });
       await api(`presences/${presenceId}/justificatif`, { methode: "POST", formulaire });
       router.back();
     } catch (e) {
