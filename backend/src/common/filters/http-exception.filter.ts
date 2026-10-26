@@ -10,6 +10,13 @@ import { CODE_PG, codePostgres } from "../util/avec-contrainte-fk.js";
  * imprévue, en la même enveloppe JSON `{erreur, code}` que produisait `lib/server/facade.ts` côté Next.js —
  * c'est ce contrat que les deux clients existants (web, mobile) continuent d'attendre après la bascule.
  */
+/** Refus de l'envoi de fichiers (multer, via Nest), en anglais d'origine : traduits pour l'utilisateur. */
+const MESSAGES_ENVOI: Record<string, string> = {
+  "File too large": "Fichier trop lourd : 5 Mo maximum par pièce.",
+  "Too many files": "Trop de fichiers : un justificatif accepte au plus 5 pièces.",
+  "Unexpected field": "Champ de fichier inattendu.",
+};
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger("Exception");
@@ -25,7 +32,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const corps = exception.getResponse();
-      response.status(status).json({ erreur: this.messageDe(corps), code: this.codeDe(status) });
+      const message = this.messageDe(corps);
+      response.status(status).json({ erreur: MESSAGES_ENVOI[message] ?? message, code: this.codeDe(status) });
       return;
     }
 
@@ -85,6 +93,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         return "CONFLIT";
       case HttpStatus.TOO_MANY_REQUESTS:
         return "TROP_DE_REQUETES";
+      case HttpStatus.PAYLOAD_TOO_LARGE:
+        return "FICHIER_TROP_LOURD";
       default:
         return "ERREUR";
     }

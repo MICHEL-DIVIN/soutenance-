@@ -8,6 +8,7 @@ import { Input } from "@/components/Input";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Bandeau, Ecran } from "@/components/Ui";
 import { api, messageErreur } from "@/lib/api";
+import { preparerPhoto } from "@/lib/photos";
 import { colors } from "@/theme/colors";
 import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
@@ -24,6 +25,7 @@ export default function JustifierScreen() {
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
+  const [preparation, setPreparation] = useState(false);
 
   const choisir = async (source: "camera" | "galerie") => {
     setErreur(null);
@@ -37,14 +39,19 @@ export default function JustifierScreen() {
     const restant = NB_MAX_PIECES - pieces.length;
     if (restant <= 0) return;
     // La galerie permet d'en cocher plusieurs d'un coup ; l'appareil photo en prend une à la fois.
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.6, ...(source === "galerie" && { allowsMultipleSelection: true, selectionLimit: restant }) };
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, ...(source === "galerie" && { allowsMultipleSelection: true, selectionLimit: restant }) };
     const r = source === "camera" ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     if (r.canceled || r.assets.length === 0) return;
-    const ajoutees = r.assets.slice(0, restant).map((a, i): Piece => {
-      const type = a.mimeType && ["image/jpeg", "image/png", "image/webp"].includes(a.mimeType) ? a.mimeType : "image/jpeg";
-      return { uri: a.uri, nom: a.fileName ?? `justificatif-${pieces.length + i + 1}.${type.split("/")[1]}`, type };
-    });
-    setPieces((courantes) => [...courantes, ...ajoutees]);
+    setPreparation(true);
+    try {
+      // Chaque photo est réduite et convertie en JPEG avant l'envoi (voir lib/photos.ts) : quelques centaines de Ko.
+      const ajoutees = await Promise.all(r.assets.slice(0, restant).map((a, i) => preparerPhoto(a, a.fileName ?? `justificatif-${pieces.length + i + 1}`)));
+      setPieces((courantes) => [...courantes, ...ajoutees]);
+    } catch {
+      setErreur("Impossible de préparer cette photo. Essayez-en une autre.");
+    } finally {
+      setPreparation(false);
+    }
   };
 
   const envoyer = async () => {
@@ -92,7 +99,7 @@ export default function JustifierScreen() {
             <Button label="Galerie" variant="outline" icon="images-outline" onPress={() => choisir("galerie")} style={{ flex: 1 }} />
           </View>
         )}
-        <Button label="Envoyer à la Scolarité" icon="send-outline" loading={enCours} disabled={!motif.trim() || pieces.length === 0} onPress={envoyer} style={{ marginTop: 20 }} />
+        <Button label={preparation ? "Préparation des photos…" : "Envoyer à la Scolarité"} icon="send-outline" loading={enCours || preparation} disabled={!motif.trim() || pieces.length === 0 || preparation} onPress={envoyer} style={{ marginTop: 20 }} />
       </Ecran>
     </KeyboardAvoidingView>
   );
