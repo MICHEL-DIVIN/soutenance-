@@ -37,10 +37,21 @@ const DATE_JOUR_1 = jourOuvrable(AUJOURDHUI); // garantit au moins une occurrenc
 const DATE_JOUR_2 = jourOuvrable(ajouterJours(DATE_JOUR_1, 1));
 const JOUR_1 = JOURS_FR[DATE_JOUR_1.getDay()];
 const JOUR_2 = JOURS_FR[DATE_JOUR_2.getDay()];
-// Décalage de 20 jours ≡ 6 (mod 7) : DATE_JOUR_1/DATE_JOUR_2 ne s'écartent d'AUJOURD'HUI que de 0 à 2 jours
-// (le seul cas décalé est le dimanche), donc 6 ne coïncide jamais avec leurs occurrences — cible de report
-// toujours sûre, quel que soit le jour d'exécution du test.
-const DATE_REPORT_SURE = DATE_FIN_SEMESTRE;
+/**
+ * Cible de report valable quel que soit le jour d'exécution : dans le semestre, jamais un dimanche (refusé par la
+ * règle métier) ni un jour de la semaine où les créneaux du test ont déjà cours (le même enseignant, la même salle
+ * et la même classe y seraient occupés). L'ancienne cible fixe (aujourd'hui + 20 jours) tombait un dimanche chaque
+ * lundi : le test échouait un jour sur sept.
+ */
+function dateReportSure(): string {
+  const exclus = new Set([0, DATE_JOUR_1.getDay(), DATE_JOUR_2.getDay()]);
+  for (let n = 20; n >= 1; n--) {
+    const d = ajouterJours(AUJOURDHUI, n);
+    if (!exclus.has(d.getDay())) return formatDate(d);
+  }
+  throw new Error("Aucune date de report possible dans le semestre de test.");
+}
+const DATE_REPORT_SURE = dateReportSure();
 
 describe("Créneaux & séances (e2e)", () => {
   let app: INestApplication;
