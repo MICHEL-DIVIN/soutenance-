@@ -72,6 +72,14 @@
           "microphonePermission": "eduKa utilise le micro pour la recherche vocale.",
           "speechRecognitionPermission": "eduKa utilise la reconnaissance vocale pour rechercher une séance ou une matière."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false
+          }
+        }
       ]
     ],
     "extra": {

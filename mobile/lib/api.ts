@@ -38,8 +38,11 @@ export async function api<T>(chemin: string, { methode = "GET", corps, formulair
       body: formulaire ?? (corps !== undefined ? JSON.stringify(corps) : undefined),
     });
     signalerResultatReseau(true); // une réponse HTTP, même en erreur, prouve que le réseau fonctionne
-  } catch {
+  } catch (erreur) {
     signalerResultatReseau(false);
+    // L'utilisateur ne voit que « Connexion impossible » ; en développement, la vraie cause va dans le terminal
+    // d'Expo (c'est ainsi qu'un formulaire mal formé, rejeté par expo/fetch avant tout envoi, a pu être trouvé).
+    if (__DEV__) console.warn(`[api] ${methode} ${chemin} : échec avant toute réponse du serveur`, erreur);
     throw new ErreurApi(MESSAGE_RESEAU, 0, "RESEAU");
   }
 

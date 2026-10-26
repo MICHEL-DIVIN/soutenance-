@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, type ScrollViewInstance } from "react-native";
 import { colors } from "@/theme/colors";
 import { radius, SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
@@ -17,7 +17,8 @@ export function Chips<T extends string>({
   /** Déborde jusqu'aux bords de l'écran (défilement bord à bord). */
   bleed?: boolean;
 }) {
-  const scrollRef = useRef<ScrollView>(null);
+  // React Native 0.87+ : la référence d'un composant est son type « instance », plus la classe elle-même.
+  const scrollRef = useRef<ScrollViewInstance>(null);
   // Au premier affichage, amène la pilule sélectionnée à l'écran (ex. "S1",
   // en fin de rangée, sinon invisible sur un téléphone étroit).
   const didScroll = useRef(false);
