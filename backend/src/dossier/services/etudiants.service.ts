@@ -441,6 +441,7 @@ export class EtudiantsService {
         motifJustificatif: p.motifJustificatif,
         ...vuePieces(p.id, p.pieces),
         statutValidationJustificatif: p.statutValidationJustificatif,
+        motifRefus: p.motifRefusJustificatif,
         dateValidationJustificatif: p.dateValidationJustificatif ? p.dateValidationJustificatif.toISOString() : null,
       })),
       totaux: {

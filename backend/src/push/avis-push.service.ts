@@ -28,6 +28,11 @@ function tronquer(texte: string, max = 120): string {
  *
  * La Scolarité et la Direction ne sont pas concernées : elles travaillent sur le site web, sans application.
  */
+/** Un motif trop long pour une notification est coupé proprement ; il reste lisible en entier dans l'application. */
+function extrait(texte: string, max = 120): string {
+  return texte.length <= max ? texte : `${texte.slice(0, max - 1).trimEnd()}…`;
+}
+
 @Injectable()
 export class AvisPushService {
   private readonly logger = new Logger(AvisPushService.name);
@@ -50,7 +55,9 @@ export class AvisPushService {
       const valide = p.statutValidationJustificatif === "valide";
       await this.envoyer([p.etudiantId], {
         titre: valide ? "Justificatif validé" : "Justificatif refusé",
-        corps: valide ? `Votre absence du ${quoi} est maintenant justifiée.` : `Votre justificatif pour l'absence du ${quoi} a été refusé.`,
+        corps: valide
+          ? `Votre absence du ${quoi} est maintenant justifiée.`
+          : `Votre justificatif pour l'absence du ${quoi} a été refusé${p.motifRefusJustificatif ? ` : « ${extrait(p.motifRefusJustificatif)} »` : "."}`,
         lien: "/etudiant/presences",
         type: "JUSTIFICATIF",
       });
