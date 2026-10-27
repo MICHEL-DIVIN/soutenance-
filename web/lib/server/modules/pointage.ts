@@ -339,6 +339,7 @@ function listerJustificatifs(ctx: Contexte): JustificatifVue[] {
           motif: p.motifJustificatif ?? "",
           fichier: p.fichierJustificatif ? `/api/fichiers/justificatifs/${p.id}` : null,
           fichiers: p.fichierJustificatif ? [{ id: p.id, url: `/api/fichiers/justificatifs/${p.id}` }] : [],
+          motifRefus: null,
           statut: p.statutValidationJustificatif!,
           dateValidation: p.dateValidationJustificatif,
         };

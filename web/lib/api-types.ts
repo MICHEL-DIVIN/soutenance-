@@ -110,6 +110,8 @@ export type PresenceEtudiantVue = {
   fichiers: PieceVue[];
   statutValidationJustificatif: StatutJustificatif | null;
   dateValidationJustificatif: string | null;
+  /** Motif écrit par la Scolarité quand elle refuse le justificatif. */
+  motifRefus: string | null;
 };
 
 /** Une pièce d'un justificatif : `url` est un chemin de l'API (à passer à `urlApi`), jamais une adresse de stockage. */
@@ -124,6 +126,7 @@ export type JustificatifVue = {
   fichier: string | null;
   fichiers: PieceVue[];
   statut: StatutJustificatif;
+  motifRefus: string | null;
   dateValidation: string | null;
 };
 

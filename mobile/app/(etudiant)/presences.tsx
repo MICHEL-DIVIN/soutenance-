@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { Button } from "@/components/Button";
 import { Chips } from "@/components/Chips";
 import { EmptyState } from "@/components/EmptyState";
@@ -16,8 +17,12 @@ const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.stat
 
 /** CU3 — Consulter ses présences ; point d'extension vers CU4 sur une absence non justifiée. */
 export default function PresencesScreen() {
-  const { donnees, erreur, chargement, recharger } = useApi<PresenceEtudiantVue[]>("presences/moi");
+  const { donnees: toutes, erreur, chargement, recharger } = useApi<PresenceEtudiantVue[]>("presences/moi");
   const [filtre, setFiltre] = useState<Filtre>("toutes");
+  // Matière choisie depuis l'accueil (« Mes matières ») : l'écran ne montre alors que ses séances, statistiques comprises.
+  const { ue } = useLocalSearchParams<{ ue?: string }>();
+  const matiere = ue ? toutes?.find((p) => p.seance.ue.code === ue)?.seance.ue : undefined;
+  const donnees = useMemo(() => (ue && toutes ? toutes.filter((p) => p.seance.ue.code === ue) : toutes), [toutes, ue]);
 
   const stats = useMemo(() => {
     const liste = donnees ?? [];
@@ -35,6 +40,15 @@ export default function PresencesScreen() {
   return (
     <Ecran onRefresh={recharger} refreshing={chargement && donnees !== null}>
       <Titre sous="Historique de vos présences, séance par séance">Mes présences</Titre>
+      {ue && (
+        <Pressable onPress={() => router.setParams({ ue: undefined })} style={styles.filtreUe} accessibilityRole="button" accessibilityLabel="Retirer le filtre de matière">
+          <Ionicons name="book-outline" size={16} color={colors.primary} />
+          <Text style={styles.filtreUeTexte} numberOfLines={1}>
+            {matiere ? `${matiere.code} · ${matiere.nom}` : ue}
+          </Text>
+          <Ionicons name="close-circle" size={18} color={colors.primary} />
+        </Pressable>
+      )}
       <View style={styles.stats}>
         {[
           { v: `${stats.taux}%`, l: "présence", c: colors.success },
@@ -81,6 +95,12 @@ export default function PresencesScreen() {
             {(p.statutValidationJustificatif || justifiable(p)) && (
               <View style={styles.bas}>
                 {p.statutValidationJustificatif && <PastilleJustificatif statut={p.statutValidationJustificatif} />}
+                {p.statutValidationJustificatif === "refuse" && p.motifRefus ? (
+                  <Text style={styles.motifRefus} numberOfLines={4}>
+                    <Text style={{ fontFamily: fontFamily.bodySemiBold }}>Motif du refus : </Text>
+                    {p.motifRefus}
+                  </Text>
+                ) : null}
                 {justifiable(p) && (
                   <Button
                     label={p.statutValidationJustificatif === "refuse" ? "Nouveau justificatif" : "Justifier"}
@@ -112,6 +132,9 @@ const styles = StyleSheet.create({
   ligne: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   ue: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.ink },
   meta: { fontFamily: fontFamily.body, fontSize: 12.5, color: colors.inkSecondary, marginTop: 2 },
-  bas: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
+  bas: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
   bouton: { height: 40, paddingHorizontal: 14 },
+  filtreUe: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 8, maxWidth: "100%", backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, marginBottom: 14 },
+  filtreUeTexte: { fontFamily: fontFamily.bodySemiBold, fontSize: 13.5, color: colors.primaryDark, flexShrink: 1 },
+  motifRefus: { width: "100%", fontFamily: fontFamily.body, fontSize: 12.5, lineHeight: 18, color: colors.dangerInk, backgroundColor: colors.dangerSoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
 });
