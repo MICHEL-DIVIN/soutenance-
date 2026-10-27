@@ -36,6 +36,7 @@ export default function ProfilEtudiant() {
 
   const { donnees: presences } = useApi<PresenceEtudiantVue[]>("presences/moi");
   const { donnees: notifications } = useApi<Notification[]>("notifications");
+  const nonLues = (notifications ?? []).filter((n) => !n.lue).length;
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
 
   if (!profil) return null;
@@ -104,7 +105,7 @@ export default function ProfilEtudiant() {
           <MenuRow
             icon="notifications-outline"
             label="Notifications"
-            badge={(notifications?.length ?? 0) > 0 ? String(notifications!.length) : undefined}
+            badge={nonLues > 0 ? String(nonLues) : undefined}
             onPress={() => router.push("/notifications")}
             last
           />

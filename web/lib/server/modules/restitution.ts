@@ -236,7 +236,7 @@ function notifications(ctx: Contexte): Notification[] {
   const utilisateur = exigerUtilisateur(ctx);
   const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
   return lire((base) => {
-    const liste: Notification[] = [];
+    const liste: Omit<Notification, "cle" | "lue">[] = [];
     if (ctx.roles.includes("scolarite")) {
       const n = base.presences.filter((p) => p.statutValidationJustificatif === "en_attente").length;
       if (n) liste.push({ ton: "warning", texte: `${pluriel(n, "justificatif")} d'absence en attente de traitement.`, lien: "/scolarite/justificatifs" });
@@ -279,7 +279,8 @@ function notifications(ctx: Contexte): Notification[] {
         }
       }
     }
-    return liste;
+    // Cette ancienne API locale ne garde pas d'état de lecture : tout y est « non lu ».
+    return liste.map((n) => ({ ...n, cle: `${n.lien}|${n.texte}`, lue: false }));
   });
 }
 

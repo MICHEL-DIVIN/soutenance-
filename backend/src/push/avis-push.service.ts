@@ -122,6 +122,25 @@ export class AvisPushService {
     });
   }
 
+  /** Rappel automatique : la séance commence dans `minutes` minutes. Un seul rappel par personne (clé de l'avis). */
+  rappelSeance(seanceId: string, minutes: number): Promise<void> {
+    return this.sansErreur("rappel de séance", async () => {
+      const s = await this.charger(seanceId);
+      if (!s || s.statut !== "prevue") return;
+      const salle = s.salleId ? await this.salles.findOne({ where: { id: s.salleId } }) : null;
+      const message = {
+        titre: `Prochain cours dans ${minutes} min`,
+        corps: `${s.emploiDuTemps.ue.nom}, ${s.emploiDuTemps.classe.nom} à ${s.heureDebut}${salle ? `, salle ${salle.nom}` : ""}.`,
+        type: "RAPPEL_SEANCE",
+        cle: `rappel:${s.id}`,
+      };
+      await Promise.all([
+        this.envoyer(await this.etudiantsDe(s), { ...message, lien: "/etudiant/emploi-du-temps" }),
+        this.envoyer(this.enseignantsDe(s), { ...message, lien: `/enseignant/seances/${s.id}` }),
+      ]);
+    });
+  }
+
   /** CU12 : séance annulée — la classe et l'enseignant sont prévenus. */
   seanceAnnulee(seanceId: string): Promise<void> {
     return this.sansErreur("séance annulée", async () => {

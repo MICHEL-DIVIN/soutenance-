@@ -6,7 +6,7 @@ import { Bell, BookOpen, ChevronDown, GraduationCap, LogOut, Menu, Search, UserR
 import { Avatar } from "@/components/ui/Avatar";
 import { Modal } from "@/components/ui/Modal";
 import { StatusDot } from "@/components/ui/Badge";
-import { useDonnees, useReferentiel } from "@/lib/client/api";
+import { api, useDonnees, useReferentiel } from "@/lib/client/api";
 import { ROLE_LIBELLE, type ProfilSession, type Role } from "@/lib/domain";
 import type { EtudiantVue, Notification } from "@/lib/api-types";
 import { useSidebar } from "./SidebarContext";
@@ -32,7 +32,7 @@ export function Topbar({ role, profil }: { role: Role; profil: ProfilSession }) 
   const [rechercheActive, setRechercheActive] = useState(false);
   const [rechercheDebouncee, setRechercheDebouncee] = useState("");
   const { referentiel } = useReferentiel();
-  const { donnees: notifications } = useDonnees<Notification[]>("notifications", 30_000);
+  const { donnees: notifications, recharger, setDonnees: setNotifications } = useDonnees<Notification[]>("notifications", 30_000);
   const { donnees: etudiants } = useDonnees<EtudiantVue[]>(role === "scolarite" && rechercheDebouncee.length >= 2 ? `etudiants?q=${encodeURIComponent(rechercheDebouncee)}` : null);
   const nomComplet = `${profil.prenom} ${profil.nom}`;
   const libelleRole = role === "etudiant" && profil.estDelegue ? "Étudiant · délégué" : ROLE_LIBELLE[role];
@@ -66,7 +66,15 @@ export function Topbar({ role, profil }: { role: Role; profil: ProfilSession }) 
   }, [rechercheActive]);
 
   const handleToggle = () => (window.innerWidth >= 1024 ? toggleSidebar() : toggleMobileSidebar());
-  const nombre = notifications?.length ?? 0;
+  const nombre = (notifications ?? []).filter((n) => !n.lue).length;
+
+  // Ouvrir la liste vaut lecture : le compteur retombe tout de suite, puis la liste se resynchronise.
+  const ouvrirNotifications = () => {
+    setNotifOpen(true);
+    if (nombre === 0) return;
+    setNotifications((notifications ?? []).map((n) => ({ ...n, lue: true })));
+    void api("notifications/lues", { methode: "POST" }).then(recharger, () => undefined);
+  };
 
   return (
     <header className="print:hidden flex items-center gap-3 px-4 pb-3 pt-6 sm:gap-4 sm:px-8 sm:pt-8">
@@ -127,7 +135,7 @@ export function Topbar({ role, profil }: { role: Role; profil: ProfilSession }) 
       <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4 md:ml-0">
         <button
           type="button"
-          onClick={() => setNotifOpen(true)}
+          onClick={ouvrirNotifications}
           className="relative flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink-muted shadow-[0_1px_3px_rgba(30,42,59,0.06)] hover:text-ink"
           aria-label={`Notifications (${nombre})`}
         >
@@ -173,13 +181,16 @@ export function Topbar({ role, profil }: { role: Role; profil: ProfilSession }) 
 
       <Modal open={notifOpen} onClose={() => setNotifOpen(false)} title="Notifications">
         <div className="flex flex-col divide-y divide-line">
-          {(notifications ?? []).map((n, i) => (
-            <Link key={i} href={n.lien} onClick={() => setNotifOpen(false)} className="flex items-start gap-3 rounded-xl px-2 py-3 text-sm hover:bg-paper">
+          {(notifications ?? []).map((n) => (
+            <Link key={n.cle} href={n.lien} onClick={() => setNotifOpen(false)} className="flex items-start gap-3 rounded-xl px-2 py-3 text-sm hover:bg-paper">
               <StatusDot tone={n.ton} />
-              <p className="text-ink">{n.texte}</p>
+              <p className="text-ink">
+                {n.titre && <span className="block font-semibold">{n.titre}</span>}
+                {n.texte}
+              </p>
             </Link>
           ))}
-          {nombre === 0 && <p className="py-4 text-center text-sm text-ink-muted">Aucune notification pour le moment.</p>}
+          {(notifications ?? []).length === 0 && <p className="py-4 text-center text-sm text-ink-muted">Aucune notification pour le moment.</p>}
         </div>
       </Modal>
     </header>

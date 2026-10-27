@@ -3,6 +3,9 @@ import { ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import type { EnvVariables } from "../config/env.validation.js";
 import { JetonPushEntity } from "./entities/jeton-push.entity.js";
+import { AvisEntity } from "./entities/avis.entity.js";
+import { AvisService } from "./avis.service.js";
+import { RappelsService } from "./rappels.service.js";
 import { PushService, TRANSPORT_PUSH, TransportExpo } from "./push.service.js";
 import { AvisPushService } from "./avis-push.service.js";
 import { PushController } from "./push.controller.js";
@@ -15,17 +18,19 @@ import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
 /** Notifications push (Expo Push). Global : les modules métier injectent `AvisPushService` sans l'importer. */
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([JetonPushEntity, SeanceEntity, SalleEntity, InscriptionEntity, PresenceEntity, FicheDeCoursEntity])],
+  imports: [TypeOrmModule.forFeature([JetonPushEntity, AvisEntity, SeanceEntity, SalleEntity, InscriptionEntity, PresenceEntity, FicheDeCoursEntity])],
   controllers: [PushController],
   providers: [
     PushService,
+    AvisService,
     AvisPushService,
+    RappelsService,
     {
       provide: TRANSPORT_PUSH,
       inject: [ConfigService],
       useFactory: (config: ConfigService<EnvVariables, true>) => new TransportExpo(config.get("EXPO_ACCESS_TOKEN", { infer: true })),
     },
   ],
-  exports: [PushService, AvisPushService],
+  exports: [PushService, AvisService, AvisPushService],
 })
 export class PushModule {}

@@ -10,6 +10,7 @@ import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js"
 import { EtudiantEntity } from "../src/identity/entities/etudiant.entity.js";
 import { JetonPushEntity } from "../src/push/entities/jeton-push.entity.js";
 import { TRANSPORT_PUSH, type TransportPush } from "../src/push/push.service.js";
+import { RappelsService } from "../src/push/rappels.service.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 
@@ -184,6 +185,33 @@ describe("Notifications push (e2e)", () => {
     await attendre(() => transport.envoyes.slice(avant).some((m) => m.to === jetonEtudiant && (m.data as { type?: string }).type === "SALLE_CHANGEE"));
     const salle = transport.envoyes.slice(avant).find((m) => m.to === jetonEtudiant && (m.data as { type?: string }).type === "SALLE_CHANGEE")!;
     expect(salle.body).toContain(`Push salle bis ${x}`);
+  });
+
+  it("rappelle une séance qui commence dans une vingtaine de minutes — une seule fois — et suit la lecture", async () => {
+    const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const debut = new Date(Date.now() + 20 * 60_000);
+    const seanceId = seanceIds[seanceIds.length - 1];
+    await dataSource.query(`UPDATE "seances" SET "date" = $1, "heureDebut" = $2, "heureFin" = '23:59', "statut" = 'prevue' WHERE "id" = $3`, [formatDate(debut), hhmm(debut), seanceId]);
+
+    const rappels = app.get(RappelsService);
+    const typeDe = (m: ExpoPushMessage) => (m.data as { type?: string }).type;
+    await rappels.rappeler();
+    await attendre(() => transport.pour(jetonEnseignant).some((m) => typeDe(m) === "RAPPEL_SEANCE") && transport.pour(jetonEtudiant).some((m) => typeDe(m) === "RAPPEL_SEANCE"));
+    const rappel = transport.pour(jetonEtudiant).find((m) => typeDe(m) === "RAPPEL_SEANCE")!;
+    expect(rappel.title).toMatch(/^Prochain cours dans \d+ min$/);
+    expect(rappel.body).toContain(`Push UE ${x}`);
+
+    // Les minutes suivantes ne le répètent pas : même clé d'avis.
+    const avant = transport.envoyes.filter((m) => typeDe(m) === "RAPPEL_SEANCE").length;
+    await rappels.rappeler();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(transport.envoyes.filter((m) => typeDe(m) === "RAPPEL_SEANCE").length).toBe(avant);
+
+    // L'avis est dans la liste de l'étudiant, non lu, puis lu une fois l'écran ouvert.
+    const liste = async () => (await http().get("/notifications").set("Authorization", `Bearer ${jwtEtudiant}`).expect(200)).body as { titre?: string; lue: boolean }[];
+    expect((await liste()).find((n) => n.titre?.startsWith("Prochain cours"))).toMatchObject({ lue: false });
+    await http().post("/notifications/lues").set("Authorization", `Bearer ${jwtEtudiant}`).expect(204);
+    expect((await liste()).find((n) => n.titre?.startsWith("Prochain cours"))).toMatchObject({ lue: true });
   });
 
   it("supprime un jeton qu'Expo déclare inconnu (application désinstallée)", async () => {

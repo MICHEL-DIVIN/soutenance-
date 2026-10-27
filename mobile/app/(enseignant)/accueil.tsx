@@ -153,7 +153,7 @@ export default function AccueilEnseignant() {
         prenom={profil.prenom}
         classe="Enseignant"
         photoUri={photoUri}
-        unreadCount={notifications?.length ?? 0}
+        unreadCount={(notifications ?? []).filter((n) => !n.lue).length}
         scrolled={scrolled}
         onPressAvatar={() => router.push("/(enseignant)/profil")}
         onPressNotif={() => router.push("/notifications")}

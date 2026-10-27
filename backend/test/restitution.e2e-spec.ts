@@ -203,7 +203,7 @@ describe("Restitution (e2e)", () => {
 
     const notifsEns = await request(app.getHttpServer()).get("/notifications").set("Cookie", cookieEnseignant).expect(200);
     const aSigner = notifsEns.body.find((n: { texte: string }) => n.texte.includes("à signer"));
-    expect(aSigner).toEqual({ ton: "warning", texte: "1 fiche de cours à signer.", lien: "/enseignant/fiches" });
+    expect(aSigner).toMatchObject({ ton: "warning", texte: "1 fiche de cours à signer.", lien: "/enseignant/fiches", lue: false });
 
     // Justificatif sur l'absence posée en `beforeAll` : la scolarité doit le voir en attente...
     const mesPresences = await request(app.getHttpServer()).get("/presences/moi").set("Cookie", cookieEtudiant).expect(200);
@@ -216,7 +216,14 @@ describe("Restitution (e2e)", () => {
       .expect(201);
 
     const notifsScol = await request(app.getHttpServer()).get("/notifications").set("Cookie", cookieScolarite).expect(200);
-    expect(notifsScol.body).toContainEqual({ ton: "warning", texte: "1 justificatif d'absence en attente de traitement.", lien: "/scolarite/justificatifs" });
+    expect(notifsScol.body).toContainEqual(expect.objectContaining({ ton: "warning", texte: "1 justificatif d'absence en attente de traitement.", lien: "/scolarite/justificatifs", lue: false }));
+
+    // Ouvrir ses notifications les marque lues : le compteur retombe, et elles ne reviennent pas « non lues »
+    // tant que leur texte ne change pas.
+    await request(app.getHttpServer()).post("/notifications/lues").set("Cookie", cookieScolarite).expect(204);
+    const lues = await request(app.getHttpServer()).get("/notifications").set("Cookie", cookieScolarite).expect(200);
+    expect(lues.body.length).toBeGreaterThan(0);
+    expect(lues.body.every((n: { lue: boolean }) => n.lue)).toBe(true);
 
     // ...puis une fois décidé, l'étudiant doit voir la décision (pas avant : `dateValidationJustificatif` null).
     const notifsEtuAvant = await request(app.getHttpServer()).get("/notifications").set("Cookie", cookieEtudiant).expect(200);
@@ -225,7 +232,7 @@ describe("Restitution (e2e)", () => {
     await request(app.getHttpServer()).post(`/presences/${presenceId}/decision`).set("Cookie", cookieScolarite).send({ decision: "valide" }).expect(200);
 
     const notifsEtuApres = await request(app.getHttpServer()).get("/notifications").set("Cookie", cookieEtudiant).expect(200);
-    expect(notifsEtuApres.body).toContainEqual({ ton: "accent", texte: "Justificatif validé pour l'absence du 2024-01-08.", lien: "/etudiant/presences" });
+    expect(notifsEtuApres.body).toContainEqual(expect.objectContaining({ ton: "accent", texte: "Justificatif validé pour l'absence du 2024-01-08.", lien: "/etudiant/presences" }));
   });
 
   it("CU27 : l'assiduité des cours de l'enseignant reflète le taux de présence réel", async () => {

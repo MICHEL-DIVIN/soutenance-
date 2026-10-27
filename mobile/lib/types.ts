@@ -167,7 +167,7 @@ export type AssiduiteCours = {
   }[];
 };
 
-export type Notification = { ton: "warning" | "danger" | "accent"; texte: string; lien: string };
+export type Notification = { ton: "warning" | "danger" | "accent"; texte: string; lien: string; cle: string; lue: boolean; titre?: string; creeLe?: string };
 
 /** État d'un SMS que l'API vient de provoquer : jamais son contenu (code de vérification, mot de passe temporaire). */
 export type StatutEnvoiSms = "en_attente" | "envoye" | "echec" | "non_configure" | "bloque" | "simule";

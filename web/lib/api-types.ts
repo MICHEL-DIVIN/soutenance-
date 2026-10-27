@@ -263,7 +263,7 @@ export type AssiduiteCours = {
   }[];
 };
 
-export type Notification = { ton: "warning" | "danger" | "accent"; texte: string; lien: string };
+export type Notification = { ton: "warning" | "danger" | "accent"; texte: string; lien: string; cle: string; lue: boolean; titre?: string; creeLe?: string };
 
 /** État d'un SMS dans la file d'envoi (« simule » ne concerne que les envois d'avant la passerelle réelle). */
 export type StatutEnvoiSms = "en_attente" | "envoye" | "echec" | "non_configure" | "bloque" | "simule";

@@ -9,9 +9,24 @@ import { FicheDeCoursEntity } from "../../suivi/entities/fiche-de-cours.entity.j
 import { BureauDeClasseEntity } from "../../dossier/entities/bureau-de-classe.entity.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
 import { ajouterJours, aujourdhui as dateDuJour, dateISO } from "../../common/util/dates.js";
+import { AvisService, empreinte } from "../../push/avis.service.js";
 import type { Role } from "../../auth/roles.js";
 
-export type Notification = { ton: "warning" | "danger" | "accent"; texte: string; lien: string };
+/** `cle` identifie la notification pour son état de lecture ; `lue` est faux tant que la personne ne l'a pas vue.
+ * `titre` et `creeLe` n'existent que pour les avis enregistrés (push) ; les notifications calculées n'ont pas de date. */
+export type Notification = { ton: "warning" | "danger" | "accent"; texte: string; lien: string; cle: string; lue: boolean; titre?: string; creeLe?: string };
+type NotificationCalculee = Pick<Notification, "ton" | "texte" | "lien">;
+
+const TON_PAR_TYPE: Record<string, Notification["ton"]> = {
+  ABSENCE: "danger",
+  FICHE_CONTESTEE: "danger",
+  CLOTURE_AUTOMATIQUE: "danger",
+  SEANCE_ANNULEE: "warning",
+  SEANCES_SUSPENDUES: "warning",
+  SALLE_CHANGEE: "warning",
+  SEANCE_REPORTEE: "warning",
+  FICHE_A_SIGNER: "warning",
+};
 
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 const aujourdhui = () => dateDuJour();
@@ -28,10 +43,36 @@ export class NotificationsService {
     @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
     @InjectRepository(BureauDeClasseEntity) private readonly bureaux: Repository<BureauDeClasseEntity>,
     private readonly seanceVues: SeanceVueService,
+    private readonly avis: AvisService,
   ) {}
 
+  /** Les avis enregistrés (push, rappels) puis les notifications d'état, chacun avec son état de lecture. */
   async pour(utilisateurId: string, roles: Role[]): Promise<Notification[]> {
-    const liste: Notification[] = [];
+    const [enregistres, calculees] = await Promise.all([this.avis.lister(utilisateurId), this.calculees(utilisateurId, roles)]);
+    const cles = calculees.map((n) => empreinte(n.texte, n.lien));
+    const lues = await this.avis.empreintesLues(utilisateurId, cles);
+    return [
+      ...enregistres.map((a): Notification => ({
+        ton: TON_PAR_TYPE[a.type] ?? "accent",
+        titre: a.titre,
+        texte: a.corps,
+        lien: a.lien,
+        cle: a.id,
+        lue: a.luLe !== null,
+        creeLe: a.creeLe.toISOString(),
+      })),
+      ...calculees.map((n, i): Notification => ({ ...n, cle: cles[i], lue: lues.has(cles[i]) })),
+    ];
+  }
+
+  /** La personne a ouvert ses notifications : tout ce qu'elle voit est désormais lu. */
+  async marquerLues(utilisateurId: string, roles: Role[]): Promise<void> {
+    const calculees = await this.calculees(utilisateurId, roles);
+    await this.avis.marquerLus(utilisateurId, calculees.map((n) => empreinte(n.texte, n.lien)));
+  }
+
+  private async calculees(utilisateurId: string, roles: Role[]): Promise<NotificationCalculee[]> {
+    const liste: NotificationCalculee[] = [];
 
     if (roles.includes("scolarite")) {
       const n = await this.presences.count({ where: { statutValidationJustificatif: "en_attente" } });
