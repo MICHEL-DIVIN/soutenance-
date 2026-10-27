@@ -1,5 +1,5 @@
 import { periodeFiltre } from "../common/validation/decorateurs.js";
-import { Controller, Get, Query, Req, Res } from "@nestjs/common";
+import { Controller, Get, HttpCode, HttpStatus, Post, Query, Req, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { CurrentUser } from "../auth/decorators/current-user.decorator.js";
@@ -22,6 +22,13 @@ export class RestitutionController {
   @Get("notifications")
   mesNotifications(@CurrentUser() utilisateur: UtilisateurEntity, @Req() requete: RequeteAuthentifiee) {
     return this.notifications.pour(utilisateur.id, requete.roles ?? []);
+  }
+
+  /** Ouverture de l'écran des notifications : tout ce qui y est affiché est marqué lu (le compteur retombe à 0). */
+  @Post("notifications/lues")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async marquerLues(@CurrentUser() utilisateur: UtilisateurEntity, @Req() requete: RequeteAuthentifiee): Promise<void> {
+    await this.notifications.marquerLues(utilisateur.id, requete.roles ?? []);
   }
 
   @Roles("scolarite", "direction")

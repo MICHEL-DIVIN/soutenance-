@@ -3,12 +3,14 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { Expo, type ExpoPushMessage, type ExpoPushTicket } from "expo-server-sdk";
 import { JetonPushEntity, type PlateformePush } from "./entities/jeton-push.entity.js";
+import { AvisService } from "./avis.service.js";
 import { genererId } from "../common/util/id-generator.js";
 import { InvalideException } from "../common/exceptions/domain-exception.js";
 
 /** Contenu d'une notification push. `lien` reprend les chemins des notifications in-app (`GET /notifications`) :
- * l'application mobile les traduit vers ses écrans, pour ouvrir la bonne page au toucher. */
-export type MessagePush = { titre: string; corps: string; lien: string; type: string };
+ * l'application mobile les traduit vers ses écrans, pour ouvrir la bonne page au toucher. `cle`, quand elle est
+ * donnée, rend l'avis unique par personne (un rappel de séance ne part qu'une fois). */
+export type MessagePush = { titre: string; corps: string; lien: string; type: string; cle?: string };
 
 /**
  * Point de sortie vers le service d'envoi. En production, Expo Push (qui relaie vers FCM sur Android et APNs
@@ -50,6 +52,7 @@ export class PushService {
   constructor(
     @InjectRepository(JetonPushEntity) private readonly jetons: Repository<JetonPushEntity>,
     @Inject(TRANSPORT_PUSH) private readonly transport: TransportPush,
+    private readonly avis: AvisService,
   ) {}
 
   /** Enregistre (ou ré-associe) le jeton d'un téléphone, rattaché à la session courante. */
@@ -72,7 +75,11 @@ export class PushService {
 
   async envoyer(utilisateurIds: string[], message: MessagePush): Promise<void> {
     try {
-      const ids = [...new Set(utilisateurIds.filter(Boolean))];
+      let ids = [...new Set(utilisateurIds.filter(Boolean))];
+      if (ids.length === 0) return;
+      // L'avis est d'abord inscrit dans l'historique de chacun (visible dans l'application même téléphone éteint).
+      // Un avis à clé déjà envoyé à quelqu'un n'est ni réinscrit ni repoussé.
+      ids = await this.avis.noter(ids, message);
       if (ids.length === 0) return;
       const jetons = (await this.jetons.find({ where: { utilisateurId: In(ids) }, select: { jeton: true } })).map((j) => j.jeton).filter((j) => Expo.isExpoPushToken(j));
       if (jetons.length === 0) return;

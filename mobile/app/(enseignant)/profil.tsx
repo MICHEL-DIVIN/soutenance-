@@ -37,6 +37,7 @@ export default function ProfilEnseignant() {
   const { donnees: ues } = useApi<MesUE>("enseignant/ues");
   const { donnees: fiches } = useApi<FicheVue[]>("fiches?statut=toutes");
   const { donnees: notifications } = useApi<Notification[]>("notifications");
+  const nonLues = (notifications ?? []).filter((n) => !n.lue).length;
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
   // Un enseignant peut assurer des UE de licence ET de master, deux calendriers distincts — voir lib/lmd.ts.
   const debutPeriode = referentiel ? debutPeriodeTousCycles(referentiel) : undefined;
@@ -103,7 +104,7 @@ export default function ProfilEnseignant() {
           <MenuRow
             icon="notifications-outline"
             label="Notifications"
-            badge={(notifications?.length ?? 0) > 0 ? String(notifications!.length) : undefined}
+            badge={nonLues > 0 ? String(nonLues) : undefined}
             onPress={() => router.push("/notifications")}
             last
           />
