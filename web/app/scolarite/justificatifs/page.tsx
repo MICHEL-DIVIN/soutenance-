@@ -2,21 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ExternalLink, FileCheck2, X } from "lucide-react";
+import { Check, FileCheck2, Images, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeJustificatif, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
-import { Modal, ModalFooter } from "@/components/ui/Modal";
-import { api, messageErreur, urlApi, useDonnees } from "@/lib/client/api";
+import { VisionneuseJustificatif } from "@/components/justificatifs/VisionneuseJustificatif";
+import { api, messageErreur, useDonnees } from "@/lib/client/api";
 import type { JustificatifVue } from "@/lib/api-types";
 import type { StatutJustificatif } from "@/lib/domain";
-import { formatDateLongue } from "@/lib/dates";
+import { formatDateLongue, formatHorodatage } from "@/lib/dates";
 
 export default function PageJustificatifs() {
   const notifier = useToast();
   const [onglet, setOnglet] = useState<StatutJustificatif>("en_attente");
   const { donnees, erreur, recharger } = useDonnees<JustificatifVue[]>("justificatifs?statut=tous");
   const [apercu, setApercu] = useState<JustificatifVue | null>(null);
-  const [piece, setPiece] = useState(0); // pièce affichée dans l'aperçu quand le justificatif en compte plusieurs
   const [action, setAction] = useState<string | null>(null);
 
   // "valide"/"refuse" : la valeur attendue par `DecisionJustificatifDto` côté backend, pas l'infinitif du bouton.
@@ -94,50 +93,66 @@ export default function PageJustificatifs() {
             <p className="rounded-2xl bg-paper px-4 py-3 text-sm text-ink">« {j.motif} »</p>
             <div className="flex flex-wrap items-center justify-between gap-2">
               {j.fichiers.length > 0 ? (
-                <Bouton taille="sm" variante="fantome" icone={<ExternalLink size={13} />} onClick={() => { setApercu(j); setPiece(0); }}>
+                <Bouton taille="sm" variante="secondaire" icone={<Images size={13} />} onClick={() => setApercu(j)}>
                   {j.fichiers.length > 1 ? `Examiner les ${j.fichiers.length} pièces jointes` : "Examiner la pièce jointe"}
                 </Bouton>
               ) : (
                 <span className="text-xs text-ink-muted">Aucune pièce jointe</span>
               )}
-              {j.dateValidation && <span className="text-xs text-ink-muted">Traité le {j.dateValidation}</span>}
+              {j.dateValidation && <span className="text-xs text-ink-muted">Traité le {formatHorodatage(j.dateValidation)}</span>}
               {decisions(j)}
             </div>
           </Card>
         ))}
       </div>
 
-      <Modal open={apercu !== null} onClose={() => setApercu(null)} width="max-w-4xl" title="Pièce justificative" description={apercu ? `${apercu.etudiant.prenom} ${apercu.etudiant.nom} — ${apercu.motif}` : undefined}>
-        {apercu && apercu.fichiers.length > 0 && (
-          <>
-            {apercu.fichiers.length > 1 && (
-              <div role="tablist" aria-label="Pièces du justificatif" className="mb-3 flex flex-wrap gap-2">
-                {apercu.fichiers.map((p, i) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={i === piece}
-                    onClick={() => setPiece(i)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium ${i === piece ? "bg-accent text-white" : "bg-paper text-ink hover:bg-border"}`}
-                  >
-                    Pièce {i + 1}
-                  </button>
-                ))}
-              </div>
-            )}
-            <iframe src={urlApi(apercu.fichiers[piece]?.url ?? apercu.fichiers[0].url)} title="Pièce justificative" className="h-[60vh] w-full rounded-xl border border-border bg-paper" />
-            <p className="mt-2 text-xs text-ink-muted">
-              <a href={urlApi(apercu.fichiers[piece]?.url ?? apercu.fichiers[0].url)} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                Ouvrir dans un nouvel onglet
-              </a>
-            </p>
-            <ModalFooter>
-              {decisions(apercu)}
-            </ModalFooter>
-          </>
-        )}
-      </Modal>
+      {apercu && apercu.fichiers.length > 0 && (
+        <VisionneuseJustificatif
+          pieces={apercu.fichiers}
+          titre={`${apercu.etudiant.prenom} ${apercu.etudiant.nom} — ${apercu.seance.ue}`}
+          sousTitre={`${apercu.fichiers.length} pièce${apercu.fichiers.length > 1 ? "s" : ""} jointe${apercu.fichiers.length > 1 ? "s" : ""}`}
+          onFermer={() => setApercu(null)}
+          panneau={<PanneauJustificatif j={apercu} decisions={decisions(apercu)} />}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Contexte affiché à côté du document : qui, quel cours, quel motif, où en est la décision. */
+function PanneauJustificatif({ j, decisions }: { j: JustificatifVue; decisions: React.ReactNode }) {
+  return (
+    <div className="flex h-full flex-col gap-5">
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Étudiant</p>
+        <Link href={`/scolarite/etudiants/${j.etudiant.id}`} className="mt-1 block font-semibold text-ink hover:text-accent">
+          {j.etudiant.prenom} {j.etudiant.nom}
+        </Link>
+        <p className="text-sm text-ink-muted">
+          <span className="font-mono">{j.etudiant.matricule}</span> · {j.classe}
+        </p>
+      </section>
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Absence</p>
+        <p className="mt-1 text-sm font-medium text-ink">{j.seance.ue}</p>
+        <p className="text-sm text-ink-muted">
+          {formatDateLongue(j.seance.date)}, {j.seance.heureDebut}–{j.seance.heureFin}
+        </p>
+      </section>
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Motif déclaré</p>
+        <p className="mt-1 rounded-xl bg-paper px-3 py-2.5 text-sm text-ink">« {j.motif || "Aucun motif"} »</p>
+      </section>
+      <section className="flex items-center justify-between gap-2">
+        <BadgeJustificatif statut={j.statut} />
+        {j.dateValidation && <span className="text-xs text-ink-muted">Traité le {formatHorodatage(j.dateValidation)}</span>}
+      </section>
+      {j.statut === "en_attente" && (
+        <section className="mt-auto border-t border-line pt-4">
+          <p className="mb-3 text-xs text-ink-muted">Valider régularise l&apos;absence (l&apos;étudiant est notifié) ; refuser la laisse comptabilisée.</p>
+          {decisions}
+        </section>
+      )}
     </div>
   );
 }
