@@ -475,10 +475,26 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
       expect(await nbPieces(presenceId)).toBe(0);
 
       await deposer(2).expect(201);
-      await request(app.getHttpServer()).post(`/presences/${presenceId}/decision`).set("Cookie", cookieScolarite).send({ decision: "refuse" }).expect(200);
+      // Un refus sans motif est refusé : l'étudiant doit savoir pourquoi.
+      const sansMotif = await request(app.getHttpServer()).post(`/presences/${presenceId}/decision`).set("Cookie", cookieScolarite).send({ decision: "refuse" }).expect(400);
+      expect(sansMotif.body.code).toBe("INVALIDE");
+      await request(app.getHttpServer())
+        .post(`/presences/${presenceId}/decision`)
+        .set("Cookie", cookieScolarite)
+        .send({ decision: "refuse", motif: "  Certificat illisible : merci de le reprendre en entier.  " })
+        .expect(200);
+      const vue = (await request(app.getHttpServer()).get("/presences/moi").set("Cookie", cookieEtu3).expect(200)).body.find((x: { id: string }) => x.id === presenceId);
+      expect(vue.motifRefus).toBe("Certificat illisible : merci de le reprendre en entier."); // nettoyé, lisible par l'étudiant
+      const liste = (await request(app.getHttpServer()).get("/justificatifs?statut=refuse").set("Cookie", cookieScolarite).expect(200)).body;
+      expect(liste.find((j: { presenceId: string }) => j.presenceId === presenceId).motifRefus).toBe("Certificat illisible : merci de le reprendre en entier.");
+      const [{ brut }] = await dataSource.query(`SELECT "motifRefusJustificatif" AS brut FROM "presences" WHERE "id" = $1`, [presenceId]);
+      expect(brut).not.toContain("illisible"); // chiffré en base
+
       const nouveau = await deposer(3).expect(201); // refusé : l'étudiant peut en déposer un nouveau
       expect(nouveau.body.fichiers).toHaveLength(3);
       expect(nouveau.body.statutValidationJustificatif).toBe("en_attente");
+      const apres = (await request(app.getHttpServer()).get("/presences/moi").set("Cookie", cookieEtu3).expect(200)).body.find((x: { id: string }) => x.id === presenceId);
+      expect(apres.motifRefus).toBeNull(); // le nouveau dépôt efface l'ancien motif de refus
       expect(await nbPieces(presenceId)).toBe(3);
     });
   });

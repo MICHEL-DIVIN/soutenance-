@@ -15,6 +15,7 @@ import { api, messageErreur, urlApi, useDonnees, useReferentiel } from "@/lib/cl
 import type { AssiduiteEtudiant, DossierEtudiant, EtudiantVue, ReponseSms, StatutEnvoiSms } from "@/lib/api-types";
 import { LIBELLE_INSCRIPTION, LIBELLE_ROLE_BUREAU, type StatutInscription } from "@/lib/domain";
 import { formatDateLongue, formatHorodatage } from "@/lib/dates";
+import { FenetreRefus } from "@/components/justificatifs/FenetreRefus";
 
 const LIBELLE_ENVOI: Record<StatutEnvoiSms, string> = {
   envoye: "envoyé",
@@ -465,15 +466,18 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
   const requete = new URLSearchParams({ ...(anneeId && { anneeId }), ...(periode && { du: periode.du, au: periode.au }) }).toString();
   const { donnees, erreur, recharger } = useDonnees<AssiduiteEtudiant>(`etudiants/${etudiantId}/assiduite${requete ? `?${requete}` : ""}`);
   const [action, setAction] = useState<string | null>(null);
+  // Refus en cours de rédaction (motif obligatoire, lu par l'étudiant) — voir FenetreRefus.
+  const [aRefuser, setARefuser] = useState<{ id: string; libelle: string } | null>(null);
   if (erreur) return <Alerte>{erreur}</Alerte>;
   if (!donnees) return <Chargement />;
   const { totaux } = donnees;
 
   // "valide"/"refuse" : la valeur attendue par `DecisionJustificatifDto` côté backend, pas l'infinitif du bouton.
-  const statuer = async (presenceId: string, decision: "valide" | "refuse") => {
+  const statuer = async (presenceId: string, decision: "valide" | "refuse", motif?: string) => {
     setAction(presenceId + decision);
     try {
-      await api(`presences/${presenceId}/decision`, { methode: "POST", corps: { decision } });
+      await api(`presences/${presenceId}/decision`, { methode: "POST", corps: { decision, motif } });
+      setARefuser(null);
       notifier(decision === "valide" ? "Justificatif validé." : "Justificatif refusé.");
       await recharger();
     } catch (e) {
@@ -548,6 +552,7 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
                         ))}
                       </p>
                     )}
+                    {l.statutValidationJustificatif === "refuse" && l.motifRefus && <p className="mt-0.5 text-xs text-danger">Refusé : {l.motifRefus}</p>}
                   </div>
                   <BadgePresence statut={l.statut} />
                   {l.statutValidationJustificatif && <BadgeJustificatif statut={l.statutValidationJustificatif} />}
@@ -556,7 +561,7 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
                       <Bouton taille="sm" icone={<Check size={13} />} chargement={action === l.id + "valide"} onClick={() => statuer(l.id, "valide")}>
                         Valider
                       </Bouton>
-                      <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === l.id + "refuse"} onClick={() => statuer(l.id, "refuse")}>
+                      <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === l.id + "refuse"} onClick={() => setARefuser({ id: l.id, libelle: `${l.seance.ue.nom}, ${formatDateLongue(l.seance.date)}` })}>
                         Refuser
                       </Bouton>
                     </div>
@@ -567,6 +572,13 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
           )}
         </Card>
       </div>
+      <FenetreRefus
+        ouvert={aRefuser !== null}
+        description={aRefuser?.libelle}
+        enCours={aRefuser !== null && action === aRefuser.id + "refuse"}
+        onAnnuler={() => setARefuser(null)}
+        onConfirmer={(motif) => aRefuser && void statuer(aRefuser.id, "refuse", motif)}
+      />
     </div>
   );
 }

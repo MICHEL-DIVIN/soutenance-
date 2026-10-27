@@ -81,7 +81,10 @@ export class NotificationsService {
           const seance = await this.seances.findOne({ where: { id: p.seanceId } });
           liste.push({
             ton: p.statutValidationJustificatif === "valide" ? "accent" : "danger",
-            texte: `Justificatif ${p.statutValidationJustificatif === "valide" ? "validé" : "refusé"} pour l'absence du ${seance?.date}.`,
+            texte:
+              p.statutValidationJustificatif === "valide"
+                ? `Justificatif validé pour l'absence du ${seance?.date}.`
+                : `Justificatif refusé pour l'absence du ${seance?.date}${p.motifRefusJustificatif ? ` — motif : ${p.motifRefusJustificatif}` : "."}`,
             lien: "/etudiant/presences",
           });
         }

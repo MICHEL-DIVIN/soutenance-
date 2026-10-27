@@ -6,6 +6,7 @@ import { Check, FileCheck2, Images, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeJustificatif, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
 import { VisionneuseJustificatif } from "@/components/justificatifs/VisionneuseJustificatif";
+import { FenetreRefus } from "@/components/justificatifs/FenetreRefus";
 import { api, messageErreur, useDonnees } from "@/lib/client/api";
 import type { JustificatifVue } from "@/lib/api-types";
 import type { StatutJustificatif } from "@/lib/domain";
@@ -17,18 +18,21 @@ export default function PageJustificatifs() {
   const { donnees, erreur, recharger } = useDonnees<JustificatifVue[]>("justificatifs?statut=tous");
   const [apercu, setApercu] = useState<JustificatifVue | null>(null);
   const [action, setAction] = useState<string | null>(null);
+  // Refus en cours de rédaction : le motif est obligatoire, l'étudiant le lira.
+  const [aRefuser, setARefuser] = useState<JustificatifVue | null>(null);
 
   // "valide"/"refuse" : la valeur attendue par `DecisionJustificatifDto` côté backend, pas l'infinitif du bouton.
-  const statuer = async (j: JustificatifVue, decision: "valide" | "refuse") => {
+  const statuer = async (j: JustificatifVue, decision: "valide" | "refuse", motif?: string) => {
     setAction(j.presenceId + decision);
     try {
-      await api(`presences/${j.presenceId}/decision`, { methode: "POST", corps: { decision } });
+      await api(`presences/${j.presenceId}/decision`, { methode: "POST", corps: { decision, motif } });
       notifier(
         decision === "valide"
           ? `Absence régularisée pour ${j.etudiant.prenom} ${j.etudiant.nom}.`
           : `Justificatif refusé : l'absence reste comptabilisée.`
       );
       setApercu(null);
+      setARefuser(null);
       await recharger();
     } catch (e) {
       notifier(messageErreur(e), "danger");
@@ -46,7 +50,7 @@ export default function PageJustificatifs() {
         <Bouton taille="sm" icone={<Check size={13} />} chargement={action === j.presenceId + "valide"} onClick={() => statuer(j, "valide")}>
           Valider
         </Bouton>
-        <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === j.presenceId + "refuse"} onClick={() => statuer(j, "refuse")}>
+        <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === j.presenceId + "refuse"} onClick={() => setARefuser(j)}>
           Refuser
         </Bouton>
       </div>
@@ -91,6 +95,11 @@ export default function PageJustificatifs() {
               Absence au cours <span className="font-medium text-ink">{j.seance.ue}</span> — {formatDateLongue(j.seance.date)}, {j.seance.heureDebut}–{j.seance.heureFin}
             </p>
             <p className="rounded-2xl bg-paper px-4 py-3 text-sm text-ink">« {j.motif} »</p>
+            {j.statut === "refuse" && j.motifRefus && (
+              <p className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
+                <span className="font-semibold">Motif du refus :</span> {j.motifRefus}
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               {j.fichiers.length > 0 ? (
                 <Bouton taille="sm" variante="secondaire" icone={<Images size={13} />} onClick={() => setApercu(j)}>
@@ -105,6 +114,14 @@ export default function PageJustificatifs() {
           </Card>
         ))}
       </div>
+
+      <FenetreRefus
+        ouvert={aRefuser !== null}
+        description={aRefuser ? `${aRefuser.etudiant.prenom} ${aRefuser.etudiant.nom} — ${aRefuser.seance.ue}, ${formatDateLongue(aRefuser.seance.date)}` : undefined}
+        enCours={aRefuser !== null && action === aRefuser.presenceId + "refuse"}
+        onAnnuler={() => setARefuser(null)}
+        onConfirmer={(motif) => aRefuser && void statuer(aRefuser, "refuse", motif)}
+      />
 
       {apercu && apercu.fichiers.length > 0 && (
         <VisionneuseJustificatif
@@ -143,6 +160,12 @@ function PanneauJustificatif({ j, decisions }: { j: JustificatifVue; decisions: 
         <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Motif déclaré</p>
         <p className="mt-1 rounded-xl bg-paper px-3 py-2.5 text-sm text-ink">« {j.motif || "Aucun motif"} »</p>
       </section>
+      {j.statut === "refuse" && j.motifRefus && (
+        <section>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Motif du refus</p>
+          <p className="mt-1 rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger">{j.motifRefus}</p>
+        </section>
+      )}
       <section className="flex items-center justify-between gap-2">
         <BadgeJustificatif statut={j.statut} />
         {j.dateValidation && <span className="text-xs text-ink-muted">Traité le {formatHorodatage(j.dateValidation)}</span>}

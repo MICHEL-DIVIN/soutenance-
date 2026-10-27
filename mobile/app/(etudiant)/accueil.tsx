@@ -206,7 +206,7 @@ export default function AccueilEtudiant() {
               {subjectRates.length === 0 ? (
                 <EmptyState icon="book-outline" title="Aucune séance sur ce semestre" />
               ) : (
-                <SubjectGrid items={subjectRates} onPress={() => router.push("/(etudiant)/presences")} />
+                <SubjectGrid items={subjectRates} onPress={(ue) => router.push({ pathname: "/(etudiant)/presences", params: { ue: ue.code } })} />
               )}
             </View>
 

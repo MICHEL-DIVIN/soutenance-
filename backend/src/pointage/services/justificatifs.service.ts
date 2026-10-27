@@ -75,6 +75,7 @@ export class JustificatifsService {
           motifJustificatif: motif ?? null,
           statutValidationJustificatif: "en_attente",
           dateValidationJustificatif: null,
+          motifRefusJustificatif: null, // nouveau dépôt après un refus : l'ancien motif de refus n'a plus d'objet
         });
       });
     } catch (erreur) {
@@ -130,6 +131,7 @@ export class JustificatifsService {
         classe: p.seance.emploiDuTemps.classe.nom,
         seance: { id: p.seance.id, date: p.seance.date, heureDebut: p.seance.heureDebut, heureFin: p.seance.heureFin, ue: `${p.seance.emploiDuTemps.ue.code} ${p.seance.emploiDuTemps.ue.nom}`.trim() },
         motif: p.motifJustificatif ?? "",
+        motifRefus: p.motifRefusJustificatif,
         fichier: vuePieces(p.id, p.pieces).fichierJustificatif,
         fichiers: vuePieces(p.id, p.pieces).fichiers,
         statut: p.statutValidationJustificatif as NonNullable<typeof p.statutValidationJustificatif>,
@@ -142,13 +144,16 @@ export class JustificatifsService {
    * Une validation/refus se répercute uniquement via la notification in-app de l'étudiant (dérivée de
    * `statutValidationJustificatif`/`dateValidationJustificatif`, voir `NotificationsService`) — pas de SMS :
    * les parents ont déjà été alertés au moment de l'absence elle-même. */
-  async decider(presenceId: string, decision: "valide" | "refuse"): Promise<{ ok: true }> {
+  async decider(presenceId: string, decision: "valide" | "refuse", motif?: string): Promise<{ ok: true }> {
     const presence = await this.presences.findOne({ where: { id: presenceId } });
     if (!presence) throw new IntrouvableException("Présence introuvable.");
     if (presence.statutValidationJustificatif !== "en_attente") throw new InvalideException("Ce justificatif a déjà été traité.");
+    // Un refus s'explique : l'étudiant doit savoir quoi corriger avant de déposer un nouveau justificatif.
+    if (decision === "refuse" && !motif) throw new InvalideException("Indiquez le motif du refus : l'étudiant le verra.");
 
     presence.statutValidationJustificatif = decision;
     presence.dateValidationJustificatif = new Date();
+    presence.motifRefusJustificatif = decision === "refuse" ? (motif ?? null) : null;
     if (decision === "valide") presence.statut = "absent_justifie";
 
     await this.presences.save(presence);

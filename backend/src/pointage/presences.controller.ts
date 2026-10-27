@@ -57,6 +57,6 @@ export class PresencesController {
   @Post(":id/decision")
   @HttpCode(HttpStatus.OK)
   decider(@Param("id") id: string, @Body() dto: DecisionJustificatifDto) {
-    return this.justificatifs.decider(id, dto.decision);
+    return this.justificatifs.decider(id, dto.decision, dto.motif);
   }
 }

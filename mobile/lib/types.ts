@@ -89,6 +89,8 @@ export type PresenceEtudiantVue = {
   /** Pièce principale (ancien champ) ; voir `fichiers` pour toutes les pièces du justificatif. */
   fichierJustificatif: string | null;
   fichiers?: { id: string; url: string }[];
+  /** Motif écrit par la Scolarité quand elle refuse le justificatif. */
+  motifRefus?: string | null;
   statutValidationJustificatif: StatutJustificatif | null;
   dateValidationJustificatif: string | null;
 };

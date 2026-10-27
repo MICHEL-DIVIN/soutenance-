@@ -198,6 +198,11 @@ export default function PageMesPresences() {
                     {p.seance.enseignant.nom} · {p.modeValidation === "automatique" ? (p.statut === "present" ? `scan à ${p.heureValidation}` : "non pointé à la clôture") : `saisie manuelle à ${p.heureValidation}`}
                   </p>
                   {p.motifJustificatif && <p className="mt-0.5 text-xs text-ink-muted">Motif : {p.motifJustificatif}</p>}
+                  {p.statutValidationJustificatif === "refuse" && p.motifRefus && (
+                    <p className="mt-1 rounded-lg bg-danger-soft px-2.5 py-1.5 text-xs text-danger">
+                      <span className="font-semibold">Refusé par la Scolarité :</span> {p.motifRefus}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <BadgePresence statut={p.statut} />

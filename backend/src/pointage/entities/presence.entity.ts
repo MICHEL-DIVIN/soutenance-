@@ -55,6 +55,11 @@ export class PresenceEntity {
   @Column("timestamptz", { nullable: true })
   dateValidationJustificatif!: Date | null;
 
+  /** Motif du refus écrit par la Scolarité, montré à l'étudiant ; chiffré comme le motif de l'absence (il peut
+   * évoquer la santé). Effacé à la validation et quand l'étudiant dépose un nouveau justificatif. */
+  @Column("text", { nullable: true, transformer: transformerChiffre })
+  motifRefusJustificatif!: string | null;
+
   @Column({ type: "enum", enum: STATUT_JUSTIFICATIF, enumName: "statut_justificatif", nullable: true })
   statutValidationJustificatif!: StatutJustificatif | null;
 
