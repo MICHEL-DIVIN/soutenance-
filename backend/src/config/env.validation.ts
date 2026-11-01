@@ -32,7 +32,7 @@ const schema = z
     CIRAS_FUSEAU: z.string().optional(),
 
     // Passerelle SMS (CU16/21/26/34) : voir lib/server/passerelle-sms.ts côté Next.js, logique portée à l'identique.
-    CIRAS_SMS_FOURNISSEUR: z.enum(["twilio", "africastalking"]).optional(),
+    CIRAS_SMS_FOURNISSEUR: z.enum(["twilio", "africastalking", "d7"]).optional(),
     CIRAS_SMS_COMPTE: z.string().optional(),
     CIRAS_SMS_SECRET: z.string().optional(),
     CIRAS_SMS_EXPEDITEUR: z.string().optional(),
@@ -62,8 +62,9 @@ const schema = z
     CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
   })
-  .refine((v) => v.CIRAS_SMS_FOURNISSEUR === undefined || (!!v.CIRAS_SMS_COMPTE && !!v.CIRAS_SMS_SECRET), {
-    message: "CIRAS_SMS_COMPTE et CIRAS_SMS_SECRET sont obligatoires dès que CIRAS_SMS_FOURNISSEUR est renseigné.",
+  // D7 n'a qu'un jeton (CIRAS_SMS_SECRET) : pas de compte à fournir.
+  .refine((v) => v.CIRAS_SMS_FOURNISSEUR === undefined || (!!v.CIRAS_SMS_SECRET && (v.CIRAS_SMS_FOURNISSEUR === "d7" || !!v.CIRAS_SMS_COMPTE)), {
+    message: "CIRAS_SMS_COMPTE et CIRAS_SMS_SECRET sont obligatoires dès que CIRAS_SMS_FOURNISSEUR est renseigné (D7 : CIRAS_SMS_SECRET seul).",
     path: ["CIRAS_SMS_FOURNISSEUR"],
   })
   .refine((v) => v.CIRAS_SMS_FOURNISSEUR !== "twilio" || !!v.CIRAS_SMS_EXPEDITEUR, {

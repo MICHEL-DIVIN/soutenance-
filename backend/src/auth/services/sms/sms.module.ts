@@ -5,6 +5,7 @@ import type { EnvVariables } from "../../../config/env.validation.js";
 import { EnvoiSmsEntity } from "../../entities/envoi-sms.entity.js";
 import { TwilioProvider } from "./twilio.provider.js";
 import { AfricasTalkingProvider } from "./africas-talking.provider.js";
+import { D7Provider } from "./d7.provider.js";
 import { SMS_PROVIDER, type SmsProvider } from "./sms-provider.interface.js";
 import { SmsGatewayService } from "./sms-gateway.service.js";
 
@@ -13,15 +14,17 @@ import { SmsGatewayService } from "./sms-gateway.service.js";
   providers: [
     TwilioProvider,
     AfricasTalkingProvider,
+    D7Provider,
     {
       provide: SMS_PROVIDER,
-      useFactory: (config: ConfigService<EnvVariables, true>, twilio: TwilioProvider, africasTalking: AfricasTalkingProvider): SmsProvider | null => {
+      useFactory: (config: ConfigService<EnvVariables, true>, twilio: TwilioProvider, africasTalking: AfricasTalkingProvider, d7: D7Provider): SmsProvider | null => {
         const fournisseur = config.get("CIRAS_SMS_FOURNISSEUR", { infer: true });
         if (fournisseur === "twilio") return twilio;
         if (fournisseur === "africastalking") return africasTalking;
+        if (fournisseur === "d7") return d7;
         return null;
       },
-      inject: [ConfigService, TwilioProvider, AfricasTalkingProvider],
+      inject: [ConfigService, TwilioProvider, AfricasTalkingProvider, D7Provider],
     },
     SmsGatewayService,
   ],

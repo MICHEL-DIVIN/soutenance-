@@ -167,7 +167,7 @@ export class EtudiantsService {
 
   /** Texte du SMS de matricule — partagé avec l'import en nombre (`ImportInscriptionsService`). */
   static messageMatricule(etudiant: { prenom: string; nom: string; matricule: string }): string {
-    return `CIRAS : ${etudiant.prenom} ${etudiant.nom}, votre matricule est ${etudiant.matricule}. Activez votre compte dans l'application mobile CIRAS avec ce matricule.`;
+    return `Eduka : ${etudiant.prenom} ${etudiant.nom}, votre matricule est ${etudiant.matricule}. Activez votre compte dans l'application mobile eduKa avec ce matricule.`;
   }
 
   private async envoyerMatricule(etudiant: EtudiantEntity, contact: string) {
