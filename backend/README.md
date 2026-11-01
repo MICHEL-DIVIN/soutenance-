@@ -81,9 +81,9 @@ Voir `.env.example` pour le détail ; résumé :
 | `CIRAS_CAMPUS_LAT` / `CIRAS_CAMPUS_LNG` | ensemble ou pas du tout | Centre du périmètre géofencé (CU17) — actif seulement si les deux sont renseignées |
 | `CIRAS_CAMPUS_RAYON` | non (déf. 300m) | Rayon du périmètre |
 | `CIRAS_GEOFENCE` | non (déf. on) | `on`/`off` — coupe-circuit du contrôle de position |
-| `CIRAS_SMS_FOURNISSEUR` | non | `twilio` / `africastalking` — sans lui, les SMS sont simulés (outbox journalisée, jamais envoyée) |
-| `CIRAS_SMS_COMPTE` / `CIRAS_SMS_SECRET` | avec `CIRAS_SMS_FOURNISSEUR` | Identifiants du fournisseur SMS |
-| `CIRAS_SMS_EXPEDITEUR` | avec Twilio | Numéro expéditeur |
+| `CIRAS_SMS_FOURNISSEUR` | non | `twilio` / `africastalking` / `d7` — sans lui, les SMS sont simulés (outbox journalisée, jamais envoyée) |
+| `CIRAS_SMS_COMPTE` / `CIRAS_SMS_SECRET` | avec `CIRAS_SMS_FOURNISSEUR` | Identifiants du fournisseur SMS (D7 : le jeton API dans `CIRAS_SMS_SECRET`, sans compte) |
+| `CIRAS_SMS_EXPEDITEUR` | avec Twilio | Numéro expéditeur (D7 : nom d'expéditeur, `SignOTP` par défaut) |
 | `CIRAS_SMS_URL` | non | Surcharge d'URL (tests) |
 | `EXPO_ACCESS_TOKEN` | non | Jeton d'accès Expo pour les notifications push, seulement si la sécurité renforcée des notifications est activée sur le projet EAS |
 | `CIRAS_SMS_DESTINATAIRES_AUTORISES` | non | Liste blanche (environnements de test du fournisseur) |

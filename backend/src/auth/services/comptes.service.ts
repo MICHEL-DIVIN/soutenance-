@@ -133,7 +133,7 @@ export class ComptesService {
     });
 
     try {
-      await this.sms.envoyer(donnees.contact, `CIRAS : votre identifiant est ${matricule}, mot de passe temporaire ${motDePasseTemporaire}.`, "mot_de_passe_temporaire", null);
+      await this.sms.envoyer(donnees.contact, `Eduka : votre identifiant est ${matricule}, mot de passe temporaire ${motDePasseTemporaire}.`, "mot_de_passe_temporaire", null);
     } catch (erreur) {
       // Compensation : le mot de passe temporaire n'a été transmis nulle part ailleurs, le compte est inutilisable tel quel.
       await this.enseignants.delete({ identifiant: matricule });

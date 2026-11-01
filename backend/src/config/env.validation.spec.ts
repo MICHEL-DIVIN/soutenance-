@@ -45,6 +45,15 @@ describe("validate (env.validation)", () => {
     expect(env.CIRAS_SMS_FOURNISSEUR).toBe("twilio");
   });
 
+  it("accepte D7 avec le seul jeton, sans compte ni expéditeur", () => {
+    const env = validate({ ...base, CIRAS_SMS_FOURNISSEUR: "d7", CIRAS_SMS_SECRET: "jeton" });
+    expect(env.CIRAS_SMS_FOURNISSEUR).toBe("d7");
+  });
+
+  it("refuse D7 sans jeton", () => {
+    expect(() => validate({ ...base, CIRAS_SMS_FOURNISSEUR: "d7" })).toThrow();
+  });
+
   it("refuse une latitude de campus sans longitude", () => {
     expect(() => validate({ ...base, CIRAS_CAMPUS_LAT: "4.26" })).toThrow(/CIRAS_CAMPUS_LAT/);
   });

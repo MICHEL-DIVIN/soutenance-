@@ -152,7 +152,7 @@ export class AuthService {
     if (utilisateur.contact) {
       await this.sms.mettreEnFile(
         utilisateur.contact,
-        `CIRAS : votre compte ${utilisateur.matricule} vient d'être activé sur ${description}. Si ce n'est pas vous, signalez-le à la scolarité.`,
+        `Eduka : votre compte ${utilisateur.matricule} vient d'être activé sur ${description}. Si ce n'est pas vous, signalez-le à la scolarité.`,
         "compte",
         utilisateur.id,
       );
@@ -190,7 +190,7 @@ export class AuthService {
     if (utilisateur.statutCompte !== "actif") return;
 
     const code = await this.otp.creer(utilisateur.id, "reinitialisation");
-    await this.sms.envoyer(utilisateur.contact, `CIRAS : votre code de réinitialisation est ${code} (valable 10 minutes).`, "code_verification", null);
+    await this.sms.envoyer(utilisateur.contact, `Eduka : votre code de réinitialisation est ${code} (valable 10 minutes).`, "code_verification", null);
   }
 
   async motDePasseOublieConfirmation(identifiant: string, code: string, nouveau: string): Promise<void> {
@@ -218,7 +218,7 @@ export class AuthService {
     if (existant && existant.id !== utilisateur.id) throw new InvalideException("Ce numéro est déjà utilisé par un autre compte.");
 
     const code = await this.otp.creer(utilisateur.id, "telephone", normaliserTelephone(nouveauContact));
-    await this.sms.envoyer(nouveauContact, `CIRAS : votre code de confirmation est ${code} (valable 10 minutes).`, "code_verification", null);
+    await this.sms.envoyer(nouveauContact, `Eduka : votre code de confirmation est ${code} (valable 10 minutes).`, "code_verification", null);
   }
 
   /** CU34, étape 2 : sécurise en avertissant l'ANCIEN numéro que le compte vient de changer de téléphone. */
@@ -231,6 +231,6 @@ export class AuthService {
     await this.utilisateurs.save(utilisateur);
     // Premier numéro (étudiant inscrit sans téléphone) : il n'y a personne à prévenir.
     if (!ancienContact) return;
-    await this.sms.envoyer(ancienContact, "CIRAS : le numéro de téléphone de votre compte vient d'être modifié. Si vous n'êtes pas à l'origine de ce changement, contactez la scolarité.", "compte", null);
+    await this.sms.envoyer(ancienContact, "Eduka : le numéro de téléphone de votre compte vient d'être modifié. Si vous n'êtes pas à l'origine de ce changement, contactez la scolarité.", "compte", null);
   }
 }
