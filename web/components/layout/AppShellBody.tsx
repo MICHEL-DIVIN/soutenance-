@@ -8,7 +8,7 @@ import { SidebarBackdrop } from "./SidebarBackdrop";
 import { Topbar } from "./Topbar";
 import { useSidebar } from "./SidebarContext";
 
-export function AppShellBody({ role, profil, children }: { role: Role; profil: ProfilSession; children: ReactNode }) {
+export function AppShellBody({ role, profil, roles, children }: { role: Role; profil: ProfilSession; roles: Role[]; children: ReactNode }) {
   const { isExpanded, isHovered } = useSidebar();
   const contentMargin = isExpanded || isHovered ? "lg:ml-[236px]" : "lg:ml-[88px]";
   const pathname = usePathname();
@@ -20,7 +20,7 @@ export function AppShellBody({ role, profil, children }: { role: Role; profil: P
       <div
         className={`flex h-full flex-col overflow-hidden transition-[margin] duration-300 ease-in-out print:ml-0 print:h-auto print:overflow-visible ${contentMargin}`}
       >
-        <Topbar role={role} profil={profil} />
+        <Topbar role={role} profil={profil} roles={roles} />
         <main className="scrollbar-hidden flex-1 overflow-y-auto px-4 pb-10 pt-4 sm:px-8 print:overflow-visible print:p-0">
           {/* Clé sur la route : l'animation d'entrée rejoue à chaque navigation. */}
           <div key={pathname} className="page-enter">

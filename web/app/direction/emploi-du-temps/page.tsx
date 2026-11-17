@@ -67,7 +67,7 @@ export default function PageEmploiDuTempsDirection() {
   const semestresDuCycle = (referentiel?.semestres ?? []).filter((s) => s.cycle === cycle).sort((a, b) => a.ordre - b.ordre);
   const semestreCourantDuCycle = semestresDuCycle.find((s) => s.id === referentiel?.semestreCourantId) ?? semestresDuCycle[0];
   const semestreId = (semestreChoisi && semestresDuCycle.some((s) => s.id === semestreChoisi) ? semestreChoisi : semestreCourantDuCycle?.id) ?? "";
-  const { donnees: creneaux, recharger } = useDonnees<CreneauVue[]>(semestreId ? `creneaux?semestreId=${semestreId}` : null);
+  const { donnees: creneaux, recharger } = useDonnees<CreneauVue[]>(semestreId ? `creneaux?semestreId=${semestreId}&perimetre=etablissement` : null);
 
   const duSemestre = useMemo(() => creneaux ?? [], [creneaux]);
   const deLaClasse = duSemestre.filter((c) => c.classeId === classeId);

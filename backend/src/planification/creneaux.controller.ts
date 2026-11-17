@@ -3,14 +3,15 @@ import { Roles } from "../auth/decorators/roles.decorator.js";
 import { CreneauxService } from "./services/creneaux.service.js";
 import { CreerCreneauDto, ModifierCreneauDto } from "./dto/creneau.dto.js";
 import type { RequeteAuthentifiee } from "../auth/types.js";
+import { lirePerimetre } from "./perimetre.js";
 
 @Controller("creneaux")
 export class CreneauxController {
   constructor(private readonly creneaux: CreneauxService) {}
 
   @Get()
-  lister(@Req() requete: RequeteAuthentifiee, @Query("semestreId") semestreId?: string, @Query("classeId") classeId?: string) {
-    return this.creneaux.lister({ semestreId, classeId }, { roles: requete.roles ?? [], utilisateurId: requete.utilisateur?.id });
+  lister(@Req() requete: RequeteAuthentifiee, @Query("semestreId") semestreId?: string, @Query("classeId") classeId?: string, @Query("perimetre") perimetre?: string) {
+    return this.creneaux.lister({ semestreId, classeId }, { roles: requete.roles ?? [], utilisateurId: requete.utilisateur?.id, perimetre: lirePerimetre(perimetre) });
   }
 
   @Roles("direction")

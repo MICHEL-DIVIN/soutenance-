@@ -4,9 +4,11 @@ import { Roles } from "../auth/decorators/roles.decorator.js";
 import { SeancesService } from "./services/seances.service.js";
 import { AffecterRemplacantDto, ChangerSalleDto, ReporterSeanceDto } from "./dto/seance-actions.dto.js";
 import type { RequeteAuthentifiee } from "../auth/types.js";
+import { lirePerimetre } from "./perimetre.js";
 
 /** CU11/12/13/20/23/28 (lecture + actions de gestion) — la visibilité par rôle (étudiant : sa classe ;
- * enseignant sans rôle administratif : ses propres séances) vit dans `SeancesService`. */
+ * enseignant : ses propres séances, sauf rôle administratif cumulé avec `perimetre=etablissement`) vit dans
+ * `SeancesService`. */
 @Controller("seances")
 export class SeancesController {
   constructor(private readonly seances: SeancesService) {}
@@ -21,9 +23,13 @@ export class SeancesController {
     @Query("statut") statut?: string,
     @Query("du") du?: string,
     @Query("au") au?: string,
+    @Query("perimetre") perimetre?: string,
   ) {
     ({ du, au } = periodeFiltre(du, au));
-    return this.seances.lister({ semestreId, enseignantId, classeId, ueId, statut, du, au }, { roles: requete.roles ?? [], utilisateurId: requete.utilisateur?.id });
+    return this.seances.lister(
+      { semestreId, enseignantId, classeId, ueId, statut, du, au },
+      { roles: requete.roles ?? [], utilisateurId: requete.utilisateur?.id, perimetre: lirePerimetre(perimetre) },
+    );
   }
 
   @Get(":id")

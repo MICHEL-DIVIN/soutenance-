@@ -4,11 +4,13 @@ import { ToastProvider } from "@/components/ui/Kit";
 import { SidebarProvider } from "./SidebarContext";
 import { AppShellBody } from "./AppShellBody";
 
-export function AppShell({ role, profil, children }: { role: Role; profil: ProfilSession; children: ReactNode }) {
+/** `roles` : tous les rôles du compte (un enseignant peut cumuler la Scolarité ou la Direction) ; `role` :
+ * l'espace affiché. L'en-tête propose de passer aux autres espaces du compte. */
+export function AppShell({ role, profil, roles, children }: { role: Role; profil: ProfilSession; roles: Role[]; children: ReactNode }) {
   return (
     <SidebarProvider>
       <ToastProvider>
-        <AppShellBody role={role} profil={profil}>
+        <AppShellBody role={role} profil={profil} roles={roles}>
           {children}
         </AppShellBody>
       </ToastProvider>
