@@ -28,7 +28,9 @@ export default function PageSeancesDirection() {
   const [action, setAction] = useState<Action | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
-  const query = new URLSearchParams({ du: lundi, au: ajouterJours(lundi, 6), ...(classeId && { classeId }), ...(enseignantId && { enseignantId }) });
+  // `perimetre=etablissement` : toutes les séances, même pour un enseignant qui cumule le rôle Direction (sans
+  // ce paramètre, le serveur ne lui renverrait que les siennes, comme dans son espace Enseignant).
+  const query = new URLSearchParams({ du: lundi, au: ajouterJours(lundi, 6), perimetre: "etablissement", ...(classeId && { classeId }), ...(enseignantId && { enseignantId }) });
   const { donnees: seances, erreur: erreurChargement, recharger } = useDonnees<SeanceVue[]>(`seances?${query}`);
   const { donnees: remplacants } = useDonnees<(EnseignantRef & { disponible: boolean })[]>(action?.type === "remplacant" ? `seances/${action.seance.id}/remplacants` : null);
 

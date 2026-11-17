@@ -19,10 +19,12 @@ import { chevauche, datesDesSeances, pariteSemestreLmd, periodeCourante } from "
 import { suspendLesCours } from "../entities/enums.js";
 import type { Role } from "../../auth/roles.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "./seance-vue.service.js";
+import { voitToutEtablissement, type Perimetre } from "../perimetre.js";
 
 /** Rôles/identité de l'appelant, pour la visibilité (CU2/CU20) : un étudiant ne voit que sa classe, un
- * enseignant sans rôle administratif ne voit que ses propres séances — voir `filtrerSelonRoles`. */
-export type ContexteAppelant = { roles: Role[]; utilisateurId?: string };
+ * enseignant ne voit que ses propres séances, sauf s'il cumule un rôle administratif ET demande le périmètre
+ * `etablissement` (écrans Scolarité/Direction) — voir `voitToutEtablissement`. */
+export type ContexteAppelant = { roles: Role[]; utilisateurId?: string; perimetre?: Perimetre };
 
 @Injectable()
 export class SeancesService {
@@ -55,7 +57,7 @@ export class SeancesService {
   async lister(filtres: { semestreId?: string; enseignantId?: string; classeId?: string; ueId?: string; statut?: string; du?: string; au?: string } = {}, appelant: ContexteAppelant) {
     const du = filtres.du ?? lundiDe(dateDuJour());
     const au = filtres.au ?? ajouterJours(du, 6);
-    const personnel = appelant.roles.includes("direction") || appelant.roles.includes("scolarite");
+    const personnel = voitToutEtablissement(appelant.roles, appelant.perimetre);
 
     const qb = this.seances
       .createQueryBuilder("s")

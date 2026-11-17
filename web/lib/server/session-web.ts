@@ -31,11 +31,12 @@ export async function sessionCourante(): Promise<{ profil: ProfilSession; roles:
   }
 }
 
-/** Garde d'un espace de rôle : connexion requise, mot de passe temporaire changé, rôle autorisé. */
-export async function exigerEspace(role: Role): Promise<ProfilSession> {
+/** Garde d'un espace de rôle : connexion requise, mot de passe temporaire changé, rôle autorisé. Renvoie aussi
+ * tous les rôles du compte : un enseignant qui cumule un rôle administratif doit pouvoir changer d'espace. */
+export async function exigerEspace(role: Role): Promise<{ profil: ProfilSession; roles: Role[] }> {
   const session = await sessionCourante();
   if (!session) redirect("/connexion");
   if (session.profil.motDePasseAChanger) redirect("/changer-mot-de-passe");
   if (!session.roles.includes(role)) redirect(ROLE_ESPACE[session.profil.role]);
-  return session.profil;
+  return session;
 }

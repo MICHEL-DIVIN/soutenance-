@@ -2,15 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, BookOpen, ChevronDown, GraduationCap, LogOut, Menu, Search, UserRound, X } from "lucide-react";
+import { ArrowLeftRight, Bell, BookOpen, ChevronDown, GraduationCap, LogOut, Menu, Search, UserRound, X } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Modal } from "@/components/ui/Modal";
 import { StatusDot } from "@/components/ui/Badge";
 import { api, useDonnees, useReferentiel } from "@/lib/client/api";
-import { ROLE_LIBELLE, type ProfilSession, type Role } from "@/lib/domain";
+import { ROLE_ESPACE, ROLE_LIBELLE, type ProfilSession, type Role } from "@/lib/domain";
 import type { EtudiantVue, Notification } from "@/lib/api-types";
 import { useSidebar } from "./SidebarContext";
 import { deconnecter } from "./deconnexion";
+
+/** Libellés courts du bouton de changement d'espace (l'en-tête est étroit ; le menu du profil garde le libellé complet). */
+const ESPACE_COURT: Record<Role, string> = { etudiant: "Étudiant", enseignant: "Enseignant", scolarite: "Scolarité", direction: "Direction" };
 
 function salutation(prenom: string) {
   const heure = new Date().getHours();
@@ -22,7 +25,9 @@ function dateDuJour() {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export function Topbar({ role, profil }: { role: Role; profil: ProfilSession }) {
+export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSession; roles: Role[] }) {
+  // Enseignant qui cumule la Scolarité ou la Direction : les autres espaces du même compte.
+  const autresEspaces = roles.filter((r) => r !== role);
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -133,6 +138,18 @@ export function Topbar({ role, profil }: { role: Role; profil: ProfilSession }) 
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4 md:ml-0">
+        {autresEspaces.map((r) => (
+          <Link
+            key={r}
+            href={ROLE_ESPACE[r]}
+            title={`Passer à l'espace ${ROLE_LIBELLE[r]}`}
+            aria-label={`Passer à l'espace ${ROLE_LIBELLE[r]}`}
+            className="flex h-10 items-center gap-2 rounded-full bg-surface px-3 text-[13px] font-semibold text-ink-muted shadow-[0_1px_3px_rgba(30,42,59,0.06)] hover:text-ink"
+          >
+            <ArrowLeftRight size={16} />
+            <span className="hidden xl:inline">Espace {ESPACE_COURT[r]}</span>
+          </Link>
+        ))}
         <button
           type="button"
           onClick={ouvrirNotifications}
@@ -168,6 +185,16 @@ export function Topbar({ role, profil }: { role: Role; profil: ProfilSession }) 
                   {libelleRole} · {profil.identifiant}
                 </p>
               </div>
+              {autresEspaces.length > 0 && (
+                <div className="border-b border-line py-1">
+                  <p className="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Changer d&apos;espace</p>
+                  {autresEspaces.map((r) => (
+                    <Link key={r} href={ROLE_ESPACE[r]} onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-ink hover:bg-paper">
+                      <ArrowLeftRight size={16} /> Espace {ROLE_LIBELLE[r]}
+                    </Link>
+                  ))}
+                </div>
+              )}
               <Link href="/compte" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-4 py-3 text-sm font-medium text-ink hover:bg-paper">
                 <UserRound size={16} /> Mon compte
               </Link>

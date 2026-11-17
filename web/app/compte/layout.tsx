@@ -7,7 +7,7 @@ export default async function LayoutCompte({ children }: LayoutProps<"/compte">)
   if (!session) redirect("/connexion");
   if (session.profil.motDePasseAChanger) redirect("/changer-mot-de-passe");
   return (
-    <AppShell role={session.profil.role} profil={session.profil}>
+    <AppShell role={session.profil.role} profil={session.profil} roles={session.roles}>
       {children}
     </AppShell>
   );

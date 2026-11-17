@@ -16,6 +16,7 @@ import { chevauche, periodeCourante } from "../regles.js";
 import type { CreerCreneauDto, ModifierCreneauDto } from "../dto/creneau.dto.js";
 import { creneauVue, RELATIONS_CRENEAU_VUE } from "./creneau-vue.js";
 import type { ContexteAppelant } from "./seances.service.js";
+import { voitToutEtablissement } from "../perimetre.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
 const JOURS_ORDRE = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
@@ -45,7 +46,8 @@ export class CreneauxService {
     return inscription && (inscription.statut === "actif" || inscription.statut === "redoublant") ? inscription.classeId : null;
   }
 
-  /** CU11 : un créneau au brouillon n'est visible ni des étudiants ni des enseignants. */
+  /** CU11 : un créneau au brouillon n'est visible ni des étudiants ni des enseignants. Un enseignant qui cumule
+   * un rôle administratif ne voit tous les créneaux que s'il demande le périmètre `etablissement`. */
   async lister(filtres: { semestreId?: string; classeId?: string } = {}, appelant: ContexteAppelant) {
     const qb = this.creneaux
       .createQueryBuilder("edt")
@@ -57,7 +59,7 @@ export class CreneauxService {
     if (filtres.semestreId) qb.andWhere("edt.semestreId = :semestreId", { semestreId: filtres.semestreId });
     if (filtres.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: filtres.classeId });
 
-    const personnel = appelant.roles.includes("direction") || appelant.roles.includes("scolarite");
+    const personnel = voitToutEtablissement(appelant.roles, appelant.perimetre);
     if (!personnel) {
       qb.andWhere("edt.statut = 'publie'");
       if (appelant.roles.includes("etudiant")) {
