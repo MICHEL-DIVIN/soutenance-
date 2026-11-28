@@ -7,7 +7,6 @@ import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { Bandeau, Ecran } from "@/components/Ui";
 import { api, messageErreur } from "@/lib/api";
-import { API_URL } from "@/lib/config";
 import { ouvrirSession } from "@/lib/session";
 import type { ProfilSession } from "@/lib/types";
 import { colors } from "@/theme/colors";
@@ -105,7 +104,6 @@ export default function ConnexionScreen() {
           <Text style={styles.activationTexte}>Activez votre compte avec le matricule reçu à l&apos;inscription et votre numéro de téléphone.</Text>
           <Button label="Activer mon compte" variant="outline" icon="sparkles-outline" onPress={() => router.push("/activation")} style={{ marginTop: 12 }} />
         </Apparition>
-        {__DEV__ && <Text style={styles.serveur}>Serveur : {API_URL}</Text>}
       </Ecran>
     </KeyboardAvoidingView>
   );
@@ -124,5 +122,4 @@ const styles = StyleSheet.create({
   activation: { marginTop: 8, padding: 16, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderLight },
   activationTitre: { fontFamily: fontFamily.bodyBold, fontSize: 16, color: colors.ink },
   activationTexte: { fontFamily: fontFamily.body, fontSize: 13.5, color: colors.inkSecondary, marginTop: 4, lineHeight: 19 },
-  serveur: { fontFamily: fontFamily.body, fontSize: 11, color: colors.inkMuted, textAlign: "center", marginTop: 24 },
 });

@@ -15,6 +15,7 @@ import { StudentIDCard } from "@/components/StudentIDCard";
 import { InfoModal } from "@/components/InfoModal";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GroupCard, GroupTitle, InfoRow, MenuRow, Stat } from "@/components/ProfilParts";
+import { LibelleVersion } from "@/components/LibelleVersion";
 import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
@@ -127,7 +128,7 @@ export default function ProfilEtudiant() {
           <Ionicons name="log-out-outline" size={18} color={colors.danger} />
           <Text style={styles.logoutText}>Se déconnecter</Text>
         </Pressable>
-        <Text style={styles.version}>eduKa Étudiant</Text>
+        <LibelleVersion libelle="eduKa Étudiant" style={styles.version} />
       </ScrollView>
 
       <InfoModal visible={modal === "photo"} title="Photo de profil" onClose={() => setModal(null)}>

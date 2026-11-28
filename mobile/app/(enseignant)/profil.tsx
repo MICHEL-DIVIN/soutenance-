@@ -15,6 +15,7 @@ import { debutPeriodeTousCycles } from "@/lib/lmd";
 import { fermerSession, useSession } from "@/lib/session";
 import { retirerPush } from "@/lib/push";
 import type { FicheVue, MesUE, Notification, Referentiel, SeanceVue } from "@/lib/types";
+import { LibelleVersion } from "@/components/LibelleVersion";
 import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
@@ -126,7 +127,7 @@ export default function ProfilEnseignant() {
           <Ionicons name="log-out-outline" size={18} color={colors.danger} />
           <Text style={styles.logoutText}>Se déconnecter</Text>
         </Pressable>
-        <Text style={styles.version}>eduKa Enseignant</Text>
+        <LibelleVersion libelle="eduKa Enseignant" style={styles.version} />
       </ScrollView>
 
       <InfoModal visible={modal === "photo"} title="Photo de profil" onClose={() => setModal(null)}>

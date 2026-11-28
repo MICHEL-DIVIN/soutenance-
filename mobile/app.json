@@ -78,9 +78,14 @@
         {
           "android": {
             "enableMinifyInReleaseBuilds": false
+          },
+          "ios": {
+            "useFrameworks": "dynamic"
           }
         }
-      ]
+      ],
+      "@react-native-firebase/app",
+      "@react-native-firebase/crashlytics"
     ],
     "extra": {
       "router": {},

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Stack, router } from "expo-router";
+import { Stack, router, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { colors } from "@/theme/colors";
@@ -16,6 +16,11 @@ import { enregistrerPush, ecouterNotificationsTouchees } from "@/lib/push";
 import { ecranMobile } from "@/lib/liens";
 import { useSession } from "@/lib/session";
 import { IntroAnimee } from "@/components/Animations";
+import { EcranErreur } from "@/components/EcranErreur";
+import { identifierUtilisateur, journal } from "@/lib/crashlytics";
+
+/** Un écran qui plante au rendu affiche un écran de secours et part dans Crashlytics (rapport non fatal). */
+export { EcranErreur as ErrorBoundary };
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -46,6 +51,25 @@ function NotificationsPush() {
   return null;
 }
 
+/**
+ * Contexte des rapports Crashlytics : le compte connecté (identifiant interne et rôle seulement) et l'écran
+ * ouvert, ajouté au fil d'Ariane pour savoir où l'application a planté.
+ */
+function SuiviPlantages() {
+  const { profil, hydrate } = useSession();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (hydrate) identifierUtilisateur(profil);
+  }, [hydrate, profil]);
+
+  useEffect(() => {
+    journal(`écran ${pathname}`);
+  }, [pathname]);
+
+  return null;
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -63,6 +87,7 @@ export default function RootLayout() {
     <>
       <StatusBar style="dark" />
       <NotificationsPush />
+      <SuiviPlantages />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }} />
       <IntroAnimee pret={() => SplashScreen.hideAsync().catch(() => {})} />
     </>
