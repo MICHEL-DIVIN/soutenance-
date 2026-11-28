@@ -39,6 +39,29 @@ fonctionne normalement, sans push. Mise en service, une seule fois :
 Pour tester un envoi sans passer par une action métier : l'outil https://expo.dev/notifications avec le jeton
 `ExponentPushToken[…]` lu dans la table `jetons_push`.
 
+## Suivi des plantages (Firebase Crashlytics)
+
+Les plantages de l'application installée remontent dans la console Firebase (projet `cgciraseduka`, rubrique
+Crashlytics), par `@react-native-firebase/crashlytics` sur le même `google-services.json` que les notifications.
+
+- **Envoyé automatiquement** : plantages natifs et exceptions JavaScript non rattrapées (`firebase.json`).
+- **Écran qui plante au rendu** : `components/EcranErreur.tsx` (exporté comme `ErrorBoundary` par
+  `app/_layout.tsx`) affiche un écran de secours et envoie un rapport « non fatal ».
+- **Contexte joint** (`lib/crashlytics.native.ts`) : identifiant interne du compte, rôle, et écrans parcourus.
+  Jamais de nom, matricule, téléphone ni contenu d'écran.
+- **Pas en développement** : `crashlytics_debug_enabled: false`, seuls les APK et versions du Play Store envoient.
+  Ni Expo Go ni le mode navigateur ne sont concernés (`lib/crashlytics.ts` y est sans effet).
+
+Mise en service, une seule fois : dans la console Firebase, ouvrir Crashlytics et l'activer pour l'application
+Android, puis construire un APK (`npx eas-cli build --profile preview --platform android`). Pour vérifier :
+dans l'APK installé, ouvrir le Profil, **appuyer 3 secondes sur « eduKa Étudiant » / « eduKa Enseignant »** en bas
+de page, confirmer le plantage de test, puis rouvrir l'application : le rapport apparaît dans la console en
+quelques minutes.
+
+iOS : il faudra ajouter `GoogleService-Info.plist` (application iOS dans Firebase) et le déclarer dans
+`app.json` (`ios.googleServicesFile`) ; les frameworks dynamiques exigés par React Native Firebase 27 sont déjà
+configurés (`expo-build-properties`).
+
 ## À refaire : rebuild natif pour restaurer le chiffrement du stockage local et la détection réseau native
 
 **Contexte** : dans le cadre du mode hors ligne du pointage (CU17/18) et du chiffrement des données sensibles,
