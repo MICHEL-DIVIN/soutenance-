@@ -1,8 +1,8 @@
-import { Module } from "@nestjs/common";
+import { Logger, Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import type { EnvVariables } from "../config/env.validation.js";
-import { sslPourUrl } from "./ssl.js";
+import { avertissementTls, sslPourUrl } from "./ssl.js";
 
 /**
  * Connexion applicative à Postgres (Supabase), via le pooler en mode transaction (`DATABASE_URL`, port 6543).
@@ -24,6 +24,8 @@ import { sslPourUrl } from "./ssl.js";
       inject: [ConfigService],
       useFactory: (config: ConfigService<EnvVariables, true>) => {
         const url = config.get("DATABASE_URL", { infer: true });
+        const avertissement = avertissementTls(url);
+        if (avertissement) new Logger("Base de données").warn(avertissement);
         return {
           type: "postgres" as const,
           url,
