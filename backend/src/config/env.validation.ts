@@ -43,6 +43,11 @@ const schema = z
     EXPO_ACCESS_TOKEN: z.string().optional(),
     CIRAS_SMS_DESTINATAIRES_AUTORISES: z.string().optional(),
 
+    // Certificat racine (PEM) de l'autorité de Supabase : active la vérification complète du certificat de la base
+    // (voir database/ssl.ts). Facultatif pour ne pas casser un déploiement existant ; sans lui, un avertissement
+    // est journalisé à chaque démarrage.
+    CIRAS_DB_CA_CERT: z.string().optional(),
+
     // Périmètre du campus (CU17, géofencing) : actif seulement si LAT et LNG sont tous les deux renseignés.
     CIRAS_CAMPUS_LAT: z.coerce.number().optional(),
     CIRAS_CAMPUS_LNG: z.coerce.number().optional(),
