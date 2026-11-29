@@ -307,4 +307,29 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     expect(reSoumission.body.statutSignature).toBe("en_attente");
     expect(reSoumission.body.motifContestation).toBeNull();
   });
+
+  it("CU5 : le délégué peut soumettre une fiche rédigée sans cocher de chapitre, mais jamais sans texte", async () => {
+    const seances = dataSource.getRepository(SeanceEntity);
+    const seance3 = await seances.save(
+      seances.create({ id: genererId("sea"), emploiDuTempsId, date: "2021-03-17", heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
+    );
+
+    // Texte vide (ou fait d'espaces) : refusé, même avec un chapitre coché.
+    const sansTexte = await request(app.getHttpServer())
+      .post(`/seances/${seance3.id}/fiche`)
+      .set("Cookie", cookieEtudiant)
+      .send({ contenuTraite: "   ", remarques: "", chapitreIds: [chapitreId] })
+      .expect(400);
+    expect(sansTexte.body.code).toBe("INVALIDE");
+
+    // Texte rédigé, aucun chapitre coché : acceptée, en attente de signature, sans chapitre associé.
+    const sansChapitre = await request(app.getHttpServer())
+      .post(`/seances/${seance3.id}/fiche`)
+      .set("Cookie", cookieEtudiant)
+      .send({ contenuTraite: "Correction du devoir et révision du modèle OSI", remarques: "", chapitreIds: [] })
+      .expect(200);
+    expect(sansChapitre.body.statutSignature).toBe("en_attente");
+    expect(sansChapitre.body.chapitres).toEqual([]);
+    expect(sansChapitre.body.contenuTraite).toBe("Correction du devoir et révision du modèle OSI");
+  });
 });

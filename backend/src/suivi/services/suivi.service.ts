@@ -128,8 +128,12 @@ export class SuiviService {
       throw new InvalideException("La fiche ne peut être rédigée qu'une fois la séance commencée.");
     }
 
-    const chapitres = await this.chapitres.find({ where: { id: In(dto.chapitreIds) } });
-    if (chapitres.length !== dto.chapitreIds.length) throw new InvalideException("Un ou plusieurs chapitres sont introuvables.");
+    // Le texte rédigé par le délégué est l'élément obligatoire de la fiche ; cocher les chapitres est facultatif
+    // (une UE peut ne pas avoir encore de chapitres saisis). Seuls les chapitres cochés comptent dans l'avancement.
+    if (!dto.contenuTraite.trim()) throw new InvalideException("Décrivez le contenu réellement traité pendant la séance.");
+    const chapitreIds = [...new Set(dto.chapitreIds)];
+    const chapitres = chapitreIds.length ? await this.chapitres.find({ where: { id: In(chapitreIds) } }) : [];
+    if (chapitres.length !== chapitreIds.length) throw new InvalideException("Un ou plusieurs chapitres sont introuvables.");
     if (chapitres.some((c) => c.ueId !== seance.emploiDuTemps.ueId)) {
       throw new InvalideException("Les chapitres sélectionnés doivent appartenir à l'UE de la séance.");
     }

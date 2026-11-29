@@ -10,7 +10,7 @@ import { api, ErreurApi, messageErreur, useApi } from "@/lib/api";
 import { dateISO } from "@/lib/dates";
 import { ajouterScanEnAttente, genererIdLocal, useFilePointage } from "@/lib/filePointage";
 import type { IoniconName } from "@/lib/icons";
-import { marquerPositionRequise, obtenirPosition, obtenirPositionOpportuniste, PositionIndisponible, positionDejaRequise, positionPreCapturee } from "@/lib/position";
+import { localisationAutorisee, marquerPositionRequise, obtenirPosition, obtenirPositionOpportuniste, PositionIndisponible, positionDejaRequise, positionPreCapturee } from "@/lib/position";
 import { enLigne, useEnLigne } from "@/lib/reseau";
 import { identifiantAppareil } from "@/lib/session";
 import type { SeanceVue } from "@/lib/types";
@@ -68,7 +68,7 @@ export default function ScannerScreen() {
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
-      void obtenirPositionOpportuniste(); // pré-capture (CU17 hors ligne) — silencieuse, jamais bloquante
+      void obtenirPositionOpportuniste(); // pré-capture : réutilisée par le scan (aucune attente) et par le hors-ligne ; silencieuse, jamais bloquante
       return () => {
         setFocused(false);
         setTorch(false);
@@ -100,7 +100,11 @@ export default function ScannerScreen() {
         });
       let r;
       try {
-        r = await envoyer(positionDejaRequise() ? await obtenirPosition() : undefined);
+        // Localisation déjà autorisée (ou déjà réclamée) : la position part avec le premier envoi, sans attendre
+        // que le serveur la réclame — un aller-retour réseau de moins. Elle est presque toujours déjà captée depuis
+        // l'ouverture du scanner, donc disponible sans attente.
+        const avecPosition = positionDejaRequise() || (await localisationAutorisee());
+        r = await envoyer(avecPosition ? await obtenirPosition() : undefined);
       } catch (e) {
         if (e instanceof ErreurApi && e.code === "POSITION_REQUISE") {
           // Le campus est configuré côté serveur : on obtient la position (autorisation au besoin) et on renvoie le même QR.
