@@ -21,7 +21,9 @@ const deux = (n: number) => String(n).padStart(2, "0");
 const formatDate = (d: Date) => `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
 const formatHeure = (d: Date) => `${deux(d.getHours())}:${deux(d.getMinutes())}`;
 
-describe("Cumul enseignant + rôle administratif (e2e)", () => {
+// Le créneau de ce fichier doit démarrer "maintenant" (séance en cours, QR, appel) : aucun cours n'existe le dimanche
+// (`JOURS` du backend), donc, comme pour le pointage et le suivi, ce fichier est sauté ce jour précis.
+describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administratif (e2e)", () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;

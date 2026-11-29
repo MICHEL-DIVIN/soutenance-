@@ -85,8 +85,13 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
       <div className="flex flex-col gap-4">
         {erreur && <Alerte>{erreur}</Alerte>}
         {existante?.motifContestation && <Alerte ton="warning">Contestée par l&apos;enseignant : {existante.motifContestation}</Alerte>}
-        <FormField label="Chapitre(s) traité(s)">
-          {chapitres.length ? <SelecteurChapitres chapitres={chapitres} selection={chapitreIds} onChange={setChapitreIds} /> : <p className="text-sm text-ink-muted">Aucun chapitre défini pour cette UE.</p>}
+        <FormField label="Chapitre(s) traité(s) (facultatif)">
+          <p className="mb-2 text-xs text-ink-muted">Les chapitres cochés comptent dans l&apos;avancement du programme.</p>
+          {chapitres.length ? (
+            <SelecteurChapitres chapitres={chapitres} selection={chapitreIds} onChange={setChapitreIds} />
+          ) : (
+            <p className="text-sm text-ink-muted">Aucun chapitre n&apos;est encore défini pour cette UE : décrivez simplement le contenu ci-dessous.</p>
+          )}
         </FormField>
         <FormField label="Contenu réellement traité">
           <textarea className={`${inputClasses} min-h-24`} value={contenu} onChange={(e) => setContenu(e.target.value)} placeholder="Notions abordées, exercices, travaux demandés…" />
@@ -99,7 +104,7 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
         <Bouton variante="secondaire" onClick={onFermer}>
           Annuler
         </Bouton>
-        <Bouton icone={<Send size={15} />} chargement={enCours} disabled={!contenu.trim() || chapitreIds.length === 0} onClick={soumettre}>
+        <Bouton icone={<Send size={15} />} chargement={enCours} disabled={!contenu.trim()} onClick={soumettre}>
           Soumettre à la signature
         </Bouton>
       </ModalFooter>

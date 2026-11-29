@@ -1,4 +1,4 @@
-import { ArrayNotEmpty, IsArray, IsNotEmpty, IsString } from "class-validator";
+import { IsArray, IsNotEmpty, IsString } from "class-validator";
 
 export class SoumettreFicheDto {
   @IsString()
@@ -8,8 +8,8 @@ export class SoumettreFicheDto {
   @IsString()
   remarques!: string;
 
+  /** Chapitres cochés : facultatifs (liste vide acceptée) ; le contenu rédigé suffit à documenter la séance. */
   @IsArray()
-  @ArrayNotEmpty()
   @IsString({ each: true })
   chapitreIds!: string[];
 }

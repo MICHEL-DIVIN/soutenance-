@@ -61,8 +61,10 @@ export default function FicheScreen() {
         {erreur && <Bandeau texte={erreur} />}
         {fiche?.motifContestation && <Bandeau ton="warning" texte={`Contestée par l'enseignant : ${fiche.motifContestation}`} />}
 
-        <Text style={styles.label}>Chapitre(s) traité(s)</Text>
+        <Text style={styles.label}>Chapitre(s) traité(s) (facultatif)</Text>
+        <Text style={styles.aide}>Les chapitres cochés comptent dans l&apos;avancement du programme.</Text>
         <Carte style={{ paddingVertical: 6, marginBottom: 16 }}>
+          {ordonnes.length === 0 && <Text style={styles.aucun}>Aucun chapitre n&apos;est encore défini pour cette UE : décrivez simplement le contenu ci-dessous.</Text>}
           {ordonnes.map(({ c, sous }) => {
             const coche = selection.includes(c.id);
             return (
@@ -79,14 +81,16 @@ export default function FicheScreen() {
 
         <Input label="Contenu réellement traité" multiline value={contenu} onChangeText={setContenu} placeholder="Notions, exercices, travaux demandés…" />
         <Input label="Remarques (facultatif)" value={remarques} onChangeText={setRemarques} placeholder="Ex. vidéoprojecteur en panne" />
-        <Button label="Soumettre à la signature" icon="send-outline" loading={enCours} disabled={!contenu.trim() || selection.length === 0} onPress={soumettre} />
+        <Button label="Soumettre à la signature" icon="send-outline" loading={enCours} disabled={!contenu.trim()} onPress={soumettre} />
       </Ecran>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  label: { fontFamily: fontFamily.bodySemiBold, fontSize: 13.5, color: colors.inkSecondary, marginBottom: 8 },
+  label: { fontFamily: fontFamily.bodySemiBold, fontSize: 13.5, color: colors.inkSecondary, marginBottom: 2 },
+  aide: { fontFamily: fontFamily.body, fontSize: 12, color: colors.inkMuted, marginBottom: 8 },
+  aucun: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkSecondary, paddingVertical: 10 },
   chapitre: { flexDirection: "row", gap: 10, paddingVertical: 10, alignItems: "flex-start" },
   chapitreTitre: { fontFamily: fontFamily.body, fontSize: 14.5, color: colors.ink },
   objectif: { fontFamily: fontFamily.body, fontSize: 12, color: colors.inkMuted, marginTop: 1 },
