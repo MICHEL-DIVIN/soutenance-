@@ -3,6 +3,7 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { IdentityModule } from "../identity/identity.module.js";
 import { PlanificationModule } from "../planification/planification.module.js";
 import { SmsModule } from "../auth/services/sms/sms.module.js";
+import { StorageModule } from "../storage/storage.module.js";
 import { InscriptionEntity } from "./entities/inscription.entity.js";
 import { BureauDeClasseEntity } from "./entities/bureau-de-classe.entity.js";
 import { EnvoiSmsEntity } from "../auth/entities/envoi-sms.entity.js";
@@ -22,7 +23,7 @@ import { EtudiantsController } from "./etudiants.controller.js";
  * (voir le commentaire de `PlanificationModule` sur l'évitement du cycle d'imports).
  */
 @Module({
-  imports: [IdentityModule, PlanificationModule, SmsModule, TypeOrmModule.forFeature([InscriptionEntity, BureauDeClasseEntity, EnvoiSmsEntity])],
+  imports: [IdentityModule, PlanificationModule, SmsModule, StorageModule, TypeOrmModule.forFeature([InscriptionEntity, BureauDeClasseEntity, EnvoiSmsEntity])],
   controllers: [InscriptionsController, ImportInscriptionsController, BureauxController, EtudiantsController],
   providers: [InscriptionsService, BureauService, EtudiantsService, ImportInscriptionsService, SequenceService],
   exports: [InscriptionsService, BureauService, TypeOrmModule],

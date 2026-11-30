@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeJustificatif, BadgePresence, BadgeSeance, Bouton, Chargement, PageHeader, useToast } from "@/components/ui/Kit";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
 import { QRDynamique } from "@/components/seances/QRDynamique";
+import { FenetreExport } from "@/components/restitution/FenetreExport";
 import { api, messageErreur, useDonnees } from "@/lib/client/api";
 import { useEnLigne } from "@/lib/client/reseau";
 import { peutDemarrer, saisieOuverte } from "@/lib/client/seances";
@@ -169,6 +170,15 @@ export default function PageSeance() {
                   Clôturer la séance
                 </Bouton>
               </>
+            )}
+            {/* La feuille d'appel de CETTE séance seule (pendant le cours ou après). */}
+            {(enCours || seance.statut === "effectuee") && (
+              <FenetreExport
+                libelle="Exporter la feuille d'appel"
+                etats={[{ valeur: "presences", libelle: "Feuille d'appel", description: "Les étudiants de cette séance, avec leur statut et leur mode de pointage." }]}
+                filtres={[]}
+                fixes={{ seanceId: id }}
+              />
             )}
           </>
         }

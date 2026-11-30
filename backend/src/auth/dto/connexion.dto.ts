@@ -15,4 +15,16 @@ export class ConnexionDto {
   @IsOptional()
   @IsIn(CLIENT_SESSION)
   client?: ClientSession;
+
+  /** Application mobile : identifiant d'installation et description du téléphone, pour l'alerte de connexion
+   * depuis un nouvel appareil. Facultatifs : une ancienne version de l'application ne les envoie pas. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  identifiantAppareil?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  appareilDecrit?: string;
 }

@@ -174,7 +174,11 @@ export function telechargerExport(parametres: Record<string, string | null | und
       const donnees = await reponse.json().catch(() => null);
       throw new ErreurClient(donnees?.erreur ?? "Export impossible.", reponse.status, donnees?.code);
     }
-    const nom = reponse.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `export.${format}`;
+    // Le nom posé par l'API n'est lisible qu'en même origine (relais de production) : sinon, un nom parlant
+    // reconstruit ici (« presences-2026-11-30.csv ») plutôt qu'un « export.csv » anonyme.
+    const nom =
+      reponse.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ??
+      `${parametres.etat ?? "export"}-${new Date().toISOString().slice(0, 10)}.${format}`;
     const url = URL.createObjectURL(await reponse.blob());
     const lien = document.createElement("a");
     lien.href = url;

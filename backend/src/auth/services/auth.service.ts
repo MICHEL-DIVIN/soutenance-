@@ -1,4 +1,10 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
+import { PushService } from "../../push/push.service.js";
+import { AppareilConnuEntity } from "../entities/appareil-connu.entity.js";
+import { appareilDeConnexion } from "../appareil.js";
+import { genererId } from "../../common/util/id-generator.js";
+
+type AppareilConnexion = { empreinte: string; description: string };
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, In, Repository } from "typeorm";
 import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
@@ -36,9 +42,12 @@ export class AuthService {
     private readonly sessions: SessionService,
     private readonly otp: OtpService,
     private readonly sms: SmsGatewayService,
+    private readonly push: PushService,
   ) {}
 
-  async connexion(identifiant: string, motDePasse: string, client: ClientSession): Promise<ResultatConnexion> {
+  private readonly logger = new Logger(AuthService.name);
+
+  async connexion(identifiant: string, motDePasse: string, client: ClientSession, appareil?: AppareilConnexion): Promise<ResultatConnexion> {
     const utilisateur = await this.trouverParIdentifiant(identifiant);
     if (!utilisateur) throw new IdentifiantsIncorrectsException();
     if (utilisateur.statutCompte === "en_attente_activation") throw new CompteNonActiveException();
@@ -56,8 +65,39 @@ export class AuthService {
     utilisateur.connexionBloqueeJusqua = null;
     utilisateur.dernierAcces = new Date();
     await this.utilisateurs.save(utilisateur);
+    if (appareil) await this.verifierAppareil(utilisateur.id, appareil, true);
 
     return { profil: await this.profil(utilisateur), roles: deriverRoles(utilisateur), jeton, client };
+  }
+
+  /**
+   * Alerte de connexion depuis un nouvel appareil (inspirée des plateformes de vie scolaire) : un appareil jamais
+   * vu pour ce compte est mémorisé et, si le compte en connaissait déjà au moins un, le titulaire est prévenu
+   * (notification dans l'application et push). Le tout premier appareil n'est jamais signalé. Ne bloque jamais la
+   * connexion : une erreur ici est seulement journalisée.
+   */
+  private async verifierAppareil(utilisateurId: string, appareil: AppareilConnexion, alerter: boolean): Promise<void> {
+    try {
+      const depot = this.dataSource.getRepository(AppareilConnuEntity);
+      const maintenant = new Date();
+      const connu = await depot.findOne({ where: { utilisateurId, empreinte: appareil.empreinte } });
+      if (connu) {
+        await depot.update({ id: connu.id }, { derniereConnexion: maintenant });
+        return;
+      }
+      const dejaConnus = await depot.count({ where: { utilisateurId } });
+      await depot.insert({ id: genererId("app"), utilisateurId, empreinte: appareil.empreinte, description: appareil.description, derniereConnexion: maintenant });
+      if (!alerter || dejaConnus === 0) return;
+      const quand = maintenant.toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+      void this.push.envoyer([utilisateurId], {
+        titre: "Nouvelle connexion à votre compte",
+        corps: `Connexion depuis ${appareil.description}, ${quand}. Si ce n'est pas vous, changez votre mot de passe.`,
+        lien: "/compte",
+        type: "NOUVEL_APPAREIL",
+      });
+    } catch (erreur) {
+      this.logger.warn(`Vérification de l'appareil impossible : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+    }
   }
 
   /** Profil complet : pour un étudiant, sa classe de l'année en cours et son éventuel mandat au bureau. */
@@ -158,6 +198,8 @@ export class AuthService {
       );
     }
     const { jeton } = await this.sessions.creer(utilisateur.id, "mobile");
+    // Le téléphone d'activation est le premier appareil connu du compte : mémorisé, jamais signalé.
+    await this.verifierAppareil(utilisateur.id, appareilDeConnexion({ identifiantAppareil, appareilDecrit: description }), false);
     return { profil: await this.profil(utilisateur), roles: deriverRoles(utilisateur), jeton, client: "mobile" };
   }
 

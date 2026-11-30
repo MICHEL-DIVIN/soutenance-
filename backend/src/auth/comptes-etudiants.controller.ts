@@ -13,6 +13,12 @@ export class ComptesEtudiantsController {
     return this.comptes.listerComptesEtudiants(recherche);
   }
 
+  /** Adoption de l'application par classe (année en cours) : comptes activés, téléphones liés, notifications. */
+  @Get("adoption")
+  adoption() {
+    return this.comptes.adoption();
+  }
+
   @Post(":id/suspension")
   @HttpCode(HttpStatus.OK)
   async suspendre(@Param("id") id: string) {

@@ -13,6 +13,11 @@ export class EtudiantEntity extends UtilisateurEntity {
   @Column("text", { transformer: transformerChiffre })
   dateNaissance!: string;
 
+  /** Photo d'identité déposée par la Scolarité (fiche étudiant) : chemin dans le stockage des fichiers, où elle est
+   * chiffrée comme les justificatifs. `null` tant qu'aucune photo n'a été déposée. */
+  @Column("text", { nullable: true })
+  photoChemin!: string | null;
+
   /**
    * Remplace le tableau `Parent.etudiantIds` de lib/domain.ts par une vraie table de jonction
    * (`parents_etudiants`), propriétaire de la relation côté Étudiant.

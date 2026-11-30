@@ -16,7 +16,7 @@ type Evenement = { date: string; libelle: string; tone: "ferie" | "jalon" | "con
  * donnée inventée : les événements viennent de `referentiel.evenementsAcademiques`/`semestres`, les fériés
  * sont calculés (voir `lib/calendrier.ts`). Volontairement scopé au calendrier académique institutionnel,
  * jamais à l'emploi du temps d'une classe précise (CU11, une autre page) — pas de séances ici. */
-export function CalendrierWidget() {
+export function CalendrierWidget({ className = "" }: { className?: string }) {
   const [mois, setMois] = useState(moisCourant());
   const [jourChoisi, setJourChoisi] = useState<string | null>(null);
   const { referentiel } = useReferentiel();
@@ -45,7 +45,7 @@ export function CalendrierWidget() {
   const semaines = useMemo(() => matriceMois(mois), [mois]);
 
   return (
-    <Card className="w-full max-w-[272px] shrink-0 self-start p-4">
+    <Card className={`w-full max-w-[272px] shrink-0 self-start p-4 ${className}`}>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-ink">{moisLibelle(mois)}</h2>
         <div className="flex items-center gap-0.5">

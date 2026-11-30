@@ -13,6 +13,7 @@ export function ecranMobile(lien: string | undefined | null): Href | null {
     "/etudiant/fiches-de-cours": "/fiches-de-cours",
     "/etudiant/presences": "/(etudiant)/presences",
     "/etudiant/emploi-du-temps": "/(etudiant)/emploi-du-temps",
+    "/compte": "/compte", // alerte « nouvel appareil » : changer son mot de passe si ce n'était pas soi
   };
   return correspondances[lien] ?? null;
 }

@@ -11,6 +11,7 @@ import { ChangerMotDePasseDto } from "./dto/changer-mot-de-passe.dto.js";
 import { MotDePasseOublieConfirmationDto, MotDePasseOublieDto } from "./dto/mot-de-passe-oublie.dto.js";
 import { TelephoneConfirmationDto, TelephoneDto } from "./dto/telephone.dto.js";
 import { COOKIE_SESSION, extraireJeton, optionsCookieSession } from "./jeton.js";
+import { appareilDeConnexion } from "./appareil.js";
 import type { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
 import type { Role } from "./roles.js";
 
@@ -25,9 +26,10 @@ export class AuthController {
   @Public()
   @Post("connexion")
   @HttpCode(HttpStatus.OK)
-  async connexion(@Body() corps: ConnexionDto, @Res({ passthrough: true }) reponse: Response) {
+  async connexion(@Body() corps: ConnexionDto, @Req() requete: Request, @Res({ passthrough: true }) reponse: Response) {
     const client = corps.client ?? "web";
-    const resultat = await this.auth.connexion(corps.identifiant, corps.motDePasse, client);
+    const appareil = appareilDeConnexion({ identifiantAppareil: corps.identifiantAppareil, appareilDecrit: corps.appareilDecrit, userAgent: requete.headers["user-agent"] });
+    const resultat = await this.auth.connexion(corps.identifiant, corps.motDePasse, client, appareil);
 
     if (client === "web") {
       reponse.cookie(COOKIE_SESSION, resultat.jeton, { httpOnly: true, path: "/", maxAge: DUREE_COOKIE_MS, ...optionsCookieSession() });

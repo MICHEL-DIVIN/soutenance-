@@ -13,7 +13,7 @@ export function Card({
   return (
     <div
       className={twMerge(
-        "card-elevated rounded-[20px] bg-surface p-5",
+        "card-elevated rounded-[22px] bg-surface p-5",
         className
       )}
       style={style}

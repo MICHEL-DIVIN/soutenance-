@@ -1,5 +1,7 @@
 import { cleIdentite } from "../import/liste-inscriptions.js";
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
+import { STORAGE_PROVIDER, type StorageProvider } from "../../storage/storage-provider.interface.js";
+import { detecterTypeReel, EXTENSIONS_PAR_TYPE } from "../../pointage/mime.js";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, In, Repository, type EntityManager } from "typeorm";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
@@ -24,6 +26,9 @@ import { LIENS_FILIATION_UNIQUES, type LienFiliation } from "../entities/enums.j
 import type { AjouterParentDto, InscrireEtudiantDto, ModifierEtudiantDto, ModifierParentDto } from "../dto/etudiant.dto.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
+/** Une photo d'identité réduite côté navigateur pèse quelques centaines de Ko ; 3 Mo laisse une marge confortable. */
+export const TAILLE_MAX_PHOTO = 3 * 1024 * 1024;
+
 /**
  * CU9 (le reste : compte étudiant, parents) + CU31 (dossier d'assiduité individuel) — scolarité uniquement,
  * voir les guards des contrôleurs. Complète le sous-ensemble « inscriptions » déjà posé par
@@ -46,6 +51,7 @@ export class EtudiantsService {
     private readonly sequences: SequenceService,
     private readonly sms: SmsGatewayService,
     private readonly seanceVues: SeanceVueService,
+    @Inject(STORAGE_PROVIDER) private readonly stockage: StorageProvider,
   ) {}
 
   private async anneeCouranteId(): Promise<string | null> {
@@ -68,6 +74,7 @@ export class EtudiantsService {
       statutCompte: etudiant.statutCompte,
       dernierAcces: etudiant.dernierAcces ? etudiant.dernierAcces.toISOString() : null,
       appareilAssocie: etudiant.identifiantAppareil !== null,
+      aPhoto: etudiant.photoChemin !== null,
       inscription: inscription
         ? { id: inscription.id, classeId: inscription.classeId, classe: inscription.classe.nom, statut: inscription.statut, dateInscription: inscription.dateInscription }
         : null,
@@ -277,6 +284,44 @@ export class EtudiantsService {
 
     await this.etudiants.save(etudiant);
     return this.versVue(await this.chargerEtudiant(id));
+  }
+
+  // --- Photo d'identité (fiche étudiant, Scolarité) ---
+
+  /** Dépose ou remplace la photo : une image (JPEG, PNG ou WebP, type lu dans le contenu) de 3 Mo au plus. Le
+   * fichier est d'abord écrit, puis la base ; l'ancienne photo n'est supprimée qu'une fois la nouvelle en place. */
+  async deposerPhoto(id: string, fichier: { buffer: Buffer; size: number } | undefined) {
+    const etudiant = await this.chargerEtudiant(id);
+    if (!fichier) throw new InvalideException("Photo manquante.");
+    if (fichier.size > TAILLE_MAX_PHOTO) throw new InvalideException("Photo trop lourde : 3 Mo au plus.");
+    const type = detecterTypeReel(fichier.buffer);
+    if (!type || !type.startsWith("image/")) throw new InvalideException("La photo doit être une image JPEG, PNG ou WebP.");
+
+    const chemin = `photos/${id}-${Date.now()}.${EXTENSIONS_PAR_TYPE[type]}`;
+    await this.stockage.enregistrer(chemin, fichier.buffer, type);
+    const ancien = etudiant.photoChemin;
+    try {
+      await this.etudiants.update({ id }, { photoChemin: chemin });
+    } catch (erreur) {
+      await this.stockage.supprimer(chemin).catch(() => undefined);
+      throw erreur;
+    }
+    if (ancien) await this.stockage.supprimer(ancien).catch(() => undefined); // un reste orphelin n'est pas bloquant
+    return this.versVue(await this.chargerEtudiant(id));
+  }
+
+  async lirePhoto(id: string): Promise<{ contenu: Buffer; contentType: string }> {
+    const etudiant = await this.chargerEtudiant(id);
+    const fichier = etudiant.photoChemin ? await this.stockage.lire(etudiant.photoChemin) : null;
+    if (!fichier) throw new IntrouvableException("Aucune photo pour cet étudiant.");
+    return fichier;
+  }
+
+  async retirerPhoto(id: string): Promise<void> {
+    const etudiant = await this.chargerEtudiant(id);
+    if (!etudiant.photoChemin) return;
+    await this.etudiants.update({ id }, { photoChemin: null });
+    await this.stockage.supprimer(etudiant.photoChemin).catch(() => undefined);
   }
 
   async dossier(id: string) {

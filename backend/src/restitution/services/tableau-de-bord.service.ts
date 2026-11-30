@@ -13,7 +13,8 @@ import { periodeCourante } from "../../planification/regles.js";
 
 const taux = (presents: number, total: number) => (total ? Math.round((presents / total) * 100) : 100);
 
-export type FiltresTableauDeBord = { du?: string; au?: string; classeId?: string; ueId?: string };
+/** `enseignantId` : les séances qu'il a assurées (titulaire du créneau, ou remplaçant désigné). */
+export type FiltresTableauDeBord = { du?: string; au?: string; classeId?: string; ueId?: string; enseignantId?: string };
 
 /** Porte `calculerTableauDeBord` de `lib/server/modules/restitution.ts` (CU22) — tableau de bord des présences,
  * Scolarité et Direction, filtrable par période/classe/UE. */
@@ -44,6 +45,7 @@ export class TableauDeBordService {
       .andWhere("s.date >= :du AND s.date <= :au", { du, au });
     if (classeId) qb.andWhere("edt.classeId = :classeId", { classeId });
     if (ueId) qb.andWhere("edt.ueId = :ueId", { ueId });
+    if (filtres.enseignantId) qb.andWhere("(edt.enseignantId = :ens OR s.remplacantId = :ens)", { ens: filtres.enseignantId });
     const seances = await qb.getMany();
 
     const seanceParId = new Map(seances.map((s) => [s.id, s]));

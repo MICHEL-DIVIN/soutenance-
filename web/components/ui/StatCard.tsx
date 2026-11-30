@@ -1,6 +1,5 @@
 import type { LucideIcon } from "lucide-react";
 import { Card } from "./Card";
-import { DuotoneBadge } from "./DuotoneBadge";
 import { CountUp } from "./CountUp";
 import { TONE_COLORS, type TileTone } from "./ToneBadge";
 
@@ -37,30 +36,33 @@ export function StatCard({
   variant?: "tile" | "soft";
 }) {
   if (variant === "tile") {
+    // Refonte : carte blanche dont seule la valeur porte la couleur (comme la carte de température du modèle),
+    // plutôt qu'une tuile entièrement en dégradé — quatre tuiles colorées côte à côte chargeaient la page.
     const tileTone = (tone as TileTone) in TILE_CLASS ? (tone as TileTone) : "green";
+    const { fg, bg } = TONE_COLORS[tileTone];
     return (
-      <div
-        className={`stat-tile flex flex-col overflow-hidden rounded-[20px] text-white ${TILE_CLASS[tileTone]}`}
-      >
-        <div className="relative flex items-start justify-between gap-4 p-6">
+      <div className="card-elevated relative flex flex-col overflow-hidden rounded-[22px] bg-surface">
+        <div className="relative flex items-start justify-between gap-4 p-5">
           <div className="min-w-0 flex-1">
             {/* Hauteur minimale de deux lignes : le libellé peut passer à la ligne
                 sans désaligner les cartes voisines, et n'est jamais coupé. */}
-            <p className="flex min-h-[2.6em] items-start text-[13px] font-medium leading-snug text-white/85">
+            <p className="flex min-h-[2.6em] items-start text-[12px] font-bold uppercase leading-snug tracking-[0.06em] text-ink-muted">
               {label}
             </p>
-            <p className="tabular mt-1 whitespace-nowrap font-display text-[34px] font-medium leading-none">
+            <p className="tabular mt-1 whitespace-nowrap font-display text-[36px] font-bold leading-none" style={{ color: fg }}>
               <CountUp value={value} />
-              {suffix && <span className="ml-1.5 font-sans text-base font-medium text-white/70">{suffix}</span>}
+              {suffix && <span className="ml-1 font-sans text-lg font-semibold opacity-70">{suffix}</span>}
             </p>
           </div>
-          <DuotoneBadge icon={Icon} tone={tileTone} />
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ background: bg, color: fg }}>
+            <Icon size={22} />
+          </span>
         </div>
 
         {(footLabel || footValue) && (
-          <div className="stat-tile-foot relative flex items-center justify-between gap-3 bg-black/10 px-6 py-3.5 text-[12px] text-white/85">
+          <div className="mt-auto flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-[12px] text-ink-muted">
             <span>{footLabel}</span>
-            <span className="tabular font-semibold text-white">{footValue}</span>
+            <span className="tabular font-semibold text-ink">{footValue}</span>
           </div>
         )}
       </div>

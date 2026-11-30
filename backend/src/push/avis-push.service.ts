@@ -7,6 +7,7 @@ import { SalleEntity } from "../planification/entities/salle.entity.js";
 import { InscriptionEntity } from "../dossier/entities/inscription.entity.js";
 import { PresenceEntity } from "../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
+import { BureauDeClasseEntity } from "../dossier/entities/bureau-de-classe.entity.js";
 import { aujourdhui } from "../common/util/dates.js";
 
 const RELATIONS = { emploiDuTemps: { ue: true, classe: true, semestre: true } } as const;
@@ -44,6 +45,7 @@ export class AvisPushService {
     @InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>,
     @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
     @InjectRepository(FicheDeCoursEntity) private readonly fiches: Repository<FicheDeCoursEntity>,
+    @InjectRepository(BureauDeClasseEntity) private readonly bureaux: Repository<BureauDeClasseEntity>,
   ) {}
 
   /** CU14 : la Scolarité a validé ou refusé le justificatif d'une absence. */
@@ -211,6 +213,74 @@ export class AvisPushService {
         ),
       );
     });
+  }
+
+  // --- Rappels du soir (voir RappelsService) ---
+
+  /** Au délégué et au sous-délégué en exercice : les séances effectuées aujourd'hui dans leur classe qui n'ont
+   * pas encore de fiche de cours. Un seul rappel par personne et par jour (clé de l'avis). La rédaction n'a pas
+   * d'heure limite : c'est un rappel, jamais une contrainte. */
+  rappelerFichesDuJour(jour: string): Promise<void> {
+    return this.sansErreur("rappel des fiches", async () => {
+      const seances = await this.seances.find({ where: { date: jour, statut: "effectuee" }, relations: RELATIONS });
+      if (seances.length === 0) return;
+      const avecFiche = new Set((await this.fiches.find({ where: { seanceId: In(seances.map((s) => s.id)) }, select: { seanceId: true } })).map((f) => f.seanceId));
+      const parClasse = new Map<string, { anneeId: string; ues: string[] }>();
+      for (const s of seances) {
+        if (avecFiche.has(s.id)) continue;
+        const cle = s.emploiDuTemps.classeId;
+        const entree = parClasse.get(cle) ?? { anneeId: s.emploiDuTemps.semestre.anneeId, ues: [] };
+        entree.ues.push(s.emploiDuTemps.ue.nom);
+        parClasse.set(cle, entree);
+      }
+      for (const [classeId, { anneeId, ues }] of parClasse) {
+        const delegues = await this.deleguesEnExercice(classeId, anneeId);
+        const n = ues.length;
+        await this.envoyer(delegues, {
+          titre: "Fiches de cours à rédiger",
+          corps: `${n} séance${n > 1 ? "s" : ""} d'aujourd'hui ${n > 1 ? "attendent" : "attend"} encore sa fiche : ${[...new Set(ues)].join(", ")}. Vous pouvez la rédiger quand vous le souhaitez.`,
+          lien: "/etudiant/fiches-de-cours",
+          type: "RAPPEL_FICHE",
+          cle: `rappel-fiches:${jour}`,
+        });
+      }
+    });
+  }
+
+  /** À chaque étudiant noté absent aujourd'hui sans justificatif déposé : il peut en déposer un. Un seul rappel
+   * par personne et par jour, toutes ses absences du jour réunies. */
+  rappelerJustificatifsDuJour(jour: string): Promise<void> {
+    return this.sansErreur("rappel des justificatifs", async () => {
+      const absences = await this.presences
+        .createQueryBuilder("p")
+        .innerJoinAndSelect("p.seance", "s")
+        .innerJoinAndSelect("s.emploiDuTemps", "edt")
+        .innerJoinAndSelect("edt.ue", "ue")
+        .where("s.date = :jour", { jour })
+        .andWhere("p.statut = 'absent'")
+        .andWhere(`p."statutValidationJustificatif" IS NULL`)
+        .getMany();
+      const parEtudiant = new Map<string, string[]>();
+      for (const p of absences) parEtudiant.set(p.etudiantId, [...(parEtudiant.get(p.etudiantId) ?? []), p.seance.emploiDuTemps.ue.nom]);
+      for (const [etudiantId, ues] of parEtudiant) {
+        const n = ues.length;
+        await this.envoyer([etudiantId], {
+          titre: "Absence à justifier",
+          corps: `Vous avez été noté absent à ${n} séance${n > 1 ? "s" : ""} aujourd'hui (${[...new Set(ues)].join(", ")}). Si vous aviez un motif, déposez un justificatif.`,
+          lien: "/etudiant/presences",
+          type: "RAPPEL_JUSTIFICATIF",
+          cle: `rappel-justificatif:${jour}`,
+        });
+      }
+    });
+  }
+
+  /** Délégué et sous-délégué en exercice : pour chaque rôle, l'élection la plus récente de la classe et de l'année. */
+  private async deleguesEnExercice(classeId: string, anneeId: string): Promise<string[]> {
+    const mandats = await this.bureaux.find({ where: { classeId, anneeId, role: In(["delegue", "sous_delegue"] as const) }, order: { dateElection: "DESC" } });
+    const parRole = new Map<string, string>();
+    for (const m of mandats) if (!parRole.has(m.role)) parRole.set(m.role, m.etudiantId);
+    return [...parRole.values()];
   }
 
   // --- outils ---

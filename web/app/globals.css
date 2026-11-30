@@ -1,11 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  /* Fond de page presque blanc, cartes sur une surface blanche. */
-  --color-paper: #f8faf9;
+  /* Fond de page menthe très pâle : les cartes blanches s'en détachent nettement, comme des panneaux posés
+     sur un plan de travail (refonte « tableau de bord », 30 nov. 2026). */
+  --color-paper: #edf4f0;
   --color-surface: #ffffff;
-  --color-ink: #1e2a3b;
-  --color-ink-muted: #94a1b5;
+  --color-ink: #1b2a24;
+  --color-ink-muted: #6f8079;
+
+  /* Barre de navigation pleine, dans le vert foncé eduKa de la refonte (un ton sous l'accent). */
+  --nav-from: #0b7a47;
+  --nav-to: #0a6a3f;
 
   /* Teintes pleines des icônes duotone des cartes stats — dérivées du point
      sombre de chaque dégradé, pour rester lisibles sur badge blanc. */
@@ -36,8 +41,8 @@
   /* Accent vert — couleur primaire de référence pour eduKa.
      Utilisé partout comme couleur principale/accent (boutons, états actifs,
      badges, bordures, etc.). */
-  --color-accent: #22c55e;
-  --color-accent-soft: #ecfdf5;
+  --color-accent: #0b7a47;
+  --color-accent-soft: #e3f3ea;
 
   /* Sémantique — success garde son propre vert (présent/validé), indépendant
      de l'accent : les deux ne doivent pas partager la même teinte. */
@@ -50,8 +55,8 @@
   --color-info: #16a34a;
   --color-info-soft: #dcfce7;
 
-  --color-line: #eef0f5;
-  --color-border: #e4e7ee;
+  --color-line: #edf1ee;
+  --color-border: #dfe7e2;
 
   /* Dégradés des cartes statistiques */
   --grad-green: linear-gradient(135deg, #3ed07f 0%, #1da75f 100%);
@@ -60,8 +65,8 @@
   --grad-orange: linear-gradient(135deg, #ff8a5b 0%, #f0512a 100%);
   --grad-teal: linear-gradient(135deg, #3ecfc4 0%, #16a89b 100%);
 
-  --shadow-card: 0 4px 20px rgb(30 42 59 / 0.08);
-  --shadow-card-hover: 0 8px 28px rgb(30 42 59 / 0.12);
+  --shadow-card: 0 1px 2px rgb(16 64 40 / 0.04), 0 8px 24px rgb(16 64 40 / 0.06);
+  --shadow-card-hover: 0 8px 28px rgb(16 64 40 / 0.12);
   --shadow-stat: 0 10px 30px rgb(30 42 59 / 0.16);
   --shadow-panel: 0 24px 70px rgb(30 42 59 / 0.14);
 }
@@ -239,6 +244,67 @@ body {
   box-shadow: var(--shadow-card);
 }
 
+/* Titre de carte : petites capitales vertes et espacées, qui nomment la carte comme une étiquette
+   (« PAR CLASSE », « TENDANCE HEBDOMADAIRE »). Règle hors couche Tailwind : elle l'emporte sur les
+   classes de taille et de couleur déjà écrites dans les pages, sans avoir à les modifier une à une. */
+.card-elevated h2,
+.titre-section {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+/* Bandeau d'accueil : aplat vert frais, sans dégradé ; le relief vient de deux cercles pleins, très légers,
+   posés derrière le contenu (un grand en haut à droite, un petit en bas à gauche). */
+.bandeau-accueil {
+  background: #0b7a47;
+  box-shadow: 0 14px 34px rgb(7 90 52 / 0.25);
+}
+.bandeau-accueil::before,
+.bandeau-accueil::after {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.08);
+  pointer-events: none;
+}
+.bandeau-accueil::before {
+  width: 340px;
+  height: 340px;
+  right: -60px;
+  top: -150px;
+}
+.bandeau-accueil::after {
+  width: 160px;
+  height: 160px;
+  left: -50px;
+  bottom: -90px;
+}
+
+/* Rangée d'accueil des tableaux de bord : bandeau à gauche, calendrier à droite, à la même hauteur ; le
+   calendrier passe sous le bandeau quand la place manque. */
+.rangee-accueil {
+  display: grid;
+  gap: 1.5rem;
+}
+@media (min-width: 1200px) {
+  .rangee-accueil {
+    grid-template-columns: minmax(0, 1fr) 272px;
+    align-items: stretch;
+  }
+  .rangee-accueil .calendrier-accueil {
+    align-self: stretch;
+  }
+}
+
+/* Barre de navigation pleine. */
+.nav-pleine {
+  background: var(--nav-to);
+  color: #ffffff;
+}
+
 /* Cartes statistiques à fond dégradé — signature eduKa */
 .stat-tile {
   position: relative;
@@ -398,6 +464,126 @@ body {
 @keyframes auth-bead-pulse {
   0%, 100% { scale: 0.78; opacity: 0.7; }
   50% { scale: 1.18; opacity: 1; }
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+   Motion design du bandeau d'accueil (components/dashboard/IllustrationAccueil.tsx).
+   Un cycle de 4 s raconte le pointage : balayage du viseur (0 → 45 %), validation qui apparaît et coche qui se
+   dessine (50 → 65 %), maintien, puis effacement avant le cycle suivant. Les éléments SVG animés par transform
+   prennent leur propre boîte comme repère, sinon ils pivoteraient autour de l'origine du dessin.
+   --------------------------------------------------------------------------------------------------------- */
+.illu-flotte,
+.illu-validation,
+.illu-halo,
+.illu-point,
+.illu-cahier,
+.illu-ombre {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes illu-flotte {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+.illu-flotte { animation: illu-flotte 5s ease-in-out infinite; }
+.illu-flotte-decale { animation-duration: 4.2s; animation-delay: -1.6s; }
+
+@keyframes illu-ombre {
+  0%, 100% { transform: scaleX(1); opacity: 0.12; }
+  50% { transform: scaleX(0.94); opacity: 0.08; }
+}
+.illu-ombre { animation: illu-ombre 5s ease-in-out infinite; }
+
+/* Le QR se renouvelle case par case, chacune à son instant (délai posé dans le composant). */
+@keyframes illu-qr {
+  0%, 62%, 100% { opacity: 1; }
+  70%, 84% { opacity: 0.12; }
+}
+.illu-qr { animation: illu-qr 3s ease-in-out infinite; }
+
+/* Anneau du compte à rebours : se vide en 6 s, puis repart plein. */
+@keyframes illu-anneau {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: var(--illu-circ); }
+}
+.illu-anneau { animation: illu-anneau 6s linear infinite; }
+
+@keyframes illu-scan {
+  0% { transform: translateY(-13px); opacity: 0; }
+  8% { opacity: 0.8; }
+  40% { transform: translateY(13px); opacity: 0.8; }
+  48%, 100% { transform: translateY(13px); opacity: 0; }
+}
+.illu-scan { animation: illu-scan 4s ease-in-out infinite; }
+
+@keyframes illu-validation {
+  0%, 46% { transform: scale(0); opacity: 0; }
+  54% { transform: scale(1.18); opacity: 1; }
+  60%, 90% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.6); opacity: 0; }
+}
+.illu-validation { animation: illu-validation 4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+@keyframes illu-coche {
+  0%, 52% { stroke-dashoffset: 1; }
+  66%, 100% { stroke-dashoffset: 0; }
+}
+.illu-coche { stroke-dasharray: 1; animation: illu-coche 4s ease-out infinite; }
+
+@keyframes illu-halo {
+  0%, 100% { transform: scale(1); opacity: 0.18; }
+  50% { transform: scale(1.22); opacity: 0.05; }
+}
+.illu-halo { animation: illu-halo 3.6s ease-in-out infinite; }
+
+@keyframes illu-point {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(3px, -8px); }
+}
+.illu-point { animation: illu-point 4.6s ease-in-out infinite; }
+.illu-point-2 { animation-duration: 3.4s; animation-delay: -1s; }
+.illu-point-3 { animation-duration: 5.4s; animation-delay: -2.2s; }
+
+@keyframes illu-cahier {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-2deg); }
+}
+.illu-cahier { animation: illu-cahier 6s ease-in-out infinite; }
+
+/* Entrée du bandeau : le texte monte en cascade, l'illustration glisse depuis la droite. */
+.bandeau-entree > * { animation: enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bandeau-entree > *:nth-child(2) { animation-delay: 90ms; }
+.bandeau-entree > *:nth-child(3) { animation-delay: 180ms; }
+@keyframes illu-arrivee {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.illu-arrivee { animation: illu-arrivee 700ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Graphiques vivants : les barres poussent depuis leur base, les barres de progression se remplissent de
+   gauche à droite, chacune avec un léger décalage (posé par le composant). */
+@keyframes barre-pousse {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.barre-pousse {
+  transform-origin: bottom;
+  animation: barre-pousse 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes progression-remplit {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.progression-remplit {
+  transform-origin: left;
+  animation: progression-remplit 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Mouvement réduit : l'illustration reste figée dans son état complet (QR plein, coche visible), au lieu de
+   s'arrêter sur la dernière image d'un cycle (coche effacée, anneau vide). */
+@media (prefers-reduced-motion: reduce) {
+  [class*="illu-"] { animation: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

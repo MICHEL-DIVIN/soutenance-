@@ -11,6 +11,10 @@ import { ajouterJours, aujourdhui } from "../common/util/dates.js";
 /** Combien de temps avant le début d'une séance la classe et l'enseignant sont prévenus. */
 export const RAPPEL_AVANT_SEANCE_MINUTES = 30;
 
+/** Fenêtre des rappels du soir (fiches à rédiger, absences à justifier), en heures locales. */
+export const HEURE_RAPPELS_DU_SOIR = 19;
+const HEURE_FIN_RAPPELS_DU_SOIR = 22;
+
 /**
  * Notifications automatiques déclenchées par l'horloge, pas par une action : le rappel d'une séance qui commence
  * bientôt. Chaque minute, les séances prévues dans la prochaine demi-heure sont rappelées à leurs étudiants et à
@@ -42,6 +46,20 @@ export class RappelsService {
     } catch (erreur) {
       this.logger.warn(`Rappels de séance non envoyés : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
     }
+  }
+
+  /**
+   * Rappels du soir, à partir de 19 h : au délégué, les fiches de cours du jour pas encore rédigées ; à l'étudiant,
+   * ses absences du jour sans justificatif. Relancé tous les quarts d'heure jusqu'à 22 h pour couvrir une séance
+   * clôturée tard ; la clé de chaque avis garantit un seul rappel par personne et par jour.
+   */
+  @Interval(15 * 60_000)
+  async rappelsDuSoir(): Promise<void> {
+    const heure = new Date().getHours();
+    if (heure < HEURE_RAPPELS_DU_SOIR || heure >= HEURE_FIN_RAPPELS_DU_SOIR) return;
+    const jour = aujourdhui();
+    await this.avisPush.rappelerFichesDuJour(jour);
+    await this.avisPush.rappelerJustificatifsDuJour(jour);
   }
 
   /** Toutes les heures : les avis plus vieux que leur durée de conservation disparaissent. */

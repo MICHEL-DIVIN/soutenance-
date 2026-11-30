@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { ActionsExport, Alerte, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
+import { Alerte, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
+import { FenetreExport } from "@/components/restitution/FenetreExport";
 import { FiltresEnseignement } from "@/components/suivi/FiltresEnseignement";
 import { FiltresPeriode } from "@/components/restitution/FiltresPeriode";
 import { useDonnees, useReferentiel } from "@/lib/client/api";
@@ -36,7 +37,15 @@ export default function PageAssiduiteCours() {
         titre="Assiduité de mes cours"
         cas="CU27 · CU29"
         description="Historique nominatif des présences sur les seules séances que vous avez assurées. Lecture seule : la validation des justificatifs reste à la Scolarité."
-        actions={<ActionsExport parametres={{ etat: "assiduite-cours", du, au, ueId, classeId }} />}
+        actions={
+          <FenetreExport
+            etats={[
+              { valeur: "assiduite-cours", libelle: "Tableau d'assiduité", description: "Un étudiant par ligne, une séance par colonne, pour le cours ou la classe choisis." },
+              { valeur: "presences", libelle: "Présences en détail", description: "Une ligne par étudiant et par séance que vous avez assurée." },
+            ]}
+            initial={{ du, au, ueId, classeId }}
+          />
+        }
       />
       <BarreFiltres>
         <FiltresEnseignement filtres={filtres} />

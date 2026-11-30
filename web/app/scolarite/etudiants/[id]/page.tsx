@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Check, MessageSquareText, Pencil, Phone, Plus, Send, Trash2, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { Alerte, BadgeCompte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
+import { Alerte, BadgeCompte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, Onglets, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { FiltresPeriode } from "@/components/restitution/FiltresPeriode";
@@ -16,6 +16,8 @@ import type { AssiduiteEtudiant, DossierEtudiant, EtudiantVue, ReponseSms, Statu
 import { LIBELLE_INSCRIPTION, LIBELLE_ROLE_BUREAU, type StatutInscription } from "@/lib/domain";
 import { formatDateLongue, formatHorodatage } from "@/lib/dates";
 import { FenetreRefus } from "@/components/justificatifs/FenetreRefus";
+import { EnteteFicheEtudiant } from "@/components/dossier/EnteteFicheEtudiant";
+import { FenetreExport } from "@/components/restitution/FenetreExport";
 
 const LIBELLE_ENVOI: Record<StatutEnvoiSms, string> = {
   envoye: "envoyé",
@@ -509,6 +511,16 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
             )}
           </>
         )}
+        <div className="ml-auto">
+          {/* Les présences de CET étudiant seul, éventuellement pour un cours précis. */}
+          <FenetreExport
+            libelle="Exporter ses présences"
+            etats={[{ valeur: "presences", libelle: "Présences de l'étudiant", description: "Toutes ses séances de la période, ou celles d'un cours précis." }]}
+            filtres={["ue", "periode"]}
+            initial={{ du: periode?.du ?? annee?.dateDebut, au: periode?.au ?? annee?.dateFin }}
+            fixes={{ etudiantId }}
+          />
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {[
@@ -596,10 +608,10 @@ export default function PageDossierEtudiant() {
       <Link href="/scolarite/etudiants" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink">
         <ArrowLeft size={15} /> Inscriptions
       </Link>
-      <PageHeader
-        titre={`${dossier.prenom} ${dossier.nom}`}
+      <EnteteFicheEtudiant
+        dossier={dossier}
+        recharger={() => void recharger()}
         cas={onglet === "dossier" ? "CU9" : "CU31"}
-        description={`${dossier.matricule} · ${dossier.inscription?.classe ?? "sans inscription"}`}
         actions={
           <Onglets
             valeur={onglet}

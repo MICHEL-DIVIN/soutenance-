@@ -7,7 +7,7 @@ import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { Bandeau, Ecran } from "@/components/Ui";
 import { api, messageErreur } from "@/lib/api";
-import { ouvrirSession } from "@/lib/session";
+import { descriptionAppareil, identifiantAppareil, ouvrirSession } from "@/lib/session";
 import type { ProfilSession } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
@@ -40,7 +40,8 @@ export default function ConnexionScreen() {
     try {
       const r = await api<{ token: string; profil: ProfilSession }>("auth/connexion", {
         methode: "POST",
-        corps: { identifiant: identifiant.trim(), motDePasse, client: "mobile" },
+        // L'identifiant d'installation et la description du téléphone servent à l'alerte « nouvel appareil ».
+        corps: { identifiant: identifiant.trim(), motDePasse, client: "mobile", identifiantAppareil: await identifiantAppareil(), appareilDecrit: descriptionAppareil() },
       });
       ouvrirSession(r.token, r.profil);
       router.replace("/");

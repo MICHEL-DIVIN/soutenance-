@@ -6,6 +6,8 @@ import { ArrowLeftRight, Bell, BookOpen, ChevronDown, GraduationCap, LogOut, Men
 import { Avatar } from "@/components/ui/Avatar";
 import { Modal } from "@/components/ui/Modal";
 import { StatusDot } from "@/components/ui/Badge";
+import { Onglets } from "@/components/ui/Kit";
+import { formatHorodatage } from "@/lib/dates";
 import { api, useDonnees, useReferentiel } from "@/lib/client/api";
 import { ROLE_ESPACE, ROLE_LIBELLE, type ProfilSession, type Role } from "@/lib/domain";
 import type { EtudiantVue, Notification } from "@/lib/api-types";
@@ -14,11 +16,6 @@ import { deconnecter } from "./deconnexion";
 
 /** Libellés courts du bouton de changement d'espace (l'en-tête est étroit ; le menu du profil garde le libellé complet). */
 const ESPACE_COURT: Record<Role, string> = { etudiant: "Étudiant", enseignant: "Enseignant", scolarite: "Scolarité", direction: "Direction" };
-
-function salutation(prenom: string) {
-  const heure = new Date().getHours();
-  return `${heure < 12 ? "Bonjour" : heure < 18 ? "Bon après-midi" : "Bonsoir"}, ${prenom}`;
-}
 
 function dateDuJour() {
   const s = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -30,6 +27,8 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
   const autresEspaces = roles.filter((r) => r !== role);
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [ongletNotifs, setOngletNotifs] = useState<"nouvelles" | "archives">("nouvelles");
+  const [clesNouvelles, setClesNouvelles] = useState<Set<string>>(new Set());
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
@@ -73,8 +72,12 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
   const handleToggle = () => (window.innerWidth >= 1024 ? toggleSidebar() : toggleMobileSidebar());
   const nombre = (notifications ?? []).filter((n) => !n.lue).length;
 
-  // Ouvrir la liste vaut lecture : le compteur retombe tout de suite, puis la liste se resynchronise.
+  // Ouvrir la liste vaut lecture : le compteur retombe tout de suite, puis la liste se resynchronise. Les clés non
+  // lues à l'ouverture sont retenues pour l'onglet « Nouvelles » (sinon tout passerait aussitôt dans « Archives »).
   const ouvrirNotifications = () => {
+    const nouvelles = new Set((notifications ?? []).filter((n) => !n.lue).map((n) => n.cle));
+    setClesNouvelles(nouvelles);
+    setOngletNotifs(nouvelles.size > 0 ? "nouvelles" : "archives");
     setNotifOpen(true);
     if (nombre === 0) return;
     setNotifications((notifications ?? []).map((n) => ({ ...n, lue: true })));
@@ -92,9 +95,11 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
         {isMobileOpen ? <X size={20} /> : <Menu size={20} />}
       </button>
 
+      {/* La salutation vit désormais dans le bandeau d'accueil des pages d'entrée ; l'en-tête rappelle l'espace et
+          la date, comme l'en-tête discret du modèle de tableau de bord. */}
       <div className="min-w-0">
-        <p className="truncate font-display text-xl font-medium leading-tight text-ink sm:text-[26px]">{salutation(profil.prenom)}</p>
-        <p className="mt-0.5 text-[12px] font-medium uppercase tracking-[0.08em] text-ink-muted">{dateDuJour()}</p>
+        <p className="titre-section truncate">Espace {ESPACE_COURT[role]}</p>
+        <p className="mt-0.5 truncate text-[13px] font-medium text-ink-muted">{dateDuJour()}</p>
       </div>
 
       <div ref={searchRef} className="relative ml-auto hidden w-full max-w-[340px] flex-1 md:block">
@@ -207,18 +212,41 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
       </div>
 
       <Modal open={notifOpen} onClose={() => setNotifOpen(false)} title="Notifications">
-        <div className="flex flex-col divide-y divide-line">
-          {(notifications ?? []).map((n) => (
-            <Link key={n.cle} href={n.lien} onClick={() => setNotifOpen(false)} className="flex items-start gap-3 rounded-xl px-2 py-3 text-sm hover:bg-paper">
-              <StatusDot tone={n.ton} />
-              <p className="text-ink">
-                {n.titre && <span className="block font-semibold">{n.titre}</span>}
-                {n.texte}
-              </p>
-            </Link>
-          ))}
-          {(notifications ?? []).length === 0 && <p className="py-4 text-center text-sm text-ink-muted">Aucune notification pour le moment.</p>}
-        </div>
+        {(() => {
+          const toutes = notifications ?? [];
+          const nouvelles = toutes.filter((n) => clesNouvelles.has(n.cle));
+          const archives = toutes.filter((n) => !clesNouvelles.has(n.cle));
+          const affichees = ongletNotifs === "nouvelles" ? nouvelles : archives;
+          return (
+            <>
+              <div className="mb-3">
+                <Onglets
+                  valeur={ongletNotifs}
+                  onChange={setOngletNotifs}
+                  options={[
+                    { valeur: "nouvelles", libelle: "Nouvelles", compteur: nouvelles.length },
+                    { valeur: "archives", libelle: "Archives", compteur: archives.length },
+                  ]}
+                />
+              </div>
+              <div className="flex flex-col divide-y divide-line">
+                {affichees.map((n) => (
+                  <Link key={n.cle} href={n.lien} onClick={() => setNotifOpen(false)} className="flex items-start gap-3 rounded-xl px-2 py-3 text-sm hover:bg-paper">
+                    <StatusDot tone={n.ton} />
+                    <p className="min-w-0 flex-1 text-ink">
+                      {n.titre && <span className="block font-semibold">{n.titre}</span>}
+                      {n.texte}
+                      {n.creeLe && <span className="mt-0.5 block text-xs text-ink-muted">{formatHorodatage(n.creeLe)}</span>}
+                    </p>
+                  </Link>
+                ))}
+                {affichees.length === 0 && (
+                  <p className="py-6 text-center text-sm text-ink-muted">{ongletNotifs === "nouvelles" ? "Rien de nouveau depuis votre dernière visite." : "Aucune notification archivée."}</p>
+                )}
+              </div>
+            </>
+          );
+        })()}
       </Modal>
     </header>
   );

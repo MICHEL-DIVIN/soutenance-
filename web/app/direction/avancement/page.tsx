@@ -5,7 +5,8 @@ import { BarChart3, SlidersHorizontal, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { TraceSignature } from "@/components/ui/BlocSignature";
 import { ArbreProgression, ResumeProgression } from "@/components/suivi/ArbreProgression";
-import { ActionsExport, Alerte, BadgeSignature, BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
+import { FenetreExport } from "@/components/restitution/FenetreExport";
+import { Alerte, BadgeSignature, BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { FiltresPeriode } from "@/components/restitution/FiltresPeriode";
@@ -82,7 +83,15 @@ export default function PageAvancement() {
                 </div>
               )}
             </div>
-            <ActionsExport parametres={{ etat: "avancement", du, au, departementId, classeId }} />
+            <FenetreExport
+              etats={[
+                { valeur: "avancement", libelle: "Avancement des programmes", description: "Une ligne par cours et par classe : pour une classe, un cours ou un enseignant précis." },
+                { valeur: "presences", libelle: "Présences en détail", description: "Une ligne par étudiant et par séance, sur le périmètre choisi." },
+              ]}
+              filtres={["classe", "ue", "enseignant", "periode"]}
+              initial={{ du, au, classeId }}
+              fixes={{ departementId }}
+            />
           </div>
         }
       />

@@ -387,11 +387,12 @@ export class SuiviService {
   }
 
   // --- CU33 : avancement des programmes (direction) ---
-  async avancement(filtres: { departementId?: string; classeId?: string; ueId?: string; du?: string; au?: string }) {
+  async avancement(filtres: { departementId?: string; classeId?: string; ueId?: string; enseignantId?: string; du?: string; au?: string }) {
     const qb = this.creneaux.createQueryBuilder("edt").leftJoinAndSelect("edt.classe", "classe").where("edt.statut = 'publie'");
     if (filtres.departementId) qb.andWhere("classe.departementId = :depId", { depId: filtres.departementId });
     if (filtres.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: filtres.classeId });
     if (filtres.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: filtres.ueId });
+    if (filtres.enseignantId) qb.andWhere("edt.enseignantId = :ens", { ens: filtres.enseignantId }); // titulaire de l'UE dans la classe
     const creneaux = await qb.getMany();
 
     const paires = new Map<string, { classeId: string; ueId: string; enseignantId: string; classeNom: string }>();
