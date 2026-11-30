@@ -79,6 +79,7 @@ export function etudiantVue(base: Base, u: UtilisateurStocke, aujourdhui: string
     statutCompte: u.statutCompte,
     dernierAcces: u.dernierAcces,
     appareilAssocie: u.identifiantAppareil !== null,
+    aPhoto: false, // ancien serveur JSON (inutilisé) : pas de photo d'identité
     inscription: inscription
       ? {
           id: inscription.id,

@@ -211,9 +211,14 @@ export type EtudiantVue = {
   statutCompte: StatutCompte;
   dernierAcces: string | null;
   appareilAssocie: boolean;
+  /** Photo d'identité déposée par la Scolarité (lue sur `GET /etudiants/:id/photo`). */
+  aPhoto: boolean;
   inscription: { id: string; classeId: string; classe: string; statut: StatutInscription; dateInscription: string } | null;
   parents: { id: string; nom: string; prenom: string; contact: string; lienFiliation: string }[];
 };
+
+/** Adoption de l'application par classe (année en cours) — `GET /comptes-etudiants/adoption`. */
+export type AdoptionClasse = { classeId: string; classe: string; inscrits: number; actives: number; telephones: number; notifications: number };
 
 export type DossierEtudiant = EtudiantVue & {
   inscriptions: { id: string; annee: string; anneeId: string; classe: string; classeId: string; statut: StatutInscription; dateInscription: string }[];

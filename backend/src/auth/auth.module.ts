@@ -4,6 +4,7 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { IdentityModule } from "../identity/identity.module.js";
 import { SessionEntity } from "./entities/session.entity.js";
 import { CodeVerificationEntity } from "./entities/code-verification.entity.js";
+import { AppareilConnuEntity } from "./entities/appareil-connu.entity.js";
 import { SequenceEntity } from "../common/entities/sequence.entity.js";
 import { SequenceService } from "../common/services/sequence.service.js";
 import { SmsModule } from "./services/sms/sms.module.js";
@@ -25,7 +26,7 @@ import { ComptesEtudiantsController } from "./comptes-etudiants.controller.js";
  * `AppModule`, s'exécute avant ceux-ci.
  */
 @Module({
-  imports: [IdentityModule, SmsModule, TypeOrmModule.forFeature([SessionEntity, CodeVerificationEntity, SequenceEntity])],
+  imports: [IdentityModule, SmsModule, TypeOrmModule.forFeature([SessionEntity, CodeVerificationEntity, SequenceEntity, AppareilConnuEntity])],
   controllers: [AuthController, EnseignantsController, ComptesEtudiantsController],
   providers: [
     SequenceService,

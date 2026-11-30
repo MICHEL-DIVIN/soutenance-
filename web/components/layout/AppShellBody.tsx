@@ -10,7 +10,7 @@ import { useSidebar } from "./SidebarContext";
 
 export function AppShellBody({ role, profil, roles, children }: { role: Role; profil: ProfilSession; roles: Role[]; children: ReactNode }) {
   const { isExpanded, isHovered } = useSidebar();
-  const contentMargin = isExpanded || isHovered ? "lg:ml-[236px]" : "lg:ml-[88px]";
+  const contentMargin = isExpanded || isHovered ? "lg:ml-[256px]" : "lg:ml-[88px]";
   const pathname = usePathname();
 
   return (

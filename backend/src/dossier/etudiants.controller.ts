@@ -1,4 +1,8 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { memoryStorage } from "multer";
+import type { Response } from "express";
+import { TAILLE_MAX_PHOTO } from "./services/etudiants.service.js";
 import { Throttle } from "@nestjs/throttler";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { periodeFiltre } from "../common/validation/decorateurs.js";
@@ -63,6 +67,31 @@ export class EtudiantsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   annulerMessage(@Param("id") id: string, @Param("envoiId") envoiId: string) {
     return this.etudiants.annulerMessage(id, envoiId);
+  }
+
+  /** Photo d'identité de la fiche : déposée, lue et retirée par la Scolarité seule (rôle de la classe). */
+  @Post(":id/photo")
+  @UseInterceptors(FileInterceptor("photo", { storage: memoryStorage(), limits: { fileSize: TAILLE_MAX_PHOTO, files: 1 } }))
+  deposerPhoto(@Param("id") id: string, @UploadedFile() photo?: Express.Multer.File) {
+    return this.etudiants.deposerPhoto(id, photo);
+  }
+
+  @Get(":id/photo")
+  @Header("X-Content-Type-Options", "nosniff")
+  @Header("Cache-Control", "private, no-store")
+  async lirePhoto(@Param("id") id: string, @Res() reponse: Response) {
+    const fichier = await this.etudiants.lirePhoto(id);
+    // helmet impose `same-origin` : la balise <img> de la fiche ne pourrait plus afficher la photo quand le site et
+    // l'API diffèrent par le port (développement) — `same-site` l'autorise, les sites tiers restent bloqués.
+    reponse.setHeader("Cross-Origin-Resource-Policy", "same-site");
+    reponse.setHeader("Content-Type", fichier.contentType);
+    reponse.send(fichier.contenu);
+  }
+
+  @Delete(":id/photo")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  retirerPhoto(@Param("id") id: string) {
+    return this.etudiants.retirerPhoto(id);
   }
 
   @Get(":id/assiduite")

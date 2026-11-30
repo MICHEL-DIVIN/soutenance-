@@ -22,7 +22,7 @@ export function PageHeader({ titre, description, cas, actions }: { titre: string
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4 print:mb-4">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <h1 className="font-display text-2xl font-medium text-ink">{titre}</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink">{titre}</h1>
           {cas && (
             <span className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide text-ink-muted print:hidden" title="Cas d'utilisation réalisé">
               {cas}
@@ -83,7 +83,9 @@ export function Chargement({ texte = "Chargement…" }: { texte?: string }) {
 export function EtatVide({ titre, texte, icone }: { titre: string; texte?: string; icone?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center">
-      <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-paper text-ink-muted">{icone ?? <Inbox size={20} />}</span>
+      {/* L'état vide est aussi utilisé à l'intérieur de cartes : pas de carte ici, seulement une pastille d'accent
+          bien visible sur le fond menthe comme sur le blanc. */}
+      <span className="mb-1 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent">{icone ?? <Inbox size={22} />}</span>
       <p className="text-sm font-semibold text-ink">{titre}</p>
       {texte && <p className="max-w-sm text-sm text-ink-muted">{texte}</p>}
     </div>
@@ -201,11 +203,21 @@ export const BadgeSignature = ({ statut }: { statut: StatutSignature }) => <Badg
 const TON_COMPTE: Record<StatutCompte, BadgeTone> = { actif: "success", suspendu: "danger", en_attente_activation: "warning" };
 export const BadgeCompte = ({ statut }: { statut: StatutCompte }) => <Badge tone={TON_COMPTE[statut]}>{LIBELLE_STATUT_COMPTE[statut]}</Badge>;
 
-export function BarreProgression({ valeur, ton = "accent" }: { valeur: number; ton?: "accent" | "warning" | "danger" }) {
-  const couleur = { accent: "bg-accent", warning: "bg-warning", danger: "bg-danger" }[ton];
+/** Aplats des barres de progression (mêmes couleurs que l'histogramme du tableau de bord). */
+const DEGRADE_PROGRESSION = {
+  accent: "#0b7a47",
+  warning: "#f3a250",
+  danger: "#ef6a4c",
+};
+
+/** Barre de progression qui se remplit à l'affichage (`delai` en ms pour une cascade dans une liste). */
+export function BarreProgression({ valeur, ton = "accent", delai = 0 }: { valeur: number; ton?: "accent" | "warning" | "danger"; delai?: number }) {
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-paper">
-      <div className={`h-full rounded-full ${couleur} transition-[width] duration-500`} style={{ width: `${Math.max(0, Math.min(100, valeur))}%` }} />
+    <div className="h-2.5 w-full overflow-hidden rounded-full bg-paper">
+      <div
+        className="progression-remplit h-full rounded-full transition-[width] duration-500"
+        style={{ width: `${Math.max(0, Math.min(100, valeur))}%`, background: DEGRADE_PROGRESSION[ton], animationDelay: `${delai}ms` }}
+      />
     </div>
   );
 }

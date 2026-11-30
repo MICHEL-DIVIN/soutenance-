@@ -10,6 +10,9 @@ import { SmsGatewayService } from "./sms/sms-gateway.service.js";
 import { SessionService } from "./session.service.js";
 import { erreurFormatTelephone, hacherMotDePasse, normaliserTelephone } from "../securite.js";
 import { genererId } from "../../common/util/id-generator.js";
+import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
+import { periodeCourante } from "../../planification/regles.js";
+import { aujourdhui } from "../../common/util/dates.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 
 /** `"{3 chiffres}Ci{3 chiffres}ra"` — format fixe garantissant `erreurRobustesse` (lettres + chiffres), pas
@@ -94,6 +97,33 @@ export class ComptesService {
     private readonly sessions: SessionService,
     private readonly sms: SmsGatewayService,
   ) {}
+
+  /**
+   * Adoption de l'application, par classe, pour l'année en cours (inscriptions actives ou redoublants) : combien
+   * d'étudiants ont activé leur compte, lié leur téléphone (premier scan) et reçoivent les notifications push.
+   * Indicateur de mise en service pour la Scolarité, inspiré des plateformes de vie scolaire ; rien de nominatif.
+   */
+  async adoption(): Promise<{ classeId: string; classe: string; inscrits: number; actives: number; telephones: number; notifications: number }[]> {
+    const annees = await this.dataSource.getRepository(AnneeAcademiqueEntity).find();
+    const anneeId = periodeCourante(annees, aujourdhui())?.id;
+    if (!anneeId) return [];
+    const lignes = await this.dataSource.query(
+      `SELECT c."id" AS "classeId", c."nom" AS "classe",
+              count(DISTINCT u."id")::int AS "inscrits",
+              count(DISTINCT u."id") FILTER (WHERE u."statutCompte" = 'actif')::int AS "actives",
+              count(DISTINCT u."id") FILTER (WHERE u."identifiantAppareil" IS NOT NULL)::int AS "telephones",
+              count(DISTINCT j."utilisateurId")::int AS "notifications"
+         FROM "inscriptions" i
+         JOIN "utilisateurs" u ON u."id" = i."etudiantId"
+         JOIN "classes" c ON c."id" = i."classeId"
+         LEFT JOIN "jetons_push" j ON j."utilisateurId" = u."id"
+        WHERE i."anneeId" = $1 AND i."statut" IN ('actif', 'redoublant')
+        GROUP BY c."id", c."nom"
+        ORDER BY c."nom"`,
+      [anneeId],
+    );
+    return lignes as { classeId: string; classe: string; inscrits: number; actives: number; telephones: number; notifications: number }[];
+  }
 
   /**
    * CU21. Le matricule (`ENS-{n}`, compteur global) sert aussi d'identifiant de connexion. Le mot de passe

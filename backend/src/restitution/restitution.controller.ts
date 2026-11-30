@@ -61,12 +61,27 @@ export class RestitutionController {
     @Query("du") du: string | undefined,
     @Query("au") au: string | undefined,
     @Query("departementId") departementId: string | undefined,
+    // Exporter un état précis plutôt que tout regroupé : un enseignant, un étudiant, une séance, une partie.
+    @Query("enseignantId") enseignantId: string | undefined,
+    @Query("etudiantId") etudiantId: string | undefined,
+    @Query("seanceId") seanceId: string | undefined,
+    @Query("partie") partie: string | undefined,
     @CurrentUser() utilisateur: UtilisateurEntity,
     @Req() requete: RequeteAuthentifiee,
     @Res() reponse: Response,
   ) {
     ({ du, au } = periodeFiltre(du, au));
-    const { nomFichier, contentType, contenu } = await this.export_.exporter(etat, format, requete.roles ?? [], utilisateur.id, ueId, classeId, du, au, departementId);
+    const { nomFichier, contentType, contenu } = await this.export_.exporter(etat, format, requete.roles ?? [], utilisateur.id, {
+      ueId,
+      classeId,
+      du,
+      au,
+      departementId,
+      enseignantId,
+      etudiantId,
+      seanceId,
+      partie,
+    });
     reponse.setHeader("Content-Type", contentType);
     reponse.setHeader("Content-Disposition", `attachment; filename="${nomFichier}"`);
     reponse.send(contenu);

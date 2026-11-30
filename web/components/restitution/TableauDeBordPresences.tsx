@@ -13,8 +13,72 @@ import type { TableauDeBord } from "@/lib/api-types";
 import { formatDateCourte } from "@/lib/dates";
 import { FiltresPeriode } from "./FiltresPeriode";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
+import { ActionBandeau, BandeauAccueil, PastilleBandeau } from "@/components/dashboard/BandeauAccueil";
+import { JaugeTaux } from "@/components/dashboard/JaugeTaux";
+import { CarteAdoption } from "@/components/dashboard/CarteAdoption";
+import { FenetreExport, type EtatExport } from "./FenetreExport";
+
+/** Exports du tableau de bord : la synthèse (ou une seule de ses parties), ou le détail des présences. */
+const ETATS_EXPORT_TABLEAU: EtatExport[] = [
+  { valeur: "tableau-de-bord", libelle: "Tableau de bord", description: "Taux de présence et absences, en entier ou une seule partie (par classe, par cours…).", parties: true },
+  { valeur: "presences", libelle: "Présences en détail", description: "Une ligne par étudiant et par séance : pour un cours, une classe, un enseignant ou une période." },
+];
 
 const tonTaux = (t: number) => (t < 75 ? "danger" : t < 88 ? "warning" : "accent");
+/** Aplat de chaque barre selon le seuil (pas de dégradé : couleurs franches et douces). */
+const degradeTaux = (t: number) => (t < 75 ? "#ef6a4c" : t < 88 ? "#f3a250" : "#0b7a47");
+
+function Legende() {
+  const elements: [number, string][] = [[90, "88 % et plus"], [80, "75 à 87 %"], [60, "Moins de 75 %"]];
+  return (
+    <ul className="flex flex-wrap gap-3 text-[11px] text-ink-muted">
+      {elements.map(([t, l]) => (
+        <li key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: degradeTaux(t) }} />{l}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** Histogramme du taux de présence par semaine, avec un axe gradué de 0 à 100 % et des lignes de repère. */
+function GraphiqueTendance({ tendance }: { tendance: TableauDeBord["tendance"] }) {
+  const graduations = [100, 75, 50, 25, 0];
+  // Sur un téléphone, une douzaine de semaines ne tient pas : le graphique défile horizontalement dans sa carte
+  // au lieu d'élargir la page.
+  return (
+    // pt-9 : place pour la bulle de valeur au-dessus d'une barre à 100 % (le défilement horizontal rogne aussi en hauteur).
+    <div className="scrollbar-fine -mx-1 overflow-x-auto px-1 pt-9">
+      <div className="flex min-w-[520px] gap-3">
+        <div className="flex h-48 flex-col justify-between pb-5 text-right">
+          {graduations.map((g) => <span key={g} className="tabular -translate-y-1.5 text-[10px] text-ink-muted">{g}</span>)}
+        </div>
+        <div className="relative flex-1">
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex h-[172px] flex-col justify-between" aria-hidden>
+            {graduations.map((g) => <span key={g} className="border-t border-dashed border-line" />)}
+          </div>
+          <div className="relative flex h-48 items-end gap-2 sm:gap-3">
+            {tendance.map((s, i) => (
+              <div key={s.semaine} className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                <div className="relative flex h-[172px] w-full max-w-10 items-end">
+                  <div
+                    aria-label={`Semaine du ${formatDateCourte(s.semaine)} : ${s.taux} %`}
+                    className="barre-pousse relative w-full rounded-t-xl transition-[filter,transform] duration-200 group-hover:brightness-95"
+                    style={{ height: `${s.taux}%`, background: degradeTaux(s.taux), animationDelay: `${i * 70}ms` }}
+                  >
+                    {/* Bulle de valeur au survol */}
+                    <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-[11px] font-semibold text-white opacity-0 shadow-md transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
+                      {s.taux} %
+                    </span>
+                  </div>
+                </div>
+                <span className="tabular whitespace-nowrap text-[10px] text-ink-muted">{formatDateCourte(s.semaine)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** CU22 — Tableau de bord des présences, en lecture seule, partagé Scolarité / Direction. */
 export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "direction" }) {
@@ -49,6 +113,22 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
 
   return (
     <div>
+      {/* Bandeau et calendrier sur une même rangée, à la même hauteur ; le calendrier passe dessous sur un écran
+          étroit. */}
+      <div className="rangee-accueil mb-6">
+        <BandeauAccueil
+          className="h-full"
+          indicateurs={t ? <PastilleBandeau><Percent size={15} /> {t.taux} % de présence sur la période</PastilleBandeau> : undefined}
+          actions={
+            espace === "scolarite" ? (
+              <ActionBandeau href="/scolarite/justificatifs"><FileClock size={16} /> Traiter les justificatifs</ActionBandeau>
+            ) : (
+              <ActionBandeau href="/direction/avancement"><CalendarCheck size={16} /> Avancement des programmes</ActionBandeau>
+            )
+          }
+        />
+        <CalendrierWidget className="calendrier-accueil" />
+      </div>
       <PageHeader
         titre="Tableau de bord des présences"
         cas="CU22 · CU29"
@@ -59,6 +139,11 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <FenetreExport
+              etats={ETATS_EXPORT_TABLEAU}
+              filtres={["classe", "ue", "enseignant", "periode"]}
+              initial={{ classeId, ueId, du, au }}
+            />
             <div ref={filtresRef} className="relative">
               <button type="button" aria-expanded={filtresOuverts} onClick={() => setFiltresOuverts((ouvert) => !ouvert)} className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition ${filtresOuverts ? "border-accent/40 bg-accent-soft/50 text-accent" : "border-border bg-surface text-ink hover:bg-paper"}`}>
                 <SlidersHorizontal size={15} /><span>Filtres</span>
@@ -93,36 +178,34 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
         <div className="flex flex-col gap-6">
           {/* Tuiles stat + mini-calendrier alignés sur une même rangée, comme le reste de l'app le fait déjà
               pour les tuiles entre elles (stagger-in) — le calendrier est un widget de coin, pas une section. */}
-          <div className="stagger-in flex flex-wrap items-start gap-4">
-            <div className="grid flex-1 grid-cols-2 gap-4 xl:grid-cols-4">
-              <StatCard variant="tile" tone="green" label="Taux de présence" value={String(t.taux)} suffix="%" icon={Percent} footLabel="Séances effectuées" footValue={String(t.seancesEffectuees)} />
-              <StatCard variant="tile" tone="orange" label="Absences non justifiées" value={String(t.absencesNonJustifiees)} icon={UserX} footLabel="Absences au total" footValue={String(t.absences)} />
-              <StatCard variant="tile" tone="purple" label="Justificatifs en attente" value={String(t.justificatifsEnAttente)} icon={FileClock} footLabel="À traiter par la Scolarité" />
-              <StatCard variant="tile" tone="blue" label="Présences enregistrées" value={String(t.presences)} icon={CalendarCheck} footLabel="Période" footValue={`${formatDateCourte(t.perimetre.du)} → ${formatDateCourte(t.perimetre.au)}`} />
-            </div>
-            <CalendrierWidget />
+          <div className="stagger-in grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard variant="tile" tone="green" label="Taux de présence" value={String(t.taux)} suffix="%" icon={Percent} footLabel="Séances effectuées" footValue={String(t.seancesEffectuees)} />
+            <StatCard variant="tile" tone="orange" label="Absences non justifiées" value={String(t.absencesNonJustifiees)} icon={UserX} footLabel="Absences au total" footValue={String(t.absences)} />
+            <StatCard variant="tile" tone="purple" label="Justificatifs en attente" value={String(t.justificatifsEnAttente)} icon={FileClock} footLabel="À traiter par la Scolarité" />
+            <StatCard variant="tile" tone="blue" label="Présences enregistrées" value={String(t.presences)} icon={CalendarCheck} footLabel="Période" footValue={`${formatDateCourte(t.perimetre.du)} → ${formatDateCourte(t.perimetre.au)}`} />
           </div>
 
-          <Card>
-            <h2 className="mb-4 text-base font-semibold text-ink">Tendance hebdomadaire</h2>
-            <div className="flex h-44 items-end gap-2">
-              {t.tendance.map((s) => (
-                <div key={s.semaine} className="flex flex-1 flex-col items-center gap-1.5">
-                  <span className="tabular text-[11px] font-semibold text-ink">{s.taux}%</span>
-                  <div className="flex h-32 w-full max-w-12 items-end rounded-lg bg-paper">
-                    <div className={`w-full rounded-lg ${s.taux < 75 ? "bg-danger" : s.taux < 88 ? "bg-warning" : "bg-accent"}`} style={{ height: `${s.taux}%` }} />
-                  </div>
-                  <span className="tabular text-[10px] text-ink-muted">{formatDateCourte(s.semaine)}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-
           <div className="grid gap-6 xl:grid-cols-3">
+            <Card className="min-w-0 xl:col-span-2">
+              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+                <h2>Tendance hebdomadaire</h2>
+                <Legende />
+              </div>
+              <GraphiqueTendance tendance={t.tendance} />
+            </Card>
+            <Card className="flex flex-col items-center">
+              <h2 className="self-start">Assiduité de la période</h2>
+              <div className="flex flex-1 items-center">
+                <JaugeTaux valeur={t.taux} libelle={`${t.presences} présences sur ${t.presences + t.absences} pointages`} />
+              </div>
+            </Card>
+          </div>
+
+          <div className="grid items-start gap-6 lg:grid-cols-2 2xl:grid-cols-3">
             <Card>
               <h2 className="mb-4 text-base font-semibold text-ink">Par classe</h2>
               <ul className="flex flex-col gap-4">
-                {t.parClasse.map((c) => (
+                {t.parClasse.map((c, i) => (
                   <li key={c.id}>
                     <div className="mb-1.5 flex justify-between text-sm">
                       <span className="font-medium text-ink">{c.nom}</span>
@@ -130,7 +213,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
                         {c.taux}% · {c.absencesNonJustifiees} abs. NJ
                       </span>
                     </div>
-                    <BarreProgression valeur={c.taux} ton={tonTaux(c.taux)} />
+                    <BarreProgression valeur={c.taux} ton={tonTaux(c.taux)} delai={300 + i * 90} />
                   </li>
                 ))}
               </ul>
@@ -138,7 +221,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
             <Card>
               <h2 className="mb-4 text-base font-semibold text-ink">Par UE</h2>
               <ul className="flex flex-col gap-4">
-                {t.parUE.map((u) => (
+                {t.parUE.map((u, i) => (
                   <li key={u.id}>
                     <div className="mb-1.5 flex justify-between gap-2 text-sm">
                       <span className="truncate font-medium text-ink">
@@ -146,7 +229,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
                       </span>
                       <span className="tabular text-ink-muted">{u.taux}%</span>
                     </div>
-                    <BarreProgression valeur={u.taux} ton={tonTaux(u.taux)} />
+                    <BarreProgression valeur={u.taux} ton={tonTaux(u.taux)} delai={300 + i * 90} />
                   </li>
                 ))}
               </ul>
@@ -177,6 +260,12 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
               )}
             </Card>
           </div>
+        </div>
+      )}
+      {/* Mise en service : la Scolarité suit l'adoption de l'application, classe par classe. */}
+      {espace === "scolarite" && (
+        <div className="mt-6">
+          <CarteAdoption />
         </div>
       )}
     </div>
