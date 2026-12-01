@@ -13,7 +13,7 @@ import { api, messageErreur, useDonnees } from "@/lib/client/api";
 import { useEnLigne } from "@/lib/client/reseau";
 import { peutDemarrer, saisieOuverte } from "@/lib/client/seances";
 import type { FeuilleAppel, LigneAppel, QRCourant, SeanceVue } from "@/lib/api-types";
-import { formatDateLongue, formatHorodatage } from "@/lib/dates";
+import { formatDateLongue, formatHeure, formatHorodatage } from "@/lib/dates";
 
 /**
  * Écran allumé tant que le QR est affiché : une tablette ou un ordinateur posé dans la salle se met sinon en
@@ -257,7 +257,7 @@ export default function PageSeance() {
                       <BadgePresence statut={l.presence.statut} />
                       <span className="tabular text-xs text-ink-muted">
                         {l.presence.modeValidation === "automatique" ? (l.presence.statut === "present" ? "scan" : "constat") : "manuel"}
-                        {l.presence.sansTelephone ? " · sans téléphone" : ""} · {l.presence.heureValidation}
+                        {l.presence.sansTelephone ? " · sans téléphone" : ""} · {formatHeure(l.presence.heureValidation)}
                       </span>
                       {l.presence.justificatif && <BadgeJustificatif statut={l.presence.justificatif} />}
                     </>

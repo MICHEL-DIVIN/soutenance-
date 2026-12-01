@@ -83,7 +83,7 @@ export default function PageCalendrierAcademique() {
         <EtatVide icone={<CalendarOff size={20} />} titre="Aucun événement académique" texte="Ajoute la rentrée, les congés, les sessions d'examens..." />
       ) : (
         <Card className="overflow-x-auto p-0">
-          <table className="data-table w-full min-w-[760px] text-sm">
+          <table className="data-table table-cartes w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
                 <th className="px-5 py-3 font-medium">Période</th>
@@ -99,14 +99,14 @@ export default function PageCalendrierAcademique() {
                   <td className="whitespace-nowrap px-5 py-3 text-ink-muted">
                     {e.dateDebut === e.dateFin ? formatDateLongue(e.dateDebut) : `${formatDateLongue(e.dateDebut)} → ${formatDateLongue(e.dateFin)}`}
                   </td>
-                  <td className="px-3 py-3">
+                  <td data-label="Type" className="px-3 py-3">
                     <Badge tone={TONE_TYPE[e.type]}>{LIBELLE_TYPE_EVENEMENT[e.type]}</Badge>
                   </td>
-                  <td className="px-3 py-3 font-medium text-ink">
+                  <td data-label="Événement" className="px-3 py-3 font-medium text-ink">
                     {e.libelle}
                     {TYPES_SUSPENDANT_COURS.includes(e.type) && <span className="ml-2 text-xs font-normal text-danger">· suspend les cours</span>}
                   </td>
-                  <td className="px-3 py-3 text-ink-muted">{e.semestresConcernes === "impairs" ? "Semestres impairs (1,3,5)" : e.semestresConcernes === "pairs" ? "Semestres pairs (2,4,6)" : "Tout le monde"}</td>
+                  <td data-label="Concerne" className="px-3 py-3 text-ink-muted">{e.semestresConcernes === "impairs" ? "Semestres impairs (1,3,5)" : e.semestresConcernes === "pairs" ? "Semestres pairs (2,4,6)" : "Tout le monde"}</td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
                       <Bouton

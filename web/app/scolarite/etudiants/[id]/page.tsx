@@ -14,7 +14,7 @@ import { StatutSms } from "@/components/auth/StatutSms";
 import { api, messageErreur, urlApi, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { AssiduiteEtudiant, DossierEtudiant, EtudiantVue, ReponseSms, StatutEnvoiSms } from "@/lib/api-types";
 import { LIBELLE_INSCRIPTION, LIBELLE_ROLE_BUREAU, type StatutInscription } from "@/lib/domain";
-import { formatDateLongue, formatHorodatage } from "@/lib/dates";
+import { formatDate, formatDateLongue, formatHorodatage } from "@/lib/dates";
 import { FenetreRefus } from "@/components/justificatifs/FenetreRefus";
 import { EnteteFicheEtudiant } from "@/components/dossier/EnteteFicheEtudiant";
 import { FenetreExport } from "@/components/restitution/FenetreExport";
@@ -150,7 +150,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
             <h3 className="mb-1 mt-4 text-sm font-semibold text-ink">Mandats au bureau de classe</h3>
             {dossier.mandats.map((m, k) => (
               <p key={k} className="text-sm text-ink-muted">
-                {LIBELLE_ROLE_BUREAU[m.role]} · {m.classe} ({m.annee}), élu le {m.dateElection}
+                {LIBELLE_ROLE_BUREAU[m.role]} · {m.classe} ({m.annee}), élu le {formatDate(m.dateElection)}
               </p>
             ))}
           </>

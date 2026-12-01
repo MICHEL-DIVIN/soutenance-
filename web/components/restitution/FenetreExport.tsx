@@ -71,9 +71,11 @@ export function FenetreExport({
 
   return (
     <>
-      <Bouton variante="secondaire" icone={<FileDown size={15} />} onClick={ouvrir}>
-        {libelle}
-      </Bouton>
+      <span data-visite="exporter" className="inline-flex">
+        <Bouton variante="secondaire" icone={<FileDown size={15} />} onClick={ouvrir}>
+          {libelle}
+        </Bouton>
+      </span>
       <Modal open={ouverte} onClose={() => setOuverte(false)} title="Exporter un état" description="Choisissez exactement ce que vous voulez : un cours, une classe, un enseignant, une période." width="max-w-xl">
         <div className="flex flex-col gap-5">
           {etats.length > 1 && (

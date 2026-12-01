@@ -1,6 +1,20 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+
+/** Vrai sur un écran de téléphone (< 640 px, le palier `sm` de Tailwind), suivi en direct (rotation, fenêtre). */
+const REQUETE_TELEPHONE = "(max-width: 639px)";
+function useEstTelephone(): boolean {
+  return useSyncExternalStore(
+    (rappel) => {
+      const mq = window.matchMedia(REQUETE_TELEPHONE);
+      mq.addEventListener("change", rappel);
+      return () => mq.removeEventListener("change", rappel);
+    },
+    () => window.matchMedia(REQUETE_TELEPHONE).matches,
+    () => false
+  );
+}
 
 /**
  * Grille horaire générique (axe du temps + colonnes de jours), dans l'esprit de la vue « semaine » des
@@ -95,16 +109,53 @@ export function GrilleHoraire({
   for (let m = debutMin; m <= finMin; m += 60) heures.push(m);
   const nowMin = heureActuelle ? versMinutes(heureActuelle) : null;
 
+  // Téléphone : six colonnes de jours ne tiennent pas en 390 px (deux jours et demi visibles, blocs illisibles).
+  // On affiche UN jour à la fois sur toute la largeur, choisi dans une rangée de jours — comme l'agenda du
+  // téléphone. Par défaut : aujourd'hui, sinon le premier jour qui a des blocs.
+  const telephone = useEstTelephone();
+  const [jourChoisi, setJourChoisi] = useState<string | null>(null);
+  const jourParDefaut = colonnes.find((c) => c.active)?.cle ?? colonnes.find((c) => blocs.some((b) => b.colonne === c.cle))?.cle ?? colonnes[0]?.cle;
+  const jourMobile = jourChoisi && colonnes.some((c) => c.cle === jourChoisi) ? jourChoisi : jourParDefaut;
+  const colonnesAffichees = telephone ? colonnes.filter((c) => c.cle === jourMobile) : colonnes;
+
   return (
+    <div className="flex flex-col gap-3">
+      {telephone && (
+        <div className="scrollbar-hidden -mx-1 flex gap-1.5 overflow-x-auto px-1" role="tablist" aria-label="Jour affiché">
+          {colonnes.map((col) => {
+            const choisi = col.cle === jourMobile;
+            const nombre = blocs.filter((b) => b.colonne === col.cle).length;
+            return (
+              <button
+                key={col.cle}
+                type="button"
+                role="tab"
+                aria-selected={choisi}
+                onClick={() => setJourChoisi(col.cle)}
+                className={`flex min-w-[52px] flex-1 flex-col items-center rounded-2xl px-2 py-2 transition-colors ${
+                  choisi ? "bg-accent text-white shadow-sm" : col.active ? "bg-accent-soft text-accent" : "bg-surface text-ink"
+                }`}
+              >
+                <span className={`text-[11px] font-semibold uppercase ${choisi ? "text-white/80" : "text-ink-muted"}`}>{col.libelle}</span>
+                {col.sousLibelle && <span className="tabular text-base font-bold leading-tight">{col.sousLibelle}</span>}
+                <span className={`mt-1 h-1.5 w-1.5 rounded-full ${nombre === 0 ? "bg-transparent" : choisi ? "bg-white" : "bg-accent"}`} aria-hidden="true" />
+                <span className="sr-only">{nombre} élément(s)</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     <div className="scrollbar-fine overflow-x-auto rounded-2xl border border-border bg-surface shadow-[0_3px_14px_rgba(30,42,59,0.045)]">
-      <div className="grid min-w-[760px]" style={{ gridTemplateColumns: `52px repeat(${colonnes.length}, minmax(0, 1fr))` }}>
-        <div className="border-b border-line" />
-        {colonnes.map((col) => (
-          <div key={col.cle} className={`border-b border-l border-line px-2 py-2.5 text-center ${col.active ? "bg-accent-soft" : ""}`}>
-            <p className={`text-[11px] font-semibold uppercase tracking-wide ${col.active ? "text-accent" : "text-ink-muted"}`}>{col.libelle}</p>
-            {col.sousLibelle && <p className={`tabular mt-0.5 text-sm font-semibold ${col.active ? "text-accent" : "text-ink"}`}>{col.sousLibelle}</p>}
-          </div>
-        ))}
+      <div className={`grid ${telephone ? "" : "min-w-[760px]"}`} style={{ gridTemplateColumns: `52px repeat(${colonnesAffichees.length}, minmax(0, 1fr))` }}>
+        {/* Sur téléphone, le jour est déjà indiqué par la rangée de jours au-dessus : pas d'en-tête de colonne. */}
+        {!telephone && <div className="border-b border-line" />}
+        {!telephone &&
+          colonnesAffichees.map((col) => (
+            <div key={col.cle} className={`border-b border-l border-line px-2 py-2.5 text-center ${col.active ? "bg-accent-soft" : ""}`}>
+              <p className={`text-[11px] font-semibold uppercase tracking-wide ${col.active ? "text-accent" : "text-ink-muted"}`}>{col.libelle}</p>
+              {col.sousLibelle && <p className={`tabular mt-0.5 text-sm font-semibold ${col.active ? "text-accent" : "text-ink"}`}>{col.sousLibelle}</p>}
+            </div>
+          ))}
 
         <div className="relative" style={{ height: hauteurTotale }}>
           {heures.map((m) => (
@@ -114,7 +165,7 @@ export function GrilleHoraire({
           ))}
         </div>
 
-        {colonnes.map((col) => {
+        {colonnesAffichees.map((col) => {
           const blocsColonne = blocs.filter((b) => b.colonne === col.cle);
           const dispositions = disposerEnColonnes(blocsColonne.map((b) => ({ id: b.id, debut: versMinutes(b.heureDebut), fin: versMinutes(b.heureFin) })));
           return (
@@ -173,6 +224,7 @@ export function GrilleHoraire({
           );
         })}
       </div>
+    </div>
     </div>
   );
 }

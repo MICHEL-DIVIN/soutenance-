@@ -283,11 +283,24 @@ body {
   bottom: -90px;
 }
 
+/* Une case de grille ne s'élargit jamais pour suivre son contenu (texte long, tableau) : sans cela, une seule
+   ligne trop longue poussait toute la carte hors de l'écran du téléphone. `:where` = spécificité nulle, toute
+   classe utilitaire reste prioritaire. */
+:where(.grid) > * {
+  min-width: 0;
+}
+
 /* Rangée d'accueil des tableaux de bord : bandeau à gauche, calendrier à droite, à la même hauteur ; le
    calendrier passe sous le bandeau quand la place manque. */
 .rangee-accueil {
   display: grid;
   gap: 1.5rem;
+}
+/* Téléphone : le calendrier, étroit et loin sous le bandeau, répétait la date déjà affichée — il est masqué. */
+@media (max-width: 639px) {
+  .rangee-accueil .calendrier-accueil {
+    display: none;
+  }
 }
 @media (min-width: 1200px) {
   .rangee-accueil {
@@ -341,6 +354,65 @@ body {
 
 .data-table tbody tr:hover {
   background: var(--color-paper);
+}
+
+/* Tableaux sur téléphone : chaque ligne devient une petite fiche, chaque cellule une ligne « libellé … valeur »
+   (le libellé vient de `data-label`, l'en-tête du tableau est masqué). Plus de colonnes coupées ni de défilement
+   horizontal caché : tout se lit de haut en bas. `cellule-bloc` : libellé au-dessus, contenu sur toute la largeur
+   (barres de progression, remarques) ; `cellule-ordi` : cellule inutile sur téléphone (flèche « ouvrir »). */
+@media (max-width: 639px) {
+  .table-cartes {
+    min-width: 0 !important;
+  }
+  .table-cartes thead {
+    display: none;
+  }
+  .table-cartes tbody,
+  .table-cartes tr,
+  .table-cartes td {
+    display: block;
+    width: auto !important;
+  }
+  .table-cartes tr {
+    padding: 0.875rem 1rem;
+  }
+  .table-cartes td {
+    padding: 0.2rem 0 !important;
+    text-align: left !important;
+    white-space: normal !important;
+  }
+  .table-cartes td[data-label] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    text-align: right !important;
+  }
+  .table-cartes td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    color: var(--color-ink-muted);
+    text-align: left;
+  }
+  .table-cartes td.cellule-bloc {
+    display: block;
+    text-align: left !important;
+  }
+  .table-cartes td.cellule-bloc::before {
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+  .table-cartes td.cellule-ordi,
+  .table-cartes td:empty {
+    display: none;
+  }
+  /* Boutons d'action alignés à droite sur ordinateur : à gauche et sur plusieurs lignes au besoin ici. */
+  .table-cartes td .justify-end {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    padding-top: 0.35rem;
+  }
 }
 
 /* Les navigateurs imposent sinon un fond bleu aux champs de connexion remplis. */

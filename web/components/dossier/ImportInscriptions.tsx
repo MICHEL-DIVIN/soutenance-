@@ -168,7 +168,7 @@ export function ImportInscriptions({ ouvert, onFermer, onImporte }: { ouvert: bo
               </label>
             </div>
             <div className="max-h-[45vh] overflow-auto rounded-xl border border-line">
-              <table className="data-table w-full min-w-[720px] text-sm">
+              <table className="data-table table-cartes w-full min-w-[720px] text-sm">
                 <thead className="sticky top-0 bg-surface">
                   <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
                     <th className="px-3 py-2 font-medium">Ligne</th>
@@ -181,15 +181,15 @@ export function ImportInscriptions({ ouvert, onFermer, onImporte }: { ouvert: bo
                 <tbody>
                   {lignes.map((l) => (
                     <tr key={l.ligne} className="border-b border-line align-top last:border-0">
-                      <td className="px-3 py-2 font-mono text-xs text-ink-muted">{l.ligne}</td>
+                      <td data-label="Ligne" className="px-3 py-2 font-mono text-xs text-ink-muted">{l.ligne}</td>
                       <td className="px-3 py-2">
                         <span className="font-medium text-ink">
                           {l.nom} {l.prenom}
                         </span>
                         {l.matricule && <span className="block font-mono text-[11px] text-ink-muted">{l.matricule}</span>}
                       </td>
-                      <td className="px-3 py-2 text-ink">{l.classe}</td>
-                      <td className="px-3 py-2">
+                      <td data-label="Classe" className="px-3 py-2 text-ink">{l.classe}</td>
+                      <td data-label="Résultat" className="px-3 py-2">
                         <Badge tone={VERDICTS[l.verdict].ton}>{VERDICTS[l.verdict].libelle}</Badge>
                       </td>
                       <td className="px-3 py-2 text-xs">

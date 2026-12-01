@@ -42,25 +42,26 @@ export function StatCard({
     const { fg, bg } = TONE_COLORS[tileTone];
     return (
       <div className="card-elevated relative flex flex-col overflow-hidden rounded-[22px] bg-surface">
-        <div className="relative flex items-start justify-between gap-4 p-5">
+        {/* Téléphone : deux cartes par rangée, donc marges, chiffre et icône réduits pour tenir dans ~170 px. */}
+        <div className="relative flex items-start justify-between gap-2 p-4 sm:gap-4 sm:p-5">
           <div className="min-w-0 flex-1">
             {/* Hauteur minimale de deux lignes : le libellé peut passer à la ligne
                 sans désaligner les cartes voisines, et n'est jamais coupé. */}
-            <p className="flex min-h-[2.6em] items-start text-[12px] font-bold uppercase leading-snug tracking-[0.06em] text-ink-muted">
+            <p className="flex min-h-[2.6em] items-start text-[11px] font-bold uppercase leading-snug tracking-[0.05em] text-ink-muted sm:text-[12px] sm:tracking-[0.06em]">
               {label}
             </p>
-            <p className="tabular mt-1 whitespace-nowrap font-display text-[36px] font-bold leading-none" style={{ color: fg }}>
+            <p className="tabular mt-1 whitespace-nowrap font-display text-[28px] font-bold leading-none sm:text-[36px]" style={{ color: fg }}>
               <CountUp value={value} />
-              {suffix && <span className="ml-1 font-sans text-lg font-semibold opacity-70">{suffix}</span>}
+              {suffix && <span className="ml-1 font-sans text-base font-semibold opacity-70 sm:text-lg">{suffix}</span>}
             </p>
           </div>
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ background: bg, color: fg }}>
+          <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:flex" style={{ background: bg, color: fg }}>
             <Icon size={22} />
           </span>
         </div>
 
         {(footLabel || footValue) && (
-          <div className="mt-auto flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-[12px] text-ink-muted">
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-line px-4 py-2.5 text-[11px] text-ink-muted sm:px-5 sm:py-3 sm:text-[12px]">
             <span>{footLabel}</span>
             <span className="tabular font-semibold text-ink">{footValue}</span>
           </div>

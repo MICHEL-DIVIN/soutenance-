@@ -7,6 +7,7 @@ import { useDonnees } from "@/lib/client/api";
 import type { AdoptionClasse } from "@/lib/api-types";
 
 const pourcent = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
+const LIBELLES_COLONNES = ["Comptes activés", "Téléphones liés", "Notifications"];
 const ton = (p: number): "danger" | "warning" | "accent" => (p < 50 ? "danger" : p < 80 ? "warning" : "accent");
 
 /**
@@ -43,7 +44,7 @@ export function CarteAdoption() {
       {classes && classes.length === 0 && <p className="text-sm text-ink-muted">Aucune inscription pour l&apos;année en cours.</p>}
       {classes && classes.length > 0 && (
         <div className="overflow-x-auto scrollbar-fine">
-          <table className="data-table w-full min-w-[560px] text-left text-sm">
+          <table className="data-table table-cartes w-full min-w-[560px] text-left text-sm">
             <thead className="border-b border-line text-xs uppercase tracking-wide text-ink-muted">
               <tr>
                 <th className="py-2 pr-4 font-semibold">Classe</th>
@@ -64,7 +65,7 @@ export function CarteAdoption() {
                     {colonnes.map((n, j) => {
                       const p = pourcent(n, c.inscrits);
                       return (
-                        <td key={j} className={`py-3 ${j < 2 ? "pr-4" : ""}`}>
+                        <td key={j} data-label={LIBELLES_COLONNES[j]} className={`cellule-bloc py-3 ${j < 2 ? "pr-4" : ""}`}>
                           <div className="mb-1 flex justify-between text-xs">
                             <span className="tabular font-semibold text-ink">{p} %</span>
                             <span className="tabular text-ink-muted">

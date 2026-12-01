@@ -7,7 +7,7 @@ import { Alerte, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { Select } from "@/components/ui/Select";
 import { useDonnees } from "@/lib/client/api";
 import type { CahierEntree } from "@/lib/api-types";
-import { formatDateLongue } from "@/lib/dates";
+import { formatDate, formatDateLongue } from "@/lib/dates";
 
 /** CU30 — Cahier de texte de la classe : seul le contenu signé par l'enseignant est diffusé. */
 export default function PageCahierDeTexte() {
@@ -53,7 +53,7 @@ export default function PageCahierDeTexte() {
                   </p>
                   <p className="text-sm text-ink">{fiche.contenuTraite}</p>
                   {fiche.remarques && <p className="text-xs text-ink-muted">Remarques : {fiche.remarques}</p>}
-                  {fiche.dateSignature && <p className="text-xs text-ink-muted">Validée par l&apos;enseignant le {fiche.dateSignature}</p>}
+                  {fiche.dateSignature && <p className="text-xs text-ink-muted">Validée par l&apos;enseignant le {formatDate(fiche.dateSignature)}</p>}
                 </>
               ) : (
                 <p className="text-sm italic text-ink-muted">Séance non documentée : aucune fiche de cours n&apos;a été rédigée.</p>

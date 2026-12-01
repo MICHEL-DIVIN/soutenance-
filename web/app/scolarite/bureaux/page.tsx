@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/Select";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { EtudiantVue, MandatVue } from "@/lib/api-types";
 import { LIBELLE_ROLE_BUREAU, type RoleBureau } from "@/lib/domain";
+import { formatDate } from "@/lib/dates";
 
 /** CU15 — Gérer le bureau de classe : enregistrer une élection, en conservant l'historique des mandats. */
 export default function PageBureaux() {
@@ -74,7 +75,7 @@ export default function PageBureaux() {
                         <p className="text-xs text-ink-muted">{LIBELLE_ROLE_BUREAU[r]}</p>
                         <p className="text-sm font-medium text-ink">{titulaire ? `${titulaire.etudiant.prenom} ${titulaire.etudiant.nom}` : "Poste vacant"}</p>
                       </div>
-                      {titulaire ? <span className="text-xs text-ink-muted">élu le {titulaire.dateElection}</span> : <Badge tone="warning">À pourvoir</Badge>}
+                      {titulaire ? <span className="text-xs text-ink-muted">élu le {formatDate(titulaire.dateElection)}</span> : <Badge tone="warning">À pourvoir</Badge>}
                     </li>
                   );
                 })}
@@ -86,7 +87,7 @@ export default function PageBureaux() {
                   </p>
                   {historique.map((m) => (
                     <p key={m.id} className="text-xs text-ink-muted">
-                      {LIBELLE_ROLE_BUREAU[m.role]} : {m.etudiant.prenom} {m.etudiant.nom} (élu le {m.dateElection})
+                      {LIBELLE_ROLE_BUREAU[m.role]} : {m.etudiant.prenom} {m.etudiant.nom} (élu le {formatDate(m.dateElection)})
                     </p>
                   ))}
                 </div>

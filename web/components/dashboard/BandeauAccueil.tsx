@@ -36,7 +36,7 @@ export function BandeauAccueil({ actions, indicateurs, className }: { actions?: 
   const { role, profil } = useSessionEspace();
   const { salut, Icone } = momentDuJour();
   return (
-    <section className={`bandeau-accueil relative overflow-hidden rounded-[26px] px-6 py-6 text-white sm:px-8 sm:py-7 print:hidden ${className ?? "mb-6"}`}>
+    <section data-visite="bandeau" className={`bandeau-accueil relative overflow-hidden rounded-[26px] px-6 py-6 text-white sm:px-8 sm:py-7 print:hidden ${className ?? "mb-6"}`}>
       <div className="bandeau-entree relative z-10 flex flex-col gap-4 md:max-w-[62%]">
         <div>
           <p className="flex items-center gap-2 text-sm font-medium text-white/80">
