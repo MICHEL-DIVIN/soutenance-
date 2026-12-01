@@ -322,21 +322,17 @@ body {
 .stat-tile {
   position: relative;
   overflow: hidden;
-  box-shadow: var(--shadow-stat);
 }
 
 .stat-tile-foot {
   border-top: 1px solid rgb(255 255 255 / 0.2);
 }
 
-/* Chaque teinte porte sa propre ombre — un détail qu'un template générique
-   n'a jamais (une seule ombre noire pour toutes les cartes, quelle que soit
-   leur couleur). Ici la carte projette littéralement sa propre couleur. */
-.stat-green { background: var(--grad-green); box-shadow: 0 12px 28px rgb(29 167 95 / 0.28); }
-.stat-blue { background: var(--grad-blue); box-shadow: 0 12px 28px rgb(43 123 212 / 0.28); }
-.stat-purple { background: var(--grad-purple); box-shadow: 0 12px 28px rgb(138 63 209 / 0.28); }
-.stat-orange { background: var(--grad-orange); box-shadow: 0 12px 28px rgb(240 81 42 / 0.28); }
-.stat-teal { background: var(--grad-teal); box-shadow: 0 12px 28px rgb(22 168 155 / 0.28); }
+.stat-green { background: var(--grad-green); }
+.stat-blue { background: var(--grad-blue); }
+.stat-purple { background: var(--grad-purple); }
+.stat-orange { background: var(--grad-orange); }
+.stat-teal { background: var(--grad-teal); }
 
 /* Même principe d'ombre teintée que les tuiles stat — pour les cartes à
    lavis pastel (départements, etc.) : chacune projette sa propre couleur

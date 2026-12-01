@@ -16,14 +16,14 @@ export function NavigationSemaine({ lundi, onChange }: { lundi: string; onChange
 
   return (
     <div className="flex items-center gap-2 print:hidden">
-      <button type="button" onClick={() => onChange(ajouterJours(lundi, -7))} aria-label="Semaine précédente" className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-muted shadow-[0_1px_3px_rgba(30,42,59,0.06)] hover:text-ink">
+      <button type="button" onClick={() => onChange(ajouterJours(lundi, -7))} aria-label="Semaine précédente" className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-ink-muted transition-colors hover:bg-paper hover:text-ink">
         <ChevronLeft size={16} />
       </button>
       <p className="min-w-[190px] text-center text-sm font-semibold text-ink">Semaine du {format(lundi, !memeMois)} au {format(samedi, true)}</p>
-      <button type="button" onClick={() => onChange(ajouterJours(lundi, 7))} aria-label="Semaine suivante" className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-muted shadow-[0_1px_3px_rgba(30,42,59,0.06)] hover:text-ink">
+      <button type="button" onClick={() => onChange(ajouterJours(lundi, 7))} aria-label="Semaine suivante" className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-ink-muted transition-colors hover:bg-paper hover:text-ink">
         <ChevronRight size={16} />
       </button>
-      {!courante && <button type="button" onClick={() => onChange(lundiDe(dateISO()))} className="rounded-full px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent-soft">Cette semaine</button>}
+      {!courante && <button type="button" onClick={() => onChange(lundiDe(dateISO()))} className="cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent-soft">Cette semaine</button>}
     </div>
   );
 }

@@ -60,7 +60,7 @@ function ModeTablette({ qr, seance, onFermer }: { qr: QRCourant | null; seance: 
 
   return (
     <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-6 bg-paper p-6">
-      <button type="button" onClick={onFermer} aria-label="Quitter le mode tablette" className="absolute right-6 top-6 flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-muted shadow hover:text-ink">
+      <button type="button" onClick={onFermer} aria-label="Quitter le mode tablette" className="absolute right-6 top-6 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-ink-muted hover:text-ink">
         <X size={20} />
       </button>
       <div className="text-center">
@@ -143,11 +143,13 @@ export default function PageSeance() {
   const ouverte = saisieOuverte(seance);
   const presents = appel.lignes.filter((l) => l.presence?.statut === "present").length;
   const nonPointes = appel.lignes.filter((l) => !l.presence);
+  const absents = appel.lignes.filter((l) => l.presence && l.presence.statut !== "present").length;
+  const tauxPresence = appel.lignes.length > 0 ? Math.round((presents / appel.lignes.length) * 100) : 0;
   const modifiable = (l: LigneAppel) => ouverte && !(l.presence?.statut === "present" && l.presence.modeValidation === "automatique") && l.presence?.statut !== "absent_justifie";
 
   return (
     <div>
-      <Link href="/enseignant/seances" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink print:hidden">
+      <Link href="/enseignant/seances" className="mb-4 inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-paper hover:text-ink print:hidden">
         <ArrowLeft size={15} /> Mes séances
       </Link>
       <PageHeader
@@ -157,16 +159,16 @@ export default function PageSeance() {
         actions={
           <>
             {seance.statut === "prevue" && (
-              <Bouton icone={<Play size={15} />} disabled={!peutDemarrer(seance)} chargement={action === "demarrer"} onClick={() => executer("demarrer", `seances/${id}/demarrage`, undefined, () => "Séance démarrée : le QR est actif.")}>
+              <Bouton className="rounded-md" icone={<Play size={15} />} disabled={!peutDemarrer(seance)} chargement={action === "demarrer"} onClick={() => executer("demarrer", `seances/${id}/demarrage`, undefined, () => "Séance démarrée : le QR est actif.")}>
                 Démarrer la séance
               </Bouton>
             )}
             {enCours && (
               <>
-                <Bouton variante="secondaire" icone={<Maximize2 size={15} />} onClick={() => setTablette(true)}>
+                <Bouton className="rounded-md" variante="secondaire" icone={<Maximize2 size={15} />} onClick={() => setTablette(true)}>
                   Mode tablette
                 </Bouton>
-                <Bouton variante="danger" icone={<Square size={14} />} onClick={() => setConfirmation(true)}>
+                <Bouton className="rounded-md" variante="danger" icone={<Square size={14} />} onClick={() => setConfirmation(true)}>
                   Clôturer la séance
                 </Bouton>
               </>
@@ -184,17 +186,27 @@ export default function PageSeance() {
         }
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-muted">
-        <BadgeSeance statut={seance.statut} />
-        <span className="inline-flex items-center gap-1.5">
-          <Users size={14} /> {seance.classe.nom}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <MapPin size={14} /> {seance.salle.nom}
-        </span>
-        {seance.horodatageDemarrage && <span>Démarrée le {formatHorodatage(seance.horodatageDemarrage)}</span>}
-        {seance.horodatageCloture && <span>Clôturée le {formatHorodatage(seance.horodatageCloture)}</span>}
-      </div>
+      <Card className="mb-5 rounded-lg border border-border p-3 shadow-none" style={{ boxShadow: "none" }}>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="flex items-center gap-2 rounded-md bg-paper/50 px-3 py-2">
+            <BadgeSeance statut={seance.statut} />
+            <span className="text-xs text-ink-muted">{formatDateLongue(seance.date)}</span>
+          </div>
+          <div className="flex items-center gap-2 rounded-md border border-line px-3 py-2 text-xs text-ink">
+            <Users size={14} className="shrink-0 text-accent" /> {seance.classe.nom}
+          </div>
+          <div className="flex items-center gap-2 rounded-md border border-line px-3 py-2 text-xs text-ink">
+            <MapPin size={14} className="shrink-0 text-accent" /> {seance.salle.nom}
+          </div>
+          <div className="rounded-md border border-line px-3 py-2 text-xs text-ink-muted">
+            {seance.horodatageCloture
+              ? `Clôturée ${formatHorodatage(seance.horodatageCloture)}`
+              : seance.horodatageDemarrage
+                ? `Démarrée ${formatHorodatage(seance.horodatageDemarrage)}`
+                : `${seance.heureDebut}–${seance.heureFin}`}
+          </div>
+        </div>
+      </Card>
 
       {seance.statut === "prevue" && !peutDemarrer(seance) && (
         <div className="mb-5">
@@ -220,55 +232,80 @@ export default function PageSeance() {
         </div>
       )}
 
-      <div className={`grid gap-6 ${enCours ? "xl:grid-cols-[minmax(0,420px)_1fr]" : ""}`}>
+      <div className={`grid items-start gap-4 ${enCours ? "xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]" : ""}`}>
         {enCours && (
-          <Card className="flex flex-col items-center gap-4 self-start py-8">
-            <p className="text-sm font-semibold uppercase tracking-wide text-ink-muted">QR de présence</p>
-            <QRDynamique qr={qr} seanceId={seance.id} taille={280} />
+          <Card className="flex flex-col items-center gap-4 rounded-lg border border-border p-5 shadow-none" style={{ boxShadow: "none" }}>
+            <div className="w-full text-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Pointage en direct</p>
+              <h2 className="mt-1 text-base font-semibold text-ink">QR de présence</h2>
+            </div>
+            <div className="rounded-md border border-line bg-white p-3">
+              <QRDynamique qr={qr} seanceId={seance.id} taille={260} />
+            </div>
             <p className="tabular text-xl font-semibold text-ink">
               {presents} / {appel.lignes.length} présents
             </p>
+            <div className="w-full">
+              <div className="mb-1 flex justify-between text-[11px] text-ink-muted">
+                <span>Progression de l’appel</span><span className="tabular font-medium text-ink">{tauxPresence}%</span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-paper">
+                <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${tauxPresence}%` }} />
+              </div>
+            </div>
           </Card>
         )}
 
-        <Card className="p-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
+        <Card className="overflow-hidden rounded-lg border border-border p-0 shadow-none" style={{ boxShadow: "none" }}>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-paper/50 px-4 py-4">
             <div>
-              <h2 className="text-base font-semibold text-ink">Feuille d&apos;appel</h2>
-              <p className="text-xs text-ink-muted">
-                {presents} présent{presents > 1 ? "s" : ""} · {appel.lignes.filter((l) => l.presence && l.presence.statut !== "present").length} absent(s) ·{" "}
-                {nonPointes.length} non pointé{nonPointes.length > 1 ? "s" : ""}
-              </p>
+              <h2 className="text-sm font-semibold text-ink">Feuille d&apos;appel</h2>
+              <p className="mt-0.5 text-xs text-ink-muted">{appel.lignes.length} étudiants · suivi des présences et justificatifs</p>
             </div>
             {ouverte && nonPointes.length > 0 && enCours && <p className="text-xs text-ink-muted">Saisie de secours pour les étudiants qui n&apos;ont pas pu scanner.</p>}
           </div>
-          <ul className="divide-y divide-line">
+          <div className="grid grid-cols-3 gap-2 border-b border-line p-3">
+            {[
+              { label: "Présents", value: presents, className: "text-success" },
+              { label: "Absents", value: absents, className: "text-danger" },
+              { label: "Non pointés", value: nonPointes.length, className: "text-ink-muted" },
+            ].map((stat) => (
+              <div key={stat.label} className="rounded-md border border-line bg-surface px-3 py-2">
+                <p className="text-[10px] text-ink-muted">{stat.label}</p>
+                <p className={`tabular mt-0.5 text-sm font-semibold ${stat.className}`}>{stat.value}</p>
+              </div>
+            ))}
+          </div>
+          <ul className="flex flex-col gap-2 p-3">
             {appel.lignes.map((l) => (
-              <li key={l.etudiantId} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                <div className="min-w-[180px] flex-1">
-                  <p className="text-sm font-medium text-ink">
-                    {l.nom} {l.prenom}
-                  </p>
-                  <p className="font-mono text-[11px] text-ink-muted">{l.matricule}</p>
+              <li key={l.etudiantId} className="grid gap-3 rounded-md border border-line p-3 sm:grid-cols-[minmax(160px,1fr)_minmax(160px,1fr)_auto] sm:items-center">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-paper text-[11px] font-semibold text-ink-muted">
+                    {`${l.prenom.charAt(0)}${l.nom.charAt(0)}`.toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">{l.nom} {l.prenom}</p>
+                    <p className="truncate font-mono text-[10px] text-ink-muted">{l.matricule}</p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {l.presence ? (
                     <>
                       <BadgePresence statut={l.presence.statut} />
-                      <span className="tabular text-xs text-ink-muted">
+                      <span className="tabular text-[10px] text-ink-muted">
                         {l.presence.modeValidation === "automatique" ? (l.presence.statut === "present" ? "scan" : "constat") : "manuel"}
                         {l.presence.sansTelephone ? " · sans téléphone" : ""} · {formatHeure(l.presence.heureValidation)}
                       </span>
                       {l.presence.justificatif && <BadgeJustificatif statut={l.presence.justificatif} />}
                     </>
                   ) : (
-                    <span className="text-xs text-ink-muted">Non pointé</span>
+                    <span className="rounded-sm border border-line bg-paper/60 px-2 py-1 text-[11px] text-ink-muted">Non pointé</span>
                   )}
                 </div>
                 {modifiable(l) && (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                     {l.presence?.statut !== "present" && (
-                      <label className="mr-1 inline-flex cursor-pointer items-center gap-1.5 text-xs text-ink-muted">
+                      <label className="mr-1 inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-ink-muted">
                         <input
                           type="checkbox"
                           className="h-3.5 w-3.5 accent-[var(--color-accent)]"
@@ -279,12 +316,12 @@ export default function PageSeance() {
                       </label>
                     )}
                     {l.presence?.statut !== "present" && (
-                      <Bouton taille="sm" variante="secondaire" icone={<CheckCircle2 size={13} />} chargement={action === `${l.etudiantId}-present`} onClick={() => marquer(l, "present")}>
+                      <Bouton className="rounded-md" taille="sm" variante="secondaire" icone={<CheckCircle2 size={13} />} chargement={action === `${l.etudiantId}-present`} onClick={() => marquer(l, "present")}>
                         Présent
                       </Bouton>
                     )}
                     {l.presence?.statut !== "absent" && (
-                      <Bouton taille="sm" variante="secondaire" icone={<XCircle size={13} />} chargement={action === `${l.etudiantId}-absent`} onClick={() => marquer(l, "absent")}>
+                      <Bouton className="rounded-md" taille="sm" variante="secondaire" icone={<XCircle size={13} />} chargement={action === `${l.etudiantId}-absent`} onClick={() => marquer(l, "absent")}>
                         Absent
                       </Bouton>
                     )}

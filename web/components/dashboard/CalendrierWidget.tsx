@@ -5,10 +5,10 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useReferentiel } from "@/lib/client/api";
 import { TYPES_SUSPENDANT_COURS } from "@/lib/domain";
-import { dateISO } from "@/lib/dates";
+import { dateISO, formatDateCourte } from "@/lib/dates";
 import { joursFeriesCongo, matriceMois, moisCourant, moisLibelle, moisSuivant } from "@/lib/calendrier";
 
-const JOURS_ENTETE = ["L", "M", "M", "J", "V", "S", "D"];
+const JOURS_ENTETE = ["Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di"];
 
 type Evenement = { date: string; libelle: string; tone: "ferie" | "jalon" | "conge" | "academique" };
 
@@ -45,10 +45,13 @@ export function CalendrierWidget({ className = "" }: { className?: string }) {
   const semaines = useMemo(() => matriceMois(mois), [mois]);
 
   return (
-    <Card className={`w-full max-w-[272px] shrink-0 self-start p-4 ${className}`}>
-      <div className="mb-3 flex items-center justify-between">
+    <Card
+      className="w-full max-w-[296px] shrink-0 self-start rounded-lg border border-border p-5"
+      style={{ boxShadow: "none" }}
+    >
+      <div className="mb-4 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-ink">{moisLibelle(mois)}</h2>
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             aria-label="Mois précédent"
@@ -56,9 +59,9 @@ export function CalendrierWidget({ className = "" }: { className?: string }) {
               setMois(moisSuivant(mois, -1));
               setJourChoisi(null);
             }}
-            className="flex h-6 w-6 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-paper hover:text-ink"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-ink-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
-            <ChevronLeft size={13} />
+            <ChevronLeft size={15} />
           </button>
           <button
             type="button"
@@ -67,15 +70,15 @@ export function CalendrierWidget({ className = "" }: { className?: string }) {
               setMois(moisSuivant(mois, 1));
               setJourChoisi(null);
             }}
-            className="flex h-6 w-6 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-paper hover:text-ink"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-ink-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
-            <ChevronRight size={13} />
+            <ChevronRight size={15} />
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-y-0.5 text-center">
-        {JOURS_ENTETE.map((j, i) => (
-          <span key={i} className="pb-1 text-[9px] font-medium uppercase text-ink-muted">
+      <div className="grid grid-cols-7 gap-y-1 text-center">
+        {JOURS_ENTETE.map((j) => (
+          <span key={j} className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
             {j}
           </span>
         ))}
@@ -84,33 +87,61 @@ export function CalendrierWidget({ className = "" }: { className?: string }) {
             const ferie = ferieParDate.get(c.date);
             const evenements = evenementCeJour(c.date);
             const congeCeJour = evenements.some((e) => TYPES_SUSPENDANT_COURS.includes(e.type));
+            const jalonCeJour = (referentiel?.semestres ?? []).some((s) => s.dateDebut === c.date || s.dateFin === c.date);
             const selectionne = c.date === jourChoisi;
+            const aEvenement = Boolean(ferie || evenements.length || jalonCeJour);
+            const couleurPoint = ferie || congeCeJour ? "bg-danger" : "bg-[var(--tone-purple)]";
             return (
               <button
                 key={c.date}
                 type="button"
                 title={ferie ?? evenements[0]?.libelle}
+                aria-label={`${Number(c.date.slice(-2))} ${moisLibelle(c.date.slice(0, 7))}`}
+                aria-current={c.aujourdhui ? "date" : undefined}
+                aria-pressed={selectionne}
                 onClick={() => setJourChoisi(selectionne ? null : c.date)}
-                className={`relative mx-auto flex h-6 w-6 items-center justify-center rounded-full text-[11px] transition-colors ${c.horsMois ? "text-ink-muted/40" : ferie || congeCeJour ? "font-semibold text-danger" : "text-ink"} ${
+                className={`relative mx-auto flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${c.horsMois ? "text-ink-muted/40" : ferie || congeCeJour ? "font-semibold text-danger" : "text-ink"} ${
                   c.aujourdhui && !selectionne ? "border border-accent font-semibold" : ""
-                } ${selectionne ? "bg-accent font-semibold text-white" : congeCeJour ? "bg-danger-soft" : evenements.length > 0 ? "bg-[var(--tone-purple-soft)]" : "hover:bg-paper"}`}
+                } ${selectionne ? "bg-accent font-semibold text-white hover:bg-accent" : "hover:bg-paper"}`}
               >
                 {Number(c.date.slice(-2))}
+                {aEvenement && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute bottom-0.5 h-1 w-1 rounded-full ${selectionne ? "bg-white" : couleurPoint}`}
+                  />
+                )}
               </button>
             );
           }),
         )}
       </div>
+      <div className="mt-4 flex items-center gap-4 border-t border-line pt-3 text-[10px] text-ink-muted">
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-danger" />
+          Férié / congé
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--tone-purple)]" />
+          Événement
+        </span>
+      </div>
       {jourChoisi && (
-        <div className="mt-3 border-t border-line pt-3">
-          <p className="mb-1.5 text-[11px] font-medium text-ink-muted">{jourChoisi === dateISO() ? "Aujourd'hui" : jourChoisi}</p>
+        <div className="mt-3 pt-1">
+          <p className="mb-2 text-xs font-semibold text-ink">{jourChoisi === dateISO() ? "Aujourd'hui" : formatDateCourte(jourChoisi)}</p>
           {evenementsDuJourChoisi.length === 0 ? (
-            <p className="text-xs text-ink-muted">Rien de prévu.</p>
+            <p className="text-xs text-ink-muted">Aucun événement prévu.</p>
           ) : (
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-1.5">
               {evenementsDuJourChoisi.map((e, k) => (
-                <li key={k} className={`truncate text-xs ${e.tone === "ferie" || e.tone === "conge" ? "font-medium text-danger" : e.tone === "academique" ? "font-medium text-[var(--tone-purple)]" : "text-ink"}`}>
-                  {e.libelle}
+                <li key={k} className="flex items-start gap-2 text-xs leading-5">
+                  <span
+                    aria-hidden="true"
+                    className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${e.tone === "ferie" || e.tone === "conge" ? "bg-danger" : "bg-[var(--tone-purple)]"}`}
+                  />
+                  <span className={`min-w-0 ${e.tone === "ferie" || e.tone === "conge" ? "font-medium text-danger" : e.tone === "academique" ? "font-medium text-[var(--tone-purple)]" : "text-ink"}`}>
+                    {e.libelle}
+                  </span>
                 </li>
               ))}
             </ul>

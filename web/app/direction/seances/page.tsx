@@ -10,7 +10,7 @@ import { NavigationSemaine } from "@/components/seances/GrilleEmploiDuTemps";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { EnseignantRef, SeanceVue } from "@/lib/api-types";
 import { ajouterJours, dateISO, formatDateLongue, lundiDe } from "@/lib/dates";
-import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
+import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 
 type Action =
   | { type: "annulation"; seance: SeanceVue }
@@ -63,6 +63,10 @@ export default function PageSeancesDirection() {
 
   if (!referentiel) return <Chargement />;
   const salles = referentiel.salles.map((s) => ({ value: s.id, label: `${s.nom} (${s.capacite} places)` }));
+  const seancesTriees = [...(seances ?? [])].sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut));
+  const joursAvecSeances = [...new Set(seancesTriees.map((s) => s.date))];
+  const seancesPrevues = (seances ?? []).filter((s) => s.statut === "prevue").length;
+  const seancesExceptionnelles = (seances ?? []).filter((s) => s.statut === "annulee" || s.statut === "reportee").length;
 
   return (
     <div>
@@ -72,61 +76,109 @@ export default function PageSeancesDirection() {
         description="Traiter une séance précise sans toucher au créneau récurrent : annulation, report, changement de salle exceptionnel ou désignation d'un remplaçant."
         actions={<NavigationSemaine lundi={lundi} onChange={setLundi} />}
       />
-      <BarreFiltres>
-        <div className="min-w-[180px]"><LibelleFiltre>Classe</LibelleFiltre><Select variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))]} /></div>
-        <div className="min-w-[200px]"><LibelleFiltre>Enseignant</LibelleFiltre><Select variant="pill" value={enseignantId} onChange={setEnseignantId} options={[{ value: "", label: "Tous les enseignants" }, ...referentiel.enseignants.map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom}` }))]} /></div>
-      </BarreFiltres>
+      <Card className="mb-4 rounded-lg border border-border p-4 shadow-none" style={{ boxShadow: "none" }}>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Affiner l’affichage</p>
+            <h2 className="mt-1 text-sm font-semibold text-ink">Filtres de séance</h2>
+          </div>
+          <div className="grid min-w-0 flex-1 gap-3 sm:max-w-2xl sm:grid-cols-2">
+            <div className="min-w-0"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="filter" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))]} /></div>
+            <div className="min-w-0"><LibelleFiltre>Enseignant</LibelleFiltre><Select className="w-full" variant="filter" value={enseignantId} onChange={setEnseignantId} options={[{ value: "", label: "Tous les enseignants" }, ...referentiel.enseignants.map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom}` }))]} /></div>
+          </div>
+        </div>
+      </Card>
       {erreurChargement && <Alerte>{erreurChargement}</Alerte>}
       {!seances && !erreurChargement && <Chargement />}
       {seances && seances.length === 0 && <EtatVide icone={<CalendarClock size={20} />} titre="Aucune séance sur cette période" />}
       {seances && seances.length > 0 && (
-        <Card className="p-0">
-          <ul className="divide-y divide-line">
-            {seances.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-4 px-5 py-3.5">
-                <div className="tabular w-36 shrink-0 text-sm">
-                  <p className="font-medium text-ink">{formatDateLongue(s.date).split(" ").slice(0, 3).join(" ")}</p>
-                  <p className="text-xs text-ink-muted">
-                    {s.heureDebut}–{s.heureFin}
-                  </p>
-                </div>
-                <div className="min-w-[220px] flex-1">
-                  <p className="text-sm font-semibold text-ink">
-                    {s.ue.nom} <span className="font-normal text-ink-muted">— {s.classe.nom}</span>
-                  </p>
-                  <p className="text-xs text-ink-muted">
-                    {s.salle.nom}
-                    {s.salle.exceptionnelle && " (exceptionnelle)"} · {s.remplacant ? `${s.remplacant.nom}, remplace ${s.titulaire.nom}` : s.enseignant.nom}
-                    {s.reportDe && ` · report de la séance du ${s.reportDe.date}`}
-                    {s.reporteeVers && ` · reportée au ${s.reporteeVers.date} ${s.reporteeVers.heureDebut}`}
-                  </p>
-                </div>
-                <BadgeSeance statut={s.statut} />
-                {s.statut === "prevue" && (
-                  <div className="flex flex-wrap gap-1.5">
-                    <Bouton taille="sm" variante="fantome" icone={<UserRoundCog size={13} />} onClick={() => ouvrir({ type: "remplacant", seance: s, enseignantId: s.remplacant?.id ?? "" })}>
-                      Remplaçant
-                    </Bouton>
-                    <Bouton taille="sm" variante="fantome" icone={<DoorOpen size={13} />} onClick={() => ouvrir({ type: "salle", seance: s, salleId: s.salle.id })}>
-                      Salle
-                    </Bouton>
-                    <Bouton
-                      taille="sm"
-                      variante="fantome"
-                      icone={<CalendarClock size={13} />}
-                      onClick={() => ouvrir({ type: "report", seance: s, date: ajouterJours(s.date, 7) })}
-                    >
-                      Reporter
-                    </Bouton>
-                    <Bouton taille="sm" variante="fantome" icone={<Ban size={13} />} className="text-danger" onClick={() => ouvrir({ type: "annulation", seance: s })}>
-                      Annuler
-                    </Bouton>
-                  </div>
-                )}
-              </li>
+        <>
+          <section aria-label="Résumé des séances" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {[
+              { label: "Séances cette semaine", valeur: seances.length, ton: "text-ink" },
+              { label: "À venir", valeur: seancesPrevues, ton: "text-accent" },
+              { label: "Annulées ou reportées", valeur: seancesExceptionnelles, ton: seancesExceptionnelles ? "text-warning" : "text-ink-muted" },
+            ].map((stat) => (
+              <Card key={stat.label} className="rounded-lg border border-border p-4 shadow-none" style={{ boxShadow: "none" }}>
+                <p className="text-xs text-ink-muted">{stat.label}</p>
+                <p className={`tabular mt-1 font-display text-2xl font-medium ${stat.ton}`}>{stat.valeur}</p>
+              </Card>
             ))}
-          </ul>
-        </Card>
+          </section>
+          <div className="mb-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Vue chronologique</p>
+            <h2 className="mt-1 text-lg font-semibold text-ink">Séances par journée</h2>
+          </div>
+          <div className="flex flex-col gap-4">
+            {joursAvecSeances.map((date) => {
+              const seancesDuJour = seancesTriees.filter((s) => s.date === date);
+              return (
+                <Card key={date} className="overflow-hidden rounded-lg border border-border p-0 shadow-none" style={{ boxShadow: "none" }}>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-paper/50 px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-accent-soft text-accent">
+                        <CalendarClock size={16} />
+                      </span>
+                      <h3 className="text-sm font-semibold text-ink">{formatDateLongue(date)}</h3>
+                    </div>
+                    <span className="rounded-sm border border-border bg-surface px-2 py-1 text-[11px] text-ink-muted">
+                      {seancesDuJour.length} {seancesDuJour.length === 1 ? "séance" : "séances"}
+                    </span>
+                  </div>
+                  <ul className="flex flex-col gap-2 p-3">
+                    {seancesDuJour.map((s) => (
+                      <li key={s.id} className={`flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center ${s.statut === "annulee" ? "border-danger/20 bg-danger-soft/20" : s.statut === "reportee" ? "border-warning/25 bg-warning-soft/20" : "border-line bg-surface"}`}>
+                        <div className="flex shrink-0 items-center gap-2 rounded-md bg-paper px-3 py-2 sm:w-28 sm:flex-col sm:items-start sm:gap-0">
+                          <span className="tabular text-sm font-semibold text-ink">{s.heureDebut}</span>
+                          <span className="text-xs text-ink-muted">jusqu’à {s.heureFin}</span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-sm font-semibold text-ink">{s.ue.nom}</h4>
+                            <span className="text-xs text-ink-muted">{s.classe.nom}</span>
+                            <BadgeSeance statut={s.statut} />
+                          </div>
+                          <p className="mt-1 text-xs text-ink-muted">
+                            {s.salle.nom}{s.salle.exceptionnelle && " · salle exceptionnelle"} · {s.remplacant ? `${s.remplacant.nom}, remplace ${s.titulaire.nom}` : s.enseignant.nom}
+                          </p>
+                          {(s.reportDe || s.reporteeVers) && (
+                            <p className="mt-1 text-xs font-medium text-warning">
+                              {s.reportDe && `Report de la séance du ${s.reportDe.date}`}
+                              {s.reportDe && s.reporteeVers && " · "}
+                              {s.reporteeVers && `Nouvelle date : ${s.reporteeVers.date} à ${s.reporteeVers.heureDebut}`}
+                            </p>
+                          )}
+                        </div>
+                        {s.statut === "prevue" && (
+                          <div className="flex flex-wrap gap-1 sm:justify-end">
+                            <Bouton className="rounded-md px-2.5" taille="sm" variante="fantome" icone={<UserRoundCog size={13} />} onClick={() => ouvrir({ type: "remplacant", seance: s, enseignantId: s.remplacant?.id ?? "" })}>
+                              Remplaçant
+                            </Bouton>
+                            <Bouton className="rounded-md px-2.5" taille="sm" variante="fantome" icone={<DoorOpen size={13} />} onClick={() => ouvrir({ type: "salle", seance: s, salleId: s.salle.id })}>
+                              Salle
+                            </Bouton>
+                            <Bouton
+                              className="rounded-md px-2.5"
+                              taille="sm"
+                              variante="fantome"
+                              icone={<CalendarClock size={13} />}
+                              onClick={() => ouvrir({ type: "report", seance: s, date: ajouterJours(s.date, 7) })}
+                            >
+                              Reporter
+                            </Bouton>
+                            <Bouton className="rounded-md px-2.5 text-danger" taille="sm" variante="fantome" icone={<Ban size={13} />} onClick={() => ouvrir({ type: "annulation", seance: s })}>
+                              Annuler
+                            </Bouton>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              );
+            })}
+          </div>
+        </>
       )}
 
       <Modal
