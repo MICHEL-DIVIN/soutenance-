@@ -101,7 +101,7 @@ export default function PageAvancement() {
       {lignes && lignes.length === 0 && <EtatVide icone={<BarChart3 size={20} />} titre="Aucune UE planifiée sur ce périmètre" />}
       {lignes && lignes.length > 0 && (
         <Card className="overflow-x-auto p-0">
-          <table className="data-table w-full min-w-[980px] text-sm">
+          <table className="data-table table-cartes w-full min-w-[980px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
                 <th className="px-5 py-3 font-medium">Classe · UE</th>
@@ -124,7 +124,7 @@ export default function PageAvancement() {
                       {l.classe.nom} · {l.enseignant}
                     </p>
                   </td>
-                  <td className="w-52 px-3 py-3">
+                  <td data-label="Avancement" className="cellule-bloc w-52 px-3 py-3">
                     <div className="flex items-center gap-2">
                       <BarreProgression valeur={l.taux} ton={retardDe(l) ? "warning" : "accent"} />
                       <span className="tabular w-10 text-right font-semibold text-ink">{l.taux}%</span>
@@ -136,15 +136,15 @@ export default function PageAvancement() {
                       </p>
                     )}
                   </td>
-                  <td className="tabular px-3 py-3 text-right text-ink">
+                  <td data-label="Heures" className="tabular px-3 py-3 text-right text-ink">
                     {l.heuresEffectuees} / {l.ue.volumeHoraire}
                   </td>
-                  <td className="tabular px-3 py-3 text-right text-ink">
+                  <td data-label="Chapitres non traités" className="tabular px-3 py-3 text-right text-ink">
                     {l.chapitresNonTraites} / {l.chapitresTotal}
                   </td>
-                  <td className={`tabular px-3 py-3 text-right ${l.seancesNonDocumentees ? "font-semibold text-danger" : "text-ink-muted"}`}>{l.seancesNonDocumentees}</td>
-                  <td className={`tabular px-3 py-3 text-right ${l.fichesEnAttente ? "font-semibold text-warning" : "text-ink-muted"}`}>{l.fichesEnAttente}</td>
-                  <td className={`tabular px-5 py-3 text-right ${l.fichesContestees ? "font-semibold text-danger" : "text-ink-muted"}`}>{l.fichesContestees}</td>
+                  <td data-label="Séances sans fiche" className={`tabular px-3 py-3 text-right ${l.seancesNonDocumentees ? "font-semibold text-danger" : "text-ink-muted"}`}>{l.seancesNonDocumentees}</td>
+                  <td data-label="Fiches en attente" className={`tabular px-3 py-3 text-right ${l.fichesEnAttente ? "font-semibold text-warning" : "text-ink-muted"}`}>{l.fichesEnAttente}</td>
+                  <td data-label="Contestées" className={`tabular px-5 py-3 text-right ${l.fichesContestees ? "font-semibold text-danger" : "text-ink-muted"}`}>{l.fichesContestees}</td>
                 </tr>
               ))}
             </tbody>

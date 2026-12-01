@@ -5,7 +5,7 @@ import { GrilleHoraire, type BlocHoraire, type ColonneHoraire } from "@/componen
 import { TONE_COLORS } from "@/components/ui/ToneBadge";
 import type { SeanceVue } from "@/lib/api-types";
 import { JOURS, LIBELLE_STATUT_SEANCE } from "@/lib/domain";
-import { ajouterJours, dateISO, heureHM, lundiDe, parseDate } from "@/lib/dates";
+import { ajouterJours, dateISO, formatDateCourte, heureHM, lundiDe, parseDate } from "@/lib/dates";
 import { attribuerTeintes } from "@/lib/teintes";
 
 export function NavigationSemaine({ lundi, onChange }: { lundi: string; onChange: (lundi: string) => void }) {
@@ -78,7 +78,7 @@ export function GrilleEmploiDuTemps({
           <p className="tabular truncate text-[10px] leading-tight text-ink-muted">{s.heureDebut}–{s.heureFin}</p>
           <p className="truncate text-[10px] leading-tight text-ink-muted">{perspective === "enseignant" ? s.classe.nom : s.enseignant.nom} · {s.salle.nom}</p>
           {s.remplacant && <p className="truncate text-[10px] font-medium leading-tight text-warning">Remplacement : {s.remplacant.nom}</p>}
-          {s.reporteeVers && <p className="truncate text-[10px] font-medium leading-tight text-warning">Reportée au {s.reporteeVers.date}</p>}
+          {s.reporteeVers && <p className="truncate text-[10px] font-medium leading-tight text-warning">Reportée au {formatDateCourte(s.reporteeVers.date)}</p>}
         </>
       ),
     };

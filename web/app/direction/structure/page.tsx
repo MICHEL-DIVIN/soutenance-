@@ -8,6 +8,7 @@ import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Mod
 import { Select } from "@/components/ui/Select";
 import { api, messageErreur, useReferentiel } from "@/lib/client/api";
 import { NIVEAUX } from "@/lib/domain";
+import { formatDate } from "@/lib/dates";
 
 type Edition =
   | { type: "departement"; id?: string; valeurs: { nom: string } }
@@ -22,8 +23,8 @@ const LIBELLE = { departement: "département", classe: "classe", salle: "salle",
 function Section({ titre, icone, onAjouter, children }: { titre: string; icone: ReactNode; onAjouter: () => void; children: ReactNode }) {
   return (
     <Card className="flex flex-col p-0">
-      <div className="flex items-center justify-between border-b border-line px-5 py-4">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
+        <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold text-ink">
           {icone} {titre}
         </h2>
         <Bouton taille="sm" variante="secondaire" icone={<Plus size={13} />} onClick={onAjouter}>
@@ -37,7 +38,7 @@ function Section({ titre, icone, onAjouter, children }: { titre: string; icone: 
 
 function Ligne({ titre, detail, onModifier, onSupprimer }: { titre: string; detail: string; onModifier: () => void; onSupprimer: () => void }) {
   return (
-    <li className="flex items-center gap-3 px-5 py-3">
+    <li className="flex items-center gap-2 px-4 py-3 sm:gap-3 sm:px-5">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-ink">{titre}</p>
         <p className="truncate text-xs text-ink-muted">{detail}</p>
@@ -103,7 +104,8 @@ export default function PageStructure() {
         cas="CU10"
         description="Départements, classes, salles, années académiques et semestres qui structurent l'offre pédagogique. Les UE, leurs chapitres et leurs titulaires se gèrent dans « UE et affectations »."
       />
-      <div className="grid gap-6 xl:grid-cols-3">
+      {/* `grid-cols-1` (= minmax(0, 1fr)) : sans lui, une ligne au texte long élargissait la carte au-delà de l'écran. */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Section titre="Départements" icone={<Building2 size={17} className="text-accent" />} onAjouter={() => setEdition({ type: "departement", valeurs: { nom: "" } })}>
           {referentiel.departements.map((d) => (
             <Ligne
@@ -150,7 +152,7 @@ export default function PageStructure() {
             <Ligne
               key={a.id}
               titre={a.libelle}
-              detail={`Du ${a.dateDebut} au ${a.dateFin}${a.id === referentiel.anneeCouranteId ? " · en cours" : ""}`}
+              detail={`Du ${formatDate(a.dateDebut)} au ${formatDate(a.dateFin)}${a.id === referentiel.anneeCouranteId ? " · en cours" : ""}`}
               onModifier={() => setEdition({ type: "annee", id: a.id, valeurs: { libelle: a.libelle, dateDebut: a.dateDebut, dateFin: a.dateFin } })}
               onSupprimer={() => supprimer("annee", a.id)}
             />
@@ -165,7 +167,7 @@ export default function PageStructure() {
             <Ligne
               key={s.id}
               titre={`${s.libelle} · ${s.cycle === "licence" ? "Licences" : "Masters"}`}
-              detail={`${referentiel.annees.find((a) => a.id === s.anneeId)?.libelle ?? "—"} · ordre ${s.ordre} · du ${s.dateDebut} au ${s.dateFin}`}
+              detail={`${referentiel.annees.find((a) => a.id === s.anneeId)?.libelle ?? "—"} · ordre ${s.ordre} · du ${formatDate(s.dateDebut)} au ${formatDate(s.dateFin)}`}
               onModifier={() => setEdition({ type: "semestre", id: s.id, valeurs: { anneeId: s.anneeId, libelle: s.libelle, cycle: s.cycle, ordre: String(s.ordre), dateDebut: s.dateDebut, dateFin: s.dateFin } })}
               onSupprimer={() => supprimer("semestre", s.id)}
             />

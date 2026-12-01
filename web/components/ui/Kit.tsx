@@ -22,9 +22,10 @@ export function PageHeader({ titre, description, cas, actions }: { titre: string
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4 print:mb-4">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink">{titre}</h1>
+          <h1 className="font-display text-[22px] font-bold leading-tight tracking-tight text-ink sm:text-2xl">{titre}</h1>
+          {/* Repère « CU » : masqué sur téléphone, où il se cassait sur deux lignes à côté du titre. */}
           {cas && (
-            <span className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide text-ink-muted print:hidden" title="Cas d'utilisation réalisé">
+            <span className="hidden shrink-0 whitespace-nowrap rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide text-ink-muted sm:inline print:hidden" title="Cas d'utilisation réalisé">
               {cas}
             </span>
           )}
@@ -109,13 +110,14 @@ export function Alerte({ ton = "danger", children }: { ton?: "danger" | "warning
 
 export function Onglets<T extends string>({ valeur, options, onChange }: { valeur: T; options: { valeur: T; libelle: string; compteur?: number }[]; onChange: (v: T) => void }) {
   return (
-    <div className="inline-flex flex-wrap gap-1 rounded-full bg-surface p-1 shadow-[0_1px_3px_rgba(30,42,59,0.06)] print:hidden">
+    // Une seule ligne qui défile au doigt si elle dépasse l'écran, au lieu de passer à la ligne.
+    <div className="scrollbar-hidden inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface p-1 shadow-[0_1px_3px_rgba(30,42,59,0.06)] print:hidden">
       {options.map((o) => (
         <button
           key={o.valeur}
           type="button"
           onClick={() => onChange(o.valeur)}
-          className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors sm:px-4 sm:text-sm ${
             valeur === o.valeur ? "bg-accent text-white" : "text-ink-muted hover:text-ink"
           }`}
         >

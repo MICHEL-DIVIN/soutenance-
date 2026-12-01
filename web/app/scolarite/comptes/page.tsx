@@ -76,7 +76,7 @@ export default function PageComptesEtudiants() {
       {donnees && donnees.length === 0 && <EtatVide icone={<KeyRound size={20} />} titre="Aucun compte trouvé" />}
       {donnees && donnees.length > 0 && (
         <Card className="overflow-x-auto p-0">
-          <table className="data-table w-full min-w-[820px] text-sm">
+          <table className="data-table table-cartes w-full min-w-[820px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
                 <th className="px-5 py-3 font-medium">Étudiant</th>
@@ -98,11 +98,11 @@ export default function PageComptesEtudiants() {
                       {!e.telephoneRenseigne && <span className="text-warning"> · téléphone à compléter</span>}
                     </p>
                   </td>
-                  <td className="px-3 py-3">
+                  <td data-label="Statut du compte" className="px-3 py-3">
                     <BadgeCompte statut={e.statutCompte} />
                   </td>
-                  <td className="px-3 py-3 text-ink-muted">{formatHorodatage(e.dernierAcces)}</td>
-                  <td className="px-3 py-3">
+                  <td data-label="Dernier accès" className="px-3 py-3 text-ink-muted">{formatHorodatage(e.dernierAcces)}</td>
+                  <td data-label="Appareil" className="px-3 py-3">
                     {e.statutCompte === "en_attente_activation" ? (
                       <span className="text-xs text-ink-muted">Sans objet</span>
                     ) : e.appareilAssocie ? (

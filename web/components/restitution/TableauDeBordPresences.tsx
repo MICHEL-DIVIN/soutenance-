@@ -178,7 +178,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
         <div className="flex flex-col gap-6">
           {/* Tuiles stat + mini-calendrier alignés sur une même rangée, comme le reste de l'app le fait déjà
               pour les tuiles entre elles (stagger-in) — le calendrier est un widget de coin, pas une section. */}
-          <div className="stagger-in grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="stagger-in grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard variant="tile" tone="green" label="Taux de présence" value={String(t.taux)} suffix="%" icon={Percent} footLabel="Séances effectuées" footValue={String(t.seancesEffectuees)} />
             <StatCard variant="tile" tone="orange" label="Absences non justifiées" value={String(t.absencesNonJustifiees)} icon={UserX} footLabel="Absences au total" footValue={String(t.absences)} />
             <StatCard variant="tile" tone="purple" label="Justificatifs en attente" value={String(t.justificatifsEnAttente)} icon={FileClock} footLabel="À traiter par la Scolarité" />

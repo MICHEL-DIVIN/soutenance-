@@ -183,7 +183,7 @@ export default function PageInscriptions() {
       {donnees && donnees.length === 0 && <EtatVide icone={<GraduationCap size={20} />} titre="Aucun étudiant trouvé" />}
       {donnees && donnees.length > 0 && (
         <Card className="overflow-x-auto p-0">
-          <table className="data-table w-full min-w-[760px] text-sm">
+          <table className="data-table table-cartes w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
                 <th className="px-5 py-3 font-medium">Étudiant</th>
@@ -206,13 +206,13 @@ export default function PageInscriptions() {
                       {!e.contact && <span className="font-sans text-warning"> · téléphone à compléter</span>}
                     </p>
                   </td>
-                  <td className="px-3 py-3 text-ink">{e.inscription?.classe ?? "—"}</td>
-                  <td className="px-3 py-3">{e.inscription ? <Badge tone={e.inscription.statut === "actif" ? "success" : "warning"}>{LIBELLE_INSCRIPTION[e.inscription.statut]}</Badge> : "—"}</td>
-                  <td className="px-3 py-3">
+                  <td data-label="Classe" className="px-3 py-3 text-ink">{e.inscription?.classe ?? "—"}</td>
+                  <td data-label="Inscription" className="px-3 py-3">{e.inscription ? <Badge tone={e.inscription.statut === "actif" ? "success" : "warning"}>{LIBELLE_INSCRIPTION[e.inscription.statut]}</Badge> : "—"}</td>
+                  <td data-label="Compte" className="px-3 py-3">
                     <BadgeCompte statut={e.statutCompte} />
                   </td>
-                  <td className="px-3 py-3 text-ink-muted">{e.parents.map((p) => `${p.prenom} ${p.nom} (${p.lienFiliation})`).join(", ") || "—"}</td>
-                  <td className="px-3 py-3 text-right">
+                  <td data-label="Parents" className="px-3 py-3 text-ink-muted">{e.parents.map((p) => `${p.prenom} ${p.nom} (${p.lienFiliation})`).join(", ") || "—"}</td>
+                  <td className="cellule-ordi px-3 py-3 text-right">
                     <Link href={`/scolarite/etudiants/${e.id}`} aria-label="Ouvrir le dossier" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
                       <ChevronRight size={16} />
                     </Link>

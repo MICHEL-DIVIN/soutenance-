@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeftRight, Bell, BookOpen, ChevronDown, GraduationCap, LogOut, Menu, Search, UserRound, X } from "lucide-react";
+import { ArrowLeftRight, Bell, BookOpen, ChevronDown, CircleHelp, GraduationCap, LogOut, Menu, Search, UserRound, X } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Modal } from "@/components/ui/Modal";
 import { StatusDot } from "@/components/ui/Badge";
@@ -13,6 +13,7 @@ import { ROLE_ESPACE, ROLE_LIBELLE, type ProfilSession, type Role } from "@/lib/
 import type { EtudiantVue, Notification } from "@/lib/api-types";
 import { useSidebar } from "./SidebarContext";
 import { deconnecter } from "./deconnexion";
+import { useVisiteGuidee } from "./VisiteGuidee";
 
 /** Libellés courts du bouton de changement d'espace (l'en-tête est étroit ; le menu du profil garde le libellé complet). */
 const ESPACE_COURT: Record<Role, string> = { etudiant: "Étudiant", enseignant: "Enseignant", scolarite: "Scolarité", direction: "Direction" };
@@ -26,6 +27,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
   // Enseignant qui cumule la Scolarité ou la Direction : les autres espaces du même compte.
   const autresEspaces = roles.filter((r) => r !== role);
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
+  const { lancer: lancerVisite } = useVisiteGuidee();
   const [notifOpen, setNotifOpen] = useState(false);
   const [ongletNotifs, setOngletNotifs] = useState<"nouvelles" | "archives">("nouvelles");
   const [clesNouvelles, setClesNouvelles] = useState<Set<string>>(new Set());
@@ -89,6 +91,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
       <button
         type="button"
         onClick={handleToggle}
+        data-visite="menu"
         aria-label={isMobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink"
       >
@@ -98,11 +101,15 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
       {/* La salutation vit désormais dans le bandeau d'accueil des pages d'entrée ; l'en-tête rappelle l'espace et
           la date, comme l'en-tête discret du modèle de tableau de bord. */}
       <div className="min-w-0">
-        <p className="titre-section truncate">Espace {ESPACE_COURT[role]}</p>
+        {/* Sur téléphone, « Espace » est sous-entendu : le nom seul tient à côté des boutons sans être coupé. */}
+        <p className="titre-section truncate">
+          <span className="hidden sm:inline">Espace </span>
+          {ESPACE_COURT[role]}
+        </p>
         <p className="mt-0.5 truncate text-[13px] font-medium text-ink-muted">{dateDuJour()}</p>
       </div>
 
-      <div ref={searchRef} className="relative ml-auto hidden w-full max-w-[340px] flex-1 md:block">
+      <div ref={searchRef} data-visite="recherche" className="relative ml-auto hidden w-full max-w-[340px] flex-1 md:block">
         <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" />
         <input
           type="search"
@@ -143,10 +150,11 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4 md:ml-0">
-        {autresEspaces.map((r) => (
+        {autresEspaces.map((r, i) => (
           <Link
             key={r}
             href={ROLE_ESPACE[r]}
+            data-visite={i === 0 ? "espaces" : undefined}
             title={`Passer à l'espace ${ROLE_LIBELLE[r]}`}
             aria-label={`Passer à l'espace ${ROLE_LIBELLE[r]}`}
             className="flex h-10 items-center gap-2 rounded-full bg-surface px-3 text-[13px] font-semibold text-ink-muted shadow-[0_1px_3px_rgba(30,42,59,0.06)] hover:text-ink"
@@ -157,7 +165,18 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
         ))}
         <button
           type="button"
+          onClick={lancerVisite}
+          data-visite="aide"
+          title="Revoir la visite guidée"
+          aria-label="Revoir la visite guidée"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink-muted shadow-[0_1px_3px_rgba(30,42,59,0.06)] hover:text-ink"
+        >
+          <CircleHelp size={18} />
+        </button>
+        <button
+          type="button"
           onClick={ouvrirNotifications}
+          data-visite="notifications"
           className="relative flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink-muted shadow-[0_1px_3px_rgba(30,42,59,0.06)] hover:text-ink"
           aria-label={`Notifications (${nombre})`}
         >
@@ -169,7 +188,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
           )}
         </button>
 
-        <div ref={profileRef} className="relative">
+        <div ref={profileRef} data-visite="profil" className="relative">
           <button
             type="button"
             onClick={() => setProfileOpen((v) => !v)}

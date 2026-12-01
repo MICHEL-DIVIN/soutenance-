@@ -21,6 +21,7 @@ function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
       href={item.href}
       title={collapsed ? `${item.label} (${item.cas})` : item.cas}
       aria-current={active ? "page" : undefined}
+      data-visite={`nav:${item.href}`}
       className={`group flex items-center gap-3 rounded-2xl py-2.5 text-sm transition-colors duration-150 ${collapsed ? "justify-center px-2" : "px-3.5"} ${
         active ? "bg-white font-semibold text-accent shadow-[0_6px_16px_rgb(0_0_0/0.12)]" : "font-medium text-white/90 hover:bg-white/15 hover:text-white"
       }`}
@@ -45,7 +46,7 @@ export function Sidebar({ role, profil }: { role: Role; profil: ProfilSession })
     <aside
       onMouseEnter={() => !isExpanded && setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`nav-pleine print:hidden scrollbar-hidden fixed left-0 top-0 z-50 flex h-screen shrink-0 flex-col justify-between overflow-x-hidden overflow-y-auto rounded-r-[28px] py-7 shadow-[8px_0_30px_rgb(7_90_52/0.18)] transition-all duration-300 ease-in-out ${
+      className={`nav-pleine print:hidden scrollbar-hidden fixed left-0 top-0 z-50 flex h-screen shrink-0 flex-col justify-between overflow-x-hidden overflow-y-auto rounded-r-[28px] py-7 transition-all ${isMobileOpen ? "shadow-[8px_0_30px_rgb(7_90_52/0.18)]" : ""} lg:shadow-[8px_0_30px_rgb(7_90_52/0.18)] duration-300 ease-in-out ${
         showLabel ? "w-[256px] px-4" : "w-[88px] px-3.5"
       } ${isMobileOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
     >
