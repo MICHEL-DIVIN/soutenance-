@@ -57,7 +57,9 @@ Chaque module suit la même forme : `*.controller.ts` (routes + guards `@Roles`)
 
 ```bash
 npm install
-cp .env.example .env   # renseigner DATABASE_URL / DIRECT_URL (Supabase) et CIRAS_CLE_CHIFFREMENT au minimum
+cp .env.example .env   # générer et renseigner CIRAS_CLE_CHIFFREMENT au minimum
+docker compose up -d   # PostgreSQL local sur localhost:5433
+npm run migration:run
 npm run start:dev
 ```
 
@@ -71,8 +73,8 @@ Voir `.env.example` pour le détail ; résumé :
 
 | Variable | Obligatoire | Rôle |
 |---|---|---|
-| `DATABASE_URL` | oui | Pooler Supabase **transaction** (port 6543) — utilisé par l'application à l'exécution |
-| `DIRECT_URL` | oui | Pooler Supabase **session** (port 5432) — utilisé uniquement par le CLI de migrations |
+| `DATABASE_URL` | oui | URL PostgreSQL utilisée par l'application (par défaut `localhost:5433/ciras_test` via Docker Compose) |
+| `DIRECT_URL` | oui | URL PostgreSQL utilisée par le CLI de migrations (identique à `DATABASE_URL` avec le compose local) |
 | `CIRAS_CLE_CHIFFREMENT` | oui | Clé AES-256 (32 octets, base64url) pour le chiffrement au repos (identité, justificatifs) — voir [Sécurité](#sécurité). Secret de premier ordre, jamais dans le dépôt |
 | `PORT` | non (déf. 3001) | Port HTTP |
 | `NODE_ENV` | non (déf. development) | `development` / `test` / `production` |
@@ -93,10 +95,11 @@ Voir `.env.example` pour le détail ; résumé :
 
 ## Base de données et migrations
 
-Deux chaînes de connexion Supabase, deux usages :
-- `DATABASE_URL` (pooler transaction, port 6543) — application à l'exécution (`src/database/database.module.ts`).
-- `DIRECT_URL` (pooler session, port 5432) — CLI de migrations (`src/database/data-source.ts`) uniquement ; le
-  mode transaction de PgBouncer ne supporte pas fiablement les opérations DDL.
+En développement, `docker compose up -d` démarre PostgreSQL local sur le port `5433` (base `ciras_test`,
+utilisateur/mot de passe `ciras`). `DATABASE_URL` sert à l'application et `DIRECT_URL` au CLI de migrations ;
+ils pointent vers la même base locale. En production, renseignez les URL fournies par votre hébergeur de base
+de données. Si l'application passe par un pooler transactionnel, `DIRECT_URL` doit pointer vers une connexion
+directe adaptée aux migrations.
 
 `synchronize` est toujours `false`, y compris en développement : le schéma n'évolue que par migration.
 
@@ -300,7 +303,7 @@ Trois niveaux, chacun avec sa propre config Vitest, plus la collection Postman :
 
 ```bash
 npm run test              # unitaires — logique pure, repositories mockés, aucune base
-npm run test:integration  # intégration — contre un vrai Postgres (docker-compose.test.yml, JAMAIS Supabase)
+npm run test:integration  # intégration — contre le Postgres local (JAMAIS Supabase)
 npm run test:e2e          # e2e — HTTP complet (supertest) contre la même base
 npm run test:cov          # couverture (seuils dans vitest.config.ts)
 npm run test:api          # collection Postman/Newman — voir postman/POSTMAN.md
@@ -309,7 +312,7 @@ npm run test:api          # collection Postman/Newman — voir postman/POSTMAN.m
 Pour lancer intégration/e2e en local avec un Postgres jetable :
 
 ```bash
-docker compose -f docker-compose.test.yml up -d
+docker compose up -d
 DATABASE_URL=postgresql://ciras:ciras@localhost:5433/ciras_test \
 DIRECT_URL=postgresql://ciras:ciras@localhost:5433/ciras_test \
 npm run migration:run && npm run test:integration && npm run test:e2e
@@ -348,8 +351,8 @@ suivant.
 ## Pièges connus
 
 - **Jamais de test/seed/migration contre Supabase sans confirmation explicite.** Le flux sûr : Postgres
-  jetable local (`docker-compose.test.yml`) pour tout développement/test, migration relue à la main, puis
-  seulement sur demande explicite `npm run migration:run` sans override d'URL (utilise `.env`, donc Supabase).
+  local (`docker-compose.yml`) pour tout développement/test, migration relue à la main, puis seulement sur
+  demande explicite `npm run migration:run` (utilise les URL de `.env`).
 - **Process resté vivant sur le port 3001** : un `node dist/main.js` précédent qui n'a pas été arrêté proprement
   fait échouer silencieusement un nouveau démarrage (`EADDRINUSE`, visible seulement dans les logs du process,
   pas dans la sortie d'un script qui l'appelle). Vérifier avant de relancer : `netstat -ano | grep :3001`, puis

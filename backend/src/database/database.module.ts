@@ -5,14 +5,12 @@ import type { EnvVariables } from "../config/env.validation.js";
 import { avertissementTls, sslPourUrl } from "./ssl.js";
 
 /**
- * Connexion applicative à Postgres (Supabase), via le pooler en mode transaction (`DATABASE_URL`, port 6543).
+ * Connexion applicative à PostgreSQL via `DATABASE_URL` (base locale Docker en développement).
  * Remplace `lib/server/db.ts` (le fichier JSON) : plus de cache mémoire ni d'écriture atomique par renommage,
  * c'est Postgres qui porte la durabilité et les transactions désormais.
  *
- * `synchronize: false` de façon permanente, y compris en développement : Supabase est une infrastructure réelle
- * dès le premier jour, le schéma n'évolue que par migrations explicites (voir `database/data-source.ts`, qui
- * utilise `DIRECT_URL` — le pooler en mode session — car le mode transaction de PgBouncer ne supporte pas
- * fiablement les opérations DDL des migrations).
+ * `synchronize: false` de façon permanente : le schéma n'évolue que par migrations explicites
+ * (voir `database/data-source.ts`, qui utilise `DIRECT_URL` pour les migrations).
  *
  * Chaque module métier enregistre ses propres entités via `TypeOrmModule.forFeature([...])` ;
  * `autoLoadEntities: true` les fait remonter automatiquement ici, sans glob de fichiers à maintenir.

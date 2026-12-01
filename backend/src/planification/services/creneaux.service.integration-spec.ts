@@ -21,7 +21,7 @@ import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js"
 import { genererId } from "../../common/util/id-generator.js";
 
 /**
- * Contre un vrai Postgres (docker-compose.test.yml). Preuve que le verrou consultatif Postgres pris dans
+ * Contre un vrai Postgres (docker-compose.yml). Preuve que le verrou consultatif Postgres pris dans
  * `CreneauxService.creer` (sur `semestreId|jour`) sérialise réellement les créations concurrentes : sans lui,
  * N créations simultanées d'un créneau chevauchant le MÊME enseignant pourraient toutes lire « pas de conflit »
  * avant qu'aucune n'ait committé.
@@ -39,7 +39,7 @@ describe("CreneauxService — concurrence réelle", () => {
 
   beforeAll(async () => {
     const url = process.env.DATABASE_URL;
-    if (!url) throw new Error("DATABASE_URL manquant : lancez ce test avec docker-compose.test.yml (voir README).");
+    if (!url) throw new Error("DATABASE_URL manquant : lancez ce test avec docker compose up -d (voir README).");
     dataSource = new DataSource({
       type: "postgres",
       url,

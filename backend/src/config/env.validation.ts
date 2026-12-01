@@ -11,8 +11,7 @@ const schema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     PORT: z.coerce.number().int().positive().default(3001),
 
-    // Base de données Supabase : DATABASE_URL (pooler transaction, port 6543) pour l'application à l'exécution,
-    // DIRECT_URL (pooler session, port 5432) réservé aux migrations TypeORM (voir database/data-source.ts).
+    // DATABASE_URL pour l'application et DIRECT_URL pour les migrations TypeORM (voir database/data-source.ts).
     DATABASE_URL: z.string().url(),
     DIRECT_URL: z.string().url(),
 

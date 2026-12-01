@@ -84,7 +84,7 @@ describe("Comptes (e2e)", () => {
   });
 
   afterAll(async () => {
-    // Le conteneur Postgres de test est jetable (docker-compose.test.yml) : seuls les utilisateurs sont
+    // Le conteneur Postgres de test est jetable (docker-compose.yml) : seuls les utilisateurs sont
     // nettoyés explicitement (contrainte d'unicité sur `identifiant` d'un run à l'autre) ; les lignes de la
     // file SMS laissées derrière sont sans conséquence.
     if (idsCrees.length > 0) await utilisateurs.delete(idsCrees);

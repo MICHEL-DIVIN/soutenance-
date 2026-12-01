@@ -1,8 +1,6 @@
-# Postgres local pour les tests d'intégration et e2e (jamais le Supabase réel — voir le plan de migration).
-# Usage : docker compose -f docker-compose.test.yml up -d
-# Puis : DATABASE_URL=postgresql://ciras:ciras@localhost:5433/ciras_test \
-#        DIRECT_URL=postgresql://ciras:ciras@localhost:5433/ciras_test \
-#        npm run migration:run && npm run test:integration && npm run test:e2e
+# PostgreSQL local pour le développement et les tests.
+# Usage : docker compose up -d
+# Puis : npm run migration:run && npm run start:dev
 services:
   postgres-test:
     image: postgres:16
