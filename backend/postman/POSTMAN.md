@@ -14,13 +14,13 @@ renvoyés par les précédentes — département → classe → UE → chapitre 
 
 ## Utilisation
 
-**Toujours contre le Postgres local (`docker-compose.yml`), jamais contre Supabase** — la collection
+**Toujours contre le Postgres jetable (`docker-compose.test.yml`), jamais contre Supabase** — la collection
 crée des données (départements, classes, comptes...) à chaque passage ; les envoyer sur la base de
 développement irait à l'encontre de « plus de données fictives ».
 
 ```bash
 # 1. Le Postgres jetable doit tourner :
-docker compose up -d
+docker compose -f docker-compose.test.yml up -d
 
 # 2. Démarrer le backend DESSUS (jamais Supabase) :
 DATABASE_URL=postgresql://ciras:ciras@localhost:5433/ciras_test \

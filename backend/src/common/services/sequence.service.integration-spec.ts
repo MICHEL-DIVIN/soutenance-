@@ -6,7 +6,7 @@ import { SequenceService } from "./sequence.service.js";
 import { sslPourUrl } from "../../database/ssl.js";
 
 /**
- * Contre un vrai Postgres (docker-compose.yml en local, service Postgres en CI — JAMAIS Supabase, voir
+ * Contre un vrai Postgres (docker-compose.test.yml en local, service Postgres en CI — JAMAIS Supabase, voir
  * le plan de migration). Prouve ce que le fichier JSON ne pouvait garantir qu'accidentellement (écritures
  * sérialisées dans un seul process) : des appels concurrents à `prochaineValeur` sur la MÊME clé ne produisent
  * jamais deux fois la même valeur, même en lançant les transactions en parallèle.
@@ -18,7 +18,7 @@ describe("SequenceService — concurrence réelle", () => {
 
   beforeAll(async () => {
     const url = process.env.DATABASE_URL;
-    if (!url) throw new Error("DATABASE_URL manquant : lancez ce test avec docker compose up -d (voir README).");
+    if (!url) throw new Error("DATABASE_URL manquant : lancez ce test avec docker-compose.test.yml (voir README).");
     dataSource = new DataSource({ type: "postgres", url, ssl: sslPourUrl(url), entities: [SequenceEntity], synchronize: true });
     await dataSource.initialize();
   });

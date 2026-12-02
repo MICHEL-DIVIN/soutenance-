@@ -5,7 +5,9 @@ import { sslPourUrl } from "./ssl.js";
 /**
  * DataSource dédiée au CLI de migrations TypeORM (`npm run migration:*`, voir package.json).
  * Séparée de `database.module.ts` (utilisé par l'application au démarrage) pour deux raisons :
- *   1. elle se connecte via `DIRECT_URL`, distincte de `DATABASE_URL` si l'environnement utilise un pooler ;
+ *   1. elle se connecte via `DIRECT_URL` (pooler Supabase en mode session, port 5432) — le pooler en mode
+ *      transaction (`DATABASE_URL`, port 6543) utilisé à l'exécution ne supporte pas fiablement les opérations
+ *      DDL/`prepared statements` qu'exécutent les migrations ;
  *   2. elle est exécutée hors du conteneur d'injection de dépendances Nest, directement par le CLI TypeORM
  *      (`typeorm-ts-node-esm`, cohérent avec le `"type": "module"`/`nodenext` du projet).
  *

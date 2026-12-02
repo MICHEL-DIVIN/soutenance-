@@ -1,6 +1,6 @@
 /**
- * Supabase impose TLS sur toute connexion Postgres ; le Postgres Docker local (`docker-compose.yml`,
- * ou le service Postgres de la CI) n'en propose pas.
+ * Supabase impose TLS sur toute connexion Postgres ; le Postgres Docker local utilisé pour les tests
+ * d'intégration/e2e (`docker-compose.test.yml`, ou le service Postgres de la CI) n'en propose pas.
  * Activer TLS pour tout hôte non local évite d'avoir un booléen d'environnement de plus à retenir.
  *
  * Vérification du certificat : Supabase signe ses certificats avec sa propre autorité, absente des magasins
