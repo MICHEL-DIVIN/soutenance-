@@ -1,15 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, FileCheck2, Images, X, ExternalLink } from "lucide-react";
+import { Check, FileCheck2, Images, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeJustificatif, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
-import { Modal, ModalFooter } from "@/components/ui/Modal";
-import { api, messageErreur, urlApi, useDonnees } from "@/lib/client/api";
+import { VisionneuseJustificatif } from "@/components/justificatifs/VisionneuseJustificatif";
+import { FenetreRefus } from "@/components/justificatifs/FenetreRefus";
+import { api, messageErreur, useDonnees } from "@/lib/client/api";
 import type { JustificatifVue } from "@/lib/api-types";
 import type { StatutJustificatif } from "@/lib/domain";
 import { formatDateLongue, formatHorodatage } from "@/lib/dates";
+
+const initiales = (j: JustificatifVue) => `${j.etudiant.prenom.charAt(0)}${j.etudiant.nom.charAt(0)}`.toUpperCase();
 
 export default function PageJustificatifs() {
   const notifier = useToast();
@@ -40,6 +43,13 @@ export default function PageJustificatifs() {
     }
   };
 
+  // La visionneuse capte le clavier (R, +, −, 0, Échap) sur tout le document : on la ferme avant d'ouvrir la
+  // fenêtre de refus, sinon taper le motif ferait pivoter ou zoomer la pièce.
+  const ouvrirRefus = (j: JustificatifVue) => {
+    setApercu(null);
+    setARefuser(j);
+  };
+
   const compte = (s: StatutJustificatif) => donnees?.filter((j) => j.statut === s).length ?? 0;
   const liste = donnees?.filter((j) => j.statut === onglet) ?? [];
 
@@ -49,7 +59,7 @@ export default function PageJustificatifs() {
         <Bouton className="rounded-md" taille="sm" icone={<Check size={13} />} chargement={action === j.presenceId + "valide"} onClick={() => statuer(j, "valide")}>
           Valider
         </Bouton>
-        <Bouton className="rounded-md" taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === j.presenceId + "refuse"} onClick={() => statuer(j, "refuse")}>
+        <Bouton className="rounded-md" taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === j.presenceId + "refuse"} onClick={() => ouvrirRefus(j)}>
           Refuser
         </Bouton>
       </div>
@@ -108,7 +118,7 @@ export default function PageJustificatifs() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-accent-soft text-sm font-semibold text-accent">
-                    {`${j.etudiant.prenom.charAt(0)}${j.etudiant.nom.charAt(0)}`.toUpperCase()}
+                    {initiales(j)}
                   </span>
                   <div className="min-w-0">
                     <Link href={`/scolarite/etudiants/${j.etudiant.id}`} className="block truncate text-sm font-semibold text-ink hover:text-accent">
@@ -130,11 +140,17 @@ export default function PageJustificatifs() {
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Motif déclaré</p>
                 <p className="mt-1 text-sm leading-5 text-ink">« {j.motif} »</p>
               </div>
+              {j.statut === "refuse" && j.motifRefus && (
+                <div className="mt-3 rounded-md border border-danger/20 bg-danger-soft p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-danger">Motif du refus</p>
+                  <p className="mt-1 text-sm leading-5 text-danger">{j.motifRefus}</p>
+                </div>
+              )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3">
-              {j.fichier ? (
-                <Bouton className="rounded-md" taille="sm" variante="secondaire" icone={<ExternalLink size={13} />} onClick={() => setApercu(j)}>
-                  Examiner la pièce jointe
+              {j.fichiers.length > 0 ? (
+                <Bouton className="rounded-md" taille="sm" variante="secondaire" icone={<Images size={13} />} onClick={() => setApercu(j)}>
+                  {j.fichiers.length > 1 ? `Examiner les ${j.fichiers.length} pièces jointes` : "Examiner la pièce jointe"}
                 </Bouton>
               ) : (
                 <span className="text-xs text-ink-muted">Aucune pièce jointe</span>
@@ -146,21 +162,69 @@ export default function PageJustificatifs() {
         ))}
       </div>
 
-      <Modal open={apercu !== null} onClose={() => setApercu(null)} width="max-w-4xl" variant="flat" title="Pièce justificative" description={apercu ? `${apercu.etudiant.prenom} ${apercu.etudiant.nom} — ${apercu.motif}` : undefined}>
-        {apercu?.fichier && (
-          <>
-            <iframe src={urlApi(apercu.fichier)} title="Pièce justificative" className="h-[60vh] w-full rounded-md border border-border bg-paper" />
-            <p className="mt-2 text-xs text-ink-muted">
-              <a href={urlApi(apercu.fichier)} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                Ouvrir dans un nouvel onglet
-              </a>
-            </p>
-            <ModalFooter>
-              {decisions(apercu)}
-            </ModalFooter>
-          </>
-        )}
-      </Modal>
+      <FenetreRefus
+        ouvert={aRefuser !== null}
+        description={aRefuser ? `${aRefuser.etudiant.prenom} ${aRefuser.etudiant.nom} — ${aRefuser.seance.ue}, ${formatDateLongue(aRefuser.seance.date)}` : undefined}
+        enCours={aRefuser !== null && action === aRefuser.presenceId + "refuse"}
+        onAnnuler={() => setARefuser(null)}
+        onConfirmer={(motif) => aRefuser && void statuer(aRefuser, "refuse", motif)}
+      />
+
+      {apercu && apercu.fichiers.length > 0 && (
+        <VisionneuseJustificatif
+          pieces={apercu.fichiers}
+          titre={`${apercu.etudiant.prenom} ${apercu.etudiant.nom} — ${apercu.seance.ue}`}
+          sousTitre={`${apercu.fichiers.length} pièce${apercu.fichiers.length > 1 ? "s" : ""} jointe${apercu.fichiers.length > 1 ? "s" : ""}`}
+          onFermer={() => setApercu(null)}
+          panneau={<PanneauJustificatif j={apercu} decisions={decisions(apercu)} />}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Contexte affiché à côté du document : qui, quel cours, quel motif, où en est la décision. */
+function PanneauJustificatif({ j, decisions }: { j: JustificatifVue; decisions: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col gap-4">
+      <section className="flex min-w-0 items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-accent-soft text-sm font-semibold text-accent">
+          {initiales(j)}
+        </span>
+        <div className="min-w-0">
+          <Link href={`/scolarite/etudiants/${j.etudiant.id}`} className="block truncate text-sm font-semibold text-ink hover:text-accent">
+            {j.etudiant.prenom} {j.etudiant.nom}
+          </Link>
+          <p className="mt-0.5 truncate text-xs text-ink-muted">
+            <span className="font-mono">{j.etudiant.matricule}</span> · {j.classe}
+          </p>
+        </div>
+      </section>
+      <section className="rounded-md border border-line bg-paper/50 p-3">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Absence concernée</p>
+        <p className="mt-1 text-sm font-semibold text-ink">{j.seance.ue}</p>
+        <p className="mt-0.5 text-xs text-ink-muted">{formatDateLongue(j.seance.date)} · {j.seance.heureDebut}–{j.seance.heureFin}</p>
+      </section>
+      <section>
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Motif déclaré</p>
+        <p className="mt-1 text-sm leading-5 text-ink">« {j.motif || "Aucun motif"} »</p>
+      </section>
+      {j.statut === "refuse" && j.motifRefus && (
+        <section className="rounded-md border border-danger/20 bg-danger-soft p-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-danger">Motif du refus</p>
+          <p className="mt-1 text-sm leading-5 text-danger">{j.motifRefus}</p>
+        </section>
+      )}
+      <section className="flex items-center justify-between gap-2">
+        <BadgeJustificatif statut={j.statut} />
+        {j.dateValidation && <span className="text-xs text-ink-muted">Traité le {formatHorodatage(j.dateValidation)}</span>}
+      </section>
+      {j.statut === "en_attente" && (
+        <section className="mt-auto border-t border-line pt-4">
+          <p className="mb-3 text-xs text-ink-muted">Valider régularise l&apos;absence (l&apos;étudiant est notifié) ; refuser la laisse comptabilisée.</p>
+          {decisions}
+        </section>
+      )}
     </div>
   );
 }
