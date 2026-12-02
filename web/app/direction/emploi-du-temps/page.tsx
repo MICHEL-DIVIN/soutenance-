@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/Select";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { CreneauVue } from "@/lib/api-types";
 import { JOURS, type Jour } from "@/lib/domain";
-import { chevauche, formatDateCourte, minutes } from "@/lib/dates";
+import { chevauche, dateISO, formatDateCourte, jourDeLaSemaine, minutes } from "@/lib/dates";
 import { cycleDuNiveau, libelleSemestreLmd } from "@/lib/lmd";
 import { GrilleHoraire, type BlocHoraire, type ColonneHoraire } from "@/components/ui/GrilleHoraire";
 import { TONE_COLORS, type TileTone } from "@/components/ui/ToneBadge";
@@ -227,6 +227,7 @@ export default function PageEmploiDuTempsDirection() {
               cle: jour,
               libelle: jour,
               sousLibelle: `${nombreCreneaux} ${nombreCreneaux === 1 ? "créneau" : "créneaux"}`,
+              active: jour === jourDeLaSemaine(dateISO()),
             };
           })}
           blocs={deLaClasse.map((c): BlocHoraire => {
