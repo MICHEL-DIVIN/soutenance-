@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, FileCheck2, Images, X } from "lucide-react";
+import { Check, FileCheck2, Images, X, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeJustificatif, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
 import { Modal, ModalFooter } from "@/components/ui/Modal";

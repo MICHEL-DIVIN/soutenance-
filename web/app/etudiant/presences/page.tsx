@@ -7,8 +7,7 @@ import { Alerte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide,
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { api, messageErreur, urlApi, useDonnees } from "@/lib/client/api";
 import type { PresenceEtudiantVue } from "@/lib/api-types";
-import { formatDateLongue, formatHeure } from "@/lib/dates";
-import { NB_MAX_PIECES, TAILLE_MAX_PIECE } from "@/lib/justificatifs";
+import { formatDateLongue } from "@/lib/dates";
 
 type Filtre = "toutes" | "absences" | "a_justifier";
 
@@ -16,36 +15,23 @@ type Filtre = "toutes" | "absences" | "a_justifier";
 function ModalJustification({ presence, onFermer, onSoumis }: { presence: PresenceEtudiantVue | null; onFermer: () => void; onSoumis: () => void }) {
   const notifier = useToast();
   const [motif, setMotif] = useState("");
-  const [fichiers, setFichiers] = useState<File[]>([]);
+  const [fichier, setFichier] = useState<File | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
 
-  /** Ajoute les fichiers choisis (plusieurs d'un coup possible), sans dépasser la limite ni dépasser 5 Mo l'un. */
-  const ajouter = (choisis: FileList | null) => {
-    if (!choisis) return;
-    const retenus = [...choisis];
-    const trop = retenus.find((f) => f.size > TAILLE_MAX_PIECE);
-    if (trop) setErreur(`« ${trop.name} » dépasse 5 Mo.`);
-    else if (fichiers.length + retenus.length > NB_MAX_PIECES) setErreur(`Un justificatif accepte au plus ${NB_MAX_PIECES} pièces.`);
-    else {
-      setErreur(null);
-      setFichiers([...fichiers, ...retenus]);
-    }
-  };
-
   const soumettre = async (e: FormEvent) => {
     e.preventDefault();
-    if (!presence || fichiers.length === 0) return;
+    if (!presence || !fichier) return;
     setErreur(null);
     setEnCours(true);
     const formulaire = new FormData();
     formulaire.append("motif", motif);
-    for (const f of fichiers) formulaire.append("fichiers", f);
+    formulaire.append("fichier", fichier);
     try {
       await api(`presences/${presence.id}/justificatif`, { methode: "POST", formulaire });
       notifier("Justification envoyée à la Scolarité.");
       setMotif("");
-      setFichiers([]);
+      setFichier(null);
       onSoumis();
     } catch (err) {
       setErreur(messageErreur(err));
@@ -192,7 +178,7 @@ export default function PageMesPresences() {
                     <a href={urlApi(p.fichierJustificatif)} target="_blank" rel="noreferrer" className="rounded-md border border-line px-2.5 py-1.5 text-[11px] font-medium text-accent hover:bg-paper">
                       Pièce jointe
                     </a>
-                  ))}
+                  )}
                   {justifiable(p) && (
                     <Bouton className="cursor-pointer rounded-md" taille="sm" icone={<FileUp size={13} />} onClick={() => setAJustifier(p)}>
                       Justifier

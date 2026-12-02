@@ -1,20 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-
-/** Vrai sur un écran de téléphone (< 640 px, le palier `sm` de Tailwind), suivi en direct (rotation, fenêtre). */
-const REQUETE_TELEPHONE = "(max-width: 639px)";
-function useEstTelephone(): boolean {
-  return useSyncExternalStore(
-    (rappel) => {
-      const mq = window.matchMedia(REQUETE_TELEPHONE);
-      mq.addEventListener("change", rappel);
-      return () => mq.removeEventListener("change", rappel);
-    },
-    () => window.matchMedia(REQUETE_TELEPHONE).matches,
-    () => false
-  );
-}
+import type { CSSProperties, ReactNode } from "react";
 
 /**
  * Grille horaire générique (axe du temps + colonnes de jours), dans l'esprit de la vue « semaine » des
@@ -109,15 +95,6 @@ export function GrilleHoraire({
   for (let m = debutMin; m <= finMin; m += 60) heures.push(m);
   const nowMin = heureActuelle ? versMinutes(heureActuelle) : null;
 
-  // Téléphone : six colonnes de jours ne tiennent pas en 390 px (deux jours et demi visibles, blocs illisibles).
-  // On affiche UN jour à la fois sur toute la largeur, choisi dans une rangée de jours — comme l'agenda du
-  // téléphone. Par défaut : aujourd'hui, sinon le premier jour qui a des blocs.
-  const telephone = useEstTelephone();
-  const [jourChoisi, setJourChoisi] = useState<string | null>(null);
-  const jourParDefaut = colonnes.find((c) => c.active)?.cle ?? colonnes.find((c) => blocs.some((b) => b.colonne === c.cle))?.cle ?? colonnes[0]?.cle;
-  const jourMobile = jourChoisi && colonnes.some((c) => c.cle === jourChoisi) ? jourChoisi : jourParDefaut;
-  const colonnesAffichees = telephone ? colonnes.filter((c) => c.cle === jourMobile) : colonnes;
-
   return (
     <div className="scrollbar-fine overflow-x-auto rounded-lg border border-border bg-surface">
       <div className="grid min-w-[800px]" style={{ gridTemplateColumns: `56px repeat(${colonnes.length}, minmax(0, 1fr))` }}>
@@ -198,7 +175,6 @@ export function GrilleHoraire({
           );
         })}
       </div>
-    </div>
     </div>
   );
 }
