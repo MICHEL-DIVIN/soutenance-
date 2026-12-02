@@ -5,12 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { CalendarPlus, Send, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Alerte, Bouton, Chargement, PageHeader, useToast } from "@/components/ui/Kit";
+import { Card } from "@/components/ui/Card";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { CreneauVue } from "@/lib/api-types";
 import { JOURS, type Jour } from "@/lib/domain";
-import { chevauche, formatDateCourte, minutes } from "@/lib/dates";
+import { chevauche, dateISO, formatDateCourte, jourDeLaSemaine, minutes } from "@/lib/dates";
 import { cycleDuNiveau, libelleSemestreLmd } from "@/lib/lmd";
 import { GrilleHoraire, type BlocHoraire, type ColonneHoraire } from "@/components/ui/GrilleHoraire";
 import { TONE_COLORS, type TileTone } from "@/components/ui/ToneBadge";
@@ -73,6 +74,8 @@ export default function PageEmploiDuTempsDirection() {
   const deLaClasse = duSemestre.filter((c) => c.classeId === classeId);
   const teintesParUe = attribuerTeintes(deLaClasse.map((c) => c.ue.code));
   const brouillons = duSemestre.filter((c) => c.statut === "brouillon");
+  const brouillonsDeLaClasse = deLaClasse.filter((c) => c.statut === "brouillon").length;
+  const publiesDeLaClasse = deLaClasse.filter((c) => c.statut === "publie").length;
   const semestre = referentiel?.semestres.find((s) => s.id === semestreId);
   // S5 pour un L3, S7 pour un M1... : le semestre saisi (« Semestre 1 »/« Semestre 2 », ordre dans son cycle)
   // n'est pas le numéro LMD, qui dépend du niveau de LA CLASSE affichée — voir lib/lmd.ts.
@@ -158,44 +161,75 @@ export default function PageEmploiDuTempsDirection() {
         description="Les créneaux sont saisis au brouillon, invisibles des étudiants et des enseignants, puis publiés en une fois : la publication génère les séances de chaque semaine du semestre."
         actions={
           <>
-            <Bouton variante="secondaire" icone={<CalendarPlus size={15} />} onClick={() => setFormulaire({ ueId: "", salleId: referentiel.salles[0]?.id ?? "", jour: "lundi", heureDebut: "08:00", heureFin: "10:00" })}>
+            <Bouton className="rounded-md" variante="secondaire" icone={<CalendarPlus size={15} />} onClick={() => setFormulaire({ ueId: "", salleId: referentiel.salles[0]?.id ?? "", jour: "lundi", heureDebut: "08:00", heureFin: "10:00" })}>
               Nouveau créneau
             </Bouton>
-            <Bouton icone={<Send size={15} />} disabled={brouillons.length === 0} onClick={() => setPublication(true)}>
-              Publier ({brouillons.length})
+            <Bouton className="rounded-md" icone={<Send size={15} />} disabled={brouillons.length === 0} onClick={() => setPublication(true)}>
+              Publier le semestre · {brouillons.length}
             </Bouton>
           </>
         }
       />
-      <section aria-label="Filtres de l’emploi du temps" className="mb-3 flex flex-wrap items-end gap-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Semestre · {cycle === "licence" ? "calendrier licences" : "calendrier masters"}</span>
-            <Select className="w-full sm:w-[265px]" variant="pill" value={semestreId} onChange={setSemestreChoisi} options={semestresDuCycle.map((s) => ({ value: s.id, label: `${s.libelle} (${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)})` }))} />
+      <Card className="mb-4 rounded-lg border border-border p-4 shadow-none" style={{ boxShadow: "none" }}>
+        <section aria-label="Filtres de l’emploi du temps" className="flex flex-wrap items-end justify-between gap-4">
+          <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-[11px] font-semibold text-ink-muted">Semestre · calendrier {cycle === "licence" ? "licences" : "masters"}</span>
+              <Select className="w-full" variant="filter" value={semestreId} onChange={setSemestreChoisi} options={semestresDuCycle.map((s) => ({ value: s.id, label: `${s.libelle} (${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)})` }))} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-[11px] font-semibold text-ink-muted">Classe</span>
+              <Select className="w-full" variant="filter" value={classeId} onChange={setClasseChoisie} options={referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))} />
+            </div>
           </div>
-          <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Classe</span>
-            <Select className="w-full sm:w-[230px]" variant="pill" value={classeId} onChange={setClasseChoisie} options={referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))} />
-            {semestreLmd && (
-              <span className="text-[11px] text-ink-muted">
-                Semestre LMD : <span className="font-semibold text-accent">{semestreLmd}</span>
-              </span>
-            )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-1 text-xs text-ink-muted">
+            {semestreLmd && <span className="rounded-md bg-accent-soft px-2.5 py-1 font-medium text-accent">{semestreLmd}</span>}
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-dashed border-warning" /> Brouillon</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-border bg-surface" /> Publié</span>
+            <span className="text-ink-muted/70">La couleur identifie l’UE</span>
           </div>
-        </div>
-        <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2 pb-2 text-[11px] text-ink-muted">
-          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-dashed border-ink-muted align-middle" /> Brouillon</span>
-          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-[2px] border border-ink-muted align-middle" /> Publié</span>
-          <span className="text-ink-muted/70">· couleur = matière</span>
-          <span className="hidden text-ink-muted/70 sm:inline">· clique une case vide pour créer un créneau</span>
-        </span>
+        </section>
+      </Card>
+
+      <section aria-label="Résumé des créneaux" className="mb-4 grid grid-cols-3 gap-3">
+        {[
+          { libelle: "Créneaux affichés", valeur: deLaClasse.length, classe: "text-ink" },
+          { libelle: "Brouillons", valeur: brouillonsDeLaClasse, classe: brouillonsDeLaClasse ? "text-warning" : "text-ink-muted" },
+          { libelle: "Publiés", valeur: publiesDeLaClasse, classe: "text-success" },
+        ].map((stat) => (
+          <Card key={stat.libelle} className="rounded-lg border border-border p-3.5 shadow-none" style={{ boxShadow: "none" }}>
+            <p className="text-[11px] text-ink-muted">{stat.libelle}</p>
+            <p className={`tabular mt-1 font-display text-xl font-medium ${stat.classe}`}>{stat.valeur}</p>
+          </Card>
+        ))}
       </section>
+
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Planification récurrente</p>
+          <h2 className="mt-1 text-lg font-semibold text-ink">Semaine type</h2>
+          <p className="mt-1 text-xs text-ink-muted">Cliquez sur une plage libre pour créer un créneau de deux heures, ajustable ensuite.</p>
+        </div>
+        {semestre && classeActuelle && (
+          <p className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs text-ink-muted">
+            {classeActuelle.nom} <span className="mx-1 text-border">·</span> {semestre.libelle} <span className="mx-1 text-border">·</span> {formatDateCourte(semestre.dateDebut)} – {formatDateCourte(semestre.dateFin)}
+          </p>
+        )}
+      </div>
 
       {!creneaux ? (
         <Chargement />
       ) : (
         <GrilleHoraire
-          colonnes={JOURS.map((jour): ColonneHoraire => ({ cle: jour, libelle: jour.slice(0, 3) }))}
+          colonnes={JOURS.map((jour): ColonneHoraire => {
+            const nombreCreneaux = deLaClasse.filter((c) => c.jour === jour).length;
+            return {
+              cle: jour,
+              libelle: jour,
+              sousLibelle: `${nombreCreneaux} ${nombreCreneaux === 1 ? "créneau" : "créneaux"}`,
+              active: jour === jourDeLaSemaine(dateISO()),
+            };
+          })}
           blocs={deLaClasse.map((c): BlocHoraire => {
             const { className, style } = styleCreneau(c, teintesParUe);
             return {
@@ -212,9 +246,11 @@ export default function PageEmploiDuTempsDirection() {
               },
               contenu: (
                 <>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex min-w-0 items-center justify-between gap-1.5">
                     <p className="truncate text-[11px] font-semibold leading-tight text-ink">{c.ue.nom}</p>
-                    {c.statut === "brouillon" && <span className="shrink-0 text-[9px] font-semibold uppercase tracking-wide text-warning">Brouillon</span>}
+                    <span className={`shrink-0 rounded-sm px-1 py-0.5 text-[8px] font-semibold uppercase tracking-wide ${c.statut === "brouillon" ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}>
+                      {c.statut === "brouillon" ? "Brouillon" : "Publié"}
+                    </span>
                   </div>
                   <p className="tabular truncate text-[10px] leading-tight text-ink-muted">{c.heureDebut}–{c.heureFin}</p>
                   <p className="truncate text-[10px] leading-tight text-ink-muted">{c.enseignant.nom} · {c.salle.nom}</p>

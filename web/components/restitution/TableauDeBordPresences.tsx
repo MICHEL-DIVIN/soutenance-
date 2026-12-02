@@ -25,60 +25,12 @@ const ETATS_EXPORT_TABLEAU: EtatExport[] = [
 ];
 
 const tonTaux = (t: number) => (t < 75 ? "danger" : t < 88 ? "warning" : "accent");
-/** Aplat de chaque barre selon le seuil (pas de dégradé : couleurs franches et douces). */
-const degradeTaux = (t: number) => (t < 75 ? "#ef6a4c" : t < 88 ? "#f3a250" : "#0b7a47");
-
-function Legende() {
-  const elements: [number, string][] = [[90, "88 % et plus"], [80, "75 à 87 %"], [60, "Moins de 75 %"]];
-  return (
-    <ul className="flex flex-wrap gap-3 text-[11px] text-ink-muted">
-      {elements.map(([t, l]) => (
-        <li key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: degradeTaux(t) }} />{l}</li>
-      ))}
-    </ul>
-  );
-}
-
-/** Histogramme du taux de présence par semaine, avec un axe gradué de 0 à 100 % et des lignes de repère. */
-function GraphiqueTendance({ tendance }: { tendance: TableauDeBord["tendance"] }) {
-  const graduations = [100, 75, 50, 25, 0];
-  // Sur un téléphone, une douzaine de semaines ne tient pas : le graphique défile horizontalement dans sa carte
-  // au lieu d'élargir la page.
-  return (
-    // pt-9 : place pour la bulle de valeur au-dessus d'une barre à 100 % (le défilement horizontal rogne aussi en hauteur).
-    <div className="scrollbar-fine -mx-1 overflow-x-auto px-1 pt-9">
-      <div className="flex min-w-[520px] gap-3">
-        <div className="flex h-48 flex-col justify-between pb-5 text-right">
-          {graduations.map((g) => <span key={g} className="tabular -translate-y-1.5 text-[10px] text-ink-muted">{g}</span>)}
-        </div>
-        <div className="relative flex-1">
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex h-[172px] flex-col justify-between" aria-hidden>
-            {graduations.map((g) => <span key={g} className="border-t border-dashed border-line" />)}
-          </div>
-          <div className="relative flex h-48 items-end gap-2 sm:gap-3">
-            {tendance.map((s, i) => (
-              <div key={s.semaine} className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                <div className="relative flex h-[172px] w-full max-w-10 items-end">
-                  <div
-                    aria-label={`Semaine du ${formatDateCourte(s.semaine)} : ${s.taux} %`}
-                    className="barre-pousse relative w-full rounded-t-xl transition-[filter,transform] duration-200 group-hover:brightness-95"
-                    style={{ height: `${s.taux}%`, background: degradeTaux(s.taux), animationDelay: `${i * 70}ms` }}
-                  >
-                    {/* Bulle de valeur au survol */}
-                    <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-[11px] font-semibold text-white opacity-0 shadow-md transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
-                      {s.taux} %
-                    </span>
-                  </div>
-                </div>
-                <span className="tabular whitespace-nowrap text-[10px] text-ink-muted">{formatDateCourte(s.semaine)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+const classeBadgeTaux = (t: number) =>
+  ({
+    accent: "bg-accent-soft text-accent",
+    warning: "bg-warning-soft text-warning",
+    danger: "bg-danger-soft text-danger",
+  })[tonTaux(t)];
 
 /** CU22 — Tableau de bord des présences, en lecture seule, partagé Scolarité / Direction. */
 export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "direction" }) {
@@ -96,6 +48,20 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
   const classeChoisie = referentiel?.classes.find((c) => c.id === classeId);
   const ueChoisie = referentiel?.ues.find((u) => u.id === ueId);
   const nombreFiltresActifs = Number(Boolean(classeId)) + Number(Boolean(ueId)) + Number(Boolean(periode));
+  const tendance = t?.tendance ?? [];
+  const pointsTendance = tendance.map((semaine, index) => ({
+    ...semaine,
+    x: tendance.length === 1 ? 500 : 15 + (index / (tendance.length - 1)) * 970,
+    y: 200 - Math.min(100, Math.max(0, semaine.taux)) * 2,
+  }));
+  const cheminTendance = pointsTendance.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
+  const aireTendance =
+    pointsTendance.length > 1
+      ? `${cheminTendance} L ${pointsTendance[pointsTendance.length - 1].x} 200 L ${pointsTendance[0].x} 200 Z`
+      : "";
+  const tauxMoyen = tendance.length
+    ? Math.round(tendance.reduce((total, semaine) => total + semaine.taux, 0) / tendance.length)
+    : null;
 
   useEffect(() => {
     if (!filtresOuverts) return;
@@ -150,7 +116,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
                 {nombreFiltresActifs > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white">{nombreFiltresActifs}</span>}
               </button>
               {filtresOuverts && (
-                <div className="select-panel-enter absolute right-0 top-full z-30 mt-2 w-[min(92vw,430px)] rounded-2xl border border-border bg-surface p-4 shadow-xl sm:p-5">
+                <div className="select-panel-enter absolute right-0 top-full z-30 mt-2 w-[min(92vw,430px)] rounded-md border border-border bg-surface p-4 shadow-xl sm:p-5">
                   <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
                     <div>
                       <h2 className="text-sm font-semibold text-ink">Périmètre du tableau</h2>
@@ -159,8 +125,8 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
                     <button type="button" aria-label="Fermer les filtres" onClick={() => setFiltresOuverts(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink"><X size={17} /></button>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="min-w-0"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
-                    <div className="min-w-0"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: u.nom }))]} /></div>
+                    <div className="min-w-0"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="filter" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
+                    <div className="min-w-0"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="filter" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: u.nom }))]} /></div>
                     {du && <div className="sm:col-span-2"><FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} /></div>}
                   </div>
                 </div>
@@ -176,84 +142,186 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
       {t && t.seancesEffectuees === 0 && <EtatVide titre="Aucune séance effectuée sur ce périmètre" />}
       {t && t.seancesEffectuees > 0 && (
         <div className="flex flex-col gap-6">
-          {/* Tuiles stat + mini-calendrier alignés sur une même rangée, comme le reste de l'app le fait déjà
-              pour les tuiles entre elles (stagger-in) — le calendrier est un widget de coin, pas une section. */}
-          <div className="stagger-in grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <StatCard variant="tile" tone="green" label="Taux de présence" value={String(t.taux)} suffix="%" icon={Percent} footLabel="Séances effectuées" footValue={String(t.seancesEffectuees)} />
-            <StatCard variant="tile" tone="orange" label="Absences non justifiées" value={String(t.absencesNonJustifiees)} icon={UserX} footLabel="Absences au total" footValue={String(t.absences)} />
-            <StatCard variant="tile" tone="purple" label="Justificatifs en attente" value={String(t.justificatifsEnAttente)} icon={FileClock} footLabel="À traiter par la Scolarité" />
-            <StatCard variant="tile" tone="blue" label="Présences enregistrées" value={String(t.presences)} icon={CalendarCheck} footLabel="Période" footValue={`${formatDateCourte(t.perimetre.du)} → ${formatDateCourte(t.perimetre.au)}`} />
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_296px]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <div className="stagger-in grid grid-cols-2 gap-4 xl:grid-cols-4">
+                <StatCard variant="tile" tone="green" label="Taux de présence" value={String(t.taux)} suffix="%" icon={Percent} footLabel="Séances effectuées" footValue={String(t.seancesEffectuees)} />
+                <StatCard variant="tile" tone="orange" label="Absences non justifiées" value={String(t.absencesNonJustifiees)} icon={UserX} footLabel="Absences au total" footValue={String(t.absences)} />
+                <StatCard variant="tile" tone="purple" label="Justificatifs en attente" value={String(t.justificatifsEnAttente)} icon={FileClock} footLabel="À traiter par la Scolarité" />
+                <StatCard variant="tile" tone="blue" label="Présences enregistrées" value={String(t.presences)} icon={CalendarCheck} footLabel="Période" footValue={`${formatDateCourte(t.perimetre.du)} → ${formatDateCourte(t.perimetre.au)}`} />
+              </div>
+              <Card className="rounded-md border border-border" style={{ boxShadow: "none" }}>
+                <div className="mb-5 flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-base font-semibold text-ink">Tendance hebdomadaire</h2>
+                    <p className="mt-1 text-xs text-ink-muted">Évolution du taux de présence</p>
+                  </div>
+                  {tauxMoyen !== null && (
+                    <span className="shrink-0 rounded-md bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
+                      Moyenne : {tauxMoyen}%
+                    </span>
+                  )}
+                </div>
+                {pointsTendance.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-ink-muted">Aucune tendance disponible.</p>
+                ) : (
+                  <div className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-3">
+                    <div aria-hidden="true" className="flex h-44 flex-col justify-between pb-5 text-[10px] text-ink-muted">
+                      {[100, 75, 50, 25, 0].map((niveau) => (
+                        <span key={niveau} className="tabular">
+                          {niveau}%
+                        </span>
+                      ))}
+                    </div>
+                    <div className="min-w-0">
+                      <svg
+                        role="img"
+                        aria-label="Taux de présence par semaine"
+                        viewBox="0 0 1000 200"
+                        preserveAspectRatio="none"
+                        className="h-44 w-full overflow-visible"
+                      >
+                        {[0, 50, 100, 150, 200].map((y) => (
+                          <line
+                            key={y}
+                            x1="0"
+                            x2="1000"
+                            y1={y}
+                            y2={y}
+                            stroke="var(--color-line)"
+                            strokeDasharray={y === 200 ? undefined : "4 6"}
+                          />
+                        ))}
+                        {aireTendance && <path d={aireTendance} fill="var(--color-accent)" fillOpacity="0.08" />}
+                        {pointsTendance.length > 1 && (
+                          <path
+                            d={cheminTendance}
+                            fill="none"
+                            stroke="var(--color-accent)"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="3"
+                          />
+                        )}
+                        {pointsTendance.map((point) => (
+                          <circle
+                            key={point.semaine}
+                            cx={point.x}
+                            cy={point.y}
+                            r="4"
+                            fill="white"
+                            stroke="var(--color-accent)"
+                            strokeWidth="2.5"
+                          >
+                            <title>{`${formatDateCourte(point.semaine)} : ${point.taux}%`}</title>
+                          </circle>
+                        ))}
+                      </svg>
+                      <div
+                        className="mt-2 grid text-[10px] text-ink-muted"
+                        style={{ gridTemplateColumns: `repeat(${tendance.length}, minmax(0, 1fr))` }}
+                      >
+                        {tendance.map((semaine, index) => (
+                          <span
+                            key={semaine.semaine}
+                            className={`tabular truncate ${index === 0 ? "text-left" : index === tendance.length - 1 ? "text-right" : "text-center"}`}
+                          >
+                            {index === 0 || index === tendance.length - 1 || index % 2 === 0
+                              ? formatDateCourte(semaine.semaine)
+                              : ""}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </Card>
+            </div>
+            <CalendrierWidget />
           </div>
 
           <div className="grid gap-6 xl:grid-cols-3">
-            <Card className="min-w-0 xl:col-span-2">
-              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                <h2>Tendance hebdomadaire</h2>
-                <Legende />
+            <Card className="rounded-md border border-border" style={{ boxShadow: "none" }}>
+              <div className="mb-4">
+                <h2 className="text-base font-semibold text-ink">Présence par classe</h2>
+                <p className="mt-1 text-xs text-ink-muted">Taux de présence et absences non justifiées</p>
               </div>
-              <GraphiqueTendance tendance={t.tendance} />
-            </Card>
-            <Card className="flex flex-col items-center">
-              <h2 className="self-start">Assiduité de la période</h2>
-              <div className="flex flex-1 items-center">
-                <JaugeTaux valeur={t.taux} libelle={`${t.presences} présences sur ${t.presences + t.absences} pointages`} />
-              </div>
-            </Card>
-          </div>
-
-          <div className="grid items-start gap-6 lg:grid-cols-2 2xl:grid-cols-3">
-            <Card>
-              <h2 className="mb-4 text-base font-semibold text-ink">Par classe</h2>
-              <ul className="flex flex-col gap-4">
-                {t.parClasse.map((c, i) => (
-                  <li key={c.id}>
-                    <div className="mb-1.5 flex justify-between text-sm">
-                      <span className="font-medium text-ink">{c.nom}</span>
-                      <span className="tabular text-ink-muted">
-                        {c.taux}% · {c.absencesNonJustifiees} abs. NJ
-                      </span>
-                    </div>
-                    <BarreProgression valeur={c.taux} ton={tonTaux(c.taux)} delai={300 + i * 90} />
-                  </li>
-                ))}
+              <ul className="flex flex-col gap-3">
+                {t.parClasse.map((c) => {
+                  const ton = tonTaux(c.taux);
+                  return (
+                    <li key={c.id} className="rounded-md border border-border p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="min-w-0 truncate text-sm font-semibold text-ink">{c.nom}</span>
+                        <span className={`tabular shrink-0 rounded-md px-2 py-1 text-xs font-semibold ${classeBadgeTaux(c.taux)}`}>
+                          {c.taux}%
+                        </span>
+                      </div>
+                      <div className="mt-3">
+                        <BarreProgression valeur={c.taux} ton={ton} />
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between gap-3 text-xs">
+                        <span className="text-ink-muted">Absences non justifiées</span>
+                        <span className={`tabular font-semibold ${c.absencesNonJustifiees > 0 ? "text-danger" : "text-ink"}`}>
+                          {c.absencesNonJustifiees}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </Card>
-            <Card>
-              <h2 className="mb-4 text-base font-semibold text-ink">Par UE</h2>
-              <ul className="flex flex-col gap-4">
-                {t.parUE.map((u, i) => (
-                  <li key={u.id}>
-                    <div className="mb-1.5 flex justify-between gap-2 text-sm">
-                      <span className="truncate font-medium text-ink">
-                        {u.nom}
-                      </span>
-                      <span className="tabular text-ink-muted">{u.taux}%</span>
-                    </div>
-                    <BarreProgression valeur={u.taux} ton={tonTaux(u.taux)} delai={300 + i * 90} />
-                  </li>
-                ))}
+            <Card className="rounded-md border border-border" style={{ boxShadow: "none" }}>
+              <div className="mb-4">
+                <h2 className="text-base font-semibold text-ink">Par UE</h2>
+                <p className="mt-1 text-xs text-ink-muted">Taux de présence par unité d’enseignement</p>
+              </div>
+              <ul className="flex flex-col gap-3">
+                {t.parUE.map((u) => {
+                  const ton = tonTaux(u.taux);
+                  return (
+                    <li key={u.id} className="rounded-md border border-border p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="min-w-0 truncate text-sm font-semibold text-ink">{u.nom}</span>
+                        <span className={`tabular shrink-0 rounded-md px-2 py-1 text-xs font-semibold ${classeBadgeTaux(u.taux)}`}>
+                          {u.taux}%
+                        </span>
+                      </div>
+                      <div className="mt-3">
+                        <BarreProgression valeur={u.taux} ton={ton} />
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </Card>
-            <Card>
-              <h2 className="mb-4 text-base font-semibold text-ink">Absences non justifiées les plus nombreuses</h2>
+            <Card className="rounded-md border border-border" style={{ boxShadow: "none" }}>
+              <div className="mb-4">
+                <h2 className="text-base font-semibold text-ink">Absences non justifiées</h2>
+                <p className="mt-1 text-xs text-ink-muted">Étudiants les plus concernés</p>
+              </div>
               {t.topAbsences.length === 0 ? (
                 <p className="text-sm text-ink-muted">Aucune absence non justifiée.</p>
               ) : (
-                <ol className="flex flex-col divide-y divide-line">
+                <ol className="flex flex-col gap-3">
                   {t.topAbsences.map((a, i) => (
-                    <li key={a.etudiantId} className="flex items-center gap-3 py-2.5 text-sm">
-                      <span className="tabular w-5 text-ink-muted">{i + 1}</span>
+                    <li key={a.etudiantId} className="flex items-center gap-3 rounded-md border border-border p-3 text-sm">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-paper tabular text-xs font-semibold text-ink-muted">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
                       <div className="min-w-0 flex-1">
                         {espace === "scolarite" ? (
-                          <Link href={`/scolarite/etudiants/${a.etudiantId}`} className="font-medium text-ink hover:text-accent">
+                          <Link href={`/scolarite/etudiants/${a.etudiantId}`} className="block truncate font-semibold text-ink hover:text-accent">
                             {a.nom}
                           </Link>
                         ) : (
-                          <p className="font-medium text-ink">{a.nom}</p>
+                          <p className="truncate font-semibold text-ink">{a.nom}</p>
                         )}
-                        <p className="text-xs text-ink-muted">{a.classe}</p>
+                        <p className="mt-0.5 truncate text-xs text-ink-muted">{a.classe}</p>
                       </div>
-                      <span className="tabular font-semibold text-danger">{a.absencesNonJustifiees}</span>
+                      <span className="tabular shrink-0 rounded-md bg-danger-soft px-2 py-1 text-xs font-semibold text-danger">
+                        {a.absencesNonJustifiees} abs.
+                      </span>
                     </li>
                   ))}
                 </ol>

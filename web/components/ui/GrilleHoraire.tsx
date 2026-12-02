@@ -1,20 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-
-/** Vrai sur un écran de téléphone (< 640 px, le palier `sm` de Tailwind), suivi en direct (rotation, fenêtre). */
-const REQUETE_TELEPHONE = "(max-width: 639px)";
-function useEstTelephone(): boolean {
-  return useSyncExternalStore(
-    (rappel) => {
-      const mq = window.matchMedia(REQUETE_TELEPHONE);
-      mq.addEventListener("change", rappel);
-      return () => mq.removeEventListener("change", rappel);
-    },
-    () => window.matchMedia(REQUETE_TELEPHONE).matches,
-    () => false
-  );
-}
+import type { CSSProperties, ReactNode } from "react";
 
 /**
  * Grille horaire générique (axe du temps + colonnes de jours), dans l'esprit de la vue « semaine » des
@@ -40,7 +26,7 @@ export type BlocHoraire = {
 
 export type ColonneHoraire = { cle: string; libelle: string; sousLibelle?: string; active?: boolean };
 
-const HAUTEUR_HEURE = 56; // px par heure — densité proche de Google Calendar (48-60px/h)
+const HAUTEUR_HEURE = 56;
 const HAUTEUR_MIN_BLOC = 26;
 
 function versMinutes(heure: string): number {
@@ -88,8 +74,8 @@ function disposerEnColonnes(blocs: { id: string; debut: number; fin: number }[])
 export function GrilleHoraire({
   colonnes,
   blocs,
-  debut = "07:30",
-  fin = "19:30",
+  debut = "07:00",
+  fin = "20:00",
   heureActuelle,
   onCliquerVide,
 }: {
@@ -109,55 +95,20 @@ export function GrilleHoraire({
   for (let m = debutMin; m <= finMin; m += 60) heures.push(m);
   const nowMin = heureActuelle ? versMinutes(heureActuelle) : null;
 
-  // Téléphone : six colonnes de jours ne tiennent pas en 390 px (deux jours et demi visibles, blocs illisibles).
-  // On affiche UN jour à la fois sur toute la largeur, choisi dans une rangée de jours — comme l'agenda du
-  // téléphone. Par défaut : aujourd'hui, sinon le premier jour qui a des blocs.
-  const telephone = useEstTelephone();
-  const [jourChoisi, setJourChoisi] = useState<string | null>(null);
-  const jourParDefaut = colonnes.find((c) => c.active)?.cle ?? colonnes.find((c) => blocs.some((b) => b.colonne === c.cle))?.cle ?? colonnes[0]?.cle;
-  const jourMobile = jourChoisi && colonnes.some((c) => c.cle === jourChoisi) ? jourChoisi : jourParDefaut;
-  const colonnesAffichees = telephone ? colonnes.filter((c) => c.cle === jourMobile) : colonnes;
-
   return (
-    <div className="flex flex-col gap-3">
-      {telephone && (
-        <div className="scrollbar-hidden -mx-1 flex gap-1.5 overflow-x-auto px-1" role="tablist" aria-label="Jour affiché">
-          {colonnes.map((col) => {
-            const choisi = col.cle === jourMobile;
-            const nombre = blocs.filter((b) => b.colonne === col.cle).length;
-            return (
-              <button
-                key={col.cle}
-                type="button"
-                role="tab"
-                aria-selected={choisi}
-                onClick={() => setJourChoisi(col.cle)}
-                className={`flex min-w-[52px] flex-1 flex-col items-center rounded-2xl px-2 py-2 transition-colors ${
-                  choisi ? "bg-accent text-white shadow-sm" : col.active ? "bg-accent-soft text-accent" : "bg-surface text-ink"
-                }`}
-              >
-                <span className={`text-[11px] font-semibold uppercase ${choisi ? "text-white/80" : "text-ink-muted"}`}>{col.libelle}</span>
-                {col.sousLibelle && <span className="tabular text-base font-bold leading-tight">{col.sousLibelle}</span>}
-                <span className={`mt-1 h-1.5 w-1.5 rounded-full ${nombre === 0 ? "bg-transparent" : choisi ? "bg-white" : "bg-accent"}`} aria-hidden="true" />
-                <span className="sr-only">{nombre} élément(s)</span>
-              </button>
-            );
-          })}
+    <div className="scrollbar-fine overflow-x-auto rounded-lg border border-border bg-surface">
+      <div className="grid min-w-[800px]" style={{ gridTemplateColumns: `56px repeat(${colonnes.length}, minmax(0, 1fr))` }}>
+        <div className="flex items-center justify-center border-b border-line bg-paper/60">
+          <span className="text-[9px] font-semibold uppercase tracking-wide text-ink-muted">Heure</span>
         </div>
-      )}
-    <div className="scrollbar-fine overflow-x-auto rounded-2xl border border-border bg-surface shadow-[0_3px_14px_rgba(30,42,59,0.045)]">
-      <div className={`grid ${telephone ? "" : "min-w-[760px]"}`} style={{ gridTemplateColumns: `52px repeat(${colonnesAffichees.length}, minmax(0, 1fr))` }}>
-        {/* Sur téléphone, le jour est déjà indiqué par la rangée de jours au-dessus : pas d'en-tête de colonne. */}
-        {!telephone && <div className="border-b border-line" />}
-        {!telephone &&
-          colonnesAffichees.map((col) => (
-            <div key={col.cle} className={`border-b border-l border-line px-2 py-2.5 text-center ${col.active ? "bg-accent-soft" : ""}`}>
-              <p className={`text-[11px] font-semibold uppercase tracking-wide ${col.active ? "text-accent" : "text-ink-muted"}`}>{col.libelle}</p>
-              {col.sousLibelle && <p className={`tabular mt-0.5 text-sm font-semibold ${col.active ? "text-accent" : "text-ink"}`}>{col.sousLibelle}</p>}
-            </div>
-          ))}
+        {colonnes.map((col) => (
+          <div key={col.cle} className={`border-b border-l border-line px-2 py-3 text-center ${col.active ? "bg-accent-soft" : "bg-paper/60"}`}>
+            <p className={`text-xs font-semibold capitalize ${col.active ? "text-accent" : "text-ink"}`}>{col.libelle}</p>
+            {col.sousLibelle && <p className={`tabular mt-1 text-[10px] ${col.active ? "text-accent" : "text-ink-muted"}`}>{col.sousLibelle}</p>}
+          </div>
+        ))}
 
-        <div className="relative" style={{ height: hauteurTotale }}>
+        <div className="relative bg-paper/30" style={{ height: hauteurTotale }}>
           {heures.map((m) => (
             <span key={m} className="tabular absolute right-2 -translate-y-1/2 text-[10px] text-ink-muted" style={{ top: ((m - debutMin) / 60) * HAUTEUR_HEURE }}>
               {String(Math.floor(m / 60)).padStart(2, "0")}h
@@ -165,13 +116,13 @@ export function GrilleHoraire({
           ))}
         </div>
 
-        {colonnesAffichees.map((col) => {
+        {colonnes.map((col, index) => {
           const blocsColonne = blocs.filter((b) => b.colonne === col.cle);
           const dispositions = disposerEnColonnes(blocsColonne.map((b) => ({ id: b.id, debut: versMinutes(b.heureDebut), fin: versMinutes(b.heureFin) })));
           return (
             <div
               key={col.cle}
-              className="relative border-l border-line"
+              className={`relative border-l border-line ${index % 2 === 1 ? "bg-paper/20" : "bg-surface"} ${onCliquerVide ? "cursor-crosshair hover:bg-accent/[0.025]" : ""}`}
               style={{ height: hauteurTotale }}
               onClick={
                 onCliquerVide
@@ -213,7 +164,7 @@ export function GrilleHoraire({
                     type={b.onClick ? "button" : undefined}
                     onClick={b.onClick}
                     title={b.titre}
-                    className={`absolute overflow-hidden rounded-lg px-2 py-1 text-left transition-[box-shadow] hover:z-30 hover:shadow-md focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${b.className ?? ""}`}
+                    className={`absolute overflow-hidden rounded-md px-2 py-1 text-left transition-colors hover:z-30 focus-visible:z-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${b.onClick ? "cursor-pointer" : ""} ${b.className ?? ""}`}
                     style={{ ...b.style, top, height: hauteur, left: `calc(${gauche}% + 2px)`, width: `calc(${largeur}% - 4px)` }}
                   >
                     {b.contenu}
@@ -224,7 +175,6 @@ export function GrilleHoraire({
           );
         })}
       </div>
-    </div>
     </div>
   );
 }

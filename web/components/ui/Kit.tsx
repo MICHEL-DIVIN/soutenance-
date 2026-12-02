@@ -101,7 +101,7 @@ export function Alerte({ ton = "danger", children }: { ton?: "danger" | "warning
     info: "bg-accent-soft text-accent",
   }[ton];
   return (
-    <div className={`flex items-start gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium ${classes}`}>
+    <div className={`flex items-start gap-2.5 rounded-md px-4 py-3 text-sm font-medium ${classes}`}>
       {ton === "success" ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0" />}
       <div className="min-w-0">{children}</div>
     </div>
