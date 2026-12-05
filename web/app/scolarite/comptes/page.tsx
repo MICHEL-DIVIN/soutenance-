@@ -1,16 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Ban, KeyRound, RotateCcw, Smartphone, SmartphoneNfc, Undo2 } from "lucide-react";
+import { Ban, FilterX, KeyRound, RotateCcw, Smartphone, SmartphoneNfc, Undo2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeCompte, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
-import { api, messageErreur, useDonnees } from "@/lib/client/api";
-import type { CompteEtudiantVue } from "@/lib/api-types";
+import { Select } from "@/components/ui/Select";
+import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
+import type { CompteEtudiantVue, EtudiantVue } from "@/lib/api-types";
+import { NIVEAUX } from "@/lib/domain";
 import { formatHorodatage } from "@/lib/dates";
 import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ChampRecherche } from "@/components/ui/ChampRecherche";
+
+type Filtres = { q: string; departementId: string; niveau: string; classeId: string; statut: string; appareil: string; telephone: string };
+const AUCUN_FILTRE: Filtres = { q: "", departementId: "", niveau: "", classeId: "", statut: "", appareil: "", telephone: "" };
+
+/** Minuscules sans accents : « Élodie » se trouve en tapant « elodie ». */
+function normaliser(texte: string): string {
+  return texte.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
 
 type Action = { etudiant: CompteEtudiantVue; type: "suspension" | "reactivation" | "reinitialisation-appareil" | "annulation-activation" };
 
@@ -41,10 +51,54 @@ const TEXTES: Record<Action["type"], { titre: string; texte: string; bouton: str
  * activation signalée comme frauduleuse (CU24 se fait sans la Scolarité, avec le seul matricule). */
 export default function PageComptesEtudiants() {
   const notifier = useToast();
-  const [q, setQ] = useState("");
-  const { donnees, erreur, recharger } = useDonnees<CompteEtudiantVue[]>(`comptes-etudiants${q ? `?recherche=${encodeURIComponent(q)}` : ""}`);
+  const { referentiel } = useReferentiel();
+  // Les comptes ne portent pas la classe : on la reprend de la liste des étudiants (inscription de l'année en
+  // cours) et on filtre ici, sur la liste complète, plutôt que de rappeler l'API à chaque frappe.
+  const { donnees: comptes, erreur, recharger } = useDonnees<CompteEtudiantVue[]>("comptes-etudiants");
+  const { donnees: etudiants, erreur: erreurEtudiants } = useDonnees<EtudiantVue[]>("etudiants");
+  const [filtres, setFiltres] = useState<Filtres>(AUCUN_FILTRE);
   const [action, setAction] = useState<Action | null>(null);
   const [enCours, setEnCours] = useState(false);
+
+  const changer = (cle: keyof Filtres) => (valeur: string) =>
+    setFiltres((f) => {
+      const suivant = { ...f, [cle]: valeur };
+      // Une classe choisie qui ne correspond plus au département ou au niveau retenu est abandonnée.
+      if (cle === "departementId" || cle === "niveau") {
+        const classe = referentiel?.classes.find((c) => c.id === suivant.classeId);
+        if (classe && ((suivant.departementId && classe.departementId !== suivant.departementId) || (suivant.niveau && classe.niveau !== suivant.niveau))) suivant.classeId = "";
+      }
+      return suivant;
+    });
+
+  const classeDe = useMemo(() => new Map((etudiants ?? []).map((e) => [e.id, e.inscription])), [etudiants]);
+  const classes = referentiel?.classes ?? [];
+  const departements = referentiel?.departements ?? [];
+  const niveaux = NIVEAUX.filter((n) => classes.some((c) => c.niveau === n));
+  const classesProposees = classes
+    .filter((c) => (!filtres.departementId || c.departementId === filtres.departementId) && (!filtres.niveau || c.niveau === filtres.niveau))
+    .sort((a, b) => a.nom.localeCompare(b.nom));
+  const idsClassesRetenues = new Set(classesProposees.map((c) => c.id));
+  const filtreDeClasse = Boolean(filtres.departementId || filtres.niveau || filtres.classeId);
+
+  const visibles = (comptes ?? []).filter((e) => {
+    if (filtres.q) {
+      const m = normaliser(filtres.q.trim());
+      if (![e.nom, e.prenom, `${e.prenom} ${e.nom}`, `${e.nom} ${e.prenom}`, e.matricule, e.identifiant].some((t) => normaliser(t).includes(m))) return false;
+    }
+    if (filtreDeClasse) {
+      const classeId = classeDe.get(e.id)?.classeId;
+      if (!classeId || !idsClassesRetenues.has(classeId) || (filtres.classeId && classeId !== filtres.classeId)) return false;
+    }
+    if (filtres.statut && e.statutCompte !== filtres.statut) return false;
+    if (filtres.appareil === "associe" && !e.appareilAssocie) return false;
+    if (filtres.appareil === "non-associe" && e.appareilAssocie) return false;
+    if (filtres.telephone === "renseigne" && !e.telephoneRenseigne) return false;
+    if (filtres.telephone === "a-completer" && e.telephoneRenseigne) return false;
+    return true;
+  });
+  const filtresActifs = Object.values(filtres).some(Boolean);
+  const chargement = !comptes && !erreur;
 
   const confirmer = async () => {
     if (!action) return;
@@ -69,17 +123,90 @@ export default function PageComptesEtudiants() {
         description="Suspendre ou réactiver l'accès d'un étudiant, réassocier son appareil de pointage lorsqu'il change de téléphone, ou annuler une activation qu'il ne reconnaît pas — actes administratifs qui protègent le contrôle anti-fraude du scan."
       />
       <BarreFiltres>
-        <div className="w-full min-w-[220px] flex-1 sm:max-w-sm"><LibelleFiltre>Recherche</LibelleFiltre><ChampRecherche label="Rechercher un compte par nom ou matricule" placeholder="Nom ou matricule" value={q} onChange={setQ} /></div>
+        <div className="w-full min-w-[220px] flex-1 sm:max-w-xs">
+          <LibelleFiltre>Recherche</LibelleFiltre>
+          <ChampRecherche label="Rechercher un compte par nom, prénom ou matricule" placeholder="Nom, prénom ou matricule" value={filtres.q} onChange={changer("q")} />
+        </div>
+        {departements.length > 1 && (
+          <div className="w-full min-w-[170px] sm:w-auto">
+            <LibelleFiltre>Département</LibelleFiltre>
+            <Select className="w-full" variant="pill" value={filtres.departementId} onChange={changer("departementId")} options={[{ value: "", label: "Tous" }, ...departements.map((d) => ({ value: d.id, label: d.nom }))]} />
+          </div>
+        )}
+        <div className="w-full min-w-[130px] sm:w-auto">
+          <LibelleFiltre>Niveau</LibelleFiltre>
+          <Select className="w-full" variant="pill" value={filtres.niveau} onChange={changer("niveau")} options={[{ value: "", label: "Tous" }, ...niveaux.map((n) => ({ value: n, label: n }))]} />
+        </div>
+        <div className="w-full min-w-[190px] sm:w-auto">
+          <LibelleFiltre>Classe</LibelleFiltre>
+          <Select className="w-full" variant="pill" value={filtres.classeId} onChange={changer("classeId")} options={[{ value: "", label: "Toutes les classes" }, ...classesProposees.map((c) => ({ value: c.id, label: c.nom }))]} />
+        </div>
+        <div className="w-full min-w-[170px] sm:w-auto">
+          <LibelleFiltre>Statut du compte</LibelleFiltre>
+          <Select
+            className="w-full"
+            variant="pill"
+            value={filtres.statut}
+            onChange={changer("statut")}
+            options={[
+              { value: "", label: "Tous" },
+              { value: "actif", label: "Actif" },
+              { value: "en_attente_activation", label: "En attente d'activation" },
+              { value: "suspendu", label: "Suspendu" },
+            ]}
+          />
+        </div>
+        <div className="w-full min-w-[160px] sm:w-auto">
+          <LibelleFiltre>Appareil</LibelleFiltre>
+          <Select
+            className="w-full"
+            variant="pill"
+            value={filtres.appareil}
+            onChange={changer("appareil")}
+            options={[
+              { value: "", label: "Tous" },
+              { value: "associe", label: "Associé" },
+              { value: "non-associe", label: "Non associé" },
+            ]}
+          />
+        </div>
+        <div className="w-full min-w-[160px] sm:w-auto">
+          <LibelleFiltre>Téléphone</LibelleFiltre>
+          <Select
+            className="w-full"
+            variant="pill"
+            value={filtres.telephone}
+            onChange={changer("telephone")}
+            options={[
+              { value: "", label: "Tous" },
+              { value: "renseigne", label: "Renseigné" },
+              { value: "a-completer", label: "À compléter" },
+            ]}
+          />
+        </div>
+        {filtresActifs && (
+          <Bouton variante="fantome" taille="sm" icone={<FilterX size={14} />} onClick={() => setFiltres(AUCUN_FILTRE)}>
+            Réinitialiser
+          </Bouton>
+        )}
       </BarreFiltres>
       {erreur && <Alerte>{erreur}</Alerte>}
-      {!donnees && !erreur && <Chargement />}
-      {donnees && donnees.length === 0 && <EtatVide icone={<KeyRound size={20} />} titre="Aucun compte trouvé" />}
-      {donnees && donnees.length > 0 && (
+      {erreurEtudiants && <Alerte>Classes indisponibles : {erreurEtudiants}</Alerte>}
+      {chargement && <Chargement />}
+      {comptes && (
+        <p className="mb-3 text-sm text-ink-muted">
+          {visibles.length} compte{visibles.length > 1 ? "s" : ""}
+          {filtresActifs && ` sur ${comptes.length}`}
+        </p>
+      )}
+      {comptes && visibles.length === 0 && <EtatVide icone={<KeyRound size={20} />} titre="Aucun compte trouvé" />}
+      {comptes && visibles.length > 0 && (
         <Card className="overflow-x-auto p-0">
-          <table className="data-table table-cartes w-full min-w-[820px] text-sm">
+          <table className="data-table table-cartes w-full min-w-[920px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
                 <th className="px-5 py-3 font-medium">Étudiant</th>
+                <th className="px-3 py-3 font-medium">Classe</th>
                 <th className="px-3 py-3 font-medium">Statut du compte</th>
                 <th className="px-3 py-3 font-medium">Dernier accès</th>
                 <th className="px-3 py-3 font-medium">Appareil</th>
@@ -87,7 +214,7 @@ export default function PageComptesEtudiants() {
               </tr>
             </thead>
             <tbody>
-              {donnees.map((e) => (
+              {visibles.map((e) => (
                 <tr key={e.id} className="border-b border-line last:border-0">
                   <td className="px-5 py-3">
                     <Link href={`/scolarite/etudiants/${e.id}`} className="font-medium text-ink hover:text-accent">
@@ -97,6 +224,9 @@ export default function PageComptesEtudiants() {
                       <span className="font-mono">{e.matricule}</span>
                       {!e.telephoneRenseigne && <span className="text-warning"> · téléphone à compléter</span>}
                     </p>
+                  </td>
+                  <td data-label="Classe" className="px-3 py-3 text-ink-muted">
+                    {!etudiants ? "…" : (classeDe.get(e.id)?.classe ?? "Non inscrit cette année")}
                   </td>
                   <td data-label="Statut du compte" className="px-3 py-3">
                     <BadgeCompte statut={e.statutCompte} />
