@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/Badge";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { EtudiantVue, ReponseSms } from "@/lib/api-types";
 import { LIBELLE_INSCRIPTION } from "@/lib/domain";
-import { LibelleFiltre } from "@/components/ui/BarreFiltres";
+import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ChampRecherche } from "@/components/ui/ChampRecherche";
 
 type ParentSaisi = { nom: string; prenom: string; contact: string; lienFiliation: string };
@@ -165,91 +165,63 @@ export default function PageInscriptions() {
         description="La liste des inscriptions tenue par la secrétaire s'importe ici ; chaque dossier réunit l'inscription annuelle, les parents, l'historique et l'assiduité."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Bouton className="rounded-md" variante="secondaire" icone={<UserPlus size={15} />} onClick={() => setOuvert(true)}>
+            <Bouton variante="secondaire" icone={<UserPlus size={15} />} onClick={() => setOuvert(true)}>
               Inscrire un étudiant
             </Bouton>
-            <Bouton className="rounded-md" icone={<FileUp size={15} />} onClick={() => setImportOuvert(true)}>
+            <Bouton icone={<FileUp size={15} />} onClick={() => setImportOuvert(true)}>
               Importer la liste
             </Bouton>
           </div>
         }
       />
-      <Card className="mb-4 rounded-lg border border-border p-4 shadow-none" style={{ boxShadow: "none" }}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Répertoire scolaire</p>
-            <h2 className="mt-1 text-sm font-semibold text-ink">Rechercher un dossier</h2>
-          </div>
-          <div className="grid min-w-0 flex-1 gap-3 sm:max-w-3xl sm:grid-cols-[minmax(0,1.3fr)_minmax(220px,0.7fr)]">
-            <div className="min-w-0"><LibelleFiltre>Nom ou matricule</LibelleFiltre><ChampRecherche label="Rechercher un étudiant par nom ou matricule" placeholder="Ex. Dupont ou ETU-2026-001" value={q} onChange={setQ} /></div>
-            <div className="min-w-0"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="filter" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
-          </div>
-        </div>
-      </Card>
+      <BarreFiltres>
+        <div className="w-full min-w-[220px] flex-1 sm:max-w-sm"><LibelleFiltre>Recherche</LibelleFiltre><ChampRecherche label="Rechercher un étudiant par nom ou matricule" placeholder="Nom ou matricule" value={q} onChange={setQ} /></div>
+        <div className="w-full min-w-[190px] sm:w-auto"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
+      </BarreFiltres>
       {erreur && <Alerte>{erreur}</Alerte>}
       {!donnees && !erreur && <Chargement />}
       {donnees && donnees.length === 0 && <EtatVide icone={<GraduationCap size={20} />} titre="Aucun étudiant trouvé" />}
       {donnees && donnees.length > 0 && (
-        <>
-          <section aria-label="Résumé des résultats" className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-            {[
-              { label: "Dossiers trouvés", valeur: donnees.length, ton: "text-ink" },
-              { label: "Inscriptions actives", valeur: donnees.filter((e) => e.inscription?.statut === "actif").length, ton: "text-success" },
-              { label: "Comptes en attente", valeur: donnees.filter((e) => e.statutCompte === "en_attente_activation").length, ton: "text-warning" },
-              { label: "Téléphones manquants", valeur: donnees.filter((e) => !e.contact).length, ton: "text-accent" },
-            ].map((stat) => (
-              <Card key={stat.label} className="rounded-lg border border-border p-4 shadow-none" style={{ boxShadow: "none" }}>
-                <p className="text-xs text-ink-muted">{stat.label}</p>
-                <p className={`tabular mt-1 font-display text-2xl font-medium ${stat.ton}`}>{stat.valeur}</p>
-              </Card>
-            ))}
-          </section>
-          <section aria-label="Résultats des inscriptions">
-            <div className="mb-3 flex items-end justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Dossiers étudiants</p>
-                <h2 className="mt-1 text-lg font-semibold text-ink">Résultats</h2>
-              </div>
-              <span className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs text-ink-muted">{donnees.length} dossiers</span>
-            </div>
-            <ul className="flex flex-col gap-2.5">
+        <Card className="overflow-x-auto p-0">
+          <table className="data-table table-cartes w-full min-w-[760px] text-sm">
+            <thead>
+              <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
+                <th className="px-5 py-3 font-medium">Étudiant</th>
+                <th className="px-3 py-3 font-medium">Classe</th>
+                <th className="px-3 py-3 font-medium">Inscription</th>
+                <th className="px-3 py-3 font-medium">Compte</th>
+                <th className="px-3 py-3 font-medium">Parents</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
               {donnees.map((e) => (
-                <li key={e.id}>
-                  <Link
-                    href={`/scolarite/etudiants/${e.id}`}
-                    className="group grid gap-3 rounded-lg border border-border bg-surface p-4 transition-colors hover:border-accent/30 hover:bg-paper/40 sm:grid-cols-[minmax(220px,1.2fr)_minmax(120px,0.65fr)_minmax(150px,0.8fr)_minmax(160px,1fr)_auto] sm:items-center"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-accent-soft text-sm font-semibold text-accent">
-                        {`${e.prenom.charAt(0)}${e.nom.charAt(0)}`.toUpperCase()}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-ink group-hover:text-accent">{e.nom} {e.prenom}</p>
-                        <p className="mt-0.5 truncate font-mono text-[11px] text-ink-muted">{e.matricule}</p>
-                        {!e.contact && <p className="mt-0.5 text-[10px] font-medium text-warning">Téléphone à compléter</p>}
-                      </div>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-ink-muted">Classe</p>
-                      <p className="mt-1 truncate text-xs font-medium text-ink">{e.inscription?.classe ?? "Sans inscription"}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {e.inscription ? <Badge tone={e.inscription.statut === "actif" ? "success" : "warning"}>{LIBELLE_INSCRIPTION[e.inscription.statut]}</Badge> : <span className="rounded-md bg-paper px-2 py-1 text-[11px] text-ink-muted">Inscription absente</span>}
-                      <BadgeCompte statut={e.statutCompte} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-medium uppercase tracking-wide text-ink-muted">Parents / tuteurs</p>
-                      <p className="mt-1 truncate text-xs text-ink">{e.parents.map((p) => `${p.prenom} ${p.nom}`).join(", ") || "Aucun parent renseigné"}</p>
-                    </div>
-                    <span className="hidden h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors group-hover:bg-accent-soft group-hover:text-accent sm:flex">
+                <tr key={e.id} className="border-b border-line last:border-0">
+                  <td className="px-5 py-3">
+                    <Link href={`/scolarite/etudiants/${e.id}`} className="font-medium text-ink hover:text-accent">
+                      {e.nom} {e.prenom}
+                    </Link>
+                    <p className="font-mono text-[11px] text-ink-muted">
+                      {e.matricule}
+                      {!e.contact && <span className="font-sans text-warning"> · téléphone à compléter</span>}
+                    </p>
+                  </td>
+                  <td data-label="Classe" className="px-3 py-3 text-ink">{e.inscription?.classe ?? "—"}</td>
+                  <td data-label="Inscription" className="px-3 py-3">{e.inscription ? <Badge tone={e.inscription.statut === "actif" ? "success" : "warning"}>{LIBELLE_INSCRIPTION[e.inscription.statut]}</Badge> : "—"}</td>
+                  <td data-label="Compte" className="px-3 py-3">
+                    <BadgeCompte statut={e.statutCompte} />
+                  </td>
+                  <td data-label="Parents" className="px-3 py-3 text-ink-muted">{e.parents.map((p) => `${p.prenom} ${p.nom} (${p.lienFiliation})`).join(", ") || "—"}</td>
+                  <td className="cellule-ordi px-3 py-3 text-right">
+                    <Link href={`/scolarite/etudiants/${e.id}`} aria-label="Ouvrir le dossier" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
                       <ChevronRight size={16} />
-                    </span>
-                  </Link>
-                </li>
+                    </Link>
+                  </td>
+                </tr>
               ))}
-            </ul>
-          </section>
-        </>
+            </tbody>
+          </table>
+        </Card>
       )}
       <ModalInscription ouvert={ouvert} onFermer={() => setOuvert(false)} onInscrit={() => void recharger()} />
       <ImportInscriptions ouvert={importOuvert} onFermer={() => setImportOuvert(false)} onImporte={() => void recharger()} />

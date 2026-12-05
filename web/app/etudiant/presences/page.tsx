@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { CalendarDays, CheckCircle2, Clock3, FileClock, FileUp, ListChecks, Paperclip, Smartphone, X, XCircle } from "lucide-react";
+import { CheckCircle2, FileClock, FileUp, ListChecks, Paperclip, Smartphone, X, XCircle } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { StatCard } from "@/components/ui/StatCard";
 import { Alerte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { api, messageErreur, urlApi, useDonnees } from "@/lib/client/api";
 import type { PresenceEtudiantVue } from "@/lib/api-types";
-import { formatDateLongue } from "@/lib/dates";
+import { formatDateLongue, formatHeure } from "@/lib/dates";
+import { NB_MAX_PIECES, TAILLE_MAX_PIECE } from "@/lib/justificatifs";
 
 type Filtre = "toutes" | "absences" | "a_justifier";
 
@@ -15,23 +17,36 @@ type Filtre = "toutes" | "absences" | "a_justifier";
 function ModalJustification({ presence, onFermer, onSoumis }: { presence: PresenceEtudiantVue | null; onFermer: () => void; onSoumis: () => void }) {
   const notifier = useToast();
   const [motif, setMotif] = useState("");
-  const [fichier, setFichier] = useState<File | null>(null);
+  const [fichiers, setFichiers] = useState<File[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
 
+  /** Ajoute les fichiers choisis (plusieurs d'un coup possible), sans dépasser la limite ni dépasser 5 Mo l'un. */
+  const ajouter = (choisis: FileList | null) => {
+    if (!choisis) return;
+    const retenus = [...choisis];
+    const trop = retenus.find((f) => f.size > TAILLE_MAX_PIECE);
+    if (trop) setErreur(`« ${trop.name} » dépasse 5 Mo.`);
+    else if (fichiers.length + retenus.length > NB_MAX_PIECES) setErreur(`Un justificatif accepte au plus ${NB_MAX_PIECES} pièces.`);
+    else {
+      setErreur(null);
+      setFichiers([...fichiers, ...retenus]);
+    }
+  };
+
   const soumettre = async (e: FormEvent) => {
     e.preventDefault();
-    if (!presence || !fichier) return;
+    if (!presence || fichiers.length === 0) return;
     setErreur(null);
     setEnCours(true);
     const formulaire = new FormData();
     formulaire.append("motif", motif);
-    formulaire.append("fichier", fichier);
+    for (const f of fichiers) formulaire.append("fichiers", f);
     try {
       await api(`presences/${presence.id}/justificatif`, { methode: "POST", formulaire });
       notifier("Justification envoyée à la Scolarité.");
       setMotif("");
-      setFichier(null);
+      setFichiers([]);
       onSoumis();
     } catch (err) {
       setErreur(messageErreur(err));
@@ -45,7 +60,6 @@ function ModalJustification({ presence, onFermer, onSoumis }: { presence: Presen
       open={presence !== null}
       onClose={onFermer}
       title="Justifier une absence"
-      variant="flat"
       description={presence ? `${presence.seance.ue.nom} · ${formatDateLongue(presence.seance.date)}, ${presence.seance.heureDebut}–${presence.seance.heureFin}` : undefined}
     >
       <form onSubmit={soumettre} className="flex flex-col gap-4">
@@ -54,18 +68,42 @@ function ModalJustification({ presence, onFermer, onSoumis }: { presence: Presen
         <FormField label="Motif">
           <textarea className={`${inputClasses} min-h-24`} value={motif} onChange={(e) => setMotif(e.target.value)} required />
         </FormField>
-        <FormField label="Pièce justificative (PDF, JPEG, PNG ou WebP, 5 Mo maximum)">
-          <label className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-border bg-paper px-4 py-3 text-sm text-ink hover:border-accent">
-            <Paperclip size={16} className="text-ink-muted" />
-            <span className="truncate">{fichier ? fichier.name : "Choisir un fichier"}</span>
-            <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => setFichier(e.target.files?.[0] ?? null)} required />
-          </label>
+        <FormField label={`Pièces justificatives (jusqu'à ${NB_MAX_PIECES} : PDF, JPEG, PNG ou WebP, 5 Mo chacune)`}>
+          {fichiers.length > 0 && (
+            <ul className="mb-2 flex flex-col gap-1.5">
+              {fichiers.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-xl bg-paper px-3 py-2 text-sm text-ink">
+                  <Paperclip size={14} className="shrink-0 text-ink-muted" />
+                  <span className="truncate">{f.name}</span>
+                  <button type="button" onClick={() => setFichiers(fichiers.filter((_, j) => j !== i))} aria-label={`Retirer ${f.name}`} className="ml-auto shrink-0 text-ink-muted hover:text-danger">
+                    <X size={15} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {fichiers.length < NB_MAX_PIECES && (
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-border bg-paper px-4 py-3 text-sm text-ink hover:border-accent">
+              <Paperclip size={16} className="text-ink-muted" />
+              <span className="truncate">{fichiers.length === 0 ? "Choisir un ou plusieurs fichiers" : "Ajouter d'autres fichiers"}</span>
+              <input
+                type="file"
+                multiple
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(e) => {
+                  ajouter(e.target.files);
+                  e.target.value = ""; // permet de re-choisir le même fichier après l'avoir retiré
+                }}
+              />
+            </label>
+          )}
         </FormField>
         <ModalFooter>
-          <Bouton className="cursor-pointer rounded-md" variante="secondaire" onClick={onFermer}>
+          <Bouton variante="secondaire" onClick={onFermer}>
             Annuler
           </Bouton>
-          <Bouton className="cursor-pointer rounded-md" type="submit" chargement={enCours} disabled={!fichier || !motif.trim()} icone={<FileUp size={15} />}>
+          <Bouton type="submit" chargement={enCours} disabled={fichiers.length === 0 || !motif.trim()} icone={<FileUp size={15} />}>
             Envoyer
           </Bouton>
         </ModalFooter>
@@ -118,20 +156,13 @@ export default function PageMesPresences() {
         cas="CU3 · CU4"
         description="Votre historique de présence séance par séance. Sélectionnez une absence non justifiée pour envoyer un justificatif."
       />
-      <div className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
-        {[
-          { label: "Taux de présence", value: `${stats.taux}%`, icon: <ListChecks size={16} />, color: stats.taux < 75 ? "text-danger" : "text-success" },
-          { label: "Absences non justifiées", value: stats.absences, icon: <XCircle size={16} />, color: "text-danger" },
-          { label: "Absences justifiées", value: stats.justifiees, icon: <CheckCircle2 size={16} />, color: "text-success" },
-          { label: "Justificatifs en attente", value: stats.enAttente, icon: <FileClock size={16} />, color: "text-warning" },
-        ].map((stat) => (
-          <Card key={stat.label} className="rounded-lg border border-border p-3 shadow-none sm:px-4" style={{ boxShadow: "none" }}>
-            <p className="flex items-center gap-1.5 text-[10px] font-medium text-ink-muted sm:text-xs">{stat.icon}{stat.label}</p>
-            <p className={`tabular mt-1 text-lg font-semibold ${stat.color}`}>{stat.value}</p>
-          </Card>
-        ))}
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Taux de présence" value={String(stats.taux)} suffix="%" icon={ListChecks} tone="green" />
+        <StatCard label="Absences non justifiées" value={String(stats.absences)} icon={XCircle} tone="danger" />
+        <StatCard label="Absences justifiées" value={String(stats.justifiees)} icon={CheckCircle2} tone="teal" />
+        <StatCard label="Justificatifs en attente" value={String(stats.enAttente)} icon={FileClock} tone="orange" />
       </div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Onglets
           valeur={filtre}
           onChange={setFiltre}
@@ -141,59 +172,61 @@ export default function PageMesPresences() {
             { valeur: "a_justifier", libelle: "À justifier", compteur: stats.aJustifier },
           ]}
         />
-        <p className="inline-flex items-center gap-1.5 rounded-md bg-paper px-3 py-2 text-[11px] text-ink-muted">
+        <p className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
           <Smartphone size={13} /> Le pointage se fait par scan du QR dans l&apos;application mobile.
         </p>
       </div>
       {erreur && <Alerte>{erreur}</Alerte>}
       {!donnees && !erreur && <Chargement />}
       {donnees && liste.length === 0 && <EtatVide titre="Aucune séance dans cette catégorie" />}
-      {donnees && liste.length > 0 && (
-        <div className="flex flex-col gap-2.5">
+      {liste.length > 0 && (
+        <Card className="p-0">
+          <ul className="divide-y divide-line">
             {liste.map((p) => (
-              <Card key={p.id} className="rounded-lg border border-border p-3 shadow-none sm:p-4" style={{ boxShadow: "none" }}>
-                <div className="grid gap-3 sm:grid-cols-[minmax(150px,0.7fr)_minmax(200px,1.5fr)_auto] sm:items-center">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
-                      <CalendarDays size={16} />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-ink">{formatDateLongue(p.seance.date)}</p>
-                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-ink-muted">
-                        <Clock3 size={11} /> {p.seance.heureDebut}–{p.seance.heureFin}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-ink">{p.seance.ue.nom}</p>
-                    <p className="mt-0.5 text-[11px] text-ink-muted">
-                      {p.seance.enseignant.nom} · {p.modeValidation === "automatique" ? (p.statut === "present" ? `Scan à ${p.heureValidation}` : "Non pointé à la clôture") : `Saisie manuelle à ${p.heureValidation}`}
+              <li key={p.id} className="flex flex-wrap items-center gap-4 px-5 py-3.5">
+                <div className="tabular w-28 shrink-0 text-sm">
+                  <p className="font-medium text-ink">{formatDateLongue(p.seance.date).split(" ").slice(0, 3).join(" ")}</p>
+                  <p className="text-xs text-ink-muted">
+                    {p.seance.heureDebut}–{p.seance.heureFin}
+                  </p>
+                </div>
+                <div className="min-w-[180px] flex-1">
+                  <p className="text-sm font-semibold text-ink">
+                    {p.seance.ue.nom}
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    {p.seance.enseignant.nom} · {p.modeValidation === "automatique" ? (p.statut === "present" ? `scan à ${formatHeure(p.heureValidation)}` : "non pointé à la clôture") : `saisie manuelle à ${formatHeure(p.heureValidation)}`}
+                  </p>
+                  {p.motifJustificatif && <p className="mt-0.5 text-xs text-ink-muted">Motif : {p.motifJustificatif}</p>}
+                  {p.statutValidationJustificatif === "refuse" && p.motifRefus && (
+                    <p className="mt-1 rounded-lg bg-danger-soft px-2.5 py-1.5 text-xs text-danger">
+                      <span className="font-semibold">Refusé par la Scolarité :</span> {p.motifRefus}
                     </p>
-                    {p.motifJustificatif && <p className="mt-1 rounded-sm bg-paper px-2 py-1 text-[11px] text-ink-muted">Motif : {p.motifJustificatif}</p>}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   <BadgePresence statut={p.statut} />
                   {p.statutValidationJustificatif && <BadgeJustificatif statut={p.statutValidationJustificatif} />}
-                  {p.fichierJustificatif && (
-                    <a href={urlApi(p.fichierJustificatif)} target="_blank" rel="noreferrer" className="rounded-md border border-line px-2.5 py-1.5 text-[11px] font-medium text-accent hover:bg-paper">
-                      Pièce jointe
+                  {p.fichiers.map((piece, i) => (
+                    <a key={piece.id} href={urlApi(piece.url)} target="_blank" rel="noreferrer" className="text-xs font-medium text-accent hover:underline">
+                      {p.fichiers.length > 1 ? `Pièce ${i + 1}` : "Pièce jointe"}
                     </a>
-                  )}
+                  ))}
                   {justifiable(p) && (
-                    <Bouton className="cursor-pointer rounded-md" taille="sm" icone={<FileUp size={13} />} onClick={() => setAJustifier(p)}>
+                    <Bouton taille="sm" icone={<FileUp size={13} />} onClick={() => setAJustifier(p)}>
                       Justifier
                     </Bouton>
                   )}
                   {p.statutValidationJustificatif === "en_attente" && (
-                    <Bouton className="cursor-pointer rounded-md" taille="sm" variante="fantome" icone={<X size={13} />} chargement={retraitEnCours === p.id} onClick={() => retirerJustificatif(p)}>
+                    <Bouton taille="sm" variante="fantome" icone={<X size={13} />} chargement={retraitEnCours === p.id} onClick={() => retirerJustificatif(p)}>
                       Retirer
                     </Bouton>
                   )}
-                  </div>
                 </div>
-              </Card>
+              </li>
             ))}
-        </div>
+          </ul>
+        </Card>
       )}
       <ModalJustification
         presence={aJustifier}

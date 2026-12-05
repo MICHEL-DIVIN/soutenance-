@@ -21,8 +21,9 @@ export function Select({
   placeholder?: string;
   error?: boolean;
   disabled?: boolean;
-  /** "field" : formulaire modal ; "pill" : filtre de barre d'outils ; "filter" : filtre à coins modérés. */
-  variant?: "field" | "pill" | "filter";
+  /** "field" : plein largeur, style des formulaires modaux.
+   *  "pill" : largeur au contenu, style des filtres de barre d'outils. */
+  variant?: "field" | "pill";
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -49,8 +50,6 @@ export function Select({
   const triggerVariant =
     variant === "pill"
       ? `justify-between whitespace-nowrap rounded-full border border-border bg-surface px-4 py-2.5 text-ink hover:bg-ink/[0.02] ${className.includes("w-full") ? "w-full" : ""}`
-      : variant === "filter"
-        ? `w-full justify-between rounded-md border border-border bg-surface px-3 py-2.5 text-ink hover:bg-ink/[0.02]`
       : `w-full justify-between rounded-xl border bg-paper px-3 py-2.5 ${
           error ? "border-danger ring-1 ring-danger/30" : open ? "border-accent" : "border-border"
         } ${selected ? "text-ink" : "text-ink-muted"}`;

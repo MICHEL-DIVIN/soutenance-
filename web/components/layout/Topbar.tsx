@@ -87,7 +87,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
   };
 
   return (
-    <header className="print:hidden flex items-center gap-3 border-y border-border/70 px-4 pb-3 pt-6 sm:gap-4 sm:px-8 sm:pt-8">
+    <header className="print:hidden flex items-center gap-3 px-4 pb-3 pt-6 sm:gap-4 sm:px-8 sm:pt-8">
       <button
         type="button"
         onClick={handleToggle}
@@ -122,10 +122,10 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
           onChange={(e) => setRecherche(e.target.value)}
           value={recherche}
           placeholder={role === "scolarite" ? "Rechercher un élève, une classe…" : "Rechercher une classe, une UE…"}
-          className="h-11 w-full rounded-full border border-border/70 bg-surface pl-11 pr-4 text-sm text-ink shadow-none outline-none transition placeholder:text-ink-muted focus:border-accent/40 focus:ring-4 focus:ring-accent/10"
+          className="h-11 w-full rounded-full border border-border/70 bg-surface pl-11 pr-4 text-sm text-ink shadow-sm outline-none transition placeholder:text-ink-muted focus:border-accent/40 focus:ring-4 focus:ring-accent/10"
         />
         {rechercheActive && recherche.trim() && (
-          <div id="recherche-resultats" role="listbox" className="select-panel-enter absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-surface p-2">
+          <div id="recherche-resultats" role="listbox" className="select-panel-enter absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-border bg-surface p-2 shadow-xl">
             {role === "scolarite" && (etudiants ?? []).slice(0, 4).map((etudiant) => (
               <Link key={etudiant.id} href={`/scolarite/etudiants/${etudiant.id}`} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><GraduationCap size={17} /></span>
@@ -165,8 +165,19 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
         ))}
         <button
           type="button"
-          onClick={() => setNotifOpen(true)}
-          className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-muted shadow-[0_1px_3px_rgba(30,42,59,0.06)] hover:text-ink"
+          onClick={lancerVisite}
+          data-visite="aide"
+          title="Revoir la visite guidée"
+          aria-label="Revoir la visite guidée"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink-muted shadow-[0_1px_3px_rgba(30,42,59,0.06)] hover:text-ink"
+        >
+          <CircleHelp size={18} />
+        </button>
+        <button
+          type="button"
+          onClick={ouvrirNotifications}
+          data-visite="notifications"
+          className="relative flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink-muted shadow-[0_1px_3px_rgba(30,42,59,0.06)] hover:text-ink"
           aria-label={`Notifications (${nombre})`}
         >
           <Bell size={18} />
@@ -181,7 +192,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
           <button
             type="button"
             onClick={() => setProfileOpen((v) => !v)}
-            className={`flex cursor-pointer items-center gap-2.5 rounded-full py-1 pl-1 pr-2.5 transition-colors ${profileOpen ? "bg-paper" : "hover:bg-paper"}`}
+            className={`flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2.5 transition-colors ${profileOpen ? "bg-paper" : "hover:bg-paper"}`}
           >
             <Avatar name={nomComplet} />
             <div className="hidden leading-tight lg:block">
@@ -191,7 +202,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
             <ChevronDown size={15} className={`hidden shrink-0 text-ink-muted transition-transform duration-200 lg:block ${profileOpen ? "rotate-180" : ""}`} />
           </button>
           {profileOpen && (
-            <div className="select-panel-enter absolute right-0 top-full z-20 mt-2 w-60 overflow-hidden rounded-md bg-surface">
+            <div className="select-panel-enter absolute right-0 top-full z-20 mt-2 w-60 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg">
               <div className="border-b border-line p-4 leading-tight">
                 <p className="truncate text-sm font-semibold text-ink">{nomComplet}</p>
                 <p className="mt-0.5 text-xs text-ink-muted">

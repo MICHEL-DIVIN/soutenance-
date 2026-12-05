@@ -41,10 +41,9 @@ export function StatCard({
     const tileTone = (tone as TileTone) in TILE_CLASS ? (tone as TileTone) : "green";
     const { fg, bg } = TONE_COLORS[tileTone];
     return (
-      <div
-        className={`stat-tile flex flex-col overflow-hidden rounded-lg text-white ${TILE_CLASS[tileTone]}`}
-      >
-        <div className="relative flex items-start justify-between gap-4 p-6">
+      <div className="card-elevated relative flex flex-col overflow-hidden rounded-[22px] bg-surface">
+        {/* Téléphone : deux cartes par rangée, donc marges, chiffre et icône réduits pour tenir dans ~170 px. */}
+        <div className="relative flex items-start justify-between gap-2 p-4 sm:gap-4 sm:p-5">
           <div className="min-w-0 flex-1">
             {/* Hauteur minimale de deux lignes : le libellé peut passer à la ligne
                 sans désaligner les cartes voisines, et n'est jamais coupé. */}

@@ -23,7 +23,7 @@ function Chapitre({ chapitre, niveau }: { chapitre: ChapitreProgression; niveau:
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {chapitre.fiches.map((f) => (
-            <span key={f.id} title={`Fiche signée — ${f.classe}`} className="tabular rounded-sm bg-paper px-2 py-0.5 text-[11px] text-ink-muted">
+            <span key={f.id} title={`Fiche signée — ${f.classe}`} className="tabular rounded-full bg-paper px-2 py-0.5 text-[11px] text-ink-muted">
               {formatDateCourte(f.date)}
             </span>
           ))}
@@ -52,31 +52,26 @@ export function ResumeProgression({ progression }: { progression: ProgressionUE 
     { libelle: "Séances sans fiche", valeur: `${progression.seancesNonDocumentees}` },
   ];
   return (
-    <Card className="rounded-md border border-border p-5 shadow-none" style={{ boxShadow: "none" }}>
-      <div className="flex items-start justify-between gap-3">
+    <Card className="flex flex-col gap-4">
+      <div className="flex items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Avancement</p>
-          <p className="tabular mt-1 font-display text-5xl font-medium leading-none text-ink">
-            {progression.taux}<span className="text-2xl">%</span>
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Avancement du programme</p>
+          <p className="tabular font-display text-4xl font-medium text-ink">{progression.taux}%</p>
         </div>
-        <span className="rounded-sm border border-border bg-paper px-2 py-1 text-[10px] leading-4 text-ink-muted">
-          Fiches signées uniquement
-        </span>
+        <p className="text-right text-xs text-ink-muted">Calculé sur les seules fiches de cours signées</p>
       </div>
-      <div className="mt-4">
-        <BarreProgression valeur={progression.taux} ton={retard ? "warning" : "accent"} />
-      </div>
+      <BarreProgression valeur={progression.taux} ton={retard ? "warning" : "accent"} />
+      {/* CU33, alternative 3 : le retard du programme est signalé, sans action automatique. */}
       {retard > 0 && (
-        <p className="mt-3 rounded-sm bg-warning-soft px-3 py-2 text-xs leading-5 text-warning">
+        <p className="-mt-1 text-xs font-medium text-warning">
           Programme en retard de {retard} points : {progression.heuresEffectuees} h sur {progression.ue.volumeHoraire} h ont été consommées pour {progression.taux} % du programme traité.
         </p>
       )}
-      <dl className="mt-4 grid grid-cols-2 gap-2">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
         {indicateurs.map((i) => (
-          <div key={i.libelle} className="min-w-0 rounded-sm border border-line px-3 py-2.5">
-            <dt className="text-[11px] leading-4 text-ink-muted">{i.libelle}</dt>
-            <dd className="tabular mt-1 truncate text-sm font-semibold text-ink">{i.valeur}</dd>
+          <div key={i.libelle}>
+            <dt className="text-xs text-ink-muted">{i.libelle}</dt>
+            <dd className="tabular text-sm font-semibold text-ink">{i.valeur}</dd>
           </div>
         ))}
       </dl>
@@ -86,20 +81,14 @@ export function ResumeProgression({ progression }: { progression: ProgressionUE 
 
 export function ArbreProgression({ progression }: { progression: ProgressionUE }) {
   return (
-    <Card className="rounded-md border border-border p-5 shadow-none" style={{ boxShadow: "none" }}>
-      <div className="mb-3 border-b border-line pb-3">
-        <h2 className="text-base font-semibold text-ink">Programme détaillé</h2>
-        <p className="mt-1 text-xs leading-5 text-ink-muted">Le statut des chapitres est calculé à partir des fiches signées.</p>
-      </div>
-      {progression.chapitres.length > 0 ? (
-        <ul className="divide-y divide-line">
-          {progression.chapitres.map((c) => (
-            <Chapitre key={c.id} chapitre={c} niveau={0} />
-          ))}
-        </ul>
-      ) : (
-        <p className="py-8 text-center text-sm text-ink-muted">Aucun chapitre n’est référencé pour cette unité.</p>
-      )}
+    <Card>
+      <h2 className="mb-1 text-base font-semibold text-ink">Chapitres prévus / traités</h2>
+      <p className="mb-2 text-xs text-ink-muted">Le statut de chaque chapitre est dérivé des fiches signées qui le référencent, jamais saisi.</p>
+      <ul className="divide-y divide-line">
+        {progression.chapitres.map((c) => (
+          <Chapitre key={c.id} chapitre={c} niveau={0} />
+        ))}
+      </ul>
     </Card>
   );
 }

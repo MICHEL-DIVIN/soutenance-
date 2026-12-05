@@ -6,11 +6,10 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Check, MessageSquareText, Pencil, Phone, Plus, Send, Trash2, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { Alerte, BadgeCompte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, useToast } from "@/components/ui/Kit";
+import { Alerte, BadgeCompte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, Onglets, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { FiltresPeriode } from "@/components/restitution/FiltresPeriode";
-import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { StatutSms } from "@/components/auth/StatutSms";
 import { api, messageErreur, urlApi, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { AssiduiteEtudiant, DossierEtudiant, EtudiantVue, ReponseSms, StatutEnvoiSms } from "@/lib/api-types";
@@ -31,9 +30,9 @@ const LIBELLE_ENVOI: Record<StatutEnvoiSms, string> = {
 
 function Ligne({ libelle, valeur }: { libelle: string; valeur: string }) {
   return (
-    <div className="grid grid-cols-[minmax(90px,0.7fr)_minmax(0,1.3fr)] gap-3 border-b border-line py-3 last:border-0">
-      <span className="text-xs font-medium text-ink-muted">{libelle}</span>
-      <span className="break-words text-right text-sm font-medium text-ink">{valeur}</span>
+    <div className="flex justify-between gap-4 border-b border-line py-2.5 text-sm last:border-0">
+      <span className="text-ink-muted">{libelle}</span>
+      <span className="text-right font-medium text-ink">{valeur}</span>
     </div>
   );
 }
@@ -85,19 +84,15 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
   };
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-12">
-      <Card className="overflow-hidden rounded-lg border border-border p-0 shadow-none xl:col-span-5" style={{ boxShadow: "none" }}>
-        <div className="flex items-center justify-between gap-3 border-b border-line bg-paper/50 px-4 py-3">
-          <div>
-            <h2 className="text-sm font-semibold text-ink">Identité et compte</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">Informations personnelles de l’étudiant.</p>
-          </div>
+    <div className="grid gap-6 xl:grid-cols-3">
+      <Card>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Identité</h2>
           <Bouton
-            className="rounded-md"
             taille="sm"
             variante="fantome"
             icone={<Pencil size={13} />}
-            aria-label="Modifier l’identité"
+            aria-label="Modifier"
             onClick={() => {
               setIdentite({ nom: dossier.nom, prenom: dossier.prenom, dateNaissance: dossier.dateNaissance, contact: dossier.contact });
               setIdentiteOuverte(true);
@@ -106,151 +101,136 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
             Modifier
           </Bouton>
         </div>
-        <div className="p-4">
-          <Ligne libelle="Matricule" valeur={dossier.matricule} />
-          <Ligne libelle="Date de naissance" valeur={formatDateLongue(dossier.dateNaissance)} />
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3">
-            <span className="text-xs font-medium text-ink-muted">Téléphone</span>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              {dossier.contact ? <span className="text-sm font-medium text-ink">{dossier.contact}</span> : <Badge tone="warning">À compléter</Badge>}
-              {telephoneModifiable && (
-                <Bouton className="rounded-md" taille="sm" variante="fantome" icone={<Phone size={13} />} onClick={() => setTelephone(dossier.contact ?? "")}>
-                  {dossier.contact ? "Corriger" : "Compléter"}
-                </Bouton>
-              )}
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-3 py-3">
-            <span className="text-xs font-medium text-ink-muted">Compte</span>
-            <BadgeCompte statut={dossier.statutCompte} />
-          </div>
-          <Link href="/scolarite/comptes" className="mt-1 inline-flex rounded-md border border-border px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-paper hover:text-accent">
-            Gérer le compte · suspension et appareil
-          </Link>
+        <Ligne libelle="Matricule" valeur={dossier.matricule} />
+        <Ligne libelle="Date de naissance" valeur={formatDateLongue(dossier.dateNaissance)} />
+        <div className="flex items-center justify-between gap-4 border-b border-line py-2.5 text-sm">
+          <span className="text-ink-muted">Téléphone</span>
+          <span className="flex items-center gap-2">
+            {dossier.contact ? <span className="font-medium text-ink">{dossier.contact}</span> : <Badge tone="warning">À compléter</Badge>}
+            {telephoneModifiable && (
+              <Bouton taille="sm" variante="fantome" icone={<Phone size={13} />} onClick={() => setTelephone(dossier.contact ?? "")}>
+                {dossier.contact ? "Corriger" : "Compléter"}
+              </Bouton>
+            )}
+          </span>
         </div>
+        <div className="flex items-center justify-between py-2.5 text-sm">
+          <span className="text-ink-muted">Compte</span>
+          <BadgeCompte statut={dossier.statutCompte} />
+        </div>
+        <Link href="/scolarite/comptes" className="text-xs font-medium text-accent hover:underline">
+          Gérer le compte (suspension, appareil) →
+        </Link>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:col-span-7">
-        <Card className="overflow-hidden rounded-lg border border-border p-0 shadow-none" style={{ boxShadow: "none" }}>
-          <div className="border-b border-line bg-paper/50 px-4 py-3">
-            <h2 className="text-sm font-semibold text-ink">Inscriptions</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">Parcours annuel de l’étudiant.</p>
-          </div>
-          <div className="p-3">
-            {dossier.inscriptions.length > 0 ? (
-              <ul className="flex flex-col gap-2">
-                {dossier.inscriptions.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink">{i.classe}</p>
-                      <p className="mt-0.5 text-xs text-ink-muted">{i.annee} · inscrit le {i.dateInscription}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge tone={i.statut === "actif" ? "success" : i.statut === "redoublant" ? "warning" : "neutral"}>{LIBELLE_INSCRIPTION[i.statut]}</Badge>
-                      <Bouton className="rounded-md" taille="sm" variante="fantome" onClick={() => setEdition({ id: i.id, statut: i.statut, classeId: i.classeId })}>
-                        Modifier
-                      </Bouton>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="rounded-md border border-dashed border-line px-3 py-5 text-center text-xs text-ink-muted">Aucune inscription enregistrée.</p>
-            )}
-            {dossier.mandats.length > 0 && (
-              <div className="mt-3 border-t border-line pt-3">
-                <h3 className="mb-2 text-xs font-semibold text-ink">Mandats au bureau de classe</h3>
-                <ul className="flex flex-col gap-1.5">
-                  {dossier.mandats.map((m, k) => (
-                    <li key={k} className="rounded-md bg-paper/60 px-3 py-2 text-xs text-ink-muted">
-                      {LIBELLE_ROLE_BUREAU[m.role]} · {m.classe} ({m.annee}), élu le {m.dateElection}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </Card>
-
-        <Card className="overflow-hidden rounded-lg border border-border p-0 shadow-none" style={{ boxShadow: "none" }}>
-          <div className="flex items-center justify-between gap-3 border-b border-line bg-paper/50 px-4 py-3">
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Parents et tuteurs</h2>
-              <p className="mt-0.5 text-xs text-ink-muted">Contacts pour les notifications d’absence.</p>
-            </div>
-            <Bouton className="rounded-md" taille="sm" variante="secondaire" icone={<Plus size={13} />} onClick={() => setParentOuvert(true)}>
-              Ajouter
-            </Bouton>
-          </div>
-          <div className="p-3">
-            {dossier.parents.length === 0 && <p className="mb-2 rounded-md border border-dashed border-warning/30 bg-warning-soft/40 px-3 py-2 text-xs text-ink-muted">Aucun parent renseigné : les absences ne pourront pas être notifiées.</p>}
-            <ul className="flex flex-col gap-2">
-              {dossier.parents.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line p-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-ink">{p.prenom} {p.nom}</p>
-                    <p className="mt-0.5 text-xs text-ink-muted">{p.lienFiliation} · {p.contact}</p>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <Bouton className="rounded-md" taille="sm" variante="fantome" icone={<Send size={13} />} onClick={() => { setTexteMessage(""); setMessageA({ id: p.id, prenom: p.prenom, nom: p.nom }); }}>
-                      Message
-                    </Bouton>
-                    <Bouton className="rounded-md" taille="sm" variante="fantome" icone={<Pencil size={13} />} aria-label={`Modifier ${p.prenom} ${p.nom}`} onClick={() => setParentEnEdition({ id: p.id, nom: p.nom, prenom: p.prenom, contact: p.contact, lienFiliation: p.lienFiliation })} />
-                    <Bouton
-                      className="rounded-md text-danger"
-                      taille="sm"
-                      variante="fantome"
-                      icone={<Trash2 size={13} />}
-                      aria-label={`Retirer ${p.prenom} ${p.nom}`}
-                      chargement={enCours}
-                      onClick={() => {
-                        if (confirm(`Retirer ${p.prenom} ${p.nom} des parents de cet étudiant ?`)) executer(() => api(`etudiants/${dossier.id}/parents/${p.id}`, { methode: "DELETE" }), "Parent retiré.");
-                      }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Card>
-      </div>
-
-      <Card className="overflow-hidden rounded-lg border border-border p-0 shadow-none xl:col-span-12" style={{ boxShadow: "none" }}>
-        <div className="flex items-center gap-3 border-b border-line bg-paper/50 px-4 py-3">
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-accent-soft text-accent"><MessageSquareText size={16} /></span>
-          <div>
-            <h2 className="text-sm font-semibold text-ink">Notifications aux parents</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">Historique des messages envoyés ou en attente.</p>
-          </div>
+      <Card>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Inscriptions</h2>
         </div>
-        {(dossier.notifications ?? []).length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-ink-muted">Aucune notification envoyée.</p>
-        ) : (
-          <ul className="grid gap-2 p-3 md:grid-cols-2">
-            {(dossier.notifications ?? []).slice(0, 12).map((n) => (
-              <li key={n.id} className="rounded-md border border-line p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-ink">{n.destinataire}</p>
-                    <p className="mt-0.5 text-[11px] text-ink-muted">{formatHorodatage(n.date)} · {LIBELLE_ENVOI[n.statut]}</p>
-                  </div>
-                  {n.objet === "message_scolarite" && n.statut === "en_attente" && (
-                    <button
-                      type="button"
-                      className="shrink-0 cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium text-danger hover:bg-danger-soft"
-                      onClick={() => {
-                        if (confirm("Annuler ce message pas encore envoyé ?")) executer(() => api(`etudiants/${dossier.id}/messages/${n.id}`, { methode: "DELETE" }), "Message annulé.");
-                      }}
-                    >
-                      Annuler
-                    </button>
-                  )}
-                </div>
-                <p className="mt-2 border-t border-line pt-2 text-xs leading-5 text-ink-muted">{n.message}</p>
-              </li>
+        <ul className="divide-y divide-line">
+          {dossier.inscriptions.map((i) => (
+            <li key={i.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+              <div>
+                <p className="font-medium text-ink">
+                  {i.annee} · {i.classe}
+                </p>
+                <p className="text-xs text-ink-muted">Inscrit le {i.dateInscription}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge tone={i.statut === "actif" ? "success" : i.statut === "redoublant" ? "warning" : "neutral"}>{LIBELLE_INSCRIPTION[i.statut]}</Badge>
+                <Bouton taille="sm" variante="fantome" onClick={() => setEdition({ id: i.id, statut: i.statut, classeId: i.classeId })}>
+                  Modifier
+                </Bouton>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {dossier.mandats.length > 0 && (
+          <>
+            <h3 className="mb-1 mt-4 text-sm font-semibold text-ink">Mandats au bureau de classe</h3>
+            {dossier.mandats.map((m, k) => (
+              <p key={k} className="text-sm text-ink-muted">
+                {LIBELLE_ROLE_BUREAU[m.role]} · {m.classe} ({m.annee}), élu le {formatDate(m.dateElection)}
+              </p>
             ))}
-          </ul>
+          </>
         )}
+      </Card>
+
+      <Card>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Parents</h2>
+          <Bouton taille="sm" variante="fantome" icone={<Plus size={13} />} onClick={() => setParentOuvert(true)}>
+            Ajouter
+          </Bouton>
+        </div>
+        {dossier.parents.length === 0 && <p className="text-sm text-ink-muted">Aucun parent : les absences ne pourront pas être notifiées.</p>}
+        <ul className="divide-y divide-line">
+          {dossier.parents.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+              <div>
+                <p className="font-medium text-ink">
+                  {p.prenom} {p.nom} <span className="font-normal text-ink-muted">· {p.lienFiliation}</span>
+                </p>
+                <p className="text-xs text-ink-muted">{p.contact}</p>
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <Bouton
+                  taille="sm"
+                  variante="fantome"
+                  icone={<Send size={13} />}
+                  onClick={() => {
+                    setTexteMessage("");
+                    setMessageA({ id: p.id, prenom: p.prenom, nom: p.nom });
+                  }}
+                >
+                  Message
+                </Bouton>
+                <Bouton taille="sm" variante="fantome" icone={<Pencil size={13} />} aria-label="Modifier" onClick={() => setParentEnEdition({ id: p.id, nom: p.nom, prenom: p.prenom, contact: p.contact, lienFiliation: p.lienFiliation })} />
+                <Bouton
+                  taille="sm"
+                  variante="fantome"
+                  icone={<Trash2 size={13} />}
+                  aria-label="Retirer"
+                  chargement={enCours}
+                  onClick={() => {
+                    if (confirm(`Retirer ${p.prenom} ${p.nom} des parents de cet étudiant ?`)) executer(() => api(`etudiants/${dossier.id}/parents/${p.id}`, { methode: "DELETE" }), "Parent retiré.");
+                  }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card className="self-start">
+        <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-ink">
+          <MessageSquareText size={16} className="text-accent" /> Notifications aux parents
+        </h2>
+        {(dossier.notifications ?? []).length === 0 && <p className="text-sm text-ink-muted">Aucune notification envoyée.</p>}
+        <ul className="flex flex-col gap-3">
+          {(dossier.notifications ?? []).slice(0, 12).map((n) => (
+            <li key={n.id} className="rounded-xl bg-paper px-3 py-2 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-ink-muted">
+                  {formatHorodatage(n.date)} → {n.destinataire} · {LIBELLE_ENVOI[n.statut]}
+                </p>
+                {n.objet === "message_scolarite" && n.statut === "en_attente" && (
+                  <button
+                    type="button"
+                    className="shrink-0 text-[11px] font-medium text-danger hover:underline"
+                    onClick={() => {
+                      if (confirm("Annuler ce message pas encore envoyé ?")) executer(() => api(`etudiants/${dossier.id}/messages/${n.id}`, { methode: "DELETE" }), "Message annulé.");
+                    }}
+                  >
+                    Annuler
+                  </button>
+                )}
+              </div>
+              <p className="mt-0.5 text-ink">{n.message}</p>
+            </li>
+          ))}
+        </ul>
       </Card>
 
       <Modal
@@ -510,41 +490,39 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card className="rounded-lg border border-border p-4 shadow-none" style={{ boxShadow: "none" }}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-[180px]">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Période étudiée</p>
-            <p className="mt-1 text-sm font-semibold text-ink">Filtrer l’assiduité</p>
-          </div>
-          <div className="flex flex-1 flex-wrap items-end gap-3">
-            <div className="w-full min-w-[200px] sm:w-auto">
-              <LibelleFiltre>Année académique</LibelleFiltre>
-              <Select
-                className="w-full sm:min-w-[220px]"
-                variant="filter"
-                value={anneeId}
-                onChange={(v) => {
-                  setAnneeId(v);
-                  setPeriode(null);
-                }}
-                options={[{ value: "", label: "Année en cours" }, ...(referentiel?.annees ?? []).filter((a) => a.id !== referentiel?.anneeCouranteId).map((a) => ({ value: a.id, label: `Année ${a.libelle}` }))]}
-              />
-            </div>
-            {annee && (
-              <>
-                <FiltresPeriode du={periode?.du ?? annee.dateDebut} au={periode?.au ?? annee.dateFin} onChange={(du, au) => setPeriode({ du, au })} />
-                {periode && (
-                  <Bouton className="rounded-md" taille="sm" variante="secondaire" onClick={() => setPeriode(null)}>
-                    Toute l&apos;année
-                  </Bouton>
-                )}
-              </>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          variant="pill"
+          value={anneeId}
+          onChange={(v) => {
+            setAnneeId(v);
+            setPeriode(null);
+          }}
+          options={[{ value: "", label: "Année en cours" }, ...(referentiel?.annees ?? []).filter((a) => a.id !== referentiel?.anneeCouranteId).map((a) => ({ value: a.id, label: `Année ${a.libelle}` }))]}
+        />
+        {annee && (
+          <>
+            <FiltresPeriode du={periode?.du ?? annee.dateDebut} au={periode?.au ?? annee.dateFin} onChange={(du, au) => setPeriode({ du, au })} />
+            {periode && (
+              <Bouton taille="sm" variante="secondaire" onClick={() => setPeriode(null)}>
+                Toute l&apos;année
+              </Bouton>
             )}
-          </div>
+          </>
+        )}
+        <div className="ml-auto">
+          {/* Les présences de CET étudiant seul, éventuellement pour un cours précis. */}
+          <FenetreExport
+            libelle="Exporter ses présences"
+            etats={[{ valeur: "presences", libelle: "Présences de l'étudiant", description: "Toutes ses séances de la période, ou celles d'un cours précis." }]}
+            filtres={["ue", "periode"]}
+            initial={{ du: periode?.du ?? annee?.dateDebut, au: periode?.au ?? annee?.dateFin }}
+            fixes={{ etudiantId }}
+          />
         </div>
-      </Card>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {[
           ["Taux de présence", `${totaux.taux}%`],
           ["Séances", totaux.seances],
@@ -552,61 +530,67 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
           ["Absences justifiées", totaux.justifiees],
           ["Justificatifs en attente", totaux.enAttente],
         ].map(([l, v]) => (
-          <Card key={l as string} className="rounded-lg border border-border p-3.5 shadow-none" style={{ boxShadow: "none" }}>
+          <Card key={l as string} className="py-4">
             <p className="text-xs text-ink-muted">{l}</p>
-            <p className={`tabular mt-1 font-display text-2xl font-medium ${l === "Justificatifs en attente" && Number(v) > 0 ? "text-warning" : l === "Absences non justifiées" && Number(v) > 0 ? "text-danger" : "text-ink"}`}>{v}</p>
+            <p className="tabular mt-1 font-display text-2xl font-medium text-ink">{v}</p>
           </Card>
         ))}
       </div>
-      <Card className="overflow-hidden rounded-lg border border-border p-0 shadow-none" style={{ boxShadow: "none" }}>
-        <div className="border-b border-line bg-paper/50 px-4 py-3">
-          <h2 className="text-sm font-semibold text-ink">Historique des présences</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">Pointages, absences et justificatifs sur la période.</p>
-        </div>
-        {donnees.lignes.length === 0 ? (
-          <EtatVide titre="Aucune présence enregistrée sur la période" />
-        ) : (
-          <ul className="flex flex-col gap-2 p-3">
-            {donnees.lignes.map((l) => (
-              <li key={l.id} className="grid gap-3 rounded-md border border-line p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-semibold text-ink">{l.seance.ue.nom}</h3>
-                    <BadgePresence statut={l.statut} />
-                    {l.statutValidationJustificatif && <BadgeJustificatif statut={l.statutValidationJustificatif} />}
-                  </div>
-                  <p className="mt-1 text-xs text-ink-muted">
-                    {formatDateLongue(l.seance.date)}, {l.seance.heureDebut}–{l.seance.heureFin} · {l.modeValidation === "manuel" ? `saisie manuelle${l.sansTelephone ? " · sans téléphone" : ""}` : "validation automatique"}
-                  </p>
-                  {l.motifJustificatif && (
-                    <p className="mt-1 text-xs text-ink-muted">
-                      Motif : {l.motifJustificatif}
-                      {l.fichierJustificatif && (
-                        <>
-                          {" · "}
-                          <a href={urlApi(l.fichierJustificatif)} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">
-                            consulter la pièce jointe
-                          </a>
-                        </>
-                      )}
+      <div>
+        <Card className="p-0">
+          {donnees.lignes.length === 0 ? (
+            <EtatVide titre="Aucune présence enregistrée sur la période" />
+          ) : (
+            <ul className="divide-y divide-line">
+              {donnees.lignes.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                  <div className="min-w-[200px] flex-1">
+                    <p className="text-sm font-medium text-ink">
+                      {l.seance.ue.nom}
                     </p>
-                  )}
-                </div>
-                {l.statutValidationJustificatif === "en_attente" && (
-                  <div className="flex gap-1.5 sm:justify-end">
-                    <Bouton className="rounded-md" taille="sm" icone={<Check size={13} />} chargement={action === l.id + "valide"} onClick={() => statuer(l.id, "valide")}>
-                      Valider
-                    </Bouton>
-                    <Bouton className="rounded-md" taille="sm" variante="secondaire" icone={<X size={13} />} onClick={() => statuer(l.id, "refuse")}>
-                      Refuser
-                    </Bouton>
+                    <p className="text-xs text-ink-muted">
+                      {formatDateLongue(l.seance.date)}, {l.seance.heureDebut}–{l.seance.heureFin} · {l.modeValidation === "manuel" ? `saisie manuelle${l.sansTelephone ? " · sans téléphone" : ""}` : "automatique"}
+                    </p>
+                    {l.motifJustificatif && (
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        Motif : {l.motifJustificatif}
+                        {l.fichiers.map((piece, i) => (
+                          <span key={piece.id}>
+                            {" · "}
+                            <a href={urlApi(piece.url)} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">
+                              {l.fichiers.length > 1 ? `pièce ${i + 1}` : "pièce jointe"}
+                            </a>
+                          </span>
+                        ))}
+                      </p>
+                    )}
+                    {l.statutValidationJustificatif === "refuse" && l.motifRefus && <p className="mt-0.5 text-xs text-danger">Refusé : {l.motifRefus}</p>}
                   </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+                  <BadgePresence statut={l.statut} />
+                  {l.statutValidationJustificatif && <BadgeJustificatif statut={l.statutValidationJustificatif} />}
+                  {l.statutValidationJustificatif === "en_attente" && (
+                    <div className="flex gap-1.5">
+                      <Bouton taille="sm" icone={<Check size={13} />} chargement={action === l.id + "valide"} onClick={() => statuer(l.id, "valide")}>
+                        Valider
+                      </Bouton>
+                      <Bouton taille="sm" variante="secondaire" icone={<X size={13} />} chargement={action === l.id + "refuse"} onClick={() => setARefuser({ id: l.id, libelle: `${l.seance.ue.nom}, ${formatDateLongue(l.seance.date)}` })}>
+                        Refuser
+                      </Bouton>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+      <FenetreRefus
+        ouvert={aRefuser !== null}
+        description={aRefuser?.libelle}
+        enCours={aRefuser !== null && action === aRefuser.id + "refuse"}
+        onAnnuler={() => setARefuser(null)}
+        onConfirmer={(motif) => aRefuser && void statuer(aRefuser.id, "refuse", motif)}
+      />
     </div>
   );
 }
@@ -618,44 +602,27 @@ export default function PageDossierEtudiant() {
 
   if (erreur) return <Alerte>{erreur}</Alerte>;
   if (!dossier) return <Chargement />;
-  const initiales = `${dossier.prenom.charAt(0)}${dossier.nom.charAt(0)}`.toUpperCase();
 
   return (
     <div>
-      <Link href="/scolarite/etudiants" className="mb-4 inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-paper hover:text-ink">
+      <Link href="/scolarite/etudiants" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink">
         <ArrowLeft size={15} /> Inscriptions
       </Link>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4 rounded-lg border border-border bg-surface p-4 shadow-none">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-accent-soft font-display text-lg font-semibold text-accent">{initiales}</span>
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Dossier étudiant · CU9 / CU31</p>
-            <h1 className="mt-1 truncate font-display text-xl font-medium text-ink">{dossier.prenom} {dossier.nom}</h1>
-            <p className="mt-0.5 truncate text-xs text-ink-muted">{dossier.matricule} · {dossier.inscription?.classe ?? "sans inscription"}</p>
-          </div>
-          <div className="hidden flex-wrap gap-1.5 sm:flex">
-            <BadgeCompte statut={dossier.statutCompte} />
-            {dossier.inscription && <Badge tone={dossier.inscription.statut === "actif" ? "success" : "warning"}>{LIBELLE_INSCRIPTION[dossier.inscription.statut]}</Badge>}
-          </div>
-        </div>
-        <div role="tablist" aria-label="Sections du dossier" className="flex gap-1 rounded-md border border-border bg-paper p-1">
-          {([
-            { valeur: "dossier", libelle: "Dossier" },
-            { valeur: "assiduite", libelle: "Assiduité" },
-          ] as const).map((tab) => (
-            <button
-              key={tab.valeur}
-              type="button"
-              role="tab"
-              aria-selected={onglet === tab.valeur}
-              onClick={() => setOnglet(tab.valeur)}
-              className={`cursor-pointer rounded-md px-3.5 py-2 text-xs font-medium transition-colors ${onglet === tab.valeur ? "bg-accent text-white" : "text-ink-muted hover:bg-surface hover:text-ink"}`}
-            >
-              {tab.libelle}
-            </button>
-          ))}
-        </div>
-      </div>
+      <EnteteFicheEtudiant
+        dossier={dossier}
+        recharger={() => void recharger()}
+        cas={onglet === "dossier" ? "CU9" : "CU31"}
+        actions={
+          <Onglets
+            valeur={onglet}
+            onChange={setOnglet}
+            options={[
+              { valeur: "dossier", libelle: "Dossier" },
+              { valeur: "assiduite", libelle: "Assiduité" },
+            ]}
+          />
+        }
+      />
       {onglet === "dossier" ? <OngletDossier dossier={dossier} recharger={() => void recharger()} /> : <OngletAssiduite etudiantId={dossier.id} />}
     </div>
   );
