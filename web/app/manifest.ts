@@ -4,7 +4,8 @@ import type { MetadataRoute } from "next";
  * Rend le site installable (« Ajouter à l'écran d'accueil », ou l'icône d'installation de la barre d'adresse) :
  * il s'ouvre alors dans sa propre fenêtre, sans barre d'adresse ni onglets — le plus proche d'un plein écran au
  * lancement que les navigateurs autorisent (un vrai plein écran exige toujours un geste de l'utilisateur).
- * Icônes générées depuis le logo de l'application mobile (mobile/assets/icon.png).
+ * Icônes tirées du logo de l'application mobile (mobile/assets/icon.png), passées du bleu au vert eduKa (#0b7a47)
+ * du site.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {

@@ -1,11 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, Moon, Sun, Sunrise } from "lucide-react";
+import { Moon, Sun, Sunrise } from "lucide-react";
 import type { Role } from "@/lib/domain";
 import { useSessionEspace } from "@/components/layout/SessionEspace";
-import { IllustrationAccueil } from "./IllustrationAccueil";
 
 /** Ce que l'espace permet, en une phrase : le bandeau dit d'abord à quoi sert la page d'entrée. */
 const MISSION: Record<Role, string> = {
@@ -28,48 +28,52 @@ function dateLongue(): string {
 }
 
 /**
- * Bandeau d'accueil des pages d'entrée de chaque espace (refonte inspirée d'un tableau de bord à carte d'accueil) :
- * salutation au prénom, mission de l'espace, date du jour, et une ou deux actions directes. `indicateurs` : petites
- * pastilles d'information (ex. « 3 séances aujourd'hui ») fournies par la page, qui seule connaît ses données.
+ * Bandeau d'accueil des pages d'entrée de chaque espace (refonte « carte d'accueil » à photo) : salutation au
+ * prénom, mission de l'espace, date du jour, et une ou deux actions directes. `indicateurs` : petites pastilles
+ * d'information (ex. « 3 séances aujourd'hui ») fournies par la page, qui seule connaît ses données.
+ *
+ * À partir de md, la photo occupe la droite du cadre et un panneau vert à bord courbe (doublé d'une bande plus
+ * claire) porte le texte à gauche ; en dessous, le panneau couvre tout le bandeau et la photo reste cachée.
  */
 export function BandeauAccueil({ actions, indicateurs, className }: { actions?: ReactNode; indicateurs?: ReactNode; className?: string }) {
   const { role, profil } = useSessionEspace();
   const { salut, Icone } = momentDuJour();
   return (
-    <section data-visite="bandeau" className={`bandeau-accueil relative overflow-hidden rounded-[26px] px-6 py-6 text-white sm:px-8 sm:py-7 print:hidden ${className ?? "mb-6"}`}>
-      <div className="bandeau-entree relative z-10 flex flex-col gap-4 md:max-w-[62%]">
+    <section data-visite="bandeau" className={`bandeau-accueil relative overflow-hidden rounded-[26px] text-white print:hidden md:min-h-[250px] xl:min-h-[330px] ${className ?? "mb-6"}`}>
+      <div className="bandeau-photo-arrivee pointer-events-none absolute inset-y-0 right-0 hidden w-[58%] md:block" aria-hidden>
+        <Image src="/images/photo_accueil_scolarite.jpg" alt="" fill priority sizes="(min-width: 768px) 60vw, 0px" className="object-cover object-[50%_30%]" />
+      </div>
+      <div className="bandeau-bande pointer-events-none absolute inset-0 hidden md:block" aria-hidden />
+      <div className="bandeau-panneau absolute inset-0" aria-hidden />
+
+      <div className="bandeau-entree relative z-10 flex flex-col gap-4 px-6 py-6 sm:px-8 sm:py-7 md:max-w-[46%] xl:max-w-[48%]">
         <div>
-          <p className="flex items-center gap-2 text-sm font-medium text-white/80">
-            <Icone size={16} /> {salut}
+          <p className="flex items-center gap-1.5 text-lg font-medium text-white/80">
+            {salut} <Icone size={15} className="opacity-80" />
           </p>
           {/* h2 : le titre (h1) de la page reste celui de son en-tête, sous le bandeau. */}
-          <h2 className="mt-1 font-display text-[26px] leading-tight sm:text-[32px]">
-            Bon retour, <span className="font-bold">{profil.prenom}</span>
-          </h2>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/80">{MISSION[role]}</p>
+          <h2 className="font-display text-[28px] font-bold leading-tight sm:text-[34px]">Bon retour, {profil.prenom}</h2>
+          <p className="mt-2 max-w-md text-[15px] leading-relaxed text-white/90">{MISSION[role]}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-[13px] font-medium backdrop-blur-sm">
-            <CalendarDays size={15} /> {dateLongue()}
-          </span>
+          <PastilleBandeau>{dateLongue()}</PastilleBandeau>
           {indicateurs}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
-      <IllustrationAccueil className="illu-arrivee pointer-events-none absolute -bottom-3 right-2 hidden h-[118%] max-h-[250px] md:block" />
     </section>
   );
 }
 
-/** Pastille d'information du bandeau (fond blanc translucide). */
+/** Pastille d'information du bandeau (fond vert sombre translucide). */
 export function PastilleBandeau({ children }: { children: ReactNode }) {
-  return <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-[13px] font-medium backdrop-blur-sm">{children}</span>;
+  return <span className="inline-flex items-center gap-2 rounded-full bg-black/20 px-4 py-2 text-sm font-medium">{children}</span>;
 }
 
 /** Action du bandeau : bouton blanc à texte vert, le contraste le plus fort de la page. */
 export function ActionBandeau({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-accent shadow-sm transition hover:bg-[#f1faf5]">
+    <Link href={href} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-accent shadow-sm transition hover:bg-[#f1faf5]">
       {children}
     </Link>
   );

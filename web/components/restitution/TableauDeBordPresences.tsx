@@ -118,12 +118,12 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
       <div className="rangee-accueil mb-6">
         <BandeauAccueil
           className="h-full"
-          indicateurs={t ? <PastilleBandeau><Percent size={15} /> {t.taux} % de présence sur la période</PastilleBandeau> : undefined}
+          indicateurs={t ? <PastilleBandeau>{t.taux} % de présence sur la période</PastilleBandeau> : undefined}
           actions={
             espace === "scolarite" ? (
-              <ActionBandeau href="/scolarite/justificatifs"><FileClock size={16} /> Traiter les justificatifs</ActionBandeau>
+              <ActionBandeau href="/scolarite/justificatifs">Traiter les justificatifs</ActionBandeau>
             ) : (
-              <ActionBandeau href="/direction/avancement"><CalendarCheck size={16} /> Avancement des programmes</ActionBandeau>
+              <ActionBandeau href="/direction/avancement">Avancement des programmes</ActionBandeau>
             )
           }
         />

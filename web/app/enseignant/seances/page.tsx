@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarClock, CalendarX2, MapPin, PenLine, Play, Users } from "lucide-react";
+import { ArrowRight, CalendarX2, MapPin, Play, Users } from "lucide-react";
 import { ActionBandeau, BandeauAccueil, PastilleBandeau } from "@/components/dashboard/BandeauAccueil";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeSeance, BadgeSignature, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
@@ -54,8 +54,8 @@ export default function PageMesSeances() {
   return (
     <div>
       <BandeauAccueil
-        indicateurs={seances && lundi === lundiDe(aujourdhui) ? <PastilleBandeau><CalendarClock size={15} /> {duJour === 0 ? "Aucune séance aujourd'hui" : `${duJour} séance${duJour > 1 ? "s" : ""} aujourd'hui`}</PastilleBandeau> : undefined}
-        actions={<ActionBandeau href="/enseignant/fiches"><PenLine size={16} /> Fiches à signer</ActionBandeau>}
+        indicateurs={seances && lundi === lundiDe(aujourdhui) ? <PastilleBandeau>{duJour === 0 ? "Aucune séance aujourd'hui" : `${duJour} séance${duJour > 1 ? "s" : ""} aujourd'hui`}</PastilleBandeau> : undefined}
+        actions={<ActionBandeau href="/enseignant/fiches">Fiches à signer</ActionBandeau>}
       />
       <PageHeader
         titre="Mes séances"
