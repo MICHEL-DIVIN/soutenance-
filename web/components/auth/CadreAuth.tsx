@@ -42,11 +42,11 @@ export function CadreAuth({ titre, sousTitre, children }: { titre: string; sousT
           <Image src="/images/hero_connexion_etudiants.png" alt="Étudiants du CFI-CIRAS" fill priority sizes="(max-width: 1280px) 44vw, 670px" className="object-contain object-bottom" />
           <div aria-hidden="true" className="auth-hero-fade" />
         </div>
-        <div className="pointer-events-none absolute -bottom-32 -left-28 h-72 w-72 rounded-full bg-blue-300/25 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -left-28 h-72 w-72 rounded-full bg-emerald-300/25 blur-3xl" />
       </aside>
 
-      <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_80%_20%,rgba(224,243,251,0.32),transparent_48%),#fff] px-5 py-3 sm:px-10 lg:px-12 xl:px-16 2xl:px-20 2xl:py-10">
-        <div aria-hidden="true" className="auth-corner-glow auth-corner-glow-blue" />
+      <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_80%_20%,rgba(222,245,233,0.32),transparent_48%),#fff] px-5 py-3 sm:px-10 lg:px-12 xl:px-16 2xl:px-20 2xl:py-10">
+        <div aria-hidden="true" className="auth-corner-glow auth-corner-glow-menthe" />
         <div aria-hidden="true" className="auth-corner-glow auth-corner-glow-green" />
         <p className="pointer-events-none absolute right-8 top-7 hidden -rotate-6 font-serif text-sm italic leading-[1.05] text-[#456a9f]/70 xl:block 2xl:right-14 2xl:top-10 2xl:text-base">
           Apprendre<br />aujourd’hui,<br />réussir demain
