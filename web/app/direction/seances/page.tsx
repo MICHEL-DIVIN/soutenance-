@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, CalendarClock, DoorOpen, UserRoundCog } from "lucide-react";
+import { Ban, CalendarClock, DoorOpen, FilterX, UserRoundCog } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeSeance, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
@@ -11,6 +11,9 @@ import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api
 import type { EnseignantRef, SeanceVue } from "@/lib/api-types";
 import { ajouterJours, dateISO, formatDateLongue, lundiDe } from "@/lib/dates";
 import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
+import { ChampRecherche } from "@/components/ui/ChampRecherche";
+import { AUCUNE_CLASSE, ChampsFiltreClasses, classesFiltrees, correspond, type FiltreClasses } from "@/components/ui/FiltreClasses";
+import { LIBELLE_STATUT_SEANCE, type StatutSeance } from "@/lib/domain";
 
 type Action =
   | { type: "annulation"; seance: SeanceVue }
@@ -18,13 +21,16 @@ type Action =
   | { type: "salle"; seance: SeanceVue; salleId: string }
   | { type: "remplacant"; seance: SeanceVue; enseignantId: string };
 
-/** CU12 — Séance exceptionnelle (annulation, report, salle) ; CU13 — Enseignant remplaçant. */
+/** CU12 - Séance exceptionnelle (annulation, report, salle) ; CU13 - Enseignant remplaçant. */
 export default function PageSeancesDirection() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
   const [lundi, setLundi] = useState(() => lundiDe(dateISO()));
-  const [classeId, setClasseId] = useState("");
+  const [classe, setClasse] = useState<FiltreClasses>(AUCUNE_CLASSE);
   const [enseignantId, setEnseignantId] = useState("");
+  const [statut, setStatut] = useState("");
+  const [q, setQ] = useState("");
+  const classeId = classe.classeId;
   const [action, setAction] = useState<Action | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
@@ -63,6 +69,18 @@ export default function PageSeancesDirection() {
 
   if (!referentiel) return <Chargement />;
   const salles = referentiel.salles.map((s) => ({ value: s.id, label: `${s.nom} (${s.capacite} places)` }));
+  // Classe et enseignant filtrent côté serveur ; département/niveau (sans classe choisie), statut et recherche ici.
+  const { retientId, actif: filtreDeClasse } = classesFiltrees(referentiel, classe);
+  const visibles = (seances ?? []).filter(
+    (s) => retientId(s.classe.id) && (!statut || s.statut === statut) && correspond(q, s.ue.nom, s.ue.code, s.salle.nom, s.enseignant.nom, s.titulaire.nom, s.remplacant?.nom)
+  );
+  const filtresActifs = Boolean(filtreDeClasse || enseignantId || statut || q);
+  const reinitialiser = () => {
+    setClasse(AUCUNE_CLASSE);
+    setEnseignantId("");
+    setStatut("");
+    setQ("");
+  };
 
   return (
     <div>
@@ -73,16 +91,29 @@ export default function PageSeancesDirection() {
         actions={<NavigationSemaine lundi={lundi} onChange={setLundi} />}
       />
       <BarreFiltres>
-        <div className="min-w-[180px]"><LibelleFiltre>Classe</LibelleFiltre><Select variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...referentiel.classes.map((c) => ({ value: c.id, label: c.nom }))]} /></div>
-        <div className="min-w-[200px]"><LibelleFiltre>Enseignant</LibelleFiltre><Select variant="pill" value={enseignantId} onChange={setEnseignantId} options={[{ value: "", label: "Tous les enseignants" }, ...referentiel.enseignants.map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom}` }))]} /></div>
+        <div className="w-full min-w-[200px] flex-1 sm:max-w-xs">
+          <LibelleFiltre>Recherche</LibelleFiltre>
+          <ChampRecherche label="Rechercher une séance par cours, salle ou enseignant" placeholder="Cours, salle, enseignant…" value={q} onChange={setQ} />
+        </div>
+        <ChampsFiltreClasses referentiel={referentiel} valeur={classe} onChange={setClasse} />
+        <div className="w-full min-w-[200px] sm:w-auto"><LibelleFiltre>Enseignant</LibelleFiltre><Select className="w-full" variant="pill" value={enseignantId} onChange={setEnseignantId} options={[{ value: "", label: "Tous les enseignants" }, ...[...referentiel.enseignants].sort((a, b) => a.nom.localeCompare(b.nom)).map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom}` }))]} /></div>
+        <div className="w-full min-w-[150px] sm:w-auto">
+          <LibelleFiltre>Statut</LibelleFiltre>
+          <Select className="w-full" variant="pill" value={statut} onChange={setStatut} options={[{ value: "", label: "Tous" }, ...(Object.keys(LIBELLE_STATUT_SEANCE) as StatutSeance[]).map((s) => ({ value: s, label: LIBELLE_STATUT_SEANCE[s] }))]} />
+        </div>
+        {filtresActifs && (
+          <Bouton variante="fantome" taille="sm" icone={<FilterX size={14} />} onClick={reinitialiser}>
+            Réinitialiser
+          </Bouton>
+        )}
       </BarreFiltres>
       {erreurChargement && <Alerte>{erreurChargement}</Alerte>}
       {!seances && !erreurChargement && <Chargement />}
-      {seances && seances.length === 0 && <EtatVide icone={<CalendarClock size={20} />} titre="Aucune séance sur cette période" />}
-      {seances && seances.length > 0 && (
+      {seances && visibles.length === 0 && <EtatVide icone={<CalendarClock size={20} />} titre={seances.length === 0 ? "Aucune séance sur cette période" : "Aucune séance ne correspond aux filtres"} />}
+      {seances && visibles.length > 0 && (
         <Card className="p-0">
           <ul className="divide-y divide-line">
-            {seances.map((s) => (
+            {visibles.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-4 px-5 py-3.5">
                 <div className="tabular w-36 shrink-0 text-sm">
                   <p className="font-medium text-ink">{formatDateLongue(s.date).split(" ").slice(0, 3).join(" ")}</p>
@@ -92,7 +123,7 @@ export default function PageSeancesDirection() {
                 </div>
                 <div className="min-w-[220px] flex-1">
                   <p className="text-sm font-semibold text-ink">
-                    {s.ue.nom} <span className="font-normal text-ink-muted">— {s.classe.nom}</span>
+                    {s.ue.nom} <span className="font-normal text-ink-muted">- {s.classe.nom}</span>
                   </p>
                   <p className="text-xs text-ink-muted">
                     {s.salle.nom}
@@ -157,8 +188,8 @@ export default function PageSeancesDirection() {
                 onChange={(v) => setAction({ ...action, enseignantId: v })}
                 placeholder={remplacants ? "Choisir un enseignant" : "Vérification des disponibilités…"}
                 options={[
-                  { value: "", label: "— Aucun (le titulaire assure la séance) —" },
-                  ...(remplacants ?? []).map((r) => ({ value: r.id, label: `${r.prenom} ${r.nom} — ${r.specialite}${r.disponible ? "" : " (indisponible)"}`, disabled: !r.disponible })),
+                  { value: "", label: "- Aucun (le titulaire assure la séance) -" },
+                  ...(remplacants ?? []).map((r) => ({ value: r.id, label: `${r.prenom} ${r.nom} - ${r.specialite}${r.disponible ? "" : " (indisponible)"}`, disabled: !r.disponible })),
                 ]}
               />
             </FormField>

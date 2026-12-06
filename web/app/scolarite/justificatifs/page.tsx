@@ -2,15 +2,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, FileCheck2, Images, X } from "lucide-react";
+import { Check, FileCheck2, FilterX, Images, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeJustificatif, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
 import { VisionneuseJustificatif } from "@/components/justificatifs/VisionneuseJustificatif";
 import { FenetreRefus } from "@/components/justificatifs/FenetreRefus";
-import { api, messageErreur, useDonnees } from "@/lib/client/api";
+import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { JustificatifVue } from "@/lib/api-types";
 import type { StatutJustificatif } from "@/lib/domain";
 import { formatDateLongue, formatHorodatage } from "@/lib/dates";
+import { Select } from "@/components/ui/Select";
+import { inputClasses } from "@/components/ui/Modal";
+import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
+import { ChampRecherche } from "@/components/ui/ChampRecherche";
+import { AUCUNE_CLASSE, ChampsFiltreClasses, classesFiltrees, correspond, type FiltreClasses } from "@/components/ui/FiltreClasses";
+
+type Filtres = { q: string; classe: FiltreClasses; du: string; au: string; piece: string };
+const AUCUN_FILTRE: Filtres = { q: "", classe: AUCUNE_CLASSE, du: "", au: "", piece: "" };
+const CHAMP_DATE = `${inputClasses} w-full rounded-full bg-surface py-2`;
 
 export default function PageJustificatifs() {
   const notifier = useToast();
@@ -20,6 +29,8 @@ export default function PageJustificatifs() {
   const [action, setAction] = useState<string | null>(null);
   // Refus en cours de rédaction : le motif est obligatoire, l'étudiant le lira.
   const [aRefuser, setARefuser] = useState<JustificatifVue | null>(null);
+  const { referentiel } = useReferentiel();
+  const [filtres, setFiltres] = useState<Filtres>(AUCUN_FILTRE);
 
   // "valide"/"refuse" : la valeur attendue par `DecisionJustificatifDto` côté backend, pas l'infinitif du bouton.
   const statuer = async (j: JustificatifVue, decision: "valide" | "refuse", motif?: string) => {
@@ -41,8 +52,20 @@ export default function PageJustificatifs() {
     }
   };
 
-  const compte = (s: StatutJustificatif) => donnees?.filter((j) => j.statut === s).length ?? 0;
-  const liste = donnees?.filter((j) => j.statut === onglet) ?? [];
+  const changer = (cle: Exclude<keyof Filtres, "classe">) => (valeur: string) => setFiltres((f) => ({ ...f, [cle]: valeur }));
+  const { retientNom, actif: filtreDeClasse } = classesFiltrees(referentiel, filtres.classe);
+  // Les compteurs des onglets suivent les filtres : ils disent combien il reste à traiter dans la sélection.
+  const filtres_ = (donnees ?? []).filter(
+    (j) =>
+      correspond(filtres.q, j.etudiant.nom, j.etudiant.prenom, `${j.etudiant.prenom} ${j.etudiant.nom}`, `${j.etudiant.nom} ${j.etudiant.prenom}`, j.etudiant.matricule, j.seance.ue, j.motif) &&
+      retientNom(j.classe) &&
+      (!filtres.du || j.seance.date >= filtres.du) &&
+      (!filtres.au || j.seance.date <= filtres.au) &&
+      (filtres.piece === "avec" ? j.fichiers.length > 0 : filtres.piece === "sans" ? j.fichiers.length === 0 : true)
+  );
+  const filtresActifs = Boolean(filtres.q || filtreDeClasse || filtres.du || filtres.au || filtres.piece);
+  const compte = (s: StatutJustificatif) => filtres_.filter((j) => j.statut === s).length;
+  const liste = filtres_.filter((j) => j.statut === onglet);
 
   const decisions = (j: JustificatifVue) =>
     j.statut === "en_attente" ? (
@@ -63,6 +86,40 @@ export default function PageJustificatifs() {
         cas="CU14"
         description="Examinez le motif et la pièce jointe. Une validation régularise l'absence (l'étudiant en est notifié) ; un refus laisse l'absence comptabilisée."
       />
+      <BarreFiltres>
+        <div className="w-full min-w-[220px] flex-1 sm:max-w-xs">
+          <LibelleFiltre>Recherche</LibelleFiltre>
+          <ChampRecherche label="Rechercher un justificatif par étudiant, matricule, cours ou motif" placeholder="Étudiant, matricule, cours, motif…" value={filtres.q} onChange={changer("q")} />
+        </div>
+        <ChampsFiltreClasses referentiel={referentiel} valeur={filtres.classe} onChange={(classe) => setFiltres((f) => ({ ...f, classe }))} />
+        <div className="w-full min-w-[150px] sm:w-auto">
+          <LibelleFiltre>Absence du</LibelleFiltre>
+          <input type="date" aria-label="Absences à partir du" className={CHAMP_DATE} value={filtres.du} max={filtres.au || undefined} onChange={(e) => changer("du")(e.target.value)} />
+        </div>
+        <div className="w-full min-w-[150px] sm:w-auto">
+          <LibelleFiltre>Au</LibelleFiltre>
+          <input type="date" aria-label="Absences jusqu'au" className={CHAMP_DATE} value={filtres.au} min={filtres.du || undefined} onChange={(e) => changer("au")(e.target.value)} />
+        </div>
+        <div className="w-full min-w-[160px] sm:w-auto">
+          <LibelleFiltre>Pièce jointe</LibelleFiltre>
+          <Select
+            className="w-full"
+            variant="pill"
+            value={filtres.piece}
+            onChange={changer("piece")}
+            options={[
+              { value: "", label: "Toutes" },
+              { value: "avec", label: "Avec pièce jointe" },
+              { value: "sans", label: "Sans pièce jointe" },
+            ]}
+          />
+        </div>
+        {filtresActifs && (
+          <Bouton variante="fantome" taille="sm" icone={<FilterX size={14} />} onClick={() => setFiltres(AUCUN_FILTRE)}>
+            Réinitialiser
+          </Bouton>
+        )}
+      </BarreFiltres>
       <div className="mb-5">
         <Onglets
           valeur={onglet}
@@ -92,7 +149,7 @@ export default function PageJustificatifs() {
               <BadgeJustificatif statut={j.statut} />
             </div>
             <p className="text-sm text-ink-muted">
-              Absence au cours <span className="font-medium text-ink">{j.seance.ue}</span> — {formatDateLongue(j.seance.date)}, {j.seance.heureDebut}–{j.seance.heureFin}
+              Absence au cours <span className="font-medium text-ink">{j.seance.ue}</span> - {formatDateLongue(j.seance.date)}, {j.seance.heureDebut}–{j.seance.heureFin}
             </p>
             <p className="rounded-2xl bg-paper px-4 py-3 text-sm text-ink">« {j.motif} »</p>
             {j.statut === "refuse" && j.motifRefus && (
@@ -117,7 +174,7 @@ export default function PageJustificatifs() {
 
       <FenetreRefus
         ouvert={aRefuser !== null}
-        description={aRefuser ? `${aRefuser.etudiant.prenom} ${aRefuser.etudiant.nom} — ${aRefuser.seance.ue}, ${formatDateLongue(aRefuser.seance.date)}` : undefined}
+        description={aRefuser ? `${aRefuser.etudiant.prenom} ${aRefuser.etudiant.nom} - ${aRefuser.seance.ue}, ${formatDateLongue(aRefuser.seance.date)}` : undefined}
         enCours={aRefuser !== null && action === aRefuser.presenceId + "refuse"}
         onAnnuler={() => setARefuser(null)}
         onConfirmer={(motif) => aRefuser && void statuer(aRefuser, "refuse", motif)}
@@ -126,7 +183,7 @@ export default function PageJustificatifs() {
       {apercu && apercu.fichiers.length > 0 && (
         <VisionneuseJustificatif
           pieces={apercu.fichiers}
-          titre={`${apercu.etudiant.prenom} ${apercu.etudiant.nom} — ${apercu.seance.ue}`}
+          titre={`${apercu.etudiant.prenom} ${apercu.etudiant.nom} - ${apercu.seance.ue}`}
           sousTitre={`${apercu.fichiers.length} pièce${apercu.fichiers.length > 1 ? "s" : ""} jointe${apercu.fichiers.length > 1 ? "s" : ""}`}
           onFermer={() => setApercu(null)}
           panneau={<PanneauJustificatif j={apercu} decisions={decisions(apercu)} />}

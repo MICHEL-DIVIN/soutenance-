@@ -14,30 +14,36 @@ import { useDonnees, useReferentiel } from "@/lib/client/api";
 import type { FicheVue, LigneAvancement, ProgressionUE, SeanceVue } from "@/lib/api-types";
 import { formatDateLongue } from "@/lib/dates";
 import { retardProgramme } from "@/lib/progression";
+import { NIVEAUX } from "@/lib/domain";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 
 type Detail = { progression: ProgressionUE; seances: { seance: SeanceVue; fiche: FicheVue | null }[] };
 
 const retardDe = (l: LigneAvancement) => retardProgramme(l.taux, l.heuresEffectuees, l.ue.volumeHoraire);
 
-/** CU33 — Contrôler l'avancement des programmes à partir des fiches de cours signées. */
+/** CU33 - Contrôler l'avancement des programmes à partir des fiches de cours signées. */
 export default function PageAvancement() {
   const { referentiel } = useReferentiel();
   const [filtresOuverts, setFiltresOuverts] = useState(false);
   const filtresRef = useRef<HTMLDivElement>(null);
   const [departementId, setDepartementId] = useState("");
   const [classeId, setClasseId] = useState("");
+  const [niveau, setNiveau] = useState("");
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
   const [ouverte, setOuverte] = useState<LigneAvancement | null>(null);
   const annee = referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId);
   const du = periode?.du ?? annee?.dateDebut ?? "";
   const au = periode?.au ?? referentiel?.aujourdhui ?? "";
   const query = new URLSearchParams({ du, au, ...(departementId && { departementId }), ...(classeId && { classeId }) });
-  const { donnees: lignes, erreur } = useDonnees<LigneAvancement[]>(referentiel ? `avancement?${query}` : null);
+  const { donnees: lignesServeur, erreur } = useDonnees<LigneAvancement[]>(referentiel ? `avancement?${query}` : null);
+  // Le niveau se filtre ici : l'API ne connaît que le département et la classe.
+  const niveauDe = new Map((referentiel?.classes ?? []).map((c) => [c.id, c.niveau]));
+  const lignes = lignesServeur?.filter((l) => !niveau || niveauDe.get(l.classe.id) === niveau);
   const { donnees: detail } = useDonnees<Detail>(ouverte ? `avancement/detail?ueId=${ouverte.ue.id}&classeId=${ouverte.classe.id}&du=${du}&au=${au}` : null);
   const departementChoisi = referentiel?.departements.find((d) => d.id === departementId);
   const classeChoisie = referentiel?.classes.find((c) => c.id === classeId);
-  const nombreFiltresActifs = Number(Boolean(departementId)) + Number(Boolean(classeId)) + Number(Boolean(periode));
+  const nombreFiltresActifs = Number(Boolean(departementId)) + Number(Boolean(niveau)) + Number(Boolean(classeId)) + Number(Boolean(periode));
+  const niveaux = NIVEAUX.filter((n) => (referentiel?.classes ?? []).some((c) => c.niveau === n));
 
   useEffect(() => {
     if (!filtresOuverts) return;
@@ -71,13 +77,14 @@ export default function PageAvancement() {
                   <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
                     <div>
                       <h2 className="text-sm font-semibold text-ink">Périmètre de l’avancement</h2>
-                      <p className="mt-0.5 text-xs text-ink-muted">{du ? `${formatDateLongue(du)} – ${formatDateLongue(au)}` : "Période"}{departementChoisi ? ` · ${departementChoisi.nom}` : ""}{classeChoisie ? ` · ${classeChoisie.nom}` : ""}</p>
+                      <p className="mt-0.5 text-xs text-ink-muted">{du ? `${formatDateLongue(du)} – ${formatDateLongue(au)}` : "Période"}{departementChoisi ? ` · ${departementChoisi.nom}` : ""}{niveau && !classeChoisie ? ` · ${niveau}` : ""}{classeChoisie ? ` · ${classeChoisie.nom}` : ""}</p>
                     </div>
                     <button type="button" aria-label="Fermer les filtres" onClick={() => setFiltresOuverts(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink"><X size={17} /></button>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="min-w-0"><LibelleFiltre>Département</LibelleFiltre><Select className="w-full" variant="pill" value={departementId} onChange={(id) => { setDepartementId(id); setClasseId(""); }} options={[{ value: "", label: "Tous les départements" }, ...(referentiel?.departements ?? []).map((d) => ({ value: d.id, label: d.nom }))]} /></div>
-                    <div className="min-w-0"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).filter((c) => !departementId || c.departementId === departementId).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
+                    <div className="min-w-0"><LibelleFiltre>Niveau</LibelleFiltre><Select className="w-full" variant="pill" value={niveau} onChange={(n) => { setNiveau(n); setClasseId(""); }} options={[{ value: "", label: "Tous les niveaux" }, ...niveaux.map((n) => ({ value: n, label: n }))]} /></div>
+                    <div className="min-w-0 sm:col-span-2"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).filter((c) => (!departementId || c.departementId === departementId) && (!niveau || c.niveau === niveau)).sort((a, b) => a.nom.localeCompare(b.nom)).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
                     {du && <div className="sm:col-span-2"><FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} /></div>}
                   </div>
                 </div>

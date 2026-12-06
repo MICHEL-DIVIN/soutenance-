@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronRight, FileUp, GraduationCap, Plus, Trash2, UserPlus } from "lucide-react";
+import { ChevronRight, FileUp, FilterX, GraduationCap, Plus, Trash2, UserPlus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatutSms } from "@/components/auth/StatutSms";
 import { ImportInscriptions } from "@/components/dossier/ImportInscriptions";
@@ -13,9 +13,10 @@ import { Select } from "@/components/ui/Select";
 import { Badge } from "@/components/ui/Badge";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { EtudiantVue, ReponseSms } from "@/lib/api-types";
-import { LIBELLE_INSCRIPTION } from "@/lib/domain";
+import { LIBELLE_INSCRIPTION, type StatutInscription } from "@/lib/domain";
 import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ChampRecherche } from "@/components/ui/ChampRecherche";
+import { AUCUNE_CLASSE, ChampsFiltreClasses, classesFiltrees, correspond, type FiltreClasses } from "@/components/ui/FiltreClasses";
 
 type ParentSaisi = { nom: string; prenom: string; contact: string; lienFiliation: string };
 const PARENT_VIDE: ParentSaisi = { nom: "", prenom: "", contact: "", lienFiliation: "Mère" };
@@ -51,7 +52,7 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
         },
       });
       setResultat(r);
-      notifier(`${r.etudiant.prenom} ${r.etudiant.nom} inscrit(e) — matricule ${r.etudiant.matricule}.`);
+      notifier(`${r.etudiant.prenom} ${r.etudiant.nom} inscrit(e) - matricule ${r.etudiant.matricule}.`);
       onInscrit();
     } catch (e) {
       setErreur(messageErreur(e));
@@ -68,7 +69,7 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
       onClose={fermer}
       width="max-w-2xl"
       title="Inscrire un étudiant"
-      description="Pour une inscription tardive ou isolée — la liste de la secrétaire s'importe en une fois. Un matricule unique est attribué et le compte est ouvert en attente d'activation."
+      description="Pour une inscription tardive ou isolée - la liste de la secrétaire s'importe en une fois. Un matricule unique est attribué et le compte est ouvert en attente d'activation."
     >
       {resultat ? (
         <div className="flex flex-col gap-4">
@@ -138,24 +139,40 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
   );
 }
 
+type Filtres = { q: string; classe: FiltreClasses; inscription: string; compte: string; telephone: string };
+const AUCUN_FILTRE: Filtres = { q: "", classe: AUCUNE_CLASSE, inscription: "", compte: "", telephone: "" };
+
 export default function PageInscriptions() {
   const { referentiel } = useReferentiel();
   const searchParams = useSearchParams();
-  const [q, setQ] = useState("");
-  const [classeId, setClasseId] = useState(() => searchParams.get("classeId") ?? "");
+  const [filtres, setFiltres] = useState<Filtres>(() => ({ ...AUCUN_FILTRE, classe: { ...AUCUNE_CLASSE, classeId: searchParams.get("classeId") ?? "" } }));
   const [ouvert, setOuvert] = useState(false);
   const [importOuvert, setImportOuvert] = useState(false);
-  const query = new URLSearchParams({ ...(q && { q }), ...(classeId && { classeId }) });
-  const { donnees, erreur, recharger } = useDonnees<EtudiantVue[]>(`etudiants?${query}`);
+  // Liste complète chargée une fois, filtrée ici : pas d'appel à l'API à chaque frappe.
+  const { donnees, erreur, recharger } = useDonnees<EtudiantVue[]>("etudiants");
 
-  // Resynchronise depuis l'URL quand elle change (navigation via un lien avec classeId) — ajustement pendant
+  // Resynchronise depuis l'URL quand elle change (navigation via un lien avec classeId) - ajustement pendant
   // le rendu plutôt que dans un effet, pas de rendu supplémentaire en cascade.
   const paramsActuels = searchParams.toString();
   const [derniersParams, setDerniersParams] = useState(paramsActuels);
   if (paramsActuels !== derniersParams) {
     setDerniersParams(paramsActuels);
-    setClasseId(searchParams.get("classeId") ?? "");
+    setFiltres((f) => ({ ...f, classe: { ...AUCUNE_CLASSE, classeId: searchParams.get("classeId") ?? "" } }));
   }
+
+  const changer = (cle: Exclude<keyof Filtres, "classe">) => (valeur: string) => setFiltres((f) => ({ ...f, [cle]: valeur }));
+  const { retientId, actif: filtreDeClasse } = classesFiltrees(referentiel, filtres.classe);
+  const visibles = (donnees ?? []).filter((e) => {
+    const parents = e.parents.flatMap((p) => [`${p.prenom} ${p.nom}`, p.contact]);
+    if (!correspond(filtres.q, e.nom, e.prenom, `${e.prenom} ${e.nom}`, `${e.nom} ${e.prenom}`, e.matricule, e.contact, ...parents)) return false;
+    if (!retientId(e.inscription?.classeId)) return false;
+    if (filtres.inscription === "aucune" ? e.inscription : filtres.inscription && e.inscription?.statut !== filtres.inscription) return false;
+    if (filtres.compte && e.statutCompte !== filtres.compte) return false;
+    if (filtres.telephone === "renseigne" && !e.contact) return false;
+    if (filtres.telephone === "a-completer" && e.contact) return false;
+    return true;
+  });
+  const filtresActifs = Boolean(filtres.q || filtreDeClasse || filtres.inscription || filtres.compte || filtres.telephone);
 
   return (
     <div>
@@ -175,13 +192,66 @@ export default function PageInscriptions() {
         }
       />
       <BarreFiltres>
-        <div className="w-full min-w-[220px] flex-1 sm:max-w-sm"><LibelleFiltre>Recherche</LibelleFiltre><ChampRecherche label="Rechercher un étudiant par nom ou matricule" placeholder="Nom ou matricule" value={q} onChange={setQ} /></div>
-        <div className="w-full min-w-[190px] sm:w-auto"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
+        <div className="w-full min-w-[220px] flex-1 sm:max-w-xs">
+          <LibelleFiltre>Recherche</LibelleFiltre>
+          <ChampRecherche label="Rechercher un étudiant par nom, matricule, téléphone ou parent" placeholder="Nom, matricule, parent…" value={filtres.q} onChange={changer("q")} />
+        </div>
+        <ChampsFiltreClasses referentiel={referentiel} valeur={filtres.classe} onChange={(classe) => setFiltres((f) => ({ ...f, classe }))} />
+        <div className="w-full min-w-[160px] sm:w-auto">
+          <LibelleFiltre>Inscription</LibelleFiltre>
+          <Select
+            className="w-full"
+            variant="pill"
+            value={filtres.inscription}
+            onChange={changer("inscription")}
+            options={[{ value: "", label: "Toutes" }, ...(Object.keys(LIBELLE_INSCRIPTION) as StatutInscription[]).map((s) => ({ value: s, label: LIBELLE_INSCRIPTION[s] })), { value: "aucune", label: "Non inscrit cette année" }]}
+          />
+        </div>
+        <div className="w-full min-w-[170px] sm:w-auto">
+          <LibelleFiltre>Compte</LibelleFiltre>
+          <Select
+            className="w-full"
+            variant="pill"
+            value={filtres.compte}
+            onChange={changer("compte")}
+            options={[
+              { value: "", label: "Tous" },
+              { value: "actif", label: "Actif" },
+              { value: "en_attente_activation", label: "En attente d'activation" },
+              { value: "suspendu", label: "Suspendu" },
+            ]}
+          />
+        </div>
+        <div className="w-full min-w-[160px] sm:w-auto">
+          <LibelleFiltre>Téléphone</LibelleFiltre>
+          <Select
+            className="w-full"
+            variant="pill"
+            value={filtres.telephone}
+            onChange={changer("telephone")}
+            options={[
+              { value: "", label: "Tous" },
+              { value: "renseigne", label: "Renseigné" },
+              { value: "a-completer", label: "À compléter" },
+            ]}
+          />
+        </div>
+        {filtresActifs && (
+          <Bouton variante="fantome" taille="sm" icone={<FilterX size={14} />} onClick={() => setFiltres(AUCUN_FILTRE)}>
+            Réinitialiser
+          </Bouton>
+        )}
       </BarreFiltres>
       {erreur && <Alerte>{erreur}</Alerte>}
       {!donnees && !erreur && <Chargement />}
-      {donnees && donnees.length === 0 && <EtatVide icone={<GraduationCap size={20} />} titre="Aucun étudiant trouvé" />}
-      {donnees && donnees.length > 0 && (
+      {donnees && (
+        <p className="mb-3 text-sm text-ink-muted">
+          {visibles.length} étudiant{visibles.length > 1 ? "s" : ""}
+          {filtresActifs && ` sur ${donnees.length}`}
+        </p>
+      )}
+      {donnees && visibles.length === 0 && <EtatVide icone={<GraduationCap size={20} />} titre="Aucun étudiant trouvé" />}
+      {donnees && visibles.length > 0 && (
         <Card className="overflow-x-auto p-0">
           <table className="data-table table-cartes w-full min-w-[760px] text-sm">
             <thead>
@@ -195,7 +265,7 @@ export default function PageInscriptions() {
               </tr>
             </thead>
             <tbody>
-              {donnees.map((e) => (
+              {visibles.map((e) => (
                 <tr key={e.id} className="border-b border-line last:border-0">
                   <td className="px-5 py-3">
                     <Link href={`/scolarite/etudiants/${e.id}`} className="font-medium text-ink hover:text-accent">
@@ -206,12 +276,12 @@ export default function PageInscriptions() {
                       {!e.contact && <span className="font-sans text-warning"> · téléphone à compléter</span>}
                     </p>
                   </td>
-                  <td data-label="Classe" className="px-3 py-3 text-ink">{e.inscription?.classe ?? "—"}</td>
-                  <td data-label="Inscription" className="px-3 py-3">{e.inscription ? <Badge tone={e.inscription.statut === "actif" ? "success" : "warning"}>{LIBELLE_INSCRIPTION[e.inscription.statut]}</Badge> : "—"}</td>
+                  <td data-label="Classe" className="px-3 py-3 text-ink">{e.inscription?.classe ?? "-"}</td>
+                  <td data-label="Inscription" className="px-3 py-3">{e.inscription ? <Badge tone={e.inscription.statut === "actif" ? "success" : "warning"}>{LIBELLE_INSCRIPTION[e.inscription.statut]}</Badge> : "-"}</td>
                   <td data-label="Compte" className="px-3 py-3">
                     <BadgeCompte statut={e.statutCompte} />
                   </td>
-                  <td data-label="Parents" className="px-3 py-3 text-ink-muted">{e.parents.map((p) => `${p.prenom} ${p.nom} (${p.lienFiliation})`).join(", ") || "—"}</td>
+                  <td data-label="Parents" className="px-3 py-3 text-ink-muted">{e.parents.map((p) => `${p.prenom} ${p.nom} (${p.lienFiliation})`).join(", ") || "-"}</td>
                   <td className="cellule-ordi px-3 py-3 text-right">
                     <Link href={`/scolarite/etudiants/${e.id}`} aria-label="Ouvrir le dossier" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
                       <ChevronRight size={16} />
