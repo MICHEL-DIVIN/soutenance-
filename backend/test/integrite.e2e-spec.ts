@@ -81,6 +81,7 @@ describe("Intégrité des données (e2e)", () => {
 
   beforeAll(async () => {
     app = await creerAppDeTest();
+    await app.listen(0);
     dataSource = app.get<DataSource>(getDataSourceToken());
     dir = await creerPersonnel("Direction");
     sco = await creerPersonnel("Gestionnaire de scolarité");
