@@ -239,7 +239,7 @@ export default function ScannerScreen() {
         </Pressable>
       </View>
 
-      <FeuilleResultat resultat={resultat} onRecommencer={recommencer} onFermer={resultat?.ok ? fermer : recommencer} />
+      <FeuilleResultat resultat={resultat} onRecommencer={recommencer} onFermer={resultat?.ok ? fermer : recommencer} onFermerEcran={fermer} />
     </View>
   );
 }
@@ -295,7 +295,17 @@ function EtatPermission({ chargement, peutDemander, onDemander, haut }: { charge
   );
 }
 
-function FeuilleResultat({ resultat, onRecommencer, onFermer }: { resultat: Resultat | null; onRecommencer: () => void; onFermer: () => void }) {
+function FeuilleResultat({
+  resultat,
+  onRecommencer,
+  onFermer,
+  onFermerEcran,
+}: {
+  resultat: Resultat | null;
+  onRecommencer: () => void;
+  onFermer: () => void;
+  onFermerEcran: () => void;
+}) {
   if (!resultat) return null;
   const succes = resultat.ok === true;
   const attente = resultat.ok === "attente";
@@ -312,8 +322,8 @@ function FeuilleResultat({ resultat, onRecommencer, onFermer }: { resultat: Resu
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onFermer}>
-      <View style={styles.modalBackdropEnd}>
-        <View style={styles.resultSheet}>
+      <Pressable style={styles.modalBackdropEnd} onPress={onFermer}>
+        <Pressable style={styles.resultSheet} onPress={() => {}}>
           <View style={styles.grabber} />
           <View style={[styles.resultRing, { backgroundColor: fondTeinte }]}>
             <View style={[styles.resultCircle, { backgroundColor: teinte }]}>
@@ -335,14 +345,19 @@ function FeuilleResultat({ resultat, onRecommencer, onFermer }: { resultat: Resu
                 <Text style={styles.primaryBtnText}>Terminé</Text>
               </Pressable>
             ) : (
-              <Pressable style={({ pressed }) => [styles.primaryBtn, { flex: 1 }, pressed && styles.pressed]} onPress={onRecommencer}>
-                <Ionicons name="scan-outline" size={18} color={colors.white} />
-                <Text style={styles.primaryBtnText}>Scanner à nouveau</Text>
-              </Pressable>
+              <>
+                <Pressable style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]} onPress={onFermerEcran}>
+                  <Text style={styles.secondaryBtnText}>Fermer</Text>
+                </Pressable>
+                <Pressable style={({ pressed }) => [styles.primaryBtn, { flex: 1 }, pressed && styles.pressed]} onPress={onRecommencer}>
+                  <Ionicons name="scan-outline" size={18} color={colors.white} />
+                  <Text style={styles.primaryBtnText}>Scanner à nouveau</Text>
+                </Pressable>
+              </>
             )}
           </View>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
@@ -414,6 +429,18 @@ const styles = StyleSheet.create({
   permNote: { fontFamily: fontFamily.body, fontSize: 12.5, color: "#FCA5A5", textAlign: "center", marginTop: 12 },
   primaryBtn: { height: 52, borderRadius: 14, backgroundColor: colors.primary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 18 },
   primaryBtnText: { fontFamily: fontFamily.bodySemiBold, fontSize: 15.5, color: colors.white },
+  secondaryBtn: {
+    flex: 1,
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryBtnText: { fontFamily: fontFamily.bodySemiBold, fontSize: 15.5, color: colors.ink },
   modalBackdropEnd: { flex: 1, backgroundColor: "rgba(5,7,13,0.55)", justifyContent: "flex-end" },
   resultSheet: { backgroundColor: colors.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 34, alignItems: "center" },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: 18 },
