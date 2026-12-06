@@ -1,4 +1,4 @@
-# Étude — Messagerie interne CIRAS/eduKa
+# Étude - Messagerie interne CIRAS/eduKa
 
 ## Sommaire
 
@@ -137,8 +137,8 @@ Le droit d'écrire ne s'attribue pas à la main : il **se déduit des relations 
 | **Étudiant** | non | non | réponse ; initiative en option | oui | non | non |
 | **Délégué** | non | non | oui, ses enseignants | oui | non | non |
 | **Enseignant** | ses étudiants | ses classes | oui | oui | oui | non |
-| **Scolarité** | oui | oui | oui | — | oui | oui |
-| **Direction** | non (passe par la Scolarité) | non | oui, et diffusion | oui | — | non |
+| **Scolarité** | oui | oui | oui | - | oui | oui |
+| **Direction** | non (passe par la Scolarité) | non | oui, et diffusion | oui | - | non |
 
 Deux lignes appliquent directement la séparation du mémoire : la Direction n'écrit pas aux étudiants (leur dossier relève de la Scolarité), et seule la Scolarité joint les parents.
 
@@ -168,7 +168,7 @@ Deux lignes appliquent directement la séparation du mémoire : la Direction n'�
 - **Extension** : CU42 étend CU41, au point d'extension « message reçu affiché ». La réponse dans une conversation ouverte relève de CU40, déclenché depuis CU41 par une note de flux, comme CU5 et CU7 dans le mémoire.
 - **Distinction** : CU43 est distinct de CU16. Il est déclenché par une décision humaine, pas par un évènement système, et son contenu est libre, pas un gabarit. Il utilise le contact du parent enregistré par CU9.
 
-### 5.3 Description textuelle — CU39 « Écrire à une classe »
+### 5.3 Description textuelle - CU39 « Écrire à une classe »
 | Rubrique | Description |
 |---|---|
 | Cas | CU39 : Écrire à une classe |
@@ -181,7 +181,7 @@ Deux lignes appliquent directement la séparation du mémoire : la Direction n'�
 | Exceptions | E1. Classe hors du périmètre de l'acteur : refus. / E2. Message vide ou trop long : refus. / E3. Trop d'envois rapprochés : refus temporaire (RG43). |
 | Règles | RG35 à RG37, RG41, RG43 |
 
-### 5.4 Description textuelle — CU43 « Envoyer un message libre à un parent »
+### 5.4 Description textuelle - CU43 « Envoyer un message libre à un parent »
 | Rubrique | Description |
 |---|---|
 | Cas | CU43 : Envoyer un message libre à un parent |
@@ -230,14 +230,14 @@ Deux lignes appliquent directement la séparation du mémoire : la Direction n'�
 ### 7.2 Associations
 | Association | Multiplicités | Remarque |
 |---|---|---|
-| Conversation — Participant | 1 — 2..* | Composition : un participant n'existe pas hors de sa conversation |
-| Participant — Utilisateur | * — 1 | Un utilisateur participe à plusieurs conversations |
-| Conversation — Message | 1 — 1..* | Composition |
-| Message — Utilisateur (auteur) | * — 1 | |
-| Conversation — Utilisateur (créateur) | * — 1 | |
-| Conversation — Classe | * — 0..1 | Diffusion à une classe |
-| Message — Signalement | 1 — 0..* | |
-| Signalement — Utilisateur (auteur, traitant) | * — 1, * — 0..1 | |
+| Conversation - Participant | 1 - 2..* | Composition : un participant n'existe pas hors de sa conversation |
+| Participant - Utilisateur | * - 1 | Un utilisateur participe à plusieurs conversations |
+| Conversation - Message | 1 - 1..* | Composition |
+| Message - Utilisateur (auteur) | * - 1 | |
+| Conversation - Utilisateur (créateur) | * - 1 | |
+| Conversation - Classe | * - 0..1 | Diffusion à une classe |
+| Message - Signalement | 1 - 0..* | |
+| Signalement - Utilisateur (auteur, traitant) | * - 1, * - 0..1 | |
 
 Le contexte (UE, séance, présence, fiche) est porté par le couple contexteType / contexteId, et non par une association par cible : cela évite cinq clés étrangères presque toujours nulles. La contrepartie est l'absence de contrainte référentielle sur le contexte, compensée par une vérification dans le service.
 
@@ -317,7 +317,7 @@ Un module Nest `messagerie/`, sur le modèle des modules existants : contrôleur
 
 ## 10. Diagrammes de séquence à produire
 
-### 10.1 Diagramme de séquence système — CU39 « Écrire à une classe »
+### 10.1 Diagramme de séquence système - CU39 « Écrire à une classe »
 ```
  Enseignant            Système
      │  ouvrir « À une classe »   │
@@ -334,7 +334,7 @@ Un module Nest `messagerie/`, sur le modèle des modules existants : contrôleur
      │◄─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─│
 ```
 
-### 10.2 Diagramme de séquence objets — même cas
+### 10.2 Diagramme de séquence objets - même cas
 Participants, avec les noms réels attendus du code : `MessagerieController` → `MessagerieService` → `InscriptionsService.etudiantsInscrits` (existant) → `Conversation`, `Participant`, `Message` → base de données. À dessiner dans le style des figures du chapitre 5.
 
 ---
@@ -359,9 +359,9 @@ Participants, avec les noms réels attendus du code : `MessagerieController` →
 ### 12.1 Phases
 | Phase | Contenu | Résultat |
 |---|---|---|
-| **P1 — Socle** | Module, 4 tables, migration n°13 ; CU38 à CU41 ; rafraîchissement périodique ; compteur de non-lus ; écrans web et mobile | Les enseignants, étudiants, Scolarité et Direction échangent par écrit |
-| **P2 — Confort** | Notifications push Expo ; pièces jointes ; CU43 (message au parent par SMS) | Les messages sont vus à temps ; la Scolarité joint les parents depuis le dossier |
-| **P3 — Encadrement** | CU42 et traitement des signalements ; plages horaires ; archivage et rétention | La messagerie est gouvernable par l'établissement |
+| **P1 - Socle** | Module, 4 tables, migration n°13 ; CU38 à CU41 ; rafraîchissement périodique ; compteur de non-lus ; écrans web et mobile | Les enseignants, étudiants, Scolarité et Direction échangent par écrit |
+| **P2 - Confort** | Notifications push Expo ; pièces jointes ; CU43 (message au parent par SMS) | Les messages sont vus à temps ; la Scolarité joint les parents depuis le dossier |
+| **P3 - Encadrement** | CU42 et traitement des signalements ; plages horaires ; archivage et rétention | La messagerie est gouvernable par l'établissement |
 
 ### 12.2 Tests
 | Niveau | Contenu |
@@ -433,7 +433,7 @@ Participants, avec les noms réels attendus du code : `MessagerieController` →
 
 ---
 
-## 15. Annexe — Récapitulatif chiffré avant et après
+## 15. Annexe - Récapitulatif chiffré avant et après
 
 | Élément | Mémoire actuel | Après intégration (option B) |
 |---|---|---|

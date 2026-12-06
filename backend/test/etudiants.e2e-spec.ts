@@ -26,9 +26,9 @@ const AUJOURDHUI = new Date();
 const DEBUT_ANNEE = formatDate(ajouterJours(AUJOURDHUI, -30));
 const FIN_ANNEE = formatDate(ajouterJours(AUJOURDHUI, 300));
 
-/** CU9 (le reste : compte étudiant, parents) / CU31 — le sous-ensemble construit pour compléter le module
+/** CU9 (le reste : compte étudiant, parents) / CU31 - le sous-ensemble construit pour compléter le module
  * Dossier (`InscriptionsController`/`BureauxController` sont déjà couverts ailleurs). */
-describe("Étudiants — dossier (e2e)", () => {
+describe("Étudiants - dossier (e2e)", () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;

@@ -1,8 +1,8 @@
 /**
- * Règles métier du pointage (CU6, 17, 18, 19, 23, 28) — logique pure, aucune dépendance DB/HTTP, portée de
+ * Règles métier du pointage (CU6, 17, 18, 19, 23, 28) - logique pure, aucune dépendance DB/HTTP, portée de
  * `lib/server/regles.ts` + `lib/server/modules/pointage.ts` (partie contrôles) côté Next.js.
  *
- * Le QR est un jeton signé (HMAC, voir `qr-code.ts`) plutôt qu'un jeton aléatoire comparé côté serveur — c'est
+ * Le QR est un jeton signé (HMAC, voir `qr-code.ts`) plutôt qu'un jeton aléatoire comparé côté serveur - c'est
  * ce qui permet au mobile enseignant de le générer hors ligne et au serveur de le valider en différé (mode
  * hors ligne, voir `PointageService.scannerDiffere`) : sa validité dépend des bornes horaires officielles de
  * la séance, jamais de l'instant de la vérification.
@@ -17,7 +17,7 @@ export const DELAI_SAISIE_APRES_CLOTURE_MS = 24 * 60 * 60_000; // saisie manuell
 const PREFIXE_QR = "CIRAS";
 
 // ---------------------------------------------------------------------------------------------------------
-// Horaires (combinaison date + heure en Date LOCALE — jamais `new Date("YYYY-MM-DDTHH:MM")`, qui est UTC)
+// Horaires (combinaison date + heure en Date LOCALE - jamais `new Date("YYYY-MM-DDTHH:MM")`, qui est UTC)
 // ---------------------------------------------------------------------------------------------------------
 
 export function combinerDateHeure(date: string, heure: string): Date {
@@ -33,7 +33,7 @@ export function dansFenetreDemarrage(seance: { date: string; heureDebut: string;
   return maintenant.getTime() >= debut.getTime() - TOLERANCE_DEMARRAGE_MS && maintenant.getTime() < fin.getTime();
 }
 
-/** Saisie manuelle (CU6) autorisée pendant la séance, ou jusqu'à 24h après sa clôture — jamais après. */
+/** Saisie manuelle (CU6) autorisée pendant la séance, ou jusqu'à 24h après sa clôture - jamais après. */
 export function dansFenetreSaisieManuelle(statut: string, horodatageCloture: Date | null, maintenant: Date): boolean {
   if (statut === "en_cours") return true;
   if (statut !== "effectuee" || !horodatageCloture) return false;
@@ -41,7 +41,7 @@ export function dansFenetreSaisieManuelle(statut: string, horodatageCloture: Dat
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// QR dynamique signé (CU18) — compatible génération/validation hors ligne
+// QR dynamique signé (CU18) - compatible génération/validation hors ligne
 // ---------------------------------------------------------------------------------------------------------
 
 /** Découpe le temps en tranches globales de 30s ancrées sur l'epoch : deux appareils indépendants (en ligne
@@ -72,7 +72,7 @@ export function analyserQRSigne(contenu: string): { seanceId: string; tranche: n
 }
 
 /**
- * Vrai si la fenêtre [tranche, tranche + 30s) recoupe la fenêtre officielle de la séance — jamais une fenêtre
+ * Vrai si la fenêtre [tranche, tranche + 30s) recoupe la fenêtre officielle de la séance - jamais une fenêtre
  * relative à « maintenant », pour qu'un scan réalisé hors ligne reste valide quelle que soit la durée écoulée
  * avant sa resynchronisation avec le serveur. On compare la fin de la tranche (pas son début) au démarrage :
  * les tranches sont ancrées sur l'epoch, donc le début d'une tranche peut légitimement précéder de plusieurs
@@ -103,7 +103,7 @@ export type Campus = { lat: number; lng: number; rayon: number };
 export type ResultatGeofence = { ok: true } | { ok: false; distance: number; rayon: number };
 
 /**
- * `campus === null` : périmètre non configuré ou désactivé (`CIRAS_GEOFENCE=off`) — toujours accepté.
+ * `campus === null` : périmètre non configuré ou désactivé (`CIRAS_GEOFENCE=off`) - toujours accepté.
  * Sinon, la précision GPS remontée par le téléphone est soustraite à la distance (plafonnée à
  * `MARGE_PRECISION_MAX_M`) pour ne pas pénaliser un positionnement imprécis, sans pour autant permettre de
  * déjouer le périmètre en gonflant délibérément la précision déclarée.

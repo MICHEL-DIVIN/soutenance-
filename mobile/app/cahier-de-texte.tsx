@@ -10,7 +10,7 @@ import type { CahierEntree } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
-/** CU30 — Cahier de texte de la classe : seules les fiches signées par l'enseignant sont diffusées. */
+/** CU30 - Cahier de texte de la classe : seules les fiches signées par l'enseignant sont diffusées. */
 export default function CahierDeTexteScreen() {
   // Étape 2 du CU30 : on choisit une UE ou une période. La période est bornée côté serveur, l'UE filtre les entrées reçues.
   const [periode, setPeriode] = useState<"tout" | "30j" | "7j">("tout");

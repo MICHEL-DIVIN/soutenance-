@@ -2,7 +2,7 @@ import { Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from "@nest
 import { Roles } from "./decorators/roles.decorator.js";
 import { ComptesService } from "./services/comptes.service.js";
 
-/** CU35 (sous-ensemble « comptes » — la création de compte étudiant se fait via l'inscription, module Dossier). */
+/** CU35 (sous-ensemble « comptes » - la création de compte étudiant se fait via l'inscription, module Dossier). */
 @Controller("comptes-etudiants")
 @Roles("scolarite")
 export class ComptesEtudiantsController {

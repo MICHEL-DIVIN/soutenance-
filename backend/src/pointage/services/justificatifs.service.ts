@@ -25,7 +25,7 @@ export class JustificatifsService {
   ) {}
 
   /**
-   * CU4 : un étudiant ne peut justifier que SA propre absence, non encore décidée — ou refusée : il peut alors
+   * CU4 : un étudiant ne peut justifier que SA propre absence, non encore décidée - ou refusée : il peut alors
    * déposer un nouveau justificatif, qui remplace l'ancien (le site l'annonce déjà). Un justificatif compte
    * de 1 à `NB_MAX_PIECES` pièces (photos ou PDF), toutes contrôlées avant le moindre envoi.
    */
@@ -52,7 +52,7 @@ export class JustificatifsService {
       return typeReel;
     });
 
-    // 1) tout est envoyé d'abord ; au moindre échec, ce qui est déjà parti est retiré — pas de pièce orpheline.
+    // 1) tout est envoyé d'abord ; au moindre échec, ce qui est déjà parti est retiré - pas de pièce orpheline.
     const horodatage = Date.now();
     const chemins = fichiers.map((_, i) => `justificatifs/${presenceId}-${horodatage}-${i}.${EXTENSIONS_PAR_TYPE[types[i]]}`);
     const envois = await Promise.allSettled(fichiers.map((fichier, i) => this.stockage.enregistrer(chemins[i], fichier.buffer, types[i])));
@@ -88,7 +88,7 @@ export class JustificatifsService {
     return Object.assign(relue, vuePieces(presenceId, relue.pieces));
   }
 
-  /** CU4 (retrait avant décision) : symétrique de `justifier` — l'étudiant s'est trompé de fichier/motif et
+  /** CU4 (retrait avant décision) : symétrique de `justifier` - l'étudiant s'est trompé de fichier/motif et
    * veut le retirer avant que la scolarité ne tranche. Une fois décidé, plus de retour en arrière (même
    * verrou que `decider`) : toutes les pièces sont supprimées du stockage, l'absence redevient une absence
    * simple non justifiée (comme si le justificatif n'avait jamais été déposé). */
@@ -117,7 +117,7 @@ export class JustificatifsService {
     resultats.forEach((r, i) => r.status === "rejected" && this.logger.warn(`Suppression impossible de ${chemins[i]} : ${String(r.reason)}`));
   }
 
-  /** CU14, lecture — par défaut les justificatifs encore en attente ; scolarité uniquement (voir le guard). */
+  /** CU14, lecture - par défaut les justificatifs encore en attente ; scolarité uniquement (voir le guard). */
   async lister(statut: "en_attente" | "valide" | "refuse" | "tous" = "en_attente") {
     const presences = await this.presences.find({
       where: statut === "tous" ? undefined : { statutValidationJustificatif: statut },
@@ -140,9 +140,9 @@ export class JustificatifsService {
       .sort((a, b) => (a.statut === "en_attente" ? -1 : 0) - (b.statut === "en_attente" ? -1 : 0) || b.seance.date.localeCompare(a.seance.date));
   }
 
-  /** CU14 : verrouillé une fois décidé — voir la note de sécurité du plan (jamais de re-décision silencieuse).
+  /** CU14 : verrouillé une fois décidé - voir la note de sécurité du plan (jamais de re-décision silencieuse).
    * Une validation/refus se répercute uniquement via la notification in-app de l'étudiant (dérivée de
-   * `statutValidationJustificatif`/`dateValidationJustificatif`, voir `NotificationsService`) — pas de SMS :
+   * `statutValidationJustificatif`/`dateValidationJustificatif`, voir `NotificationsService`) - pas de SMS :
    * les parents ont déjà été alertés au moment de l'absence elle-même. */
   async decider(presenceId: string, decision: "valide" | "refuse", motif?: string): Promise<{ ok: true }> {
     const presence = await this.presences.findOne({ where: { id: presenceId } });
@@ -161,7 +161,7 @@ export class JustificatifsService {
     return { ok: true };
   }
 
-  /** Contrôle d'accès : la scolarité, ou l'étudiant propriétaire de sa propre pièce — jamais un tiers.
+  /** Contrôle d'accès : la scolarité, ou l'étudiant propriétaire de sa propre pièce - jamais un tiers.
    * Sans `pieceId`, la pièce principale (celle de l'ancienne route à pièce unique). */
   async lireFichier(presenceId: string, demandeur: { id: string; estScolarite: boolean }, pieceId?: string) {
     const presence = await this.presences.findOne({ where: { id: presenceId }, relations: { pieces: true } });

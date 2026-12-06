@@ -1,5 +1,5 @@
 // Reprend academicYear / calendarEvents / upcomingMilestones du web
-// (lib/mock-data.ts), mêmes libellés et mêmes jours — mais positionnés sur
+// (lib/mock-data.ts), mêmes libellés et mêmes jours - mais positionnés sur
 // l'année académique en cours (calculée depuis la date de l'appareil)
 // plutôt que figés sur 2024-2025, pour rester cohérent avec l'historique de
 // présence daté du mobile.

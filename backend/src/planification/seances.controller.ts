@@ -6,7 +6,7 @@ import { AffecterRemplacantDto, ChangerSalleDto, ReporterSeanceDto } from "./dto
 import type { RequeteAuthentifiee } from "../auth/types.js";
 import { lirePerimetre } from "./perimetre.js";
 
-/** CU11/12/13/20/23/28 (lecture + actions de gestion) — la visibilité par rôle (étudiant : sa classe ;
+/** CU11/12/13/20/23/28 (lecture + actions de gestion) - la visibilité par rôle (étudiant : sa classe ;
  * enseignant : ses propres séances, sauf rôle administratif cumulé avec `perimetre=etablissement`) vit dans
  * `SeancesService`. */
 @Controller("seances")

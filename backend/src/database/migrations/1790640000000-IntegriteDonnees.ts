@@ -12,7 +12,7 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  *   positifs, libellés non vides, chapitre jamais parent de lui-même, années qui ne se chevauchent pas.
  *
  * Avant toute création, la migration cherche les doublons et les incohérences DÉJÀ présents : s'il y en a,
- * elle s'arrête sans rien modifier et les liste, pour qu'ils soient corrigés à la main — jamais supprimés ou
+ * elle s'arrête sans rien modifier et les liste, pour qu'ils soient corrigés à la main - jamais supprimés ou
  * fusionnés automatiquement, puisque des présences, des fiches ou des inscriptions peuvent en dépendre.
  */
 export class IntegriteDonnees1790640000000 implements MigrationInterface {

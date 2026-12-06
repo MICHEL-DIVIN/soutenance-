@@ -7,7 +7,7 @@ import { FicheDeCoursEntity } from "../../suivi/entities/fiche-de-cours.entity.j
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { finDeSeance, nomComplet } from "../regles.js";
 
-/** Relations qu'un `SeanceEntity` doit porter avant d'être passé à `construire`/`une` — sans elles, la vue
+/** Relations qu'un `SeanceEntity` doit porter avant d'être passé à `construire`/`une` - sans elles, la vue
  * serait incomplète silencieusement plutôt que de planter, d'où cette constante partagée par les appelants. */
 export const RELATIONS_SEANCE_VUE = {
   emploiDuTemps: { ue: true, classe: true, salle: true, enseignant: true, semestre: true },
@@ -17,7 +17,7 @@ export const RELATIONS_SEANCE_VUE = {
 } as const;
 
 /**
- * Reconstruit `SeanceVue` (lib/api-types.ts) à partir d'entités déjà chargées avec `RELATIONS_SEANCE_VUE` —
+ * Reconstruit `SeanceVue` (lib/api-types.ts) à partir d'entités déjà chargées avec `RELATIONS_SEANCE_VUE` -
  * porte `seanceVue` de `lib/server/vues.ts`. Fonctionne en LOT pour éviter le N+1 sur les listes (comptage
  * des présences, fiche associée, report, effectif inscrit) : à réserver aux endroits qui affichent plusieurs
  * séances à la fois (listes), `une()` restant un raccourci pratique pour un seul enregistrement.

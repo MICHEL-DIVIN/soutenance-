@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 
 /**
  * Signature manuscrite (CU7) : tracé vectoriel capturé au doigt/stylet, jamais une image bitmap. Espace de
- * coordonnées fixe 1000×400. Porte `lib/server/signature-serveur.ts` + `lib/signature.ts` — chaque trait est
+ * coordonnées fixe 1000×400. Porte `lib/server/signature-serveur.ts` + `lib/signature.ts` - chaque trait est
  * une suite plate de points « x1, y1, x2, y2, … » (levée de crayon à levée de crayon), **pas** un tableau de
  * paires `[x,y]` : c'est le format que produisent et attendent web (`lib/signature.ts`) et mobile
- * (`mobile/lib/signature.ts`), copies identiques l'une de l'autre — ce fichier doit rester le troisième
+ * (`mobile/lib/signature.ts`), copies identiques l'une de l'autre - ce fichier doit rester le troisième
  * exemplaire de la même règle, jamais inventer sa propre représentation.
  */
 export type SignatureManuscrite = { traits: number[][] };
@@ -18,7 +18,7 @@ const POINTS_MAX = 4000;
 const LONGUEUR_MIN = 200;
 const ETENDUE_MIN = 90;
 
-/** `null` si la signature est acceptable, sinon un message d'erreur explicite — mêmes règles que côté saisie
+/** `null` si la signature est acceptable, sinon un message d'erreur explicite - mêmes règles que côté saisie
  * (web/mobile). Ne fait jamais confiance à la forme du JSON reçu : un client qui envoie n'importe quoi obtient
  * un message de validation, jamais une exception non gérée. */
 export function erreurSignature(brut: unknown): string | null {
@@ -55,7 +55,7 @@ export function erreurSignature(brut: unknown): string | null {
   return null;
 }
 
-/** Arrondit toutes les coordonnées à l'entier avant persistance — seuls des nombres dignes de confiance sont conservés. */
+/** Arrondit toutes les coordonnées à l'entier avant persistance - seuls des nombres dignes de confiance sont conservés. */
 export function signatureNettoyee(brut: SignatureManuscrite): SignatureManuscrite {
   return { traits: brut.traits.map((t) => t.map((v) => Math.round(v))) };
 }

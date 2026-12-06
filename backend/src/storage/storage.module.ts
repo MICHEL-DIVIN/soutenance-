@@ -16,7 +16,7 @@ import { STORAGE_PROVIDER, type StorageProvider } from "./storage-provider.inter
     {
       provide: STORAGE_PROVIDER,
       // Cloudinary d'abord (avec repli en lecture sur Supabase pour les fichiers déjà envoyés), sinon Supabase,
-      // sinon le disque local — développement et tests uniquement.
+      // sinon le disque local - développement et tests uniquement.
       useFactory: (
         config: ConfigService<EnvVariables, true>,
         cloudinary: CloudinaryStorageProvider,

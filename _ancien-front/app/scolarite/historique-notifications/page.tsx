@@ -106,7 +106,7 @@ export default function HistoriqueNotificationsPage() {
     setTimeout(() => setJustRetried(false), 3000);
   };
 
-  // Un tuteur est identifié par (nom + téléphone) — un même tuteur peut avoir
+  // Un tuteur est identifié par (nom + téléphone) - un même tuteur peut avoir
   // plusieurs enfants inscrits, regroupés ici plutôt que dupliqués par élève.
   const guardians = useMemo(() => {
     const map = new Map<string, { key: string; name: string; phone: string; children: typeof enrollmentList }>();

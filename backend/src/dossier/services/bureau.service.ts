@@ -63,7 +63,7 @@ export class BureauService {
     return this.versVue(avecEtudiant as BureauDeClasseEntity);
   }
 
-  /** Porte `listerBureaux`/`MandatVue` de `lib/server/vues.ts` — « en exercice » = l'élection la plus
+  /** Porte `listerBureaux`/`MandatVue` de `lib/server/vues.ts` - « en exercice » = l'élection la plus
    * récente pour ce (classe, année, rôle), voir `detenteurActuel`. */
   async lister(classeId?: string, anneeId?: string) {
     const bureaux = await this.bureaux.find({ where: filtresDefinis({ classeId, anneeId }), relations: { etudiant: true }, order: { dateElection: "DESC" } });
@@ -89,7 +89,7 @@ export class BureauService {
     };
   }
 
-  /** « En exercice » = l'élection la plus récente pour ce (classe, année, rôle) — jamais une suppression, une
+  /** « En exercice » = l'élection la plus récente pour ce (classe, année, rôle) - jamais une suppression, une
    * nouvelle élection supersède silencieusement la précédente. */
   async detenteurActuel(classeId: string, anneeId: string, role: RoleBureau): Promise<string | null> {
     const election = await this.bureaux.findOne({ where: { classeId, anneeId, role }, order: { dateElection: "DESC" } });

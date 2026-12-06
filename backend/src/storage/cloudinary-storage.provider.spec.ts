@@ -29,7 +29,7 @@ describe("signerCloudinary", () => {
 });
 
 describe("CloudinaryStorageProvider", () => {
-  it("envoie un fichier chiffré, signé, en livraison privée — puis le relit à l'identique", async () => {
+  it("envoie un fichier chiffré, signé, en livraison privée - puis le relit à l'identique", async () => {
     const provider = new CloudinaryStorageProvider(config);
     const envois: FormData[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {

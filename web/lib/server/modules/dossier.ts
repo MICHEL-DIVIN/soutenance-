@@ -26,7 +26,7 @@ function etudiantOuErreur(base: Base, id: string): UtilisateurStocke {
   return u;
 }
 
-// ---------- CU9 — Gérer les inscriptions ----------
+// ---------- CU9 - Gérer les inscriptions ----------
 
 function listerEtudiants(ctx: Contexte): EtudiantVue[] {
   exigerRole(ctx, "scolarite");
@@ -211,7 +211,7 @@ function ajouterParent(ctx: Contexte) {
   });
 }
 
-// ---------- CU15 — Gérer le bureau de classe ----------
+// ---------- CU15 - Gérer le bureau de classe ----------
 
 function listerBureaux(ctx: Contexte): MandatVue[] {
   exigerRole(ctx, "scolarite");
@@ -258,7 +258,7 @@ function enregistrerElection(ctx: Contexte) {
   });
 }
 
-// ---------- CU31 — Dossier d'assiduité d'un étudiant ----------
+// ---------- CU31 - Dossier d'assiduité d'un étudiant ----------
 
 function assiduite(ctx: Contexte): AssiduiteEtudiant {
   exigerRole(ctx, "scolarite");

@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
- * CU10 — ajoute `semestres.ordre` (1er/2e semestre de l'année) : sert à dériver le numéro LMD par niveau
+ * CU10 - ajoute `semestres.ordre` (1er/2e semestre de l'année) : sert à dériver le numéro LMD par niveau
  * (S1/S2 pour L1, S7/S8 pour M1…) côté web, distinct du `libelle` saisi librement. Colonne non nullable dès la
  * création : les lignes existantes sont rétro-remplies dans la même migration (ordre 1 = date de début la plus
  * ancienne au sein de l'année, ordre 2 = l'autre), donc `up` ne peut jamais laisser une ligne sans valeur.

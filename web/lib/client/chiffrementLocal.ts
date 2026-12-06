@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * Chiffrement du stockage local (AES-256-GCM, Web Crypto) — côté web, seul `qrCache.ts` (secret de séance QR,
+ * Chiffrement du stockage local (AES-256-GCM, Web Crypto) - côté web, seul `qrCache.ts` (secret de séance QR,
  * CU18 hors ligne) en a besoin : le token de session est un cookie httpOnly, jamais accessible en JS, donc
  * déjà hors de portée d'un script qui lirait `localStorage`.
  *
  * Limite assumée, à ne pas survendre : un navigateur n'a pas d'enclave sécurisée comme le Keychain/Keystore
  * mobile (`mobile/lib/chiffrementLocal.ts`). La clé est donc elle-même générée et conservée dans
- * `localStorage`, au même endroit que la donnée qu'elle protège — ce qui bloque une inspection triviale du
+ * `localStorage`, au même endroit que la donnée qu'elle protège - ce qui bloque une inspection triviale du
  * stockage brut (fichier de profil navigateur, sauvegarde), mais n'apporte AUCUNE protection contre un
  * attaquant qui peut déjà exécuter du JavaScript sur la page (XSS, extension malveillante) : il peut relire la
  * clé exactement comme le ferait l'application.

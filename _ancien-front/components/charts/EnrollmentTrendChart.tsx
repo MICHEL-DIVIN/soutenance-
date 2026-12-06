@@ -44,7 +44,7 @@ export function EnrollmentTrendChart({
 }) {
   const rawMax = Math.max(...series[0].values, ...series[1].values);
   // Pas de graduation adapté à l'échelle réelle des données plutôt qu'un
-  // arrondi fixe à la centaine — sinon un flux mensuel (dizaines) se
+  // arrondi fixe à la centaine - sinon un flux mensuel (dizaines) se
   // retrouve écrasé en bas d'un axe gradué pour des centaines.
   const step = rawMax <= 40 ? 10 : rawMax <= 100 ? 20 : rawMax <= 500 ? 100 : 200;
   const max = Math.ceil(rawMax / step) * step;

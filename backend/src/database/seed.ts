@@ -29,12 +29,12 @@ import { PieceJustificatifEntity } from "../pointage/entities/piece-justificatif
 import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
 
 /**
- * Jeu de démonstration minimal et IDEMPOTENT (rejouable sans dupliquer) — un compte par rôle, mot de passe
+ * Jeu de démonstration minimal et IDEMPOTENT (rejouable sans dupliquer) - un compte par rôle, mot de passe
  * unique en clair affiché à la fin (jamais consigné ailleurs). Sert à la vérification manuelle de la Phase 6
  * (bascule web/mobile) : contrairement aux tests e2e, qui créent puis suppriment leurs propres comptes, ces
  * comptes-ci restent en base pour qu'un humain (ou un script de fumée) puisse s'y connecter.
  *
- * Usage : npm run seed   (lit backend/.env — DIRECT_URL, jamais DATABASE_URL, pour les mêmes raisons que les
+ * Usage : npm run seed   (lit backend/.env - DIRECT_URL, jamais DATABASE_URL, pour les mêmes raisons que les
  * migrations : le pooler en mode transaction ne convient pas à une session de plusieurs requêtes liées).
  */
 const MOT_DE_PASSE_DEMO = "Demo2026!";
@@ -119,7 +119,7 @@ async function main() {
     motDePasseHash,
   }));
 
-  // ENS-0001 est créé directement ci-dessus, en dehors du compteur atomique de SequenceService — sans cette
+  // ENS-0001 est créé directement ci-dessus, en dehors du compteur atomique de SequenceService - sans cette
   // synchronisation, POST /enseignants générerait à nouveau "ENS-0001" et percuterait la contrainte d'unicité
   // sur `identifiant` (trouvé en testant via postman/run.mjs : 500 non géré, pas une simple 409 propre).
   await dataSource.query(`INSERT INTO sequences (key, value) VALUES ('enseignant_matricule', 1) ON CONFLICT (key) DO NOTHING`);

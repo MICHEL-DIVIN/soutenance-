@@ -16,7 +16,7 @@ const taux = (presents: number, total: number) => (total ? Math.round((presents 
 /** `enseignantId` : les séances qu'il a assurées (titulaire du créneau, ou remplaçant désigné). */
 export type FiltresTableauDeBord = { du?: string; au?: string; classeId?: string; ueId?: string; enseignantId?: string };
 
-/** Porte `calculerTableauDeBord` de `lib/server/modules/restitution.ts` (CU22) — tableau de bord des présences,
+/** Porte `calculerTableauDeBord` de `lib/server/modules/restitution.ts` (CU22) - tableau de bord des présences,
  * Scolarité et Direction, filtrable par période/classe/UE. */
 @Injectable()
 export class TableauDeBordService {

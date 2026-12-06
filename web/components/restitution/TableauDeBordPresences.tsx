@@ -80,7 +80,7 @@ function GraphiqueTendance({ tendance }: { tendance: TableauDeBord["tendance"] }
   );
 }
 
-/** CU22 — Tableau de bord des présences, en lecture seule, partagé Scolarité / Direction. */
+/** CU22 - Tableau de bord des présences, en lecture seule, partagé Scolarité / Direction. */
 export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "direction" }) {
   const { referentiel } = useReferentiel();
   const [filtresOuverts, setFiltresOuverts] = useState(false);
@@ -135,7 +135,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
         description={
           espace === "scolarite"
             ? "Suivi agrégé de l'assiduité pour le dossier administratif des étudiants."
-            : "Indicateurs d'assiduité pour le pilotage pédagogique — consultation seule, aucune donnée étudiant n'est modifiable ici."
+            : "Indicateurs d'assiduité pour le pilotage pédagogique - consultation seule, aucune donnée étudiant n'est modifiable ici."
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -177,7 +177,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
       {t && t.seancesEffectuees > 0 && (
         <div className="flex flex-col gap-6">
           {/* Tuiles stat + mini-calendrier alignés sur une même rangée, comme le reste de l'app le fait déjà
-              pour les tuiles entre elles (stagger-in) — le calendrier est un widget de coin, pas une section. */}
+              pour les tuiles entre elles (stagger-in) - le calendrier est un widget de coin, pas une section. */}
           <div className="stagger-in grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard variant="tile" tone="green" label="Taux de présence" value={String(t.taux)} suffix="%" icon={Percent} footLabel="Séances effectuées" footValue={String(t.seancesEffectuees)} />
             <StatCard variant="tile" tone="orange" label="Absences non justifiées" value={String(t.absencesNonJustifiees)} icon={UserX} footLabel="Absences au total" footValue={String(t.absences)} />

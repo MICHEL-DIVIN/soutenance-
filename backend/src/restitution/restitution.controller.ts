@@ -46,9 +46,9 @@ export class RestitutionController {
   }
 
   /**
-   * CU29 : le contrôle de rôle par état vit dans `ExportService`, pas ici — un même endpoint sert 4 états
+   * CU29 : le contrôle de rôle par état vit dans `ExportService`, pas ici - un même endpoint sert 4 états
    * dont les rôles autorisés diffèrent (voir `ROLES_PAR_ETAT`), et deux formats (`csv` par défaut, `pdf`) qui
-   * partagent la même construction de données. Le `Content-Type` est posé ICI, seulement en cas de succès —
+   * partagent la même construction de données. Le `Content-Type` est posé ICI, seulement en cas de succès -
    * le poser via `@Header()` l'aurait appliqué aussi sur une réponse d'erreur, empêchant le client de lire le
    * JSON `{erreur, code}` du filtre global.
    */

@@ -129,7 +129,7 @@ function ChapitreLigne({ c, numero, dernier }: { c: ChapitreProgression; numero:
   );
 }
 
-/** CU8 — Progression des chapitres d'une UE assurée, dérivée des fiches signées ; exportable en CSV (CU29). */
+/** CU8 - Progression des chapitres d'une UE assurée, dérivée des fiches signées ; exportable en CSV (CU29). */
 export default function ProgressionScreen() {
   const { ueId: ueDemandee } = useLocalSearchParams<{ ueId?: string }>();
   // Le programme se lit UE par UE : l'UE est toujours choisie (la première par défaut), la classe est facultative.

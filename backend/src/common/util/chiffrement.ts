@@ -1,21 +1,21 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 /**
- * Chiffrement au repos (AES-256-GCM) des données sensibles — identité (nom, prénom, contact, date de
+ * Chiffrement au repos (AES-256-GCM) des données sensibles - identité (nom, prénom, contact, date de
  * naissance, voir `entities/*.ts`) et fichiers justificatifs (`storage/*.ts`). La clé est unique, lue une
  * seule fois depuis `CIRAS_CLE_CHIFFREMENT` (validée par `config/env.validation.ts`, donc garantie présente
  * et de la bonne longueur au démarrage).
  *
  * Deux variantes :
- * - `chiffrer`/`dechiffrer` : IV aléatoire (non déterministe, la valeur sûre par défaut) — pour tout champ
+ * - `chiffrer`/`dechiffrer` : IV aléatoire (non déterministe, la valeur sûre par défaut) - pour tout champ
  *   jamais comparé par égalité en base (nom, prénom, date de naissance, contenu de fichier). Deux
  *   chiffrements de la même valeur ne se ressemblent jamais.
- * - `chiffrerDeterministe` : IV dérivé de la valeur elle-même (HMAC-SHA256 tronqué) — réservé aux champs
+ * - `chiffrerDeterministe` : IV dérivé de la valeur elle-même (HMAC-SHA256 tronqué) - réservé aux champs
  *   recherchés par égalité SQL (`WHERE contact = ...`), ex. `UtilisateurEntity.contact`/`ParentEntity.contact`.
  *   Un même numéro produit toujours le même chiffré, ce qui permet à `Repository.findOne({ where: { contact } })`
  *   de continuer à fonctionner sans réécriture (TypeORM applique le transformer sur la valeur recherchée). Fuite
  *   structurelle assumée : deux lignes partageant la même valeur en clair sont reconnaissables comme telles par
- *   quiconque lit la base (mais ne peut pas la déchiffrer sans la clé) — c'est le compromis standard de tout
+ *   quiconque lit la base (mais ne peut pas la déchiffrer sans la clé) - c'est le compromis standard de tout
  *   chiffrement « recherchable par égalité », à accepter en connaissance de cause sur un champ à faible entropie
  *   comme un numéro de téléphone.
  *

@@ -23,7 +23,7 @@ function contenu(fichier?: Express.Multer.File): Buffer {
   return fichier.buffer;
 }
 
-/** CU9 — importer la liste des inscriptions de la secrétaire. Scolarité uniquement. */
+/** CU9 - importer la liste des inscriptions de la secrétaire. Scolarité uniquement. */
 @Roles("scolarite")
 @Controller("inscriptions/import")
 export class ImportInscriptionsController {

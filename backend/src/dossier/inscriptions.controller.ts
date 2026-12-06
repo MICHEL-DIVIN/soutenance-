@@ -3,7 +3,7 @@ import { Roles } from "../auth/decorators/roles.decorator.js";
 import { InscriptionsService } from "./services/inscriptions.service.js";
 import { CreerInscriptionDto, ModifierInscriptionDto } from "./dto/inscription.dto.js";
 
-/** CU9 (sous-ensemble) — scolarité uniquement. Le reste du module Dossier (comptes étudiants, parents,
+/** CU9 (sous-ensemble) - scolarité uniquement. Le reste du module Dossier (comptes étudiants, parents,
  * bureau de classe) suit dans une passe dédiée. */
 @Roles("scolarite")
 @Controller("inscriptions")

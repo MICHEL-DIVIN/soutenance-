@@ -22,7 +22,7 @@ export type ChampFiltre = {
 /**
  * Filtres d'un écran, posés SOUS les cartes de synthèse : une seule rangée de pastilles, chacune affichant la valeur
  * en cours (« Toutes les UE », « GL-320 », « L3 Génie Logiciel »). Toucher une pastille ouvre une feuille de choix
- * qui monte du bas de l'écran — elle tient autant d'options qu'il y en a, sans rangée à faire défiler — et un filtre
+ * qui monte du bas de l'écran (elle tient autant d'options qu'il y en a, sans rangée à faire défiler) et un filtre
  * actif se reconnaît à sa pastille teintée ; « Effacer » les remet tous à zéro.
  */
 export function BarreFiltres({ champs }: { champs: ChampFiltre[] }) {

@@ -13,7 +13,7 @@ import { NB_MAX_PIECES, TAILLE_MAX_PIECE } from "@/lib/justificatifs";
 
 type Filtre = "toutes" | "absences" | "a_justifier";
 
-/** CU4 — Justifier une absence, depuis l'historique de CU3 (point d'extension « absence non justifiée sélectionnée »). */
+/** CU4 - Justifier une absence, depuis l'historique de CU3 (point d'extension « absence non justifiée sélectionnée »). */
 function ModalJustification({ presence, onFermer, onSoumis }: { presence: PresenceEtudiantVue | null; onFermer: () => void; onSoumis: () => void }) {
   const notifier = useToast();
   const [motif, setMotif] = useState("");

@@ -17,7 +17,7 @@ const ouverture = (h: string) => {
 /**
  * La séance à lancer, en grand : c'est l'écran de l'appel, l'équivalent du scanner côté étudiant.
  * Elle dit d'abord où l'on en est (démarrage ouvert ou pas encore, pointage en cours), puis propose
- * l'action du moment — démarrer (CU23) ou rouvrir le QR et l'appel (CU18, CU6, CU19).
+ * l'action du moment - démarrer (CU23) ou rouvrir le QR et l'appel (CU18, CU6, CU19).
  */
 export function CarteAppel({ seance: s, onOuvrir, onDemarrer, demarrageEnCours = false }: { seance: SeanceVue; onOuvrir: (s: SeanceVue) => void; onDemarrer: (s: SeanceVue) => void; demarrageEnCours?: boolean }) {
   const enCours = s.statut === "en_cours";

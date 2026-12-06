@@ -4,7 +4,7 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  * Plusieurs pièces par justificatif d'absence. Le champ unique `presences.fichierJustificatif` est remplacé par la
  * table `pieces_justificatif` ; chaque fichier déjà déposé devient la pièce n° 0 de sa présence (même clé de
  * stockage : rien n'est déplacé, les anciens fichiers restent lisibles). `down` refait le chemin inverse en
- * gardant la pièce n° 0 — les pièces supplémentaires, par nature sans équivalent dans l'ancien modèle, sont perdues.
+ * gardant la pièce n° 0 - les pièces supplémentaires, par nature sans équivalent dans l'ancien modèle, sont perdues.
  */
 export class PiecesJustificatif1790812800000 implements MigrationInterface {
   name = "PiecesJustificatif1790812800000";

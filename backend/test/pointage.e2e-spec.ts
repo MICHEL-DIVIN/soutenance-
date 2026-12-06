@@ -23,19 +23,19 @@ function formatHeure(d: Date): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-// `ConfigModule.forRoot({ validate })` lit l'environnement à l'évaluation du module `AppModule` — donc dès
+// `ConfigModule.forRoot({ validate })` lit l'environnement à l'évaluation du module `AppModule` - donc dès
 // l'import de `creerAppDeTest` en tête de ce fichier, avant tout code de `beforeAll`. Un `process.env.X = ...`
 // mis ici n'aurait donc AUCUN effet sur `ConfigService` (vérifié : `resoudreCampus` verrait toujours l'ancienne
-// valeur). CIRAS_CAMPUS_LAT/LNG/RAYON doivent donc déjà valoir ce qui suit AVANT le lancement de Node — dans
+// valeur). CIRAS_CAMPUS_LAT/LNG/RAYON doivent donc déjà valoir ce qui suit AVANT le lancement de Node - dans
 // l'environnement du job CI (voir backend-ci.yml) ou exporté dans le shell pour un run local. Aucun autre
 // fichier e2e n'appelle /pointage/scan ou /pointage/scan/differe : cette géofence n'affecte qu'eux.
 const CAMPUS = { lat: 4.26, lng: 15.28, rayon: 300 };
-// Un point à ~1,1km au nord du campus (largement hors du rayon de test 300m) — sert au cas de rejet géofence.
+// Un point à ~1,1km au nord du campus (largement hors du rayon de test 300m) - sert au cas de rejet géofence.
 const LOIN_DU_CAMPUS = { lat: 4.27, lng: 15.28 };
 
 // Le semestre de ce fichier ne dure qu'aujourd'hui et le créneau doit démarrer "maintenant" (séance en cours,
 // horodatages réels) : aucun jour de repli possible si aujourd'hui est un dimanche, puisque `JOURS` (backend)
-// n'autorise pas de cours ce jour-là — plutôt que fausser le scénario, ce fichier est sauté ce jour précis.
+// n'autorise pas de cours ce jour-là - plutôt que fausser le scénario, ce fichier est sauté ce jour précis.
 describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
   let app: INestApplication;
   let dataSource: DataSource;
@@ -439,7 +439,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
         .expect(400);
     });
 
-    it("refuse 6 pièces, un type invalide parmi d'autres, ou aucune pièce — sans rien enregistrer", async () => {
+    it("refuse 6 pièces, un type invalide parmi d'autres, ou aucune pièce - sans rien enregistrer", async () => {
       const presenceId = await nouvelleAbsence();
       let requete = request(app.getHttpServer()).post(`/presences/${presenceId}/justificatif`).set("Cookie", cookieEtu3).field("motif", "Trop");
       for (let i = 0; i < 6; i++) requete = requete.attach("fichiers", pdf(`p${i}`), { filename: `p${i}.pdf`, contentType: "application/pdf" });
@@ -513,7 +513,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
       }),
     );
 
-    // Le vrai job planifié tourne dans cette même app (ScheduleModule, AppModule complet) — on attend son
+    // Le vrai job planifié tourne dans cette même app (ScheduleModule, AppModule complet) - on attend son
     // prochain passage plutôt que d'appeler le service directement, pour tester le câblage réel bout en bout.
     let cloturee = false;
     for (let essai = 0; essai < 6 && !cloturee; essai++) {
@@ -609,7 +609,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
       };
 
       // Envoyés dans le désordre (le plus tardif en premier) : le serveur doit les trier par horodatageScan
-      // avant traitement — un échec sur l'un ne doit jamais affecter le résultat de l'autre.
+      // avant traitement - un échec sur l'un ne doit jamais affecter le résultat de l'autre.
       const reponse = await request(app.getHttpServer())
         .post("/pointage/scan-differe")
         .set("Cookie", cookieB)
@@ -622,7 +622,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     });
 
     it("empêche un même appareil d'être pinné à deux comptes différents via le scan différé", async () => {
-      // "appareil-differe-A" a déjà été pinné à etuA par le premier test de ce bloc — un compte jamais pinné
+      // "appareil-differe-A" a déjà été pinné à etuA par le premier test de ce bloc - un compte jamais pinné
       // qui tente de synchroniser un scan avec le même identifiant doit être refusé, exactement comme en ligne.
       const etuC = await creerEtudiant("differeC");
       await inscrire(etuC);

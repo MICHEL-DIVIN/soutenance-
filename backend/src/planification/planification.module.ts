@@ -30,7 +30,7 @@ import { ChargeController } from "./charge.controller.js";
 import { EvenementsAcademiquesController } from "./evenements-academiques.controller.js";
 
 /**
- * CU9(structure)/10/11/12/13/32 — structure académique, créneaux, séances, charge enseignants.
+ * CU9(structure)/10/11/12/13/32 - structure académique, créneaux, séances, charge enseignants.
  *
  * Enregistre aussi `InscriptionEntity`/`PresenceEntity`/`FicheDeCoursEntity` (possédées par les modules
  * Dossier/Pointage/Suivi) : `SeanceVueService` en a besoin pour construire `SeanceVue` (effectif inscrit,

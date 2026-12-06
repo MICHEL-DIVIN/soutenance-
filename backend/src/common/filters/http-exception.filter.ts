@@ -7,7 +7,7 @@ import { CODE_PG, codePostgres } from "../util/avec-contrainte-fk.js";
 /**
  * Filtre global (voir `main.ts`) : transforme toute exception, qu'elle vienne de nos `DomainException`, d'une
  * `HttpException` standard de Nest (ex. levée par `ValidationPipe`, par `ThrottlerGuard`) ou d'une erreur
- * imprévue, en la même enveloppe JSON `{erreur, code}` que produisait `lib/server/facade.ts` côté Next.js —
+ * imprévue, en la même enveloppe JSON `{erreur, code}` que produisait `lib/server/facade.ts` côté Next.js -
  * c'est ce contrat que les deux clients existants (web, mobile) continuent d'attendre après la bascule.
  */
 /** Refus de l'envoi de fichiers (multer, via Nest), en anglais d'origine : traduits pour l'utilisateur. */

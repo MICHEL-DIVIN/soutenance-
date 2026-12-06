@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 
 /**
- * Adresse du backend CIRAS (ciras-api, NestJS — plus l'ancienne route Next.js `/api`).
+ * Adresse du backend CIRAS (ciras-api, NestJS - plus l'ancienne route Next.js `/api`).
  * Priorité à EXPO_PUBLIC_API_URL ; à défaut, en développement, on réutilise l'IP du poste qui sert le bundle
  * Expo (même machine que `npm run start:dev` dans backend/, port 3001).
  */

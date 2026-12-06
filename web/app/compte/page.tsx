@@ -15,12 +15,12 @@ function LigneIdentite({ libelle, valeur }: { libelle: string; valeur: string | 
   return (
     <div className="flex items-center justify-between gap-4 border-b border-line py-3 text-sm last:border-0">
       <span className="text-ink-muted">{libelle}</span>
-      <span className="font-medium text-ink">{valeur ?? "—"}</span>
+      <span className="font-medium text-ink">{valeur ?? "-"}</span>
     </div>
   );
 }
 
-/** CU34 — Mettre à jour son numéro de téléphone, vérifié par un code à usage unique. */
+/** CU34 - Mettre à jour son numéro de téléphone, vérifié par un code à usage unique. */
 function ChangementTelephone({ actuel, onChange }: { actuel: string; onChange: (profil: ProfilSession) => void }) {
   const notifier = useToast();
   const [etape, setEtape] = useState<"saisie" | "code">("saisie");

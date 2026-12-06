@@ -1,5 +1,5 @@
 /** Empaquette le vrai content-type À L'INTÉRIEUR du contenu chiffré (préfixe `longueur(1) || type || octets`) :
- * le bucket ne voit jamais rien de significatif, ni le contenu ni le type réel du fichier — contrairement au
+ * le bucket ne voit jamais rien de significatif, ni le contenu ni le type réel du fichier - contrairement au
  * `Content-Type` HTTP de l'upload, que Supabase Storage renvoie tel quel à la lecture. */
 export function empaqueterAvecType(contentType: string, contenu: Buffer): Buffer {
   const typeOctets = Buffer.from(contentType, "utf8");

@@ -24,7 +24,7 @@ const minutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5)
 /** Couleur d'un taux de présence : elle n'apparaît que si le chiffre appelle une réaction. */
 const couleurPresence = (taux: number) => (taux >= 90 ? colors.success : taux >= 75 ? colors.warning : colors.danger);
 
-/** CU20 — Consulter ses séances de cours (par UE, par classe, par période), point d'entrée vers CU23 (démarrer) et CU19 (clôturer). */
+/** CU20 - Consulter ses séances de cours (par UE, par classe, par période), point d'entrée vers CU23 (démarrer) et CU19 (clôturer). */
 export default function SeancesScreen() {
   const { profil } = useSession();
   const aujourdhui = dateISO();
@@ -71,7 +71,7 @@ export default function SeancesScreen() {
           ]
         : [
             { valeur: String(actives.length), libelle: actives.length > 1 ? "séances" : "séance" },
-            { valeur: tauxMoyen === null ? "—" : `${tauxMoyen}%`, libelle: "présence", couleur: tauxMoyen === null ? colors.inkMuted : couleurPresence(tauxMoyen) },
+            { valeur: tauxMoyen === null ? "-" : `${tauxMoyen}%`, libelle: "présence", couleur: tauxMoyen === null ? colors.inkMuted : couleurPresence(tauxMoyen) },
             { valeur: String(sansFiche), libelle: "sans fiche", couleur: sansFiche > 0 ? colors.warning : undefined },
           ];
 

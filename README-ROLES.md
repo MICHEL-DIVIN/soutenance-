@@ -1,4 +1,4 @@
-# CIRAS / eduKa — Les rôles et le scénario de l'application
+# CIRAS / eduKa - Les rôles et le scénario de l'application
 
 Ce document décrit **qui fait quoi** dans l'application et comment une année se déroule, de la mise en place
 de l'établissement jusqu'au suivi des présences et des programmes. Il reflète le comportement réel de l'API
@@ -25,7 +25,7 @@ même si l'écran la proposait.
 
 ---
 
-## Direction — organiser et piloter l'enseignement
+## Direction - organiser et piloter l'enseignement
 
 **Construit la structure académique** (CU10)
 - Crée les départements, les classes (nom, filière, niveau), les salles, les années académiques et les semestres.
@@ -55,7 +55,7 @@ Elle ne fait ni pointage, ni fiche de cours, ni signature.
 
 ---
 
-## Scolarité — gérer les personnes et leurs dossiers
+## Scolarité - gérer les personnes et leurs dossiers
 
 **Comptes et dossiers étudiants**
 - Crée les étudiants (identité, contact, date de naissance) et peut y rattacher des parents.
@@ -85,7 +85,7 @@ Elle ne planifie rien et ne suit pas l'avancement des programmes.
 
 ---
 
-## Enseignant — faire l'appel et valider le cours
+## Enseignant - faire l'appel et valider le cours
 
 **Consulte** son emploi du temps et ses séances (en tant que titulaire ou remplaçant).
 
@@ -120,7 +120,7 @@ Elle ne planifie rien et ne suit pas l'avancement des programmes.
 
 ---
 
-## Étudiant — pointer, justifier, consulter
+## Étudiant - pointer, justifier, consulter
 
 **Active son compte et se connecte**
 - La Scolarité crée le compte, l'étudiant l'active avec un **code reçu par SMS**, puis choisit son mot de passe.

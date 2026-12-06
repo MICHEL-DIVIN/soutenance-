@@ -23,7 +23,7 @@ function Chapitre({ chapitre, niveau }: { chapitre: ChapitreProgression; niveau:
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {chapitre.fiches.map((f) => (
-            <span key={f.id} title={`Fiche signée — ${f.classe}`} className="tabular rounded-full bg-paper px-2 py-0.5 text-[11px] text-ink-muted">
+            <span key={f.id} title={`Fiche signée - ${f.classe}`} className="tabular rounded-full bg-paper px-2 py-0.5 text-[11px] text-ink-muted">
               {formatDateCourte(f.date)}
             </span>
           ))}

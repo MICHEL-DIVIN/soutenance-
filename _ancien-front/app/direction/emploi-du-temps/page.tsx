@@ -102,7 +102,7 @@ export default function EmploiDuTempsPage() {
 
   const roster = teacherRoster.filter((t) => t.department === form.department);
   // Intitulé choisi dans le vrai catalogue ECUE (Programmes ECUE / Affectations)
-  // plutôt que du texte libre — filtré sur la filière et le semestre affichés,
+  // plutôt que du texte libre - filtré sur la filière et le semestre affichés,
   // pour ne proposer que des ECUE qui existent réellement à ce moment-là.
   const ecueOptions = ecuePrograms.filter((e) => e.department === form.department && e.semester === semester);
 
@@ -287,7 +287,7 @@ export default function EmploiDuTempsPage() {
         <Card className="flex items-center gap-3 border-warning/30 bg-warning-soft/40">
           <Archive size={16} className="text-warning" />
           <p className="text-sm text-ink">
-            Année <span className="font-semibold">{year}</span> archivée — lecture seule. Les créneaux sont
+            Année <span className="font-semibold">{year}</span> archivée - lecture seule. Les créneaux sont
             figés à la clôture de l&apos;année.
           </p>
         </Card>
@@ -403,7 +403,7 @@ export default function EmploiDuTempsPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editingId ? "Modifier le créneau" : "Nouveau créneau"}
-        description={`${semester} — créneau horaire récurrent (UC1.9).`}
+        description={`${semester} - créneau horaire récurrent (UC1.9).`}
       >
         <div className="grid grid-cols-2 gap-4">
           {!locked && (
@@ -531,7 +531,7 @@ export default function EmploiDuTempsPage() {
         open={roomsModalOpen}
         onClose={() => setRoomsModalOpen(false)}
         title="Salles"
-        description={`Occupation hebdomadaire — ${semester}`}
+        description={`Occupation hebdomadaire - ${semester}`}
       >
         <div className="flex flex-col divide-y divide-line">
           {rooms.map((room) => {
@@ -571,7 +571,7 @@ export default function EmploiDuTempsPage() {
         open={roomFicheFor !== null}
         onClose={() => setRoomFicheFor(null)}
         title={roomFicheFor ? `Fiche ${roomFicheFor.name}` : "Fiche salle"}
-        description={roomFicheFor ? `${roomFicheFor.capacity} places — ${semester}` : undefined}
+        description={roomFicheFor ? `${roomFicheFor.capacity} places - ${semester}` : undefined}
       >
         {roomFicheFor && (
           <div className="flex flex-col gap-5">

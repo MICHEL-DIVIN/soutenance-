@@ -16,20 +16,20 @@ export class ErreurClient extends Error {
 type Options = { methode?: "GET" | "POST" | "PATCH" | "DELETE"; corps?: unknown; formulaire?: FormData };
 
 /**
- * URL de base de l'API NestJS (`ciras-api`). Toujours renseignée (voir `.env.local`/`.env.example` —
+ * URL de base de l'API NestJS (`ciras-api`). Toujours renseignée (voir `.env.local`/`.env.example` -
  * `http://localhost:3001` en développement) : l'ancienne route catch-all Next.js (`app/api/[...chemin]`) et
  * son datastore JSON (`lib/server/*`) ont été retirés à la bascule, il n'y a plus de repli « même origine ».
- * Les appels partent SANS le préfixe `/api` — celui-ci n'existait que pour distinguer les routes API des
+ * Les appels partent SANS le préfixe `/api` - celui-ci n'existait que pour distinguer les routes API des
  * pages sur une même origine Next.js, il n'a plus de raison d'être une fois l'API sur son propre domaine.
  */
 function urlBaseApi(): string {
   const url = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "");
   if (!url) throw new Error("NEXT_PUBLIC_API_URL doit être renseignée (voir .env.example).");
   // Chemin relatif (ex. `/api-ciras`) : l'API est relayée par le site lui-même (voir `next.config.ts`), donc sur la
-  // MÊME origine que les pages — rien à réaligner, et le cookie de session est posé sur le domaine du site.
+  // MÊME origine que les pages - rien à réaligner, et le cookie de session est posé sur le domaine du site.
   if (url.startsWith("/")) return url;
   // Hors production : le navigateur peut charger le site par `localhost` OU par l'IP réseau (téléphone sur le
-  // même Wi-Fi) — on réaligne l'hôte de l'API sur celui utilisé pour charger LA PAGE ACTUELLE, sinon le
+  // même Wi-Fi) - on réaligne l'hôte de l'API sur celui utilisé pour charger LA PAGE ACTUELLE, sinon le
   // cookie de session (posé par l'hôte qui a répondu à la connexion) n'est jamais renvoyé par le navigateur
   // sur la page suivante si elle est chargée sous un hôte différent (ex. connecté via l'IP réseau, puis
   // navigation vers une page ouverte depuis `localhost` : deux hôtes distincts pour le navigateur, même
@@ -47,7 +47,7 @@ function urlBaseApi(): string {
   return url;
 }
 
-/** Construit l'URL absolue d'une ressource API — pour un lien direct (`<a href>`, `window.open`), quand
+/** Construit l'URL absolue d'une ressource API - pour un lien direct (`<a href>`, `window.open`), quand
  * `fetch`/`api()` ne conviennent pas (ex. téléchargement d'un justificatif). */
 export function urlApi(chemin: string): string {
   return `${urlBaseApi()}/${chemin.replace(/^\//, "")}`;
@@ -65,7 +65,7 @@ export async function api<T>(chemin: string, { methode = "GET", corps, formulair
       headers: corps !== undefined ? { "Content-Type": "application/json" } : undefined,
       body: formulaire ?? (corps !== undefined ? JSON.stringify(corps) : undefined),
       // L'API est sur son propre domaine (cross-site en production) : le cookie de session httpOnly n'est
-      // envoyé que si `credentials: "include"` — voir CORS_ORIGINS côté API, qui doit lister explicitement
+      // envoyé que si `credentials: "include"` - voir CORS_ORIGINS côté API, qui doit lister explicitement
       // l'origine du site web (jamais de wildcard avec des identifiants).
       credentials: "include",
       cache: "no-store",
@@ -164,7 +164,7 @@ export function useReferentiel() {
   return { referentiel, rafraichir };
 }
 
-/** CU29 : tout export (CSV, PDF) est généré côté backend (`GET /export?format=...`), jamais côté client —
+/** CU29 : tout export (CSV, PDF) est généré côté backend (`GET /export?format=...`), jamais côté client -
  * `format` par défaut `"csv"` si omis. */
 export function telechargerExport(parametres: Record<string, string | null | undefined>, format: "csv" | "pdf" = "csv") {
   const tousLesParametres: Record<string, string | null | undefined> = { ...parametres, format };

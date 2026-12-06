@@ -23,7 +23,7 @@ type TrackingRow = {
   progress: number;
 };
 
-/** Une ligne par groupe (CM/TD/TP) réellement affecté — pas par ECUE — pour
+/** Une ligne par groupe (CM/TD/TP) réellement affecté (pas par ECUE) pour
  * refléter la vraie granularité des affectations (plusieurs enseignants
  * peuvent se partager une même ECUE). Les heures faites de l'ECUE sont
  * réparties entre ses groupes au prorata de leur volume horaire, faute de

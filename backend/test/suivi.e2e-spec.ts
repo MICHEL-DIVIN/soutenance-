@@ -20,7 +20,7 @@ function formatDate(d: Date): string {
 function formatHeure(d: Date): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
-/** Trait droit suffisamment long/étendu pour passer `erreurSignature` — liste PLATE `x1,y1,x2,y2,…`,
+/** Trait droit suffisamment long/étendu pour passer `erreurSignature` - liste PLATE `x1,y1,x2,y2,…`,
  * jamais un tableau de paires `[x,y]` (voir suivi/signature.ts). */
 function traitValide(): unknown[] {
   const points: number[] = [];
@@ -30,7 +30,7 @@ function traitValide(): unknown[] {
 
 // Le semestre de ce fichier ne dure qu'aujourd'hui et le créneau doit démarrer "maintenant" (séance en cours,
 // horodatages réels) : aucun jour de repli possible si aujourd'hui est un dimanche, puisque `JOURS` (backend)
-// n'autorise pas de cours ce jour-là — plutôt que fausser le scénario, ce fichier est sauté ce jour précis.
+// n'autorise pas de cours ce jour-là - plutôt que fausser le scénario, ce fichier est sauté ce jour précis.
 describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
   let app: INestApplication;
   let dataSource: DataSource;
@@ -238,7 +238,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     expect(signature.body.referenceSignature).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
 
     // La progression ne considère un chapitre « traité » qu'une fois qu'il n'y a plus de séance à venir sur
-    // cette UE (ici : la clôture de l'unique séance du semestre de test) — voir `SuiviService.calculerProgression`.
+    // cette UE (ici : la clôture de l'unique séance du semestre de test) - voir `SuiviService.calculerProgression`.
     await request(app.getHttpServer()).post(`/seances/${seanceId}/cloture`).set("Cookie", cookieEnseignant).expect(200);
   });
 

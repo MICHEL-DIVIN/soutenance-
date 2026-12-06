@@ -27,12 +27,12 @@ function persist(requests: ScheduleRequest[]) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
   } catch {
-    // localStorage indisponible (mode privé, etc.) — l'état reste local à l'onglet.
+    // localStorage indisponible (mode privé, etc.) - l'état reste local à l'onglet.
   }
 }
 
 /** Demandes d'exception de planification (changement de salle/heure) soumises
- * par le Bureau de Classe — auparavant un bouton "Soumettre" qui affichait un
+ * par le Bureau de Classe - auparavant un bouton "Soumettre" qui affichait un
  * message de succès sans rien enregistrer nulle part ; la Direction n'avait
  * donc aucun moyen réel de les voir. Vide par défaut (pas de fausse demande
  * pré-remplie) : la liste ne contient que ce qu'un Bureau de Classe a

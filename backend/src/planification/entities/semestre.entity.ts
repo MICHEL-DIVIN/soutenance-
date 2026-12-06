@@ -3,7 +3,7 @@ import { AnneeAcademiqueEntity } from "./annee-academique.entity.js";
 import { CYCLES, type Cycle } from "./enums.js";
 
 /**
- * CIRAS : toutes les licences (L1/L2/L3) démarrent au même moment, les masters ont leur propre rentrée —
+ * CIRAS : toutes les licences (L1/L2/L3) démarrent au même moment, les masters ont leur propre rentrée -
  * deux calendriers de semestre distincts par année (`cycle`), chacun avec ses propres dates. `EmploiDuTemps`
  * pointe vers le semestre du bon cycle pour sa classe (voir `cycleDuNiveau` dans `enums.ts`).
  *
@@ -34,7 +34,7 @@ export class SemestreEntity {
   cycle!: Cycle;
 
   /** Position du semestre DANS SON CYCLE (1er ou 2e semestre du calendrier licence, ou du calendrier master)
-   * — distinct de son numéro LMD (`numeroSemestreLmd` côté web, calculé à partir de `ordre` + niveau de la
+   * - distinct de son numéro LMD (`numeroSemestreLmd` côté web, calculé à partir de `ordre` + niveau de la
    * classe : S1/S2 pour L1, S7/S8 pour M1...). Un (année, cycle) a toujours exactement un semestre d'`ordre`
    * 1 et un d'`ordre` 2, voir la contrainte d'unicité posée par `StructureService.creerSemestre`. */
   @Column("smallint")

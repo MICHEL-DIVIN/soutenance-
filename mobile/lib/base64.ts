@@ -1,4 +1,4 @@
-/** Encodage/décodage base64url en JS pur — aucune dépendance à `Buffer` (absent par défaut sur Hermes),
+/** Encodage/décodage base64url en JS pur - aucune dépendance à `Buffer` (absent par défaut sur Hermes),
  * partagé entre `qrHorsLigne.ts` (génération du QR hors ligne) et `chiffrementLocal.ts` (chiffrement du
  * stockage local). Validé par un aller-retour contre `Buffer.from(...).toString("base64url")` côté Node lors
  * de l'implémentation. */

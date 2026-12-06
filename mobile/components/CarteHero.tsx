@@ -6,8 +6,8 @@ import { cardRaised } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
 // Bloc d'en-tête des écrans de suivi de l'enseignant (assiduité, progression, fiches) : une carte claire avec un grand
-// chiffre, comme l'accueil étudiant. Elle n'est pas colorée d'office : c'est `couleur` — choisie par l'écran selon le
-// sens de ce qu'il mesure (vert / orange / rouge pour un taux, une couleur neutre pour un avancement) — qui porte
+// chiffre, comme l'accueil étudiant. Elle n'est pas colorée d'office : c'est `couleur` - choisie par l'écran selon le
+// sens de ce qu'il mesure (vert / orange / rouge pour un taux, une couleur neutre pour un avancement) - qui porte
 // l'accent, le reste étant en encre et en gris.
 
 export function CarteHero({ children, style }: { children: ReactNode; style?: ViewStyle }) {
@@ -29,7 +29,7 @@ export function AnneauProgression({ valeur, taille = 92, epaisseur = 8, couleur 
       </Svg>
       <View style={[StyleSheet.absoluteFill, styles.centre]}>
         <Text style={[styles.anneauValeur, { fontSize: taille * 0.3 }]}>
-          {valeur === null ? "—" : valeur}
+          {valeur === null ? "-" : valeur}
           {valeur !== null && <Text style={[styles.anneauUnite, { fontSize: taille * 0.15 }]}>%</Text>}
         </Text>
       </View>

@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "eduKa — CFI-CIRAS",
+  title: "eduKa - CFI-CIRAS",
   description: "Plateforme de suivi pédagogique et de gestion des présences du CFI-CIRAS",
 };
 

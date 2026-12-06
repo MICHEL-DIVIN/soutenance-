@@ -6,7 +6,7 @@ import { anneeCourante, creneauDe, enseignantDeSeance, finDeSeance, inscritsDeSe
 
 export function nomComplet(base: Base, utilisateurId: string | null | undefined): string {
   const u = base.utilisateurs.find((x) => x.id === utilisateurId);
-  return u ? `${u.prenom} ${u.nom}` : "—";
+  return u ? `${u.prenom} ${u.nom}` : "-";
 }
 
 export function enseignantRef(u: UtilisateurStocke): EnseignantRef {

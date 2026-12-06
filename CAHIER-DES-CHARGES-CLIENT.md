@@ -1,4 +1,4 @@
-# Cahier des charges — Plateforme CIRAS / eduKa
+# Cahier des charges - Plateforme CIRAS / eduKa
 
 ## Sommaire
 
@@ -170,8 +170,8 @@ Chaque exigence porte un identifiant (**EF-xx**) qui servira de référence lors
 | EF-38 | La **position** est vérifiée par rapport au périmètre du campus (centre et rayon paramétrables ; contrôle désactivable). Une marge liée à la précision du GPS est tolérée, mais plafonnée à 100 m pour empêcher la triche. |
 | EF-39 | **Un étudiant, un téléphone** : le premier téléphone utilisé est associé au compte, et tout autre est refusé. Un même téléphone ne peut pas servir à deux étudiants. Le changement de téléphone passe par la Scolarité. Cette règle ne concerne pas les enseignants. |
 | EF-40 | Un second scan sur une présence déjà enregistrée ne change rien. |
-| EF-41 | **Fonctionnement sans réseau — enseignant** : une fois la séance démarrée, le QR continue de s'afficher même si la connexion est perdue. |
-| EF-42 | **Fonctionnement sans réseau — étudiant** : le scan est conservé sur le téléphone (avec position et heure réelles) puis envoyé automatiquement au retour du réseau. Un scan fait à 9h05 reste valable même envoyé à 18h, et il est accepté même si la séance a été clôturée entre-temps. Chaque scan est contrôlé individuellement. |
+| EF-41 | **Fonctionnement sans réseau - enseignant** : une fois la séance démarrée, le QR continue de s'afficher même si la connexion est perdue. |
+| EF-42 | **Fonctionnement sans réseau - étudiant** : le scan est conservé sur le téléphone (avec position et heure réelles) puis envoyé automatiquement au retour du réseau. Un scan fait à 9h05 reste valable même envoyé à 18h, et il est accepté même si la séance a été clôturée entre-temps. Chaque scan est contrôlé individuellement. |
 | EF-43 | L'enseignant suit l'**appel en direct** : liste des inscrits avec leur statut. |
 | EF-44 | **Saisie de secours** : l'enseignant peut marquer un étudiant présent ou absent à la main, pendant la séance et jusqu'à **24 heures après** sa clôture. Une mention « sans téléphone » peut être ajoutée. Une absence déjà **justifiée par la Scolarité** ne peut plus être modifiée. |
 | EF-45 | À la **clôture**, tout étudiant inscrit n'ayant pas pointé est enregistré **absent**. |
@@ -467,7 +467,7 @@ La solution est acceptée lorsque les scénarios suivants sont réussis devant l
 
 ---
 
-## Annexe A — Structure de la base de données
+## Annexe A - Structure de la base de données
 
 Les 21 ensembles d'informations conservés par la plateforme. Les champs marqués † sont chiffrés.
 
@@ -495,7 +495,7 @@ Les 21 ensembles d'informations conservés par la plateforme. Les champs marqué
 | `fiches_de_cours` | Contenu, remarques, dates de saisie et de signature, statut (en attente, signée, contestée), motif de contestation †, signature manuscrite, empreinte | → séance, rédacteur (étudiant), signataire (enseignant) |
 | `fiches_chapitres` | Liaison fiche ↔ chapitres traités | |
 
-## Annexe B — Garanties d'intégrité
+## Annexe B - Garanties d'intégrité
 
 - Une séance est unique pour un créneau et une date.
 - Une présence est unique pour un étudiant et une séance.

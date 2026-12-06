@@ -2,7 +2,7 @@
 
 import { useSidebar } from "./SidebarContext";
 
-/** Fond assombri derrière le tiroir mobile — clic pour refermer. */
+/** Fond assombri derrière le tiroir mobile - clic pour refermer. */
 export function SidebarBackdrop() {
   const { isMobileOpen, closeMobileSidebar } = useSidebar();
 

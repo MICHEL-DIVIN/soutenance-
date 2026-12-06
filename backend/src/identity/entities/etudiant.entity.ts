@@ -8,7 +8,7 @@ export class EtudiantEntity extends UtilisateurEntity {
   @Column("text")
   matricule!: string;
 
-  /** Chiffré au repos — colonne `text` (pas `date`) car elle porte un chiffré, jamais comparée/triée en SQL.
+  /** Chiffré au repos - colonne `text` (pas `date`) car elle porte un chiffré, jamais comparée/triée en SQL.
    * Toujours au format `AAAA-MM-JJ` une fois déchiffrée (voir `dossier/dto/etudiant.dto.ts`). */
   @Column("text", { transformer: transformerChiffre })
   dateNaissance!: string;

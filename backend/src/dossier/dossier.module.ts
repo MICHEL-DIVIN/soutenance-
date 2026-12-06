@@ -19,7 +19,7 @@ import { EtudiantsController } from "./etudiants.controller.js";
 
 /**
  * Module Dossier (CU9/CU15/CU31). Importe `PlanificationModule` pour réutiliser `SeanceVueService` (CU31,
- * dossier d'assiduité) ainsi que les repositories Classe/Année/Séance qu'il exporte déjà — jamais l'inverse
+ * dossier d'assiduité) ainsi que les repositories Classe/Année/Séance qu'il exporte déjà - jamais l'inverse
  * (voir le commentaire de `PlanificationModule` sur l'évitement du cycle d'imports).
  */
 @Module({

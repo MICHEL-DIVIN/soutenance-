@@ -4,7 +4,7 @@
 // La collection couvre ~86 des ~90 routes de l'API en un seul passage chaîné (une requête réutilise les
 // identifiants renvoyés par les précédentes). Les quelques routes volontairement exclues de l'exécution
 // automatique (mot de passe, confirmations OTP, activation) sont documentées dans la description de la
-// collection — voir POSTMAN.md.
+// collection - voir POSTMAN.md.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -79,18 +79,18 @@ pm.environment.set("dateFinSemestre", date(new Date(maintenant.getTime() + 14*24
 `.trim();
 
 // ==========================================================================================================
-// 00 — Santé
+// 00 - Santé
 // ==========================================================================================================
 const santé = dossier("00 - Santé", "Vérifie que l'API répond et que la base est connectée.", [
   requete({ name: "GET /health", method: "GET", path: "health" }),
 ]);
 
 // ==========================================================================================================
-// 01 — Authentification
+// 01 - Authentification
 // ==========================================================================================================
 const auth = dossier(
   "01 - Authentification",
-  "Connexion web (cookie) pour Direction/Scolarité, connexion mobile (jeton) pour Enseignant/Étudiant — chaque " +
+  "Connexion web (cookie) pour Direction/Scolarité, connexion mobile (jeton) pour Enseignant/Étudiant - chaque " +
     "type de client authentifie différemment, voir lib/client/api.ts (web) et mobile/lib/api.ts (mobile).",
   [
     requete({
@@ -138,14 +138,14 @@ const auth = dossier(
     requete({ name: "GET /auth/moi (Direction)", method: "GET", path: "auth/moi", auth: "direction" }),
     requete({ name: "GET /auth/moi (Enseignant)", method: "GET", path: "auth/moi", auth: "enseignant" }),
     requete({
-      name: "POST /auth/mot-de-passe-oublie (Étudiant) — demande, sans confirmation",
+      name: "POST /auth/mot-de-passe-oublie (Étudiant) - demande, sans confirmation",
       method: "POST",
       path: "auth/mot-de-passe-oublie",
       body: { identifiant: "CIRAS-0001", contact: "+242060000104" },
       description: "Non destructif : n'enqueue qu'un SMS (jamais envoyé, passerelle non configurée), ne change rien tant que la confirmation n'est pas appelée.",
     }),
     requete({
-      name: "POST /auth/telephone (Enseignant) — demande, sans confirmation",
+      name: "POST /auth/telephone (Enseignant) - demande, sans confirmation",
       method: "POST",
       path: "auth/telephone",
       auth: "enseignant",
@@ -156,9 +156,9 @@ const auth = dossier(
 );
 
 // ==========================================================================================================
-// 02 — Planification : structure académique
+// 02 - Planification : structure académique
 // ==========================================================================================================
-const structure = dossier("02 - Planification (structure academique)", "CU10 — direction uniquement.", [
+const structure = dossier("02 - Planification (structure academique)", "CU10 - direction uniquement.", [
   requete({ name: "GET /referentiel", method: "GET", path: "referentiel", auth: "direction" }),
   requete({
     name: "POST /departements",
@@ -249,9 +249,9 @@ const structure = dossier("02 - Planification (structure academique)", "CU10 —
 ]);
 
 // ==========================================================================================================
-// 03 — Planification : créneaux, publication, séances, charge
+// 03 - Planification : créneaux, publication, séances, charge
 // ==========================================================================================================
-const creneauxEtSeances = dossier("03 - Planification (creneaux et seances)", "CU11/12/13/32 — direction (écriture) et tout utilisateur authentifié (lecture).", [
+const creneauxEtSeances = dossier("03 - Planification (creneaux et seances)", "CU11/12/13/32 - direction (écriture) et tout utilisateur authentifié (lecture).", [
   requete({
     name: "POST /creneaux (aujourd'hui, centré sur maintenant)",
     method: "POST",
@@ -298,9 +298,9 @@ const creneauxEtSeances = dossier("03 - Planification (creneaux et seances)", "C
 ]);
 
 // ==========================================================================================================
-// 04 — Dossier (inscriptions, bureau de classe)
+// 04 - Dossier (inscriptions, bureau de classe)
 // ==========================================================================================================
-const dossierModule = dossier("04 - Dossier (inscriptions et bureau)", "CU9/CU15, sous-ensembles — scolarité uniquement.", [
+const dossierModule = dossier("04 - Dossier (inscriptions et bureau)", "CU9/CU15, sous-ensembles - scolarité uniquement.", [
   requete({
     name: "POST /inscriptions",
     method: "POST",
@@ -324,11 +324,11 @@ const dossierModule = dossier("04 - Dossier (inscriptions et bureau)", "CU9/CU15
 ]);
 
 // ==========================================================================================================
-// 05 — Pointage (le module le plus sensible : QR, appel, saisie manuelle, clôture, justificatif)
+// 05 - Pointage (le module le plus sensible : QR, appel, saisie manuelle, clôture, justificatif)
 // ==========================================================================================================
 const pointage = dossier(
   "05 - Pointage",
-  "CU6/17/18/19/23 — démarrage puis clôture d'UNE séance, avec un scan réel suivi d'une requalification manuelle " +
+  "CU6/17/18/19/23 - démarrage puis clôture d'UNE séance, avec un scan réel suivi d'une requalification manuelle " +
     "en absent (CU6), pour pouvoir enchaîner sur le circuit justificatif (CU4/14) avec le seul étudiant du jeu de données.",
   [
     requete({ name: "POST /seances/:id/demarrage", method: "POST", path: "seances/{{seanceId}}/demarrage", auth: "enseignant" }),
@@ -427,9 +427,9 @@ const pointage = dossier(
 );
 
 // ==========================================================================================================
-// 06 — Suivi (fiche de cours, signature, contestation, progression, cahier de texte, avancement)
+// 06 - Suivi (fiche de cours, signature, contestation, progression, cahier de texte, avancement)
 // ==========================================================================================================
-const suivi = dossier("06 - Suivi", "CU5/7/8/30/33 — réutilise la séance déjà clôturée en Pointage.", [
+const suivi = dossier("06 - Suivi", "CU5/7/8/30/33 - réutilise la séance déjà clôturée en Pointage.", [
   requete({ name: "GET /delegue/seances", method: "GET", path: "delegue/seances", auth: "etudiant" }),
   requete({
     name: "GET /seances/:id/fiche (avant soumission)",
@@ -437,7 +437,7 @@ const suivi = dossier("06 - Suivi", "CU5/7/8/30/33 — réutilise la séance dé
     path: "seances/{{seanceId}}/fiche",
     auth: "enseignant",
     json: false,
-    description: "Renvoie un corps vide (aucune fiche encore soumise) — pas de JSON à attendre ici.",
+    description: "Renvoie un corps vide (aucune fiche encore soumise) - pas de JSON à attendre ici.",
   }),
   requete({
     name: "POST /seances/:id/fiche (soumission par le délégué)",
@@ -475,7 +475,7 @@ const suivi = dossier("06 - Suivi", "CU5/7/8/30/33 — réutilise la séance dé
     path: "fiches/{{ficheId}}/contestation",
     auth: "enseignant",
     statut: 400,
-    body: { motif: "Test — doit être refusé" },
+    body: { motif: "Test - doit être refusé" },
     description: "Vérifie le verrou : une fiche signée ne peut plus être contestée. Le scénario de contestation « heureuse » est couvert par la suite e2e (test/suivi.e2e-spec.ts).",
   }),
   requete({
@@ -493,7 +493,7 @@ const suivi = dossier("06 - Suivi", "CU5/7/8/30/33 — réutilise la séance dé
 ]);
 
 // ==========================================================================================================
-// 07 — Restitution (notifications, tableau de bord, assiduité, export)
+// 07 - Restitution (notifications, tableau de bord, assiduité, export)
 // ==========================================================================================================
 const restitution = dossier("07 - Restitution", "CU22/27/29.", [
   requete({ name: "GET /notifications (Direction)", method: "GET", path: "notifications", auth: "direction" }),
@@ -508,7 +508,7 @@ const restitution = dossier("07 - Restitution", "CU22/27/29.", [
 ]);
 
 // ==========================================================================================================
-// 08 — Comptes (création enseignant, gestion des comptes étudiants) — en dernier, car reset/suspension touche
+// 08 - Comptes (création enseignant, gestion des comptes étudiants) - en dernier, car reset/suspension touche
 //      le compte étudiant utilisé partout ailleurs ; on le réactive immédiatement après l'avoir testé.
 // ==========================================================================================================
 const comptes = dossier("08 - Comptes", "CU21/35.", [
@@ -520,7 +520,7 @@ const comptes = dossier("08 - Comptes", "CU21/35.", [
     statut: 201,
     body: { nom: "Test", prenom: "Postman", contact: "+242065000000", specialite: "Réseaux" },
     extraTests: [`pm.environment.set("nouveauMatricule", pm.response.json().matricule);`],
-    description: "Le mot de passe temporaire part par SMS (journalisé, passerelle non configurée) — non récupérable via l'API, donc pas de connexion testée avec ce compte.",
+    description: "Le mot de passe temporaire part par SMS (journalisé, passerelle non configurée) - non récupérable via l'API, donc pas de connexion testée avec ce compte.",
   }),
   requete({
     name: "GET /comptes-etudiants?recherche=...",
@@ -541,11 +541,11 @@ const collection = {
   info: {
     name: "CIRAS API (backend NestJS)",
     description:
-      "Généré par postman/build-collection.mjs — NE PAS ÉDITER À LA MAIN, régénérer le script à la place. " +
-      "À exécuter contre le Postgres jetable (docker-compose.test.yml), jamais contre Supabase — voir POSTMAN.md.\n\n" +
+      "Généré par postman/build-collection.mjs - NE PAS ÉDITER À LA MAIN, régénérer le script à la place. " +
+      "À exécuter contre le Postgres jetable (docker-compose.test.yml), jamais contre Supabase - voir POSTMAN.md.\n\n" +
       "Routes volontairement absentes de l'exécution automatique : POST /auth/mot-de-passe (invalide toutes les " +
       "sessions, casserait la suite), POST /auth/*/confirmation (le code OTP part par SMS, non récupérable via " +
-      "l'API), POST /auth/activation (aucune route ne crée encore un compte étudiant en_attente_activation — " +
+      "l'API), POST /auth/activation (aucune route ne crée encore un compte étudiant en_attente_activation - " +
       "le module Dossier complet reste à construire).",
     schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
   },

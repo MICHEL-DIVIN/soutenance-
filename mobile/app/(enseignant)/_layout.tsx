@@ -2,7 +2,7 @@ import { Redirect, Tabs } from "expo-router";
 import { creerTabBar } from "@/components/TabBar";
 import { useSession } from "@/lib/session";
 
-// Même barre que l'étudiant : le bouton central est l'action-clé du rôle — lancer l'appel (CU23) — là où
+// Même barre que l'étudiant : le bouton central est l'action-clé du rôle - lancer l'appel (CU23) - là où
 // l'étudiant scanne. « fiches » reste une destination de l'onglet mais n'a pas de bouton : on y accède
 // depuis l'accueil, le profil et les notifications.
 const TabBarEnseignant = creerTabBar({

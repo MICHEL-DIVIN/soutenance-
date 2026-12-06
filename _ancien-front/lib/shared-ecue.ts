@@ -21,7 +21,7 @@ function persist(programs: Ecue[]) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(programs));
   } catch {
-    // localStorage indisponible (mode privé, etc.) — l'état reste local à l'onglet.
+    // localStorage indisponible (mode privé, etc.) - l'état reste local à l'onglet.
   }
 }
 
@@ -30,7 +30,7 @@ function persist(programs: Ecue[]) {
  * syllabus, validation) et `direction/affectations` (groupes, enseignants,
  * semestre). Avant cette source commune, chaque page tenait sa propre copie
  * locale (`useState(initialEcuePrograms)`) et ne voyait jamais les
- * modifications faites sur l'autre page — réaffecter un enseignant sur
+ * modifications faites sur l'autre page - réaffecter un enseignant sur
  * Affectations, par exemple, restait invisible sur ECUE Programmes. Même
  * technique que useSharedSessions (localStorage + événement storage) : ces
  * deux pages sont des routes distinctes, jamais montées en même temps, donc
@@ -39,7 +39,7 @@ function persist(programs: Ecue[]) {
 export function useSharedEcuePrograms() {
   // Initialisé à SEED (jamais à load()) : le rendu serveur n'a pas accès à
   // localStorage et produit toujours SEED, donc le premier rendu client doit
-  // matcher SEED lui aussi pour éviter un mismatch d'hydratation React — la
+  // matcher SEED lui aussi pour éviter un mismatch d'hydratation React - la
   // vraie valeur de localStorage n'est lue qu'après coup, dans l'effet ci-dessous.
   const [ecuePrograms, setEcuePrograms] = useState<Ecue[]>(SEED);
 
@@ -64,7 +64,7 @@ export function useSharedEcuePrograms() {
   return { ecuePrograms, update };
 }
 
-/** Heures réalisées d'un ECUE, moyennées entre ses classes — une ECUE
+/** Heures réalisées d'un ECUE, moyennées entre ses classes - une ECUE
  * mutualisée entre deux promotions ne doit pas voir une classe en avance
  * masquer une classe en retard. Base de vérité unique pour tout affichage
  * Direction (Avancement Pédagogique, Matrices & Rapports) au lieu de

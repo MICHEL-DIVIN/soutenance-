@@ -14,7 +14,7 @@ export class ModeHorsLigne1790153982375 implements MigrationInterface {
         await queryRunner.query(`ALTER TABLE "presences" ADD "horodatageScanClient" TIMESTAMP WITH TIME ZONE`);
         await queryRunner.query(`ALTER TYPE "public"."mode_validation" ADD VALUE 'automatique_differe'`);
         // Empêche un même appareil physique d'être pinné à deux comptes étudiants différents (CU17/18 hors
-        // ligne) — restreint aux étudiants par construction : un enseignant peut partager un appareil avec un
+        // ligne) - restreint aux étudiants par construction : un enseignant peut partager un appareil avec un
         // étudiant sans jamais heurter cette contrainte, l'asymétrie enseignant/étudiant existante est préservée.
         await queryRunner.query(`CREATE UNIQUE INDEX "IDX_appareil_unique_etudiant" ON "utilisateurs" ("identifiantAppareil") WHERE "type" = 'etudiant' AND "identifiantAppareil" IS NOT NULL`);
     }

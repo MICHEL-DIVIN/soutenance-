@@ -21,13 +21,13 @@ function persist(teachers: Teacher[]) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(teachers));
   } catch {
-    // localStorage indisponible (mode privé, etc.) — l'état reste local à l'onglet.
+    // localStorage indisponible (mode privé, etc.) - l'état reste local à l'onglet.
   }
 }
 
 /** Source unique du corps enseignant, partagée entre Affectations (qui le
  * gère : ajout/retrait) et Emploi du Temps (qui ne fait que le lire pour le
- * sélecteur "Enseignant") — sans quoi un enseignant ajouté sur l'une reste
+ * sélecteur "Enseignant") - sans quoi un enseignant ajouté sur l'une reste
  * invisible sur l'autre. Même schéma que useSharedEcuePrograms. */
 export function useSharedTeachers() {
   const [teachers, setTeachers] = useState<Teacher[]>(SEED);

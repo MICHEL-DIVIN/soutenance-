@@ -28,7 +28,7 @@ function ajouterJours(base: Date, n: number): Date {
 const AUJOURDHUI = new Date();
 const DATE_DEBUT_SEMESTRE = formatDate(AUJOURDHUI);
 const DATE_FIN_SEMESTRE = formatDate(ajouterJours(AUJOURDHUI, 20));
-/** `JOURS` (côté backend) exclut le dimanche (pas de cours) — décale d'un jour si la date tombe dessus,
+/** `JOURS` (côté backend) exclut le dimanche (pas de cours) - décale d'un jour si la date tombe dessus,
  * pour que le test reste valable tous les jours de la semaine, dimanche compris. */
 function jourOuvrable(d: Date): Date {
   return d.getDay() === 0 ? ajouterJours(d, 1) : d;

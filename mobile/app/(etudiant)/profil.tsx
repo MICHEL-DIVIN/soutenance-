@@ -29,7 +29,7 @@ const ABOUT_TEXT =
 
 type ModalKey = "aide" | "confidentialite" | "apropos" | "photo" | null;
 
-/** Écran Profil d'origine : carte étudiant, stats, informations, raccourcis, assistance — sur les vraies données. */
+/** Écran Profil d'origine : carte étudiant, stats, informations, raccourcis, assistance - sur les vraies données. */
 export default function ProfilEtudiant() {
   const { profil } = useSession();
   const { uri: photoUri, save: saveAvatar } = useAvatar(profil?.matricule ?? null);
@@ -44,11 +44,11 @@ export default function ProfilEtudiant() {
 
   const classeInfo = referentiel?.classes.find((c) => c.id === profil.classeId);
   const classe = classeInfo?.nom;
-  // CIRAS : le calendrier de semestre diffère entre licences et masters — jamais `semestreCourantId` seul,
+  // CIRAS : le calendrier de semestre diffère entre licences et masters - jamais `semestreCourantId` seul,
   // qui peut pointer vers l'autre cycle que celui de l'étudiant. Voir lib/lmd.ts.
   const semestreActuel = classeInfo && referentiel ? semestreCourantDuCycle(referentiel, cycleDuNiveau(classeInfo.niveau)) : undefined;
   const semestreLibelle = classeInfo && semestreActuel ? (libelleSemestreLmd(classeInfo.niveau, semestreActuel.ordre) ?? semestreActuel.libelle) : "";
-  const anneeAcademique = referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId)?.libelle ?? "—";
+  const anneeAcademique = referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId)?.libelle ?? "-";
   const presencesPeriode = semestreActuel ? (presences ?? []).filter((p) => p.seance.date >= semestreActuel.dateDebut && p.seance.date <= semestreActuel.dateFin) : presences ?? [];
   const presents = presencesPeriode.filter((p) => p.statut === "present").length;
   const taux = presencesPeriode.length ? Math.round((presents / presencesPeriode.length) * 100) : null;
@@ -86,14 +86,14 @@ export default function ProfilEtudiant() {
         />
 
         <View style={styles.stats}>
-          <Stat value={taux === null ? "—" : `${taux}%`} label={`Assiduité ${semestreLibelle}`} icon="stats-chart" tone={colors.primary} />
+          <Stat value={taux === null ? "-" : `${taux}%`} label={`Assiduité ${semestreLibelle}`} icon="stats-chart" tone={colors.primary} />
           <Stat value={String(presencesPeriode.length)} label="Séances suivies" icon="school-outline" tone={colors.success} />
           <Stat value={String(enAttente)} label="En attente" icon="hourglass-outline" tone={colors.warning} />
         </View>
 
         <GroupTitle>Informations</GroupTitle>
         <GroupCard>
-          <InfoRow icon="school-outline" label="Classe" value={classe ?? "—"} />
+          <InfoRow icon="school-outline" label="Classe" value={classe ?? "-"} />
           <InfoRow icon="id-card-outline" label="Matricule" value={profil.matricule ?? profil.identifiant} />
           <InfoRow icon="call-outline" label="Téléphone" value={profil.contact ?? "Non renseigné"} last />
         </GroupCard>

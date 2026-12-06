@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
- * CU37 — calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
+ * CU37 - calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
  * soutenances, concours d'entrée...), distinct de l'emploi du temps par classe. Table vide à la création :
  * aucun événement n'est inventé ici, la Direction les saisit via l'interface une fois la migration appliquée.
  */

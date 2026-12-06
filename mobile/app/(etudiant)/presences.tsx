@@ -15,7 +15,7 @@ import { fontFamily } from "@/theme/typography";
 type Filtre = "toutes" | "absences" | "a_justifier";
 const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse");
 
-/** CU3 — Consulter ses présences ; point d'extension vers CU4 sur une absence non justifiée. */
+/** CU3 - Consulter ses présences ; point d'extension vers CU4 sur une absence non justifiée. */
 export default function PresencesScreen() {
   const { donnees: toutes, erreur, chargement, recharger } = useApi<PresenceEtudiantVue[]>("presences/moi");
   const [filtre, setFiltre] = useState<Filtre>("toutes");
@@ -110,7 +110,7 @@ export default function PresencesScreen() {
                     onPress={() =>
                       router.push({
                         pathname: "/justifier",
-                        params: { presenceId: p.id, libelle: `${p.seance.ue.nom} — ${formatJour(p.seance.date)}, ${p.seance.heureDebut}` },
+                        params: { presenceId: p.id, libelle: `${p.seance.ue.nom} - ${formatJour(p.seance.date)}, ${p.seance.heureDebut}` },
                       })
                     }
                   />

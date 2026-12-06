@@ -3,7 +3,7 @@ import { Roles } from "../auth/decorators/roles.decorator.js";
 import { EvenementsAcademiquesService } from "./services/evenements-academiques.service.js";
 import { CreerEvenementAcademiqueDto, ModifierEvenementAcademiqueDto } from "./dto/evenement-academique.dto.js";
 
-/** CU37 — direction uniquement. La lecture passe par `/referentiel` (`evenementsAcademiques`), pas de GET ici. */
+/** CU37 - direction uniquement. La lecture passe par `/referentiel` (`evenementsAcademiques`), pas de GET ici. */
 @Roles("direction")
 @Controller("evenements-academiques")
 export class EvenementsAcademiquesController {

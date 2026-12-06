@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Select } from "@/components/ui/Select";
 
-// La sévérité est un signal, pas un simple filtre neutre — chaque niveau
+// La sévérité est un signal, pas un simple filtre neutre - chaque niveau
 // porte la même teinte que son statut équivalent ailleurs dans l'app
 // (Faible = success, Critique = danger), pas un bleu générique de sélection.
 // Classes écrites en toutes lettres (pas interpolées) pour que Tailwind les

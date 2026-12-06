@@ -9,7 +9,7 @@ export type PlateformePush = (typeof PLATEFORMES_PUSH)[number];
  * Jeton Expo Push d'un téléphone (« ExponentPushToken[…] »), enregistré par l'application mobile à la connexion.
  *
  * Rattaché à la SESSION qui l'a enregistré, pas seulement au compte : se déconnecter, changer de mot de passe,
- * être suspendu ou laisser expirer sa session supprime la session, donc le jeton (cascade) — un téléphone
+ * être suspendu ou laisser expirer sa session supprime la session, donc le jeton (cascade) - un téléphone
  * déconnecté ne reçoit plus rien, sans qu'aucun code n'ait à y penser. Un même téléphone qui se reconnecte
  * réutilise sa ligne (jeton unique).
  */

@@ -46,7 +46,7 @@ export type FicheStudent = {
   tutorPhone?: string;
 };
 
-/** Fiche complète d'un étudiant — historique de présence, justifications et
+/** Fiche complète d'un étudiant - historique de présence, justifications et
  * messages SMS envoyés au tuteur. Partagée entre Empreintes Biométriques et
  * Étudiants & Classes : un seul endroit à maintenir pour la même donnée. */
 export function FicheEtudiantModal({
@@ -84,13 +84,13 @@ export function FicheEtudiantModal({
             </div>
             <div>
               <p className="text-xs uppercase tracking-wide text-ink-muted">Taux de présence</p>
-              <p className="font-display text-lg font-medium text-ink">{rate === null ? "—" : `${rate}%`}</p>
+              <p className="font-display text-lg font-medium text-ink">{rate === null ? "-" : `${rate}%`}</p>
             </div>
             {(student.tutorName || student.tutorPhone) && (
               <div className="col-span-2 border-t border-line pt-3">
                 <p className="text-xs uppercase tracking-wide text-ink-muted">Tuteur / Parent</p>
                 <p className="font-medium text-ink">
-                  {student.tutorName || "—"}
+                  {student.tutorName || "-"}
                   {student.tutorPhone && <span className="ml-2 font-normal text-ink-muted">{student.tutorPhone}</span>}
                 </p>
               </div>

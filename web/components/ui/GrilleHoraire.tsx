@@ -19,7 +19,7 @@ function useEstTelephone(): boolean {
 /**
  * Grille horaire générique (axe du temps + colonnes de jours), dans l'esprit de la vue « semaine » des
  * grands calendriers (Google Calendar, Outlook) : les événements sont des blocs positionnés et dimensionnés
- * selon leur heure réelle sur un axe commun, pas une liste de cartes empilées par jour — ça rend la densité
+ * selon leur heure réelle sur un axe commun, pas une liste de cartes empilées par jour - ça rend la densité
  * et les chevauchements lisibles d'un coup d'œil. Ne connaît rien du domaine (séance, créneau...) : ses
  * appelants fournissent des `BlocHoraire` déjà préparés.
  */
@@ -31,7 +31,7 @@ export type BlocHoraire = {
   heureFin: string;
   contenu: ReactNode;
   className?: string;
-  /** Couleurs spécifiques à ce bloc (teinte par matière, etc.) — en complément de `className`, jamais une
+  /** Couleurs spécifiques à ce bloc (teinte par matière, etc.) - en complément de `className`, jamais une
    * classe Tailwind construite dynamiquement à partir d'une variable (le scanner statique ne la verrait pas). */
   style?: CSSProperties;
   titre?: string;
@@ -40,7 +40,7 @@ export type BlocHoraire = {
 
 export type ColonneHoraire = { cle: string; libelle: string; sousLibelle?: string; active?: boolean };
 
-const HAUTEUR_HEURE = 56; // px par heure — densité proche de Google Calendar (48-60px/h)
+const HAUTEUR_HEURE = 56; // px par heure - densité proche de Google Calendar (48-60px/h)
 const HAUTEUR_MIN_BLOC = 26;
 
 function versMinutes(heure: string): number {
@@ -48,7 +48,7 @@ function versMinutes(heure: string): number {
   return h * 60 + m;
 }
 
-/** Empaquetage glouton des blocs qui se chevauchent dans une même colonne, en lanes côte à côte — même
+/** Empaquetage glouton des blocs qui se chevauchent dans une même colonne, en lanes côte à côte - même
  * principe que les grands calendriers (voir le commentaire en tête de fichier). */
 function disposerEnColonnes(blocs: { id: string; debut: number; fin: number }[]): Map<string, { colonne: number; total: number }> {
   const tries = [...blocs].sort((a, b) => a.debut - b.debut || a.fin - b.fin);
@@ -97,7 +97,7 @@ export function GrilleHoraire({
   blocs: BlocHoraire[];
   debut?: string;
   fin?: string;
-  /** Heure "HH:MM" à afficher comme ligne « maintenant » sur la colonne `active` — omis si hors fenêtre. */
+  /** Heure "HH:MM" à afficher comme ligne « maintenant » sur la colonne `active` - omis si hors fenêtre. */
   heureActuelle?: string;
   /** Clic sur une case vide : reçoit la colonne et l'heure approximative (arrondie au 1/4 d'heure). */
   onCliquerVide?: (colonne: string, heure: string) => void;
@@ -110,7 +110,7 @@ export function GrilleHoraire({
   const nowMin = heureActuelle ? versMinutes(heureActuelle) : null;
 
   // Téléphone : six colonnes de jours ne tiennent pas en 390 px (deux jours et demi visibles, blocs illisibles).
-  // On affiche UN jour à la fois sur toute la largeur, choisi dans une rangée de jours — comme l'agenda du
+  // On affiche UN jour à la fois sur toute la largeur, choisi dans une rangée de jours - comme l'agenda du
   // téléphone. Par défaut : aujourd'hui, sinon le premier jour qui a des blocs.
   const telephone = useEstTelephone();
   const [jourChoisi, setJourChoisi] = useState<string | null>(null);

@@ -9,7 +9,7 @@ import { useDonnees } from "@/lib/client/api";
 import type { CahierEntree } from "@/lib/api-types";
 import { formatDate, formatDateLongue } from "@/lib/dates";
 
-/** CU30 — Cahier de texte de la classe : seul le contenu signé par l'enseignant est diffusé. */
+/** CU30 - Cahier de texte de la classe : seul le contenu signé par l'enseignant est diffusé. */
 export default function PageCahierDeTexte() {
   const [ueId, setUeId] = useState("");
   const { donnees, erreur } = useDonnees<CahierEntree[]>(`cahier-de-texte${ueId ? `?ueId=${ueId}` : ""}`);

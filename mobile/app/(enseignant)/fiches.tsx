@@ -107,7 +107,7 @@ function FicheCarte({ f, enCours, onSigner, onContester }: { f: FicheVue; enCour
   );
 }
 
-/** CU7 — Signer ou contester les fiches de cours rédigées par les délégués. */
+/** CU7 - Signer ou contester les fiches de cours rédigées par les délégués. */
 export default function FichesScreen() {
   const { donnees, erreur, chargement, recharger } = useApi<FicheVue[]>("fiches?statut=toutes");
   const [onglet, setOnglet] = useState<StatutSignature>("en_attente");

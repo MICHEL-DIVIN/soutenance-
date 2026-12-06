@@ -187,7 +187,7 @@ describe("Notifications push (e2e)", () => {
     expect(salle.body).toContain(`Push salle bis ${x}`);
   });
 
-  it("rappelle une séance qui commence dans une vingtaine de minutes — une seule fois — et suit la lecture", async () => {
+  it("rappelle une séance qui commence dans une vingtaine de minutes (une seule fois) et suit la lecture", async () => {
     const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     const debut = new Date(Date.now() + 20 * 60_000);
     const seanceId = seanceIds[seanceIds.length - 1];

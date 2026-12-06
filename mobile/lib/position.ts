@@ -71,7 +71,7 @@ export async function obtenirPosition(): Promise<Position> {
 /**
  * Capture la position en tâche de fond dès l'ouverture de l'écran de scan : le scan en ligne la réutilise si elle
  * est encore récente (aucune attente au moment du scan), et un scan hors ligne en a besoin car il n'y a plus de
- * serveur pour la réclamer. Ne demande JAMAIS la permission elle-même (seulement si déjà accordée) — l'app ne doit
+ * serveur pour la réclamer. Ne demande JAMAIS la permission elle-même (seulement si déjà accordée) - l'app ne doit
  * jamais solliciter la localisation avant d'en avoir eu besoin au moins une fois. N'échoue jamais : `null` au pire.
  */
 export async function obtenirPositionOpportuniste(): Promise<Position | null> {
@@ -95,7 +95,7 @@ export async function obtenirPositionOpportuniste(): Promise<Position | null> {
   }
 }
 
-/** Dernière position connue (capturée par `obtenirPosition`/`obtenirPositionOpportuniste`) — utilisée en
+/** Dernière position connue (capturée par `obtenirPosition`/`obtenirPositionOpportuniste`) - utilisée en
  * dernier recours pour accompagner un scan mis en file hors ligne si aucune capture fraîche n'a réussi. */
 export function positionPreCapturee(): Position | null {
   return dernierePosition;

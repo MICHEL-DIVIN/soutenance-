@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-/** CU21bis — nouvel objet SMS pour l'envoi libre d'un message par la Scolarité à un parent, en complément des
+/** CU21bis - nouvel objet SMS pour l'envoi libre d'un message par la Scolarité à un parent, en complément des
  * notifications automatiques (absence/régularisation). Ajout de valeur d'enum seulement, sans effet rétroactif. */
 export class MessageLibreScolariteParents1790467500000 implements MigrationInterface {
   name = "MessageLibreScolariteParents1790467500000";

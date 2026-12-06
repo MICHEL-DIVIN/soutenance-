@@ -20,7 +20,7 @@ const PARTIES = [
 ];
 
 /**
- * CU29 — Fenêtre d'export : on choisit QUOI exporter (un état, éventuellement une seule de ses parties) et POUR QUI
+ * CU29 - Fenêtre d'export : on choisit QUOI exporter (un état, éventuellement une seule de ses parties) et POUR QUI
  * (un cours, une classe, un enseignant, une période) au lieu de tout recevoir regroupé dans un même fichier. Les
  * filtres proposés dépendent de la page ; ceux qu'elle impose (`fixes`, ex. une séance précise) partent toujours.
  * Le fichier reste construit par le serveur, avec les droits de l'utilisateur (RG31).

@@ -13,7 +13,7 @@ import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { periodeCourante, periodeCouranteOuProchaine } from "../regles.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
-/** Porte `Referentiel` de `lib/api-types.ts` — tout ce dont les clients ont besoin pour peupler leurs listes
+/** Porte `Referentiel` de `lib/api-types.ts` - tout ce dont les clients ont besoin pour peupler leurs listes
  * déroulantes en une seule requête, mis en cache côté client. */
 @Injectable()
 export class ReferentielService {

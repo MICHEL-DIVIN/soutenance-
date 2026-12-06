@@ -31,7 +31,7 @@ const TON_PAR_TYPE: Record<string, Notification["ton"]> = {
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 const aujourdhui = () => dateDuJour();
 
-/** Porte `notifications` de `lib/server/modules/restitution.ts` (CU4, CU28) — fil de notifications, propre à
+/** Porte `notifications` de `lib/server/modules/restitution.ts` (CU4, CU28) - fil de notifications, propre à
  * chaque rôle que porte l'utilisateur (cumulables, voir `deriverRoles`). */
 @Injectable()
 export class NotificationsService {
@@ -125,7 +125,7 @@ export class NotificationsService {
             texte:
               p.statutValidationJustificatif === "valide"
                 ? `Justificatif validé pour l'absence du ${seance?.date}.`
-                : `Justificatif refusé pour l'absence du ${seance?.date}${p.motifRefusJustificatif ? ` — motif : ${p.motifRefusJustificatif}` : "."}`,
+                : `Justificatif refusé pour l'absence du ${seance?.date}${p.motifRefusJustificatif ? ` - motif : ${p.motifRefusJustificatif}` : "."}`,
             lien: "/etudiant/presences",
           });
         }

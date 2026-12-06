@@ -83,7 +83,7 @@ export default function PageMesSeances() {
           <section key={date}>
             <h2 className={`mb-2 text-sm font-semibold ${date === dateISO() ? "text-accent" : "text-ink-muted"}`}>
               {formatDateLongue(date)}
-              {date === dateISO() && " — aujourd'hui"}
+              {date === dateISO() && " - aujourd'hui"}
             </h2>
             <div className="flex flex-col gap-3">
               {liste.map((s) => {

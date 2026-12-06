@@ -18,7 +18,7 @@ import { ExportService } from "./services/export.service.js";
 import { SuiviService } from "../suivi/services/suivi.service.js";
 import { RestitutionController } from "./restitution.controller.js";
 
-/** CU22/27/29 — tableau de bord, assiduité, notifications, export. Réutilise `SuiviService` (progression/
+/** CU22/27/29 - tableau de bord, assiduité, notifications, export. Réutilise `SuiviService` (progression/
  * avancement) directement plutôt que de le dupliquer. */
 @Module({
   imports: [

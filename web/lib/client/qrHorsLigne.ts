@@ -2,7 +2,7 @@ import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 
 /**
- * Génération locale du QR de pointage (CU18 hors ligne) — port de `backend/src/pointage/regles.ts` +
+ * Génération locale du QR de pointage (CU18 hors ligne) - port de `backend/src/pointage/regles.ts` +
  * `qr-code.ts` côté web, identique bit à bit à `mobile/lib/qrHorsLigne.ts` (même dépendance `@noble/hashes`,
  * même vecteur de test). Permet à la tablette/au poste enseignant de continuer à afficher un QR valide sans
  * réseau, tant que `secretSeance` a été obtenu au moins une fois (démarrage ou lecture du QR en ligne).

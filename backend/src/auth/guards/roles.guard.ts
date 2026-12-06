@@ -7,7 +7,7 @@ import type { RequeteAuthentifiee } from "../types.js";
 
 /**
  * Porte `exigerRole` de `lib/server/contexte.ts`. Sans `@Roles(...)` sur la route, aucune restriction.
- * Avec, vérifie une INTERSECTION entre les rôles exigés et l'ensemble des rôles de l'utilisateur — un compte
+ * Avec, vérifie une INTERSECTION entre les rôles exigés et l'ensemble des rôles de l'utilisateur - un compte
  * peut cumuler plusieurs rôles (voir `deriverRoles`).
  */
 @Injectable()

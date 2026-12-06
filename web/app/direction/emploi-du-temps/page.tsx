@@ -17,7 +17,7 @@ import { TONE_COLORS, type TileTone } from "@/components/ui/ToneBadge";
 import { attribuerTeintes } from "@/lib/teintes";
 
 /** Un simple trait de couleur à gauche identifie la matière (sans collision sur l'ensemble affiché, voir
- * `attribuerTeintes`) — fond neutre, pas un aplat pastel par matière (jugé trop voyant/« IA » à l'essai) : la
+ * `attribuerTeintes`) - fond neutre, pas un aplat pastel par matière (jugé trop voyant/« IA » à l'essai) : la
  * couleur reste un repère, jamais la couleur dominante du bloc. Le brouillon/publié reste visible via le
  * style du trait (pointillé et légèrement atténué vs plein) : les deux signaux (matière + statut) restent
  * lisibles en même temps. */
@@ -36,7 +36,7 @@ function ajouterHeures(heure: string, h: number): string {
 
 type Formulaire = { id?: string; statut?: string; ueId: string; salleId: string; jour: Jour; heureDebut: string; heureFin: string };
 
-/** CU11 — Planifier puis publier l'emploi du temps, à partir des affectations actées par CU10. */
+/** CU11 - Planifier puis publier l'emploi du temps, à partir des affectations actées par CU10. */
 export default function PageEmploiDuTempsDirection() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
@@ -49,7 +49,7 @@ export default function PageEmploiDuTempsDirection() {
   const [enCours, setEnCours] = useState(false);
 
   // Reprend ?classeId= de l'URL (ex. lien "aller à l'emploi du temps de cette classe" depuis la recherche du
-  // Topbar) — ajustement pendant le rendu plutôt que dans un effet, pas de rendu supplémentaire en cascade.
+  // Topbar) - ajustement pendant le rendu plutôt que dans un effet, pas de rendu supplémentaire en cascade.
   const paramsActuels = searchParams.toString();
   const [derniersParams, setDerniersParams] = useState(paramsActuels);
   if (paramsActuels !== derniersParams) {
@@ -60,7 +60,7 @@ export default function PageEmploiDuTempsDirection() {
 
   const classeId = classeChoisie || referentiel?.classes[0]?.id || "";
   const classeActuelle = referentiel?.classes.find((c) => c.id === classeId);
-  // CIRAS : les licences (L1/L2/L3) partagent un calendrier de semestre, les masters (M1/M2) ont le leur — le
+  // CIRAS : les licences (L1/L2/L3) partagent un calendrier de semestre, les masters (M1/M2) ont le leur - le
   // sélecteur de semestre n'affiche donc QUE les semestres du cycle de la classe choisie, jamais les deux
   // mélangés (sinon on pourrait publier un créneau de M1 sur les dates du calendrier licence par erreur).
   const cycle = classeActuelle ? cycleDuNiveau(classeActuelle.niveau) : "licence";
@@ -75,7 +75,7 @@ export default function PageEmploiDuTempsDirection() {
   const brouillons = duSemestre.filter((c) => c.statut === "brouillon");
   const semestre = referentiel?.semestres.find((s) => s.id === semestreId);
   // S5 pour un L3, S7 pour un M1... : le semestre saisi (« Semestre 1 »/« Semestre 2 », ordre dans son cycle)
-  // n'est pas le numéro LMD, qui dépend du niveau de LA CLASSE affichée — voir lib/lmd.ts.
+  // n'est pas le numéro LMD, qui dépend du niveau de LA CLASSE affichée - voir lib/lmd.ts.
   const semestreLmd = classeActuelle && semestre ? libelleSemestreLmd(classeActuelle.niveau, semestre) : null;
 
   if (!referentiel) return <Chargement />;
@@ -139,7 +139,7 @@ export default function PageEmploiDuTempsDirection() {
       const r = await api<{ creneauxPublies: number; seancesCreees: number; datesSuspendues: number }>(`semestres/${semestreId}/publication`, { methode: "POST" });
       notifier(
         `${r.creneauxPublies} créneau(x) publié(s), ${r.seancesCreees} séance(s) générée(s)` +
-          (r.datesSuspendues > 0 ? `, ${r.datesSuspendues} non générée(s) — congé(s)/session(s) d'examens du calendrier académique.` : "."),
+          (r.datesSuspendues > 0 ? `, ${r.datesSuspendues} non générée(s) - congé(s)/session(s) d'examens du calendrier académique.` : "."),
       );
       setPublication(false);
       await recharger();
@@ -243,7 +243,7 @@ export default function PageEmploiDuTempsDirection() {
                 value={formulaire.ueId}
                 disabled={Boolean(formulaire.id)}
                 onChange={(v) => setFormulaire({ ...formulaire, ueId: v })}
-                options={referentiel.ues.map((u) => ({ value: u.id, label: `${u.nom}${u.titulaireId ? "" : " — sans titulaire"}`, disabled: !u.titulaireId }))}
+                options={referentiel.ues.map((u) => ({ value: u.id, label: `${u.nom}${u.titulaireId ? "" : " - sans titulaire"}`, disabled: !u.titulaireId }))}
               />
             </FormField>
             {ue && (

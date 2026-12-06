@@ -20,7 +20,7 @@ function reponseA(exception: unknown): { status: number; corps: unknown } {
   return resultat;
 }
 
-describe("HttpExceptionFilter — refus d'envoi de fichiers", () => {
+describe("HttpExceptionFilter - refus d'envoi de fichiers", () => {
   it("traduit « File too large » (fichier au-delà de 5 Mo) en un message français, code FICHIER_TROP_LOURD", () => {
     expect(reponseA(new PayloadTooLargeException("File too large"))).toEqual({
       status: 413,

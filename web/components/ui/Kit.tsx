@@ -161,8 +161,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export const useToast = () => useContext(ToastContext);
 
-/** CU29 — Exporter l'état consulté : CSV et PDF sont tous deux générés par le backend (`GET /export`,
- * `ExportService`), jamais côté client — ni reconstruction locale, ni `window.print()` de la vue à l'écran. */
+/** CU29 - Exporter l'état consulté : CSV et PDF sont tous deux générés par le backend (`GET /export`,
+ * `ExportService`), jamais côté client - ni reconstruction locale, ni `window.print()` de la vue à l'écran. */
 export function ActionsExport({ parametres }: { parametres: Record<string, string | null | undefined> }) {
   const notifier = useToast();
   const [formatEnCours, setFormatEnCours] = useState<"csv" | "pdf" | null>(null);

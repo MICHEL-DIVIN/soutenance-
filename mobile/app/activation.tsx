@@ -14,7 +14,7 @@ import type { ProfilSession } from "@/lib/types";
 const ILLUSTRATION_RATIO = 1448 / 1086;
 
 /**
- * CU24 — Activer son compte : le matricule suffit (l'étudiant a pu être inscrit sans téléphone). Il choisit son
+ * CU24 - Activer son compte : le matricule suffit (l'étudiant a pu être inscrit sans téléphone). Il choisit son
  * mot de passe ; ce téléphone devient son appareil de pointage, et sa description est gardée par le serveur.
  */
 export default function ActivationScreen() {

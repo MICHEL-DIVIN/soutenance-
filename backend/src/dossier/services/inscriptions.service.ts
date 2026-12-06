@@ -22,7 +22,7 @@ export class InscriptionsService {
   ) {}
 
   /** Réinscription d'un étudiant connu : un compte ÉTUDIANT (jamais un enseignant ou un administratif), une
-   * classe et une année existantes, et une seule inscription par étudiant et par année — sinon l'étudiant
+   * classe et une année existantes, et une seule inscription par étudiant et par année - sinon l'étudiant
    * serait dans deux classes, pointerait dans les deux et serait marqué absent dans les deux à chaque clôture. */
   async creer(dto: CreerInscriptionDto) {
     if (!(await this.etudiants.exists({ where: { id: dto.etudiantId } }))) throw new IntrouvableException("Étudiant introuvable.");
@@ -43,7 +43,7 @@ export class InscriptionsService {
     return this.inscriptions.save(i);
   }
 
-  /** Étudiants actifs (actif ou redoublant) inscrits dans une classe pour une année donnée — utilisé par le
+  /** Étudiants actifs (actif ou redoublant) inscrits dans une classe pour une année donnée - utilisé par le
    * module Pointage (CU17 : l'étudiant qui scanne doit être inscrit ; CU28 : qui matérialiser en absent). */
   async etudiantsInscrits(classeId: string, anneeId: string): Promise<string[]> {
     const lignes = await this.inscriptions.find({ where: { classeId, anneeId }, select: { etudiantId: true, statut: true } });
@@ -55,7 +55,7 @@ export class InscriptionsService {
     return inscrits.includes(etudiantId);
   }
 
-  /** Classe où l'étudiant est inscrit (actif ou redoublant) pour une année donnée — `null` si aucune. */
+  /** Classe où l'étudiant est inscrit (actif ou redoublant) pour une année donnée - `null` si aucune. */
   async classeActuelle(etudiantId: string, anneeId: string): Promise<string | null> {
     const inscription = await this.inscriptions.findOne({ where: { etudiantId, anneeId, statut: In(["actif", "redoublant"]) } });
     return inscription?.classeId ?? null;

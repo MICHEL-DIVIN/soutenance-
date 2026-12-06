@@ -45,7 +45,7 @@ export function libelleMois(iso: string) {
   return `${m.charAt(0).toUpperCase()}${m.slice(1)} ${d.getFullYear()}`;
 }
 
-/** « Lundi 14 sept. » — formaté à la main : Intl n'est pas garanti complet sur tous les moteurs JS mobiles. */
+/** « Lundi 14 sept. » - formaté à la main : Intl n'est pas garanti complet sur tous les moteurs JS mobiles. */
 export function formatJour(iso: string) {
   const d = parseDate(iso);
   const jour = JOURS[d.getDay()];

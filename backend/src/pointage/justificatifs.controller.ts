@@ -4,7 +4,7 @@ import { Roles } from "../auth/decorators/roles.decorator.js";
 import { JustificatifsService } from "./services/justificatifs.service.js";
 import type { RequeteAuthentifiee } from "../auth/types.js";
 
-/** CU14, lecture — scolarité uniquement. */
+/** CU14, lecture - scolarité uniquement. */
 @Controller("justificatifs")
 @Roles("scolarite")
 export class JustificatifsController {
@@ -16,7 +16,7 @@ export class JustificatifsController {
   }
 }
 
-/** Fichier protégé : accessible à la scolarité, ou à l'étudiant propriétaire de sa propre pièce — le contrôle
+/** Fichier protégé : accessible à la scolarité, ou à l'étudiant propriétaire de sa propre pièce - le contrôle
  * fin (pas un simple rôle) vit dans `JustificatifsService.lireFichier`. */
 @Controller("fichiers/justificatifs")
 export class FichiersController {

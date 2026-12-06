@@ -29,7 +29,7 @@ export default function AvancementPedagogiquePage() {
 
   // Remplace les totaux figés de semesterProgress par la somme réelle des
   // heures faites/prévues sur tous les ECUE (même source que le tableau
-  // "Détails par ECUE" juste en dessous) — les deux ne pouvaient auparavant
+  // "Détails par ECUE" juste en dessous) - les deux ne pouvaient auparavant
   // pas se contredire moins facilement puisqu'ils venaient de deux endroits.
   const totalHoursDone = ecuePrograms.reduce((sum, e) => sum + ecueDoneHours(e), 0);
   const totalHoursPlanned = ecuePrograms.reduce((sum, e) => sum + e.hours, 0);

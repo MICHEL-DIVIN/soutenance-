@@ -16,7 +16,7 @@ const RADIUS = 54;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 /** Simule un scan biométrique en deux temps (index gauche puis droit) avant de
- * confirmer l'enrôlement — remplace le basculement instantané du statut par
+ * confirmer l'enrôlement - remplace le basculement instantané du statut par
  * un retour visuel qui reflète ce que fait réellement le capteur. */
 export function FingerprintScanModal({
   open,

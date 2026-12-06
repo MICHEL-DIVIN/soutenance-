@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "CIRAS API (backend NestJS)",
-    "description": "Généré par postman/build-collection.mjs — NE PAS ÉDITER À LA MAIN, régénérer le script à la place. À exécuter contre le Postgres jetable (docker-compose.test.yml), jamais contre Supabase — voir POSTMAN.md.\n\nRoutes volontairement absentes de l'exécution automatique : POST /auth/mot-de-passe (invalide toutes les sessions, casserait la suite), POST /auth/*/confirmation (le code OTP part par SMS, non récupérable via l'API), POST /auth/activation (aucune route ne crée encore un compte étudiant en_attente_activation — le module Dossier complet reste à construire).",
+    "description": "Généré par postman/build-collection.mjs - NE PAS ÉDITER À LA MAIN, régénérer le script à la place. À exécuter contre le Postgres jetable (docker-compose.test.yml), jamais contre Supabase - voir POSTMAN.md.\n\nRoutes volontairement absentes de l'exécution automatique : POST /auth/mot-de-passe (invalide toutes les sessions, casserait la suite), POST /auth/*/confirmation (le code OTP part par SMS, non récupérable via l'API), POST /auth/activation (aucune route ne crée encore un compte étudiant en_attente_activation - le module Dossier complet reste à construire).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -43,7 +43,7 @@
     },
     {
       "name": "01 - Authentification",
-      "description": "Connexion web (cookie) pour Direction/Scolarité, connexion mobile (jeton) pour Enseignant/Étudiant — chaque type de client authentifie différemment, voir lib/client/api.ts (web) et mobile/lib/api.ts (mobile).",
+      "description": "Connexion web (cookie) pour Direction/Scolarité, connexion mobile (jeton) pour Enseignant/Étudiant - chaque type de client authentifie différemment, voir lib/client/api.ts (web) et mobile/lib/api.ts (mobile).",
       "item": [
         {
           "name": "POST /auth/connexion (Direction, web)",
@@ -308,7 +308,7 @@
           "response": []
         },
         {
-          "name": "POST /auth/mot-de-passe-oublie (Étudiant) — demande, sans confirmation",
+          "name": "POST /auth/mot-de-passe-oublie (Étudiant) - demande, sans confirmation",
           "event": [
             {
               "listen": "test",
@@ -353,7 +353,7 @@
           "response": []
         },
         {
-          "name": "POST /auth/telephone (Enseignant) — demande, sans confirmation",
+          "name": "POST /auth/telephone (Enseignant) - demande, sans confirmation",
           "event": [
             {
               "listen": "test",
@@ -405,7 +405,7 @@
     },
     {
       "name": "02 - Planification (structure academique)",
-      "description": "CU10 — direction uniquement.",
+      "description": "CU10 - direction uniquement.",
       "item": [
         {
           "name": "GET /referentiel",
@@ -1231,7 +1231,7 @@
     },
     {
       "name": "03 - Planification (creneaux et seances)",
-      "description": "CU11/12/13/32 — direction (écriture) et tout utilisateur authentifié (lecture).",
+      "description": "CU11/12/13/32 - direction (écriture) et tout utilisateur authentifié (lecture).",
       "item": [
         {
           "name": "POST /creneaux (aujourd'hui, centré sur maintenant)",
@@ -1568,7 +1568,7 @@
     },
     {
       "name": "04 - Dossier (inscriptions et bureau)",
-      "description": "CU9/CU15, sous-ensembles — scolarité uniquement.",
+      "description": "CU9/CU15, sous-ensembles - scolarité uniquement.",
       "item": [
         {
           "name": "POST /inscriptions",
@@ -1766,7 +1766,7 @@
     },
     {
       "name": "05 - Pointage",
-      "description": "CU6/17/18/19/23 — démarrage puis clôture d'UNE séance, avec un scan réel suivi d'une requalification manuelle en absent (CU6), pour pouvoir enchaîner sur le circuit justificatif (CU4/14) avec le seul étudiant du jeu de données.",
+      "description": "CU6/17/18/19/23 - démarrage puis clôture d'UNE séance, avec un scan réel suivi d'une requalification manuelle en absent (CU6), pour pouvoir enchaîner sur le circuit justificatif (CU4/14) avec le seul étudiant du jeu de données.",
       "item": [
         {
           "name": "POST /seances/:id/demarrage",
@@ -2331,7 +2331,7 @@
     },
     {
       "name": "06 - Suivi",
-      "description": "CU5/7/8/30/33 — réutilise la séance déjà clôturée en Pointage.",
+      "description": "CU5/7/8/30/33 - réutilise la séance déjà clôturée en Pointage.",
       "item": [
         {
           "name": "GET /delegue/seances",
@@ -2401,7 +2401,7 @@
                 "fiche"
               ]
             },
-            "description": "Renvoie un corps vide (aucune fiche encore soumise) — pas de JSON à attendre ici."
+            "description": "Renvoie un corps vide (aucune fiche encore soumise) - pas de JSON à attendre ici."
           },
           "response": []
         },
@@ -2625,7 +2625,7 @@
             "description": "Vérifie le verrou : une fiche signée ne peut plus être contestée. Le scénario de contestation « heureuse » est couvert par la suite e2e (test/suivi.e2e-spec.ts).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"motif\": \"Test — doit être refusé\"\n}",
+              "raw": "{\n  \"motif\": \"Test - doit être refusé\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3134,7 +3134,7 @@
                 "enseignants"
               ]
             },
-            "description": "Le mot de passe temporaire part par SMS (journalisé, passerelle non configurée) — non récupérable via l'API, donc pas de connexion testée avec ce compte.",
+            "description": "Le mot de passe temporaire part par SMS (journalisé, passerelle non configurée) - non récupérable via l'API, donc pas de connexion testée avec ce compte.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"nom\": \"Test\",\n  \"prenom\": \"Postman\",\n  \"contact\": \"+242065000000\",\n  \"specialite\": \"Réseaux\"\n}",

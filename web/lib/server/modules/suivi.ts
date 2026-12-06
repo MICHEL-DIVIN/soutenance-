@@ -115,7 +115,7 @@ export function calculerProgression(base: Base, p: Perimetre): ProgressionUE {
   };
 }
 
-// ---------- CU5 — Rédiger et soumettre une fiche de cours (délégué) ----------
+// ---------- CU5 - Rédiger et soumettre une fiche de cours (délégué) ----------
 
 function exigerDelegue(base: Base, ctx: Contexte) {
   const etudiant = exigerRole(ctx, "etudiant");
@@ -197,7 +197,7 @@ function soumettreFiche(ctx: Contexte) {
   });
 }
 
-// ---------- CU7 — Signer ou contester une fiche de cours ----------
+// ---------- CU7 - Signer ou contester une fiche de cours ----------
 
 function fichesAsigner(ctx: Contexte): FicheVue[] {
   const enseignant = exigerRole(ctx, "enseignant");
@@ -243,7 +243,7 @@ function signer(ctx: Contexte) {
   });
 }
 
-// ---------- CU8 — Progression des chapitres de son UE ----------
+// ---------- CU8 - Progression des chapitres de son UE ----------
 
 function uesEnseignees(base: Base, enseignantId: string) {
   const ids = new Set(base.ues.filter((u) => u.titulaireId === enseignantId).map((u) => u.id));
@@ -278,7 +278,7 @@ function progression(ctx: Contexte): ProgressionUE {
   });
 }
 
-// ---------- CU30 — Cahier de texte de la classe ----------
+// ---------- CU30 - Cahier de texte de la classe ----------
 
 function cahierDeTexte(ctx: Contexte): CahierEntree[] {
   const etudiant = exigerRole(ctx, "etudiant");
@@ -323,7 +323,7 @@ function cahierDeTexte(ctx: Contexte): CahierEntree[] {
   });
 }
 
-// ---------- CU33 — Contrôler l'avancement des programmes ----------
+// ---------- CU33 - Contrôler l'avancement des programmes ----------
 
 export function calculerAvancement(base: Base, query: URLSearchParams): LigneAvancement[] {
   const departementId = query.get("departementId");

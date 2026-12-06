@@ -37,7 +37,7 @@ const DEPT_ICONS = [Code2, Radio];
 
 type Bureau = { chef: string; adjoint: string; secretaire: string };
 
-/** Matricule toujours généré, jamais saisi — niveau extrait de la classe +
+/** Matricule toujours généré, jamais saisi - niveau extrait de la classe +
  * préfixe du département + année + numéro séquentiel, aligné sur le format
  * existant (ex. "L3GL-2026-004"). */
 function generateMatricule(className: string, deptCode: string, existingCount: number): string {
@@ -101,7 +101,7 @@ export default function EtudiantsClassesPage() {
     );
     setOverview((prev) => ({ ...prev, totalStudents: prev.totalStudents + 1 }));
     // Le contact tuteur saisi ci-dessus n'était auparavant validé que côté
-    // formulaire puis jeté — il est maintenant réellement rattaché à
+    // formulaire puis jeté - il est maintenant réellement rattaché à
     // l'étudiant, seul endroit où la fiche/l'historique SMS peuvent ensuite
     // le retrouver.
     setEnrollmentList((prev) => [
@@ -240,7 +240,7 @@ export default function EtudiantsClassesPage() {
                   ))}
                   {dept.parcours.length === 0 && (
                     <p className="text-xs text-ink-muted/70">
-                      Aucun parcours défini pour ce département — voir Direction &gt; Départements.
+                      Aucun parcours défini pour ce département - voir Direction &gt; Départements.
                     </p>
                   )}
                 </div>
@@ -382,7 +382,7 @@ export default function EtudiantsClassesPage() {
                     departments.find((d) => d.name === studentForm.department)?.code ?? "",
                     enrollmentList.length
                   )
-                : "— choisir une classe —"}
+                : "Choisir une classe"}
             </p>
           </FormField>
 

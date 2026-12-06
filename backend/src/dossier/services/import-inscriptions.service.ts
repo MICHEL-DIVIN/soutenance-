@@ -41,10 +41,10 @@ export type RapportImport = {
 type Plan = LigneRapport & { saisie: SaisieInscription | null; classeId: string | null; existant: EtudiantEntity | null };
 
 /**
- * CU9 — import de la liste des inscriptions tenue par la secrétaire. Deux temps : `apercu` n'écrit rien et
+ * CU9 - import de la liste des inscriptions tenue par la secrétaire. Deux temps : `apercu` n'écrit rien et
  * rend un verdict par ligne ; `importer` refait toute l'analyse (on ne fait jamais confiance à un aperçu ancien)
  * puis écrit les lignes valides dans UNE transaction, sous verrou, avant de mettre les SMS de matricule en file.
- * Les lignes rejetées n'empêchent pas les autres : elles restent dans le rapport, à corriger puis réimporter —
+ * Les lignes rejetées n'empêchent pas les autres : elles restent dans le rapport, à corriger puis réimporter -
  * un réimport est sans effet sur ce qui est déjà inscrit (verdict `deja_inscrit`).
  */
 @Injectable()

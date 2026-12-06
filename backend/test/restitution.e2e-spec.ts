@@ -121,7 +121,7 @@ describe("Restitution (e2e)", () => {
       .send({ jour: "lundi", heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId: classe.body.id, salleId: salle.body.id, semestreId: semestre.body.id })
       .expect(201);
 
-    // `calculerProgression` (CU8/33) ne considère que les créneaux publiés — la séance est créée directement
+    // `calculerProgression` (CU8/33) ne considère que les créneaux publiés - la séance est créée directement
     // en base plus bas (peu importe la date exacte pour ce module), donc son créneau doit l'être aussi.
     await dataSource.getRepository(EmploiDuTempsEntity).update(creneau.body.id, { statut: "publie" });
 

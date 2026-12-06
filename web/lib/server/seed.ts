@@ -38,7 +38,7 @@ function echapperPdf(texte: string): string {
   return texte.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
 
-/** PDF d'une page, texte seul — sert de pièce justificative de démonstration. */
+/** PDF d'une page, texte seul - sert de pièce justificative de démonstration. */
 export function pdfTexte(lignes: string[]): Buffer {
   const contenu = lignes
     .map((l, i) => `BT /F1 ${i === 0 ? 18 : 12} Tf 72 ${770 - i * 26} Td (${echapperPdf(l)}) Tj ET`)
@@ -333,7 +333,7 @@ export function construireJeuDeDemonstration(maintenant: Date = new Date()): Bas
   etudiant("Batantou", "Cédric", l2rt.id, { parent: ["Henri", "Père", "+242055100035"] });
   etudiant("Loemba", "Laetitia", l2rt.id, { parent: ["Cécile", "Mère", "+242055100036"] });
 
-  // Fratrie : un même parent suit deux étudiants (association Parent 0..* — 0..* Etudiant).
+  // Fratrie : un même parent suit deux étudiants (association Parent 0..* - 0..* Etudiant).
   const parentMabika = base.parents.find((p) => p.etudiantIds.includes(mabika.id));
   if (parentMabika) {
     parentMabika.etudiantIds.push(mavoungou.id);

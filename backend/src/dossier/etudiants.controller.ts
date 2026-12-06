@@ -9,7 +9,7 @@ import { periodeFiltre } from "../common/validation/decorateurs.js";
 import { EtudiantsService } from "./services/etudiants.service.js";
 import { AjouterParentDto, InscrireEtudiantDto, MessageParentDto, ModifierEtudiantDto, ModifierParentDto, RenseignerTelephoneDto } from "./dto/etudiant.dto.js";
 
-/** CU9 (comptes étudiants, parents) / CU31 (dossier d'assiduité) — scolarité uniquement. */
+/** CU9 (comptes étudiants, parents) / CU31 (dossier d'assiduité) - scolarité uniquement. */
 @Roles("scolarite")
 @Controller("etudiants")
 export class EtudiantsController {
@@ -56,7 +56,7 @@ export class EtudiantsController {
     return this.etudiants.retirerParent(id, parentId);
   }
 
-  /** Envoi libre, hors notifications automatiques — throttlé pour rester un usage ponctuel, pas un canal de masse. */
+  /** Envoi libre, hors notifications automatiques - throttlé pour rester un usage ponctuel, pas un canal de masse. */
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post(":id/parents/:parentId/message")
   envoyerMessage(@Param("id") id: string, @Param("parentId") parentId: string, @Body() dto: MessageParentDto) {
@@ -82,7 +82,7 @@ export class EtudiantsController {
   async lirePhoto(@Param("id") id: string, @Res() reponse: Response) {
     const fichier = await this.etudiants.lirePhoto(id);
     // helmet impose `same-origin` : la balise <img> de la fiche ne pourrait plus afficher la photo quand le site et
-    // l'API diffèrent par le port (développement) — `same-site` l'autorise, les sites tiers restent bloqués.
+    // l'API diffèrent par le port (développement) - `same-site` l'autorise, les sites tiers restent bloqués.
     reponse.setHeader("Cross-Origin-Resource-Policy", "same-site");
     reponse.setHeader("Content-Type", fichier.contentType);
     reponse.send(fichier.contenu);

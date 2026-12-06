@@ -7,7 +7,7 @@ import { exporterEtat, messageErreur, type FormatExport } from "@/lib/api";
 import { colors } from "@/theme/colors";
 
 /**
- * CU29 — Exporter l'état consulté : bouton rond d'en-tête, puis choix du format (PDF pour l'impression, CSV pour un retraitement).
+ * CU29 - Exporter l'état consulté : bouton rond d'en-tête, puis choix du format (PDF pour l'impression, CSV pour un retraitement).
  * `onErreur` reçoit le message quand il n'y a rien à exporter (périmètre vide) ou que le serveur refuse ; l'écran l'affiche dans son bandeau.
  */
 export function BoutonExport({ parametres, onErreur, desactive = false }: { parametres: Record<string, string | null | undefined>; onErreur: (message: string | null) => void; desactive?: boolean }) {
@@ -40,8 +40,8 @@ export function BoutonExport({ parametres, onErreur, desactive = false }: { para
         {enCours ? <ActivityIndicator size="small" color={colors.white} /> : <Ionicons name="share-outline" size={20} color={colors.white} />}
       </Pressable>
       <InfoModal visible={choix} title="Exporter cet état" onClose={() => setChoix(false)}>
-        <MenuRow icon="document-text-outline" label="PDF — pour l'impression" onPress={() => exporter("pdf")} />
-        <MenuRow icon="grid-outline" label="CSV — pour un tableur" onPress={() => exporter("csv")} last />
+        <MenuRow icon="document-text-outline" label="PDF - pour l'impression" onPress={() => exporter("pdf")} />
+        <MenuRow icon="grid-outline" label="CSV - pour un tableur" onPress={() => exporter("csv")} last />
       </InfoModal>
     </>
   );

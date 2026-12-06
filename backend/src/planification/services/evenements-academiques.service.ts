@@ -13,7 +13,7 @@ import { normaliserLibelle } from "../../common/util/texte.js";
 import type { CreerEvenementAcademiqueDto, ModifierEvenementAcademiqueDto } from "../dto/evenement-academique.dto.js";
 
 /**
- * CU37 — calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
+ * CU37 - calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
  * soutenances, concours d'entrée...) : direction uniquement (voir le guard du contrôleur). Lecture publiée
  * via `/referentiel` (`ReferentielService`), pas de route de liste dédiée.
  */
@@ -50,7 +50,7 @@ export class EvenementsAcademiquesService {
     if (!e) throw new IntrouvableException("Événement académique introuvable.");
     await this.evenements.delete({ id });
     // Volontairement asymétrique : supprimer/raccourcir un événement ne « réanime » jamais une séance déjà
-    // annulée par lui — resurgir automatiquement une séance dont la fenêtre est peut-être déjà passée (ou
+    // annulée par lui - resurgir automatiquement une séance dont la fenêtre est peut-être déjà passée (ou
     // dont l'enseignant/la salle a été réaffecté depuis) serait plus risqué que de laisser la Scolarité la
     // rétablir à la main si besoin (CU12).
   }
@@ -78,7 +78,7 @@ export class EvenementsAcademiquesService {
   /**
    * CU37 : un congé/une session d'examens/de rattrapage annule rétroactivement les séances déjà générées qui
    * tombent dans sa période et concernent sa parité de semestres (ou tout le monde, si `semestresConcernes`
-   * est `null`) — seulement celles encore `prevue` (jamais une séance déjà en cours, effectuée, annulée ou
+   * est `null`) - seulement celles encore `prevue` (jamais une séance déjà en cours, effectuée, annulée ou
    * reportée : on ne défait jamais un fait accompli). Empêche aussi une nouvelle génération sur ces dates,
    * voir `SeancesService.publierSemestre`.
    */

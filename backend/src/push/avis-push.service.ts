@@ -12,7 +12,7 @@ import { aujourdhui } from "../common/util/dates.js";
 
 const RELATIONS = { emploiDuTemps: { ue: true, classe: true, semestre: true } } as const;
 
-/** « lundi 20 octobre » — la date d'une séance telle qu'un étudiant la dit. */
+/** « lundi 20 octobre » - la date d'une séance telle qu'un étudiant la dit. */
 function jour(dateIso: string): string {
   const [a, m, j] = dateIso.split("-").map(Number);
   return new Date(a, m - 1, j).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -143,7 +143,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU12 : séance annulée — la classe et l'enseignant sont prévenus. */
+  /** CU12 : séance annulée - la classe et l'enseignant sont prévenus. */
   seanceAnnulee(seanceId: string): Promise<void> {
     return this.sansErreur("séance annulée", async () => {
       const s = await this.charger(seanceId);
@@ -191,7 +191,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU37 : un congé ou une session d'examens a annulé des séances déjà générées — un seul message par personne. */
+  /** CU37 : un congé ou une session d'examens a annulé des séances déjà générées - un seul message par personne. */
   seancesSuspendues(seanceIds: string[], libelleEvenement: string): Promise<void> {
     return this.sansErreur("séances suspendues", async () => {
       if (seanceIds.length === 0) return;

@@ -26,11 +26,11 @@ type Periode = { id: string; libelle: string; dateDebut: string; dateFin: string
 const seChevauchent = (a: { dateDebut: string; dateFin: string }, b: { dateDebut: string; dateFin: string }) => a.dateDebut <= b.dateFin && b.dateDebut <= a.dateFin;
 
 /**
- * CRUD de la structure académique (CU10) — direction uniquement (voir les guards `@Roles("direction")` sur les
+ * CRUD de la structure académique (CU10) - direction uniquement (voir les guards `@Roles("direction")` sur les
  * contrôleurs).
  *
  * Aucun doublon ne passe : deux libellés sont « le même » s'ils ne diffèrent que par la casse, les accents, les
- * espaces ou la ponctuation (`normaliserLibelle`) — « Génie Logiciel » et « genie-logiciel » sont refusés
+ * espaces ou la ponctuation (`normaliserLibelle`) - « Génie Logiciel » et « genie-logiciel » sont refusés
  * ensemble. Les index uniques de la base (migration IntegriteDonnees) restent le dernier mot entre deux
  * requêtes simultanées. Toute référence (département, UE, parent, année, titulaire) est vérifiée avant
  * l'écriture : une référence inconnue est un 404, jamais une erreur SQL.
@@ -129,13 +129,13 @@ export class StructureService {
     await avecContrainteFk(() => this.ues.delete({ id }), "Cette UE est encore référencée (chapitres, créneaux...).");
   }
 
-  /** Le titulaire d'une UE est forcément un compte enseignant — jamais un étudiant ni un administratif. */
+  /** Le titulaire d'une UE est forcément un compte enseignant - jamais un étudiant ni un administratif. */
   private async exigerEnseignant(id: string): Promise<void> {
     if (!(await this.enseignants.exists({ where: { id } }))) throw new InvalideException("Le titulaire choisi n'est pas un enseignant de l'établissement.");
   }
 
   // --- Chapitres ---
-  /** CU10/CU33 : dès qu'au moins une séance de l'UE a eu lieu (ou est en cours), son programme est figé —
+  /** CU10/CU33 : dès qu'au moins une séance de l'UE a eu lieu (ou est en cours), son programme est figé -
    * le modifier après coup fausserait rétroactivement le calcul de progression/retard (`calculerProgression`),
    * qui suppose un découpage en chapitres stable sur toute la période mesurée. */
   private async programmeVerrouille(ueId: string): Promise<boolean> {

@@ -16,7 +16,7 @@ class JetonPushDto {
 }
 
 /**
- * Enregistrement du téléphone pour les notifications push — application mobile uniquement, donc étudiants et
+ * Enregistrement du téléphone pour les notifications push - application mobile uniquement, donc étudiants et
  * enseignants (le personnel administratif ne peut pas se connecter depuis le mobile). Le jeton est rattaché à
  * la session courante : il disparaît avec elle (déconnexion, mot de passe changé, suspension, expiration).
  */

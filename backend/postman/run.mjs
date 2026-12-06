@@ -1,7 +1,7 @@
 // Prépare la base de test (migrations + seed) puis exécute toute la collection Postman via Newman, en
 // enregistrant les résultats (JSON complet + résumé CLI) dans postman/results/<horodatage>/.
 //
-// Cible TOUJOURS le Postgres jetable (docker-compose.test.yml), jamais Supabase — l'API doit déjà tourner
+// Cible TOUJOURS le Postgres jetable (docker-compose.test.yml), jamais Supabase - l'API doit déjà tourner
 // dessus (npm run start:dev avec DATABASE_URL/DIRECT_URL pointés sur localhost:5433) avant de lancer ce script.
 import { execSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -20,7 +20,7 @@ function executer(commande, env = process.env) {
   execSync(commande, { cwd: RACINE, env, stdio: "inherit" });
 }
 
-// Tables métier, enfants avant parents (contraintes FK) — jamais "migrations", qui doit rester intacte.
+// Tables métier, enfants avant parents (contraintes FK) - jamais "migrations", qui doit rester intacte.
 const TABLES_A_VIDER = [
   "fiches_chapitres", "fiches_de_cours", "presences", "envois_sms", "codes_verification", "sessions",
   "bureaux_de_classe", "inscriptions", "seances", "emplois_du_temps", "chapitres", "ues", "classes",
@@ -63,7 +63,7 @@ try {
     ].join(" "),
   );
 } catch {
-  // Newman sort en erreur (code non nul) dès qu'une assertion échoue — on veut quand même produire le résumé.
+  // Newman sort en erreur (code non nul) dès qu'une assertion échoue - on veut quand même produire le résumé.
   echec = true;
 }
 

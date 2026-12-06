@@ -53,7 +53,7 @@ function Ligne({ titre, detail, onModifier, onSupprimer }: { titre: string; deta
   );
 }
 
-/** CU10 — Structure académique : départements, classes, salles, années académiques et semestres
+/** CU10 - Structure académique : départements, classes, salles, années académiques et semestres
  * (référentiel secondaire). L'`ordre` d'un semestre (1er/2e de l'année) sert à dériver son numéro LMD par
  * niveau (S1/S7/…, voir `lib/lmd.ts`), affiché sur la page Emploi du temps. */
 export default function PageStructure() {
@@ -95,7 +95,7 @@ export default function PageStructure() {
     }
   };
 
-  const nomDepartement = (id: string) => referentiel.departements.find((d) => d.id === id)?.nom ?? "—";
+  const nomDepartement = (id: string) => referentiel.departements.find((d) => d.id === id)?.nom ?? "-";
 
   return (
     <div>
@@ -167,7 +167,7 @@ export default function PageStructure() {
             <Ligne
               key={s.id}
               titre={`${s.libelle} · ${s.cycle === "licence" ? "Licences" : "Masters"}`}
-              detail={`${referentiel.annees.find((a) => a.id === s.anneeId)?.libelle ?? "—"} · ordre ${s.ordre} · du ${formatDate(s.dateDebut)} au ${formatDate(s.dateFin)}`}
+              detail={`${referentiel.annees.find((a) => a.id === s.anneeId)?.libelle ?? "-"} · ordre ${s.ordre} · du ${formatDate(s.dateDebut)} au ${formatDate(s.dateFin)}`}
               onModifier={() => setEdition({ type: "semestre", id: s.id, valeurs: { anneeId: s.anneeId, libelle: s.libelle, cycle: s.cycle, ordre: String(s.ordre), dateDebut: s.dateDebut, dateFin: s.dateFin } })}
               onSupprimer={() => supprimer("semestre", s.id)}
             />

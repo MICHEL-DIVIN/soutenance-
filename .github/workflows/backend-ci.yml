@@ -37,7 +37,7 @@ jobs:
       - run: npm ci
       - run: npm run test -- --coverage
 
-  # Contre un Postgres local jetable, jamais le Supabase réel — voir le plan de migration.
+  # Contre un Postgres local jetable, jamais le Supabase réel - voir le plan de migration.
   integration:
     runs-on: ubuntu-latest
     services:
@@ -57,7 +57,7 @@ jobs:
       DATABASE_URL: postgresql://ciras:ciras@localhost:5432/ciras_test
       DIRECT_URL: postgresql://ciras:ciras@localhost:5432/ciras_test
       NODE_ENV: test
-      # Clé jetable, valable seulement pour cette base Postgres éphémère de CI — jamais la vraie clé de prod
+      # Clé jetable, valable seulement pour cette base Postgres éphémère de CI - jamais la vraie clé de prod
       # (voir common/util/chiffrement.ts). Requise dès qu'une entité avec une colonne chiffrée est insérée.
       CIRAS_CLE_CHIFFREMENT: xLXC3MFXDKg4T2cRtOiwpuTb66OvM-eZ4M2h0CkHEdM
     steps:
@@ -91,7 +91,7 @@ jobs:
       DATABASE_URL: postgresql://ciras:ciras@localhost:5432/ciras_test
       DIRECT_URL: postgresql://ciras:ciras@localhost:5432/ciras_test
       NODE_ENV: test
-      # Clé jetable, valable seulement pour cette base Postgres éphémère de CI — jamais la vraie clé de prod
+      # Clé jetable, valable seulement pour cette base Postgres éphémère de CI - jamais la vraie clé de prod
       # (voir common/util/chiffrement.ts). ConfigModule refuse de démarrer sans elle (env.validation.ts).
       CIRAS_CLE_CHIFFREMENT: xLXC3MFXDKg4T2cRtOiwpuTb66OvM-eZ4M2h0CkHEdM
       # Doit être présent AVANT le démarrage de Node : `ConfigModule.forRoot({ validate })` lit l'environnement

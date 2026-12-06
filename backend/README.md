@@ -1,6 +1,6 @@
 # ciras-api
 
-Backend NestJS de CIRAS/eduKa — API Postgres (Supabase) qui a remplacé la route catch-all Next.js
+Backend NestJS de CIRAS/eduKa - API Postgres (Supabase) qui a remplacé la route catch-all Next.js
 (`app/api/[...chemin]`) et le datastore JSON (`lib/server/db.ts`) du dépôt racine, module par module, en
 portant fidèlement les 35 cas d'utilisation (CU) du mémoire. C'est la seule API réelle du projet : le web
 (`app/`, racine du dépôt) et le mobile (`mobile/`) parlent tous les deux à `ciras-api`, jamais à Next.js pour
@@ -29,10 +29,10 @@ les assemble et enregistre les guards globaux.
 
 | Module/dossier | Rôle |
 |---|---|
-| `config/` | `ConfigModule` + schéma Zod (`env.validation.ts`) — échec au démarrage si une variable manquante ou mal formée |
+| `config/` | `ConfigModule` + schéma Zod (`env.validation.ts`) - échec au démarrage si une variable manquante ou mal formée |
 | `database/` | `DatabaseModule` (connexion à l'exécution), `data-source.ts` (CLI de migrations), scripts `seed.ts`/`seed-demo.ts` |
 | `common/` | Filtre d'exception global, hiérarchie `DomainException`, décorateur `@Public()`, générateur d'ID, dates, chiffrement au repos |
-| `identity/` | Entités `Utilisateur`/`Enseignant`/`Etudiant`/`PersonnelAdministratif` (héritage mono-table) + `Parent` — pas de contrôleurs |
+| `identity/` | Entités `Utilisateur`/`Enseignant`/`Etudiant`/`PersonnelAdministratif` (héritage mono-table) + `Parent` - pas de contrôleurs |
 | `storage/` | Port `StorageProvider` + adaptateurs disque local (dev), Supabase Storage et Cloudinary (prod), pour les justificatifs |
 | `scheduler/` | Job planifié (`@Interval(5s)`) : clôture auto des séances échues, drainage de la file SMS |
 | `health/` | `GET /health`, vérifie aussi la connexion DB |
@@ -41,12 +41,12 @@ les assemble et enregistre les guards globaux.
 
 | Module | Dossier | Couvre |
 |---|---|---|
-| Comptes / Auth | `auth/` | CU1, 21, 24, 25, 26, 34, 35 — connexion, activation, mot de passe (oublié/changement), téléphone, gestion des comptes enseignants/étudiants |
+| Comptes / Auth | `auth/` | CU1, 21, 24, 25, 26, 34, 35 - connexion, activation, mot de passe (oublié/changement), téléphone, gestion des comptes enseignants/étudiants |
 | Dossier | `dossier/` | CU9 (dossier étudiant, parents), CU31 (assiduité individuelle), bureau de classe, inscriptions |
-| Planification | `planification/` | CU9 (structure académique), 10, 11, 12, 13, 32 — départements/classes/UE/chapitres/salles/années/semestres, créneaux, séances, charge enseignants |
-| Pointage | `pointage/` | CU6, 16, 17, 18, 19, 23, 28 (+ mode hors ligne, voir plus bas) — démarrage, QR dynamique, scan, saisie manuelle, clôture, justificatifs |
-| Suivi | `suivi/` | CU5, 7, 8, 30, 33 — fiche de cours, signature manuscrite, contestation, cahier de texte, avancement pédagogique |
-| Restitution | `restitution/` | CU22, 29 — notifications, tableaux de bord par rôle, export CSV |
+| Planification | `planification/` | CU9 (structure académique), 10, 11, 12, 13, 32 - départements/classes/UE/chapitres/salles/années/semestres, créneaux, séances, charge enseignants |
+| Pointage | `pointage/` | CU6, 16, 17, 18, 19, 23, 28 (+ mode hors ligne, voir plus bas) - démarrage, QR dynamique, scan, saisie manuelle, clôture, justificatifs |
+| Suivi | `suivi/` | CU5, 7, 8, 30, 33 - fiche de cours, signature manuscrite, contestation, cahier de texte, avancement pédagogique |
+| Restitution | `restitution/` | CU22, 29 - notifications, tableaux de bord par rôle, export CSV |
 
 Chaque module suit la même forme : `*.controller.ts` (routes + guards `@Roles`), `services/*.service.ts`
 (logique), `entities/*.entity.ts` (TypeORM), `dto/*.dto.ts` (`class-validator`). Les services de type « vue »
@@ -71,31 +71,31 @@ Voir `.env.example` pour le détail ; résumé :
 
 | Variable | Obligatoire | Rôle |
 |---|---|---|
-| `DATABASE_URL` | oui | Pooler Supabase **transaction** (port 6543) — utilisé par l'application à l'exécution |
-| `DIRECT_URL` | oui | Pooler Supabase **session** (port 5432) — utilisé uniquement par le CLI de migrations |
-| `CIRAS_CLE_CHIFFREMENT` | oui | Clé AES-256 (32 octets, base64url) pour le chiffrement au repos (identité, justificatifs) — voir [Sécurité](#sécurité). Secret de premier ordre, jamais dans le dépôt |
+| `DATABASE_URL` | oui | Pooler Supabase **transaction** (port 6543) - utilisé par l'application à l'exécution |
+| `DIRECT_URL` | oui | Pooler Supabase **session** (port 5432) - utilisé uniquement par le CLI de migrations |
+| `CIRAS_CLE_CHIFFREMENT` | oui | Clé AES-256 (32 octets, base64url) pour le chiffrement au repos (identité, justificatifs) - voir [Sécurité](#sécurité). Secret de premier ordre, jamais dans le dépôt |
 | `PORT` | non (déf. 3001) | Port HTTP |
 | `NODE_ENV` | non (déf. development) | `development` / `test` / `production` |
-| `CORS_ORIGINS` | non | Origines web autorisées, séparées par des virgules. **Vide : CORS désactivé en production** (aucun site tiers ne peut lire une réponse — suffisant pour l'application mobile, que CORS ne concerne pas, et pour un site web qui passe par son relais `/api-ciras`) ; ouvert à toutes les origines hors production. À renseigner seulement si le site appelle l'API directement depuis le navigateur |
+| `CORS_ORIGINS` | non | Origines web autorisées, séparées par des virgules. **Vide : CORS désactivé en production** (aucun site tiers ne peut lire une réponse - suffisant pour l'application mobile, que CORS ne concerne pas, et pour un site web qui passe par son relais `/api-ciras`) ; ouvert à toutes les origines hors production. À renseigner seulement si le site appelle l'API directement depuis le navigateur |
 | `TZ` / `CIRAS_FUSEAU` | non (déf. `Africa/Brazzaville`) | Fuseau horaire des heures de séance (voir `src/config/fuseau.ts`) ; `TZ` défini par l'hébergeur garde la priorité |
-| `CIRAS_CAMPUS_LAT` / `CIRAS_CAMPUS_LNG` | ensemble ou pas du tout | Centre du périmètre géofencé (CU17) — actif seulement si les deux sont renseignées |
+| `CIRAS_CAMPUS_LAT` / `CIRAS_CAMPUS_LNG` | ensemble ou pas du tout | Centre du périmètre géofencé (CU17) - actif seulement si les deux sont renseignées |
 | `CIRAS_CAMPUS_RAYON` | non (déf. 300m) | Rayon du périmètre |
-| `CIRAS_GEOFENCE` | non (déf. on) | `on`/`off` — coupe-circuit du contrôle de position |
-| `CIRAS_SMS_FOURNISSEUR` | non | `twilio` / `africastalking` / `d7` — sans lui, les SMS sont simulés (outbox journalisée, jamais envoyée) |
+| `CIRAS_GEOFENCE` | non (déf. on) | `on`/`off` - coupe-circuit du contrôle de position |
+| `CIRAS_SMS_FOURNISSEUR` | non | `twilio` / `africastalking` / `d7` - sans lui, les SMS sont simulés (outbox journalisée, jamais envoyée) |
 | `CIRAS_SMS_COMPTE` / `CIRAS_SMS_SECRET` | avec `CIRAS_SMS_FOURNISSEUR` | Identifiants du fournisseur SMS (D7 : le jeton API dans `CIRAS_SMS_SECRET`, sans compte) |
 | `CIRAS_SMS_EXPEDITEUR` | avec Twilio | Numéro expéditeur (D7 : nom d'expéditeur, `SignOTP` par défaut) |
 | `CIRAS_SMS_URL` | non | Surcharge d'URL (tests) |
 | `EXPO_ACCESS_TOKEN` | non | Jeton d'accès Expo pour les notifications push, seulement si la sécurité renforcée des notifications est activée sur le projet EAS |
 | `CIRAS_SMS_DESTINATAIRES_AUTORISES` | non | Liste blanche (environnements de test du fournisseur) |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | ensemble ou pas du tout | Bucket privé Supabase Storage pour les justificatifs ; sans eux, repli sur disque local (dev/tests uniquement — jamais en production, le système de fichiers de Render est éphémère) |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | ensemble ou pas du tout | Bucket privé Supabase Storage pour les justificatifs ; sans eux, repli sur disque local (dev/tests uniquement - jamais en production, le système de fichiers de Render est éphémère) |
 | `SUPABASE_STORAGE_BUCKET` | non (déf. `justificatifs`) | Nom du bucket |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | les trois ensemble ou pas du tout | Stockage Cloudinary des justificatifs, **prioritaire sur Supabase** quand il est configuré. Fichiers envoyés chiffrés, en `raw` et livraison `authenticated` (aucune URL publique). Si Supabase reste configuré, les fichiers déjà envoyés restent lisibles (repli en lecture) |
 
 ## Base de données et migrations
 
 Deux chaînes de connexion Supabase, deux usages :
-- `DATABASE_URL` (pooler transaction, port 6543) — application à l'exécution (`src/database/database.module.ts`).
-- `DIRECT_URL` (pooler session, port 5432) — CLI de migrations (`src/database/data-source.ts`) uniquement ; le
+- `DATABASE_URL` (pooler transaction, port 6543) - application à l'exécution (`src/database/database.module.ts`).
+- `DIRECT_URL` (pooler session, port 5432) - CLI de migrations (`src/database/data-source.ts`) uniquement ; le
   mode transaction de PgBouncer ne supporte pas fiablement les opérations DDL.
 
 `synchronize` est toujours `false`, y compris en développement : le schéma n'évolue que par migration.
@@ -109,12 +109,12 @@ npm run migration:revert
 Historique des migrations (`src/database/migrations/`) : `InitSchema` → `AjoutEnvoisSms` → `StructureAcademique`
 → `CreneauxEtSeances` → `InscriptionsEtPointage` → `SuiviFichesDeCours` → `ModeHorsLigne` (secret de séance HMAC
 + traçabilité des scans + index unique anti-fraude sur l'appareil, voir plus bas) → `ChiffrementDonneesSensibles`
-(chiffrement au repos de l'identité — celle-ci n'est pas qu'un changement de schéma, elle rechiffre les lignes
+(chiffrement au repos de l'identité - celle-ci n'est pas qu'un changement de schéma, elle rechiffre les lignes
 déjà en base : voir le commentaire en tête du fichier avant de la rejouer) → `ChiffrementMotifsJustificatifs` →
 `ProtectionDonneesAuthentification` → `RecapitulatifAbsencesParents` → `MessageLibreScolariteParents` →
 `OrdreSemestreLmd` → `CycleSemestreLicenceMaster` → `CalendrierAcademique` → `ImportInscriptionsActivationDirecte` →
 `IntegriteDonnees` → `IntegriteCyclesEtCalendrier` (libellé de semestre unique par cycle, dates du calendrier
-académique) — TypeORM exécute toute migration absente de la table `migrations`, même plus ancienne que la dernière
+académique) - TypeORM exécute toute migration absente de la table `migrations`, même plus ancienne que la dernière
 appliquée : une base qui a reçu `IntegriteDonnees` avant les migrations de cycle les rattrape normalement ;
 `IntegriteDonnees` (voir [Intégrité des données](#intégrité-des-données) : elle cherche d'abord les doublons et
 incohérences déjà présents et s'arrête en les listant, sans rien modifier, s'il y en a).
@@ -129,7 +129,7 @@ exclusion), y compris entre deux requêtes simultanées.
 |---|---|---|
 | Libellés uniques : départements, classes (dans tout l'établissement), salles, UE, années ; semestres dans leur année et leur cycle (licence/master) ; chapitres entre frères ; événements du calendrier (même type, même période) | Casse, accents, espaces et ponctuation ignorés (`normaliserLibelle`) | `UQ_*` sur `lower(btrim(...))` |
 | Un étudiant inscrit une seule fois par année ; l'étudiant et l'année d'une inscription ne se modifient pas | 409 / 400 | `IDX_a9ef…` unique |
-| Un étudiant n'est créé qu'une fois (nom, prénom, date de naissance — même règle que l'import) | 409, sous le verrou de l'import | (chiffré : contrôle applicatif) |
+| Un étudiant n'est créé qu'une fois (nom, prénom, date de naissance - même règle que l'import) | 409, sous le verrou de l'import | (chiffré : contrôle applicatif) |
 | Un numéro de téléphone par compte, par parent | 409, numéro normalisé et validé (enseignants compris) | `UQ_utilisateurs_contact`, `UQ_parents_contact` |
 | Une fiche de cours par séance | 409 entre deux soumissions simultanées | `UQ_fiches_seance` |
 | Élections : élu étudiant et inscrit dans la classe, date dans l'année et pas dans le futur, pas de réélection ni de cumul délégué/sous-délégué | 400 / 409 | `UQ_bureaux_election` |
@@ -137,18 +137,18 @@ exclusion), y compris entre deux requêtes simultanées.
 | Dates réelles `AAAA-MM-JJ` (`@EstDate`), filtres `du`/`au` compris (`periodeFiltre`) | 400 | type `date` |
 | Années sans chevauchement, semestre dans son année et sans chevauchement dans son cycle (1er avant 2e), événement du calendrier dans son année, fin jamais avant le début, créneau et séance qui finissent après avoir commencé | 400 / 409 | `CHK_*`, `EXCL_annees_periode` |
 | Arbre des chapitres sans cycle, parent dans la même UE, pas de changement d'UE | 400 | `CHK_chapitres_parent` |
-| Créneau publié (séances générées) non modifiable ; report vérifié à la nouvelle date (classe, enseignant, salle libres) | 409 | — |
+| Créneau publié (séances générées) non modifiable ; report vérifié à la nouvelle date (classe, enseignant, salle libres) | 409 | - |
 
 Les entités déclarent tous ces index et contraintes (`synchronize: false` pour les index sur expression) :
 `npm run migration:generate` sur une base migrée ne trouve aucune différence.
 
 **Comptes de démonstration** : `npm run seed` crée les 4 comptes de base (`DIRECTION`/`SCOLARITE`/`ENS-0001`/
 `CIRAS-0001`, mot de passe `Demo2026!`) ; `npm run seed:demo` ajoute un jeu de données riche (classes, créneaux,
-séances passées effectuées avec présences, fiches de cours) — sur une base sans classes uniquement : il s'arrête
+séances passées effectuées avec présences, fiches de cours) - sur une base sans classes uniquement : il s'arrête
 s'il en trouve.
 
 **Règle absolue de cette base** : les scripts de seed, les migrations générées et les suites de tests ne
-doivent **jamais** s'exécuter contre Supabase sans confirmation explicite préalable — voir
+doivent **jamais** s'exécuter contre Supabase sans confirmation explicite préalable - voir
 [Pièges connus](#pièges-connus) pour le déroulé sûr (Postgres jetable local d'abord, Supabase seulement sur
 demande explicite, migration relue avant application).
 
@@ -161,7 +161,7 @@ calculées à la demande) et les SMS aux parents : elles préviennent sans que l
 | Événement | Destinataires | Écran ouvert au toucher |
 |---|---|---|
 | Justificatif validé ou refusé (CU14) | l'étudiant | Présences |
-| Absence enregistrée — clôture ou saisie de secours (CU19, CU28, CU6) | l'étudiant | Présences |
+| Absence enregistrée - clôture ou saisie de secours (CU19, CU28, CU6) | l'étudiant | Présences |
 | Fiche de cours soumise par le délégué (CU5) | l'enseignant signataire | Fiches à signer |
 | Fiche contestée (CU7) | le délégué rédacteur | Fiches de cours |
 | Séance clôturée automatiquement (CU28) | l'enseignant | La séance |
@@ -170,21 +170,21 @@ calculées à la demande) et les SMS aux parents : elles préviennent sans que l
 | Congé ou session d'examens qui annule des séances (CU37) | chaque personne concernée, un seul message | Emploi du temps / séances |
 
 - **Jetons** : table `jetons_push` (migration `JetonsPush`), un jeton par téléphone, rattaché à la **session** qui
-  l'a enregistré (`POST /notifications/push-token`, rôles étudiant et enseignant). La session supprimée —
-  déconnexion, mot de passe changé, suspension, expiration — supprime le jeton en cascade : un téléphone
+  l'a enregistré (`POST /notifications/push-token`, rôles étudiant et enseignant). La session supprimée -
+  déconnexion, mot de passe changé, suspension, expiration - supprime le jeton en cascade : un téléphone
   déconnecté ne reçoit plus rien.
 - **Jamais bloquant** : chaque envoi part sans être attendu, après l'action qui le déclenche, et ne lève jamais
   d'erreur. Un téléphone qu'Expo déclare inconnu (`DeviceNotRegistered`, application désinstallée) voit son
   jeton supprimé.
 - **Tests** : `test/push.e2e-spec.ts` remplace le transport (`TRANSPORT_PUSH`) par un faux qui enregistre les
-  messages — aucun test ne joint les serveurs d'Expo.
+  messages - aucun test ne joint les serveurs d'Expo.
 - **Mise en service** côté mobile (projet EAS, Firebase, build) : voir `mobile/README.md`.
 
 ## Sécurité
 
 - **Sessions** : tokens opaques (pas de JWT), hash SHA-256 stocké côté serveur (jamais le token brut),
   expiration 7 jours. Changer son mot de passe invalide instantanément toutes les sessions.
-- **Rôles** : jamais stockés, toujours dérivés du type de compte (`auth/roles.ts::deriverRoles`) — un
+- **Rôles** : jamais stockés, toujours dérivés du type de compte (`auth/roles.ts::deriverRoles`) - un
   enseignant peut cumuler un rôle administratif (`roleAdministratif`) sur le même compte, `RolesGuard` vérifie
   donc une intersection d'ensembles, pas une égalité.
 - **Trois guards globaux**, dans cet ordre (`auth/auth.module.ts`) : `SessionAuthGuard` (résout la session,
@@ -200,19 +200,19 @@ calculées à la demande) et les SMS aux parents : elles préviennent sans que l
   forbidNonWhitelisted, transform})`) ; le filtre d'exception global (`HttpExceptionFilter`) renvoie toujours
   l'enveloppe `{erreur, code}` attendue par les deux clients.
 - **En-têtes/CORS** : `helmet()`, `trust proxy` (Render est derrière un reverse proxy), CORS :
-  liste blanche explicite avec `credentials:true` — jamais de wildcard, le cookie de session est httpOnly —, ou
+  liste blanche explicite avec `credentials:true` (jamais de wildcard, le cookie de session est httpOnly), ou
   désactivé en production quand `CORS_ORIGINS` est vide (`config/cors.ts` : fermé par défaut, jamais ouvert).
 - **Chiffrement au repos** (`common/util/chiffrement.ts`, AES-256-GCM, clé `CIRAS_CLE_CHIFFREMENT`) :
-  - Identité — `nom`/`prénom`/`contact`/`date de naissance` sur `UtilisateurEntity` (donc enseignants,
+  - Identité - `nom`/`prénom`/`contact`/`date de naissance` sur `UtilisateurEntity` (donc enseignants,
     étudiants, personnel) et sur `ParentEntity`. `nom`/`prénom`/`date de naissance` sont chiffrés en mode
     **non déterministe** (IV aléatoire) ; `contact` en mode **déterministe** (IV dérivé de la valeur par HMAC)
-    pour que `WHERE contact = ...` continue de fonctionner (vérification d'unicité de numéro) — voir les
+    pour que `WHERE contact = ...` continue de fonctionner (vérification d'unicité de numéro) - voir les
     commentaires de `chiffrement.ts` pour le compromis de sécurité que ce second mode implique.
   - Conséquence assumée : `nom`/`prénom` n'étant plus filtrables/triables en SQL, les recherches
     (`GET /comptes-etudiants?recherche=`, `GET /etudiants?q=`) et les tris par nom (`GET /referentiel`,
     `GET /enseignants/charge`, remplaçants possibles) se font en mémoire après déchiffrement, pas en base.
   - Fichiers justificatifs (`storage/local-disk.provider.ts`, `supabase-storage.provider.ts`,
-    `cloudinary-storage.provider.ts`) — chiffrés au repos sur les trois backends de stockage ; côté Supabase
+    `cloudinary-storage.provider.ts`) - chiffrés au repos sur les trois backends de stockage ; côté Supabase
     Storage et Cloudinary, le vrai type MIME est empaqueté **dans** le contenu chiffré plutôt que laissé en clair.
     Cloudinary ne reçoit donc que des octets opaques : pas de miniatures ni de transformations, la lecture passe
     par le serveur, qui contrôle l'accès (propriétaire ou scolarité) puis déchiffre.
@@ -229,12 +229,12 @@ fois, au démarrage et à chaque lecture du QR (`GET seances/:id/qr`), uniquemen
   continue à générer le QR **localement**, sans round-trip serveur, jusqu'à l'heure de fin (+ 5 min de grâce
   pour la dérive d'horloge du téléphone).
 - L'étudiant hors ligne met son scan en file locale (position GPS capturée par anticipation, appareil
-  matériel — fonctionne sans réseau) ; la file se vide automatiquement au retour du réseau via
+  matériel - fonctionne sans réseau) ; la file se vide automatiquement au retour du réseau via
   `POST /pointage/scan-differe` (lot de scans, traités dans l'ordre chronologique déclaré, chacun avec sa
-  propre validation — un échec sur l'un n'affecte pas les autres).
+  propre validation - un échec sur l'un n'affecte pas les autres).
 - **Anti-fraude à la resynchronisation** : un index unique partiel Postgres (`IDX_appareil_unique_etudiant`,
   restreint aux étudiants) empêche un même appareil physique d'être pinné à deux comptes étudiants différents
-  — corrige au passage une faille qui existait déjà en ligne (rien n'empêchait avant deux comptes jamais
+  - corrige au passage une faille qui existait déjà en ligne (rien n'empêchait avant deux comptes jamais
   pinnés de s'enregistrer sur le même téléphone).
 - La validité du QR dépend des bornes horaires **officielles** de la séance (démarrage/fin prévue), jamais du
   moment de la vérification : un scan réalisé hors ligne reste valide quelle que soit la durée écoulée avant
@@ -265,21 +265,21 @@ Liste complète, par module :
 | `GET /comptes-etudiants` | scolarité |
 | `POST /comptes-etudiants/:id/suspension` / `/reactivation` / `/reinitialisation-appareil` | scolarité |
 
-**Dossier** (`dossier/`) — tout sous rôle scolarité : `GET/POST /etudiants`, `GET /etudiants/:id`,
+**Dossier** (`dossier/`) - tout sous rôle scolarité : `GET/POST /etudiants`, `GET /etudiants/:id`,
 `POST /etudiants/:id/parents`, `GET /etudiants/:id/assiduite`, `GET/POST /bureaux`, `POST /inscriptions`,
 `PATCH /inscriptions/:id`.
 
 **Planification** (`planification/`) : `GET /referentiel` (authentifié), `GET/POST/PATCH/DELETE /creneaux`
 (lecture authentifiée, écriture direction), `GET /seances`, `GET /seances/:id` (authentifié), annulation/
 report/salle/remplaçant (direction), `POST /semestres/:id/publication` (direction), `GET /enseignants/charge`
-(direction), CRUD structure académique — départements/classes/UE/chapitres/salles/années/semestres — sous
+(direction), CRUD structure académique (départements/classes/UE/chapitres/salles/années/semestres) sous
 `direction` (`structure.controller.ts`).
 
 **Pointage** (`pointage/`) : `POST /seances/:id/demarrage`, `GET /seances/:id/qr`, `GET /seances/:id/appel`,
 `POST /seances/:id/presences`, `POST /seances/:id/cloture` (rôle enseignant) ; `POST /pointage/scan`,
 `POST /pointage/scan-differe` (rôle étudiant) ; `GET /presences/moi`, `POST /presences/:id/justificatif` (rôle
-étudiant ; jusqu'à 5 pièces, champ `fichiers` — le champ `fichier` à pièce unique reste accepté) ; `POST /presences/:id/decision`, `GET /justificatifs` (rôle scolarité) ;
-`GET /fichiers/justificatifs/:id` (pièce principale) et `GET /fichiers/justificatifs/:id/:pieceId` (une pièce précise) (accès contrôlé en code, pas par rôle statique — propriétaire ou scolarité).
+étudiant ; jusqu'à 5 pièces, champ `fichiers` - le champ `fichier` à pièce unique reste accepté) ; `POST /presences/:id/decision`, `GET /justificatifs` (rôle scolarité) ;
+`GET /fichiers/justificatifs/:id` (pièce principale) et `GET /fichiers/justificatifs/:id/:pieceId` (une pièce précise) (accès contrôlé en code, pas par rôle statique - propriétaire ou scolarité).
 
 **Suivi** (`suivi/`) : `GET /delegue/seances`, `POST /seances/:id/fiche` (étudiant délégué) ; `GET /fiches`,
 `POST /fiches/:id/signature` / `/contestation`, `GET /enseignant/ues` (enseignant) ; `GET /progression`
@@ -288,7 +288,7 @@ report/salle/remplaçant (direction), `POST /semestres/:id/publication` (directi
 **Restitution** (`restitution/`) : `GET /notifications` (authentifié) ; `GET /tableau-de-bord` (scolarité,
 direction) ; `GET /assiduite-cours` (enseignant) ; `GET /export` (authentifié, périmètre filtré par rôle).
 
-**Santé** : `GET /health` — public, vérifie aussi la connexion DB.
+**Santé** : `GET /health` - public, vérifie aussi la connexion DB.
 
 75 de ces routes sont couvertes par la collection Postman (voir [Tests](#tests)) ; le détail exact des DTO
 d'entrée/sortie de chacune vit dans `lib/api-types.ts` à la racine du dépôt (contrat partagé avec le web et le
@@ -299,11 +299,11 @@ mobile) et dans les `dto/*.dto.ts` de chaque module.
 Trois niveaux, chacun avec sa propre config Vitest, plus la collection Postman :
 
 ```bash
-npm run test              # unitaires — logique pure, repositories mockés, aucune base
-npm run test:integration  # intégration — contre un vrai Postgres (docker-compose.test.yml, JAMAIS Supabase)
-npm run test:e2e          # e2e — HTTP complet (supertest) contre la même base
+npm run test              # unitaires - logique pure, repositories mockés, aucune base
+npm run test:integration  # intégration - contre un vrai Postgres (docker-compose.test.yml, JAMAIS Supabase)
+npm run test:e2e          # e2e - HTTP complet (supertest) contre la même base
 npm run test:cov          # couverture (seuils dans vitest.config.ts)
-npm run test:api          # collection Postman/Newman — voir postman/POSTMAN.md
+npm run test:api          # collection Postman/Newman - voir postman/POSTMAN.md
 ```
 
 Pour lancer intégration/e2e en local avec un Postgres jetable :
@@ -341,7 +341,7 @@ partagée avec `test:e2e`/`test:integration`, et journal des bugs réels trouvé
 Cible Render (voir le document de déploiement du mémoire) : `GET /health` est le premier endpoint vérifié
 après déploiement (répond `{"statut":"ok","base":"connectee"}` seulement si la connexion Postgres fonctionne
 réellement, pas juste si le process est vivant). En production, `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`
-doivent être configurées avant tout déploiement — sans elles, `main.ts` journalise un avertissement au
+doivent être configurées avant tout déploiement - sans elles, `main.ts` journalise un avertissement au
 démarrage : les justificatifs partiraient sur le disque éphémère de Render et seraient perdus au redéploiement
 suivant.
 
@@ -356,11 +356,11 @@ suivant.
   `taskkill //PID <pid> //T //F` sous Windows (un simple `kill` ne suffit pas toujours dans Git Bash).
 - **Base de test locale « sale »** entre deux sessions de travail (données laissées par un run précédent) :
   tronquer avant de rejouer une suite qui suppose une base vide plutôt que de déboguer un échec de contrainte
-  FK qui n'a rien à voir avec le code — les 21 tables métier, jamais `migrations`.
+  FK qui n'a rien à voir avec le code - les 21 tables métier, jamais `migrations`.
 - **Régénérer la collection Postman après toute modification de `build-collection.mjs`** : `npm run test:api`
-  exécute le JSON déjà généré (`CIRAS-API.postman_collection.json`), pas le générateur — éditer l'un sans
+  exécute le JSON déjà généré (`CIRAS-API.postman_collection.json`), pas le générateur - éditer l'un sans
   relancer `node postman/build-collection.mjs` n'a aucun effet.
 - **Chiffrement au repos** : perdre `CIRAS_CLE_CHIFFREMENT` rend irrécupérables toutes les données déjà
-  chiffrées avec elle (identité, justificatifs) — à sauvegarder comme un secret de premier ordre. Ne jamais la
+  chiffrées avec elle (identité, justificatifs) - à sauvegarder comme un secret de premier ordre. Ne jamais la
   régénérer sans avoir d'abord fait tourner une migration de déchiffrement/rechiffrement sur les données
   existantes (voir le modèle dans `ChiffrementDonneesSensibles`).

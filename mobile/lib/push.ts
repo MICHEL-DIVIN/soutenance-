@@ -45,7 +45,7 @@ let dernierJeton: string | null = null;
 
 /**
  * Demande l'autorisation (une seule fois), crée le canal Android et enregistre le téléphone auprès du serveur
- * pour la session courante. Renvoie le jeton, ou `null` si les notifications sont indisponibles ou refusées —
+ * pour la session courante. Renvoie le jeton, ou `null` si les notifications sont indisponibles ou refusées -
  * jamais d'erreur : l'application doit fonctionner sans.
  */
 export async function enregistrerPush(): Promise<string | null> {
@@ -82,7 +82,7 @@ export async function retirerPush(): Promise<void> {
 }
 
 /**
- * Appelle `surToucher` avec le lien de la notification touchée — application en arrière-plan, ou fermée
+ * Appelle `surToucher` avec le lien de la notification touchée - application en arrière-plan, ou fermée
  * (la notification qui l'a ouverte est rejouée au démarrage). Renvoie la fonction de désabonnement.
  */
 export function ecouterNotificationsTouchees(surToucher: (lien: string | undefined) => void): () => void {

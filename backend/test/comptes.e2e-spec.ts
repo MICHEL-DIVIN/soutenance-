@@ -123,7 +123,7 @@ describe("Comptes (e2e)", () => {
       // Autorisé : moi.
       await request(app.getHttpServer()).get("/auth/moi").set("Cookie", cookie).expect(200);
       // Refusé : toute autre route protégée (ici comptes-etudiants, même si le rôle ne correspondrait pas
-      // non plus — le blocage mot de passe doit intervenir avant la vérification de rôle).
+      // non plus - le blocage mot de passe doit intervenir avant la vérification de rôle).
       const r = await request(app.getHttpServer()).get("/comptes-etudiants").set("Cookie", cookie).expect(403);
       expect(r.body.code).toBe("MOT_DE_PASSE_A_CHANGER");
     });

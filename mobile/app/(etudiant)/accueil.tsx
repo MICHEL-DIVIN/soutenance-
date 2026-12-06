@@ -49,7 +49,7 @@ export default function AccueilEtudiant() {
 
   const classeInfo = referentiel?.classes.find((c) => c.id === profil?.classeId);
   const classe = classeInfo?.nom;
-  // CIRAS : le calendrier de semestre diffère entre licences et masters — jamais `semestreCourantId` seul,
+  // CIRAS : le calendrier de semestre diffère entre licences et masters - jamais `semestreCourantId` seul,
   // qui peut pointer vers l'autre cycle que celui de l'étudiant. Voir lib/lmd.ts.
   const semestreActuel = classeInfo && referentiel ? semestreCourantDuCycle(referentiel, cycleDuNiveau(classeInfo.niveau)) : undefined;
   const semestreLibelle = (classeInfo && semestreActuel && libelleSemestreLmd(classeInfo.niveau, semestreActuel.ordre)) || semestreActuel?.libelle || "ce semestre";
@@ -112,7 +112,7 @@ export default function AccueilEtudiant() {
       id: "seance",
       kicker: ongoing ? `Séance en cours · ${cible.heureDebut}–${cible.heureFin}` : `Aujourd'hui · ${cible.heureDebut}`,
       title: cible.ue.nom,
-      subtitle: `${cible.salle.nom} — ${cible.enseignant.nom}`,
+      subtitle: `${cible.salle.nom} - ${cible.enseignant.nom}`,
       ctaLabel: ongoing ? (dejaScanne ? "Présence envoyée" : "Scanner mon code") : "Emploi du temps",
       ctaIcon: ongoing && dejaScanne ? "checkmark-circle" : undefined,
       onPress: ongoing ? () => router.push(dejaScanne ? "/(etudiant)/presences" : "/(etudiant)/scanner") : () => router.push("/(etudiant)/emploi-du-temps"),

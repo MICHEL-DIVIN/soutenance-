@@ -10,7 +10,7 @@ import type { Notification } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
-/** « il y a 5 min », « hier », « 12 oct. » — la date d'un avis enregistré. */
+/** « il y a 5 min », « hier », « 12 oct. » - la date d'un avis enregistré. */
 function depuis(iso: string): string {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
   if (minutes < 1) return "À l'instant";

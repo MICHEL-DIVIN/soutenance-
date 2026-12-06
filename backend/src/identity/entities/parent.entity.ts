@@ -17,11 +17,11 @@ export class ParentEntity {
   prenom!: string;
 
   /** Déterministe : recherché par égalité (dédoublonnage d'un parent déjà connu par son numéro, voir
-   * `EtudiantsService`) — voir le commentaire équivalent sur `UtilisateurEntity.contact`. */
+   * `EtudiantsService`) - voir le commentaire équivalent sur `UtilisateurEntity.contact`. */
   @Column("text", { transformer: transformerChiffreDeterministe })
   contact!: string;
 
-  /** Colonne texte libre (pas d'enum Postgres) — les valeurs admises sont contrôlées côté DTO, voir
+  /** Colonne texte libre (pas d'enum Postgres) - les valeurs admises sont contrôlées côté DTO, voir
    * `dossier/entities/enums.ts`. « Mère »/« Père » sont uniques par étudiant, jamais « Tuteur ». */
   @Column("text")
   lienFiliation!: LienFiliation;

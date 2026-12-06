@@ -14,7 +14,7 @@ const TENTATIVES_MAX = 5;
 export class OtpService {
   constructor(@InjectRepository(CodeVerificationEntity) private readonly codes: Repository<CodeVerificationEntity>) {}
 
-  /** Retourne le code EN CLAIR (à envoyer par SMS) — seul son hash est persisté. */
+  /** Retourne le code EN CLAIR (à envoyer par SMS) - seul son hash est persisté. */
   async creer(utilisateurId: string, objet: ObjetCode, nouveauContact: string | null = null): Promise<string> {
     const code = codeUsageUnique();
     await this.codes.save(

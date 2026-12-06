@@ -1,10 +1,10 @@
 /**
- * CU33, scénario alternatif 3 — « retard constaté sur un programme ».
+ * CU33, scénario alternatif 3 - « retard constaté sur un programme ».
  *
  * Le retard se mesure en confrontant la part du programme réellement traitée (taux, dérivé des seules fiches
  * signées) à la part du volume horaire déjà consommée : une UE qui a brûlé 70 % de ses heures en n'ayant traité
- * que 45 % de ses chapitres accuse un retard de 25 points. Un taux bas ne suffit pas à conclure — en début de
- * semestre il est normal — c'est l'écart entre le temps dépensé et le programme couvert qui fait le retard.
+ * que 45 % de ses chapitres accuse un retard de 25 points. Un taux bas ne suffit pas à conclure - en début de
+ * semestre il est normal - c'est l'écart entre le temps dépensé et le programme couvert qui fait le retard.
  *
  * À ne pas confondre avec le retard d'un étudiant à une séance, que le système ne gère pas : le pointage est
  * binaire (présent / absent), conformément au modèle de classes.

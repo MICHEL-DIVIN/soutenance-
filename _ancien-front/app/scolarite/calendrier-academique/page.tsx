@@ -195,7 +195,7 @@ export default function CalendrierAcademiquePage() {
             </div>
             <p className="font-display text-2xl font-medium text-ink">{holidaysCount}</p>
             <p className="text-sm text-ink-muted">
-              Dernier ajouté : {lastFerie ? lastFerie.label : "—"}
+              Dernier ajouté : {lastFerie ? lastFerie.label : "-"}
             </p>
           </Card>
           <Card className="flex flex-col gap-3">
@@ -349,7 +349,7 @@ export default function CalendrierAcademiquePage() {
                           <Badge tone={EVENT_TONE[ev.type]}>{ev.label}</Badge>
                         </button>
                       ))}
-                      {dayEvents.length === 0 && <span className="text-xs text-ink-muted/50">—</span>}
+                      {dayEvents.length === 0 && <span className="text-xs text-ink-muted/50">-</span>}
                     </div>
                   </div>
                 );

@@ -51,7 +51,7 @@ export const PERIOD_LABELS: Record<Period, string> = {
   S2: "S2",
 };
 
-// Assiduité de base par étudiant — cohérente avec le web, où Sarah Martin et
+// Assiduité de base par étudiant - cohérente avec le web, où Sarah Martin et
 // Ibrahim Ba cumulent des absences (studentAttendanceHistory).
 const RELIABILITY: Record<string, number> = {
   "L3-2023-045": 0.95,

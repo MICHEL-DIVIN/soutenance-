@@ -62,7 +62,7 @@ export default function EcueProgrammesPage() {
   const [chapterForm, setChapterForm] = useState(emptyChapter);
 
   const filtered = ecuePrograms.filter((e) => e.department === department);
-  // Repli sur le premier ECUE du département tant que rien n'a été cliqué —
+  // Repli sur le premier ECUE du département tant que rien n'a été cliqué -
   // notamment juste après l'hydratation, où selectedCode démarre à null.
   const selected = ecuePrograms.find((e) => e.code === selectedCode) ?? filtered[0];
   // Même repli pour la classe : selectedClasse démarre vide (avant hydratation),
@@ -404,14 +404,14 @@ export default function EcueProgrammesPage() {
                     </div>
                   ))}
                 {selected.groups.filter((g) => g.classe === effectiveClasse || g.classe === "Toutes").length === 0 && (
-                  <p className="text-sm text-ink-muted">Aucun groupe défini — gérer depuis Affectations.</p>
+                  <p className="text-sm text-ink-muted">Aucun groupe défini - gérer depuis Affectations.</p>
                 )}
               </div>
             </div>
 
             <div>
               <p className="mb-3 text-sm font-semibold text-ink">
-                Syllabus &amp; Chapitres <span className="font-normal text-ink-muted">— {effectiveClasse}</span>
+                Syllabus &amp; Chapitres <span className="font-normal text-ink-muted">- {effectiveClasse}</span>
               </p>
               <div className="flex flex-col gap-3 border-l-2 border-line pl-4">
                 {selected.syllabus.map((chapter) => {
@@ -481,7 +481,7 @@ export default function EcueProgrammesPage() {
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-full border border-dashed border-line px-4 py-2.5 text-center">
                   <span className="text-xs font-medium text-ink-muted">
-                    Validation impossible —{" "}
+                    Validation impossible -{" "}
                     {selected.syllabus
                       .reduce((sum, c) => sum + Math.max(0, c.hours - (selectedProgress.doneHours[c.title] ?? 0)), 0)
                       .toFixed(1)}
@@ -620,7 +620,7 @@ export default function EcueProgrammesPage() {
         open={chapterOpen}
         onClose={() => setChapterOpen(false)}
         title="Ajouter un chapitre"
-        description={selected ? `${selected.name} — s'applique à toutes les classes de cette ECUE` : undefined}
+        description={selected ? `${selected.name} - s'applique à toutes les classes de cette ECUE` : undefined}
       >
         <div className="flex flex-col gap-4">
           <FormField label="Titre">

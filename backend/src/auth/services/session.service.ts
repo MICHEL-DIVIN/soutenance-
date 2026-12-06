@@ -12,7 +12,7 @@ const DUREE_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 export class SessionService {
   constructor(@InjectRepository(SessionEntity) private readonly sessions: Repository<SessionEntity>) {}
 
-  /** Retourne le jeton EN CLAIR (à renvoyer une seule fois au client) — seul son hash est persisté. */
+  /** Retourne le jeton EN CLAIR (à renvoyer une seule fois au client) - seul son hash est persisté. */
   async creer(utilisateurId: string, client: ClientSession): Promise<{ jeton: string; session: SessionEntity }> {
     const jeton = nouveauJeton();
     const session = this.sessions.create({

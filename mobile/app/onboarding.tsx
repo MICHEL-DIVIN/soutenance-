@@ -25,7 +25,7 @@ import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
 // Présentation eduKa (premier lancement). Chaque étape montre une vraie
-// fonction de l'app dans le panneau bleu, cadrée par les coins du scanner —
+// fonction de l'app dans le panneau bleu, cadrée par les coins du scanner -
 // le motif qui revient dans l'app (écran de scan).
 type Step = {
   id: string;

@@ -24,7 +24,7 @@ export { EcranErreur as ErrorBoundary };
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-// CU17 hors ligne : câblé une seule fois, quel que soit le profil (étudiant comme enseignant) — vide la file
+// CU17 hors ligne : câblé une seule fois, quel que soit le profil (étudiant comme enseignant) - vide la file
 // de scans mis en attente dès que le réseau revient.
 demarrerSynchronisation();
 

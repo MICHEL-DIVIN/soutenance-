@@ -63,7 +63,7 @@ export class SuiviService {
   }
 
   /** Vérifie que l'étudiant détient un mandat (délégué/sous-délégué) pour la classe de cette séance,
-   * sur l'année académique courante — lève 403 sinon. */
+   * sur l'année académique courante - lève 403 sinon. */
   private async exigerMandatPour(etudiantId: string, seance: SeanceEntity): Promise<void> {
     const anneeId = await this.anneeCouranteId();
     if (!anneeId) throw new InterditException("Aucune année académique en cours.");
@@ -417,7 +417,7 @@ export class SuiviService {
         return {
           classe: { id: classeId, nom: classeNom },
           ue: p.ue,
-          enseignant: enseignant ? nomComplet(enseignant) : "—",
+          enseignant: enseignant ? nomComplet(enseignant) : "-",
           taux: p.taux,
           heuresEffectuees: p.heuresEffectuees,
           chapitresNonTraites: nonTraites,
@@ -433,7 +433,7 @@ export class SuiviService {
   }
 
   /** CU33, détail : la progression d'une UE pour une classe, accompagnée des séances effectuées et de leur
-   * fiche (si rédigée) — vue « drill-down » depuis le tableau d'avancement. */
+   * fiche (si rédigée) - vue « drill-down » depuis le tableau d'avancement. */
   async detailAvancement(ueId: string, classeId: string, filtres: { du?: string; au?: string }) {
     const progression = await this.calculerProgression(ueId, { classeIds: [classeId], du: filtres.du, au: filtres.au });
 

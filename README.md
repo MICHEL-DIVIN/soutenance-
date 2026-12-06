@@ -1,4 +1,4 @@
-# eduKa — Plateforme de gestion de la vie académique
+# eduKa - Plateforme de gestion de la vie académique
 
 eduKa numérise les trois suivis qu'un établissement d'enseignement supérieur tient encore souvent sur papier : **qui était présent à quel cours**, **ce qui a réellement été enseigné**, et **pourquoi un étudiant était absent**.
 

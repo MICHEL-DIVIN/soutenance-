@@ -52,7 +52,7 @@ const REFUS: Record<string, { titre: string; icone: IoniconName }> = {
   RESEAU: { titre: "Connexion impossible", icone: "cloud-offline-outline" },
 };
 
-/** CU17 — Se signaler présent en scannant le QR dynamique affiché sur la tablette de la salle. */
+/** CU17 - Se signaler présent en scannant le QR dynamique affiché sur la tablette de la salle. */
 export default function ScannerScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -101,7 +101,7 @@ export default function ScannerScreen() {
       let r;
       try {
         // Localisation déjà autorisée (ou déjà réclamée) : la position part avec le premier envoi, sans attendre
-        // que le serveur la réclame — un aller-retour réseau de moins. Elle est presque toujours déjà captée depuis
+        // que le serveur la réclame - un aller-retour réseau de moins. Elle est presque toujours déjà captée depuis
         // l'ouverture du scanner, donc disponible sans attente.
         const avecPosition = positionDejaRequise() || (await localisationAutorisee());
         r = await envoyer(avecPosition ? await obtenirPosition() : undefined);
@@ -222,7 +222,7 @@ export default function ScannerScreen() {
                   {enCours.ue.nom}
                 </Text>
                 <Text style={styles.sessionMeta} numberOfLines={1}>
-                  {enCours.salle.nom} — {enCours.enseignant.nom}
+                  {enCours.salle.nom} - {enCours.enseignant.nom}
                 </Text>
               </>
             ) : (
@@ -326,7 +326,7 @@ function FeuilleResultat({ resultat, onRecommencer, onFermer }: { resultat: Resu
             <View style={styles.resultCard}>
               <LigneResultat icone="book-outline" libelle="Cours" valeur={resultat.seance.ue.nom} />
               <LigneResultat icone="time-outline" libelle="Créneau" valeur={`${resultat.seance.heureDebut}–${resultat.seance.heureFin}`} />
-              <LigneResultat icone="location-outline" libelle="Salle" valeur={`${resultat.seance.salle.nom} — ${resultat.seance.enseignant.nom}`} />
+              <LigneResultat icone="location-outline" libelle="Salle" valeur={`${resultat.seance.salle.nom} - ${resultat.seance.enseignant.nom}`} />
             </View>
           )}
           <View style={styles.resultActions}>

@@ -11,7 +11,7 @@ import { api, messageErreur } from "@/lib/api";
 // Ratio réel du PNG (1536×1024).
 const ILLUSTRATION_RATIO = 1536 / 1024;
 
-/** CU26 — Réinitialiser son mot de passe oublié, par code à usage unique envoyé par SMS. */
+/** CU26 - Réinitialiser son mot de passe oublié, par code à usage unique envoyé par SMS. */
 export default function MotDePasseOublieScreen() {
   const { width } = useWindowDimensions();
   const largeurImage = Math.min(width * 0.6, 250);

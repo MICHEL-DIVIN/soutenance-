@@ -16,7 +16,7 @@ export class ActivationDto {
   @MaxLength(256)
   identifiantAppareil!: string;
 
-  /** Marque, modèle et système du téléphone, tels que l'application les lit — montrés à la Scolarité. */
+  /** Marque, modèle et système du téléphone, tels que l'application les lit - montrés à la Scolarité. */
   @IsOptional()
   @IsString()
   @MaxLength(120)

@@ -7,7 +7,7 @@ import { deriverRoles, type Role } from "../auth/roles.js";
 export type TypeUtilisateur = "etudiant" | "enseignant" | "personnel";
 
 /**
- * Porte `ProfilSession` de `lib/domain.ts` — jamais de hash ni de donnée serveur-only. `estDelegue`/`classeId`
+ * Porte `ProfilSession` de `lib/domain.ts` - jamais de hash ni de donnée serveur-only. `estDelegue`/`classeId`
  * dépendent de l'inscription et du bureau de classe de l'année en cours : calculés par `AuthService`
  * (`situationEtudiant`) et passés ici ; valeur neutre pour un enseignant ou un membre du personnel.
  */

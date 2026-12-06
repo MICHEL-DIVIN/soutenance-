@@ -23,7 +23,7 @@ import { voitToutEtablissement, type Perimetre } from "../perimetre.js";
 
 /** Rôles/identité de l'appelant, pour la visibilité (CU2/CU20) : un étudiant ne voit que sa classe, un
  * enseignant ne voit que ses propres séances, sauf s'il cumule un rôle administratif ET demande le périmètre
- * `etablissement` (écrans Scolarité/Direction) — voir `voitToutEtablissement`. */
+ * `etablissement` (écrans Scolarité/Direction) - voir `voitToutEtablissement`. */
 export type ContexteAppelant = { roles: Role[]; utilisateurId?: string; perimetre?: Perimetre };
 
 @Injectable()
@@ -42,7 +42,7 @@ export class SeancesService {
     private readonly avis: AvisPushService,
   ) {}
 
-  /** Classe où l'étudiant est inscrit (actif/redoublant) pour l'année académique courante — `null` si aucune.
+  /** Classe où l'étudiant est inscrit (actif/redoublant) pour l'année académique courante - `null` si aucune.
    * Doublon volontaire de `InscriptionsService.classeActuelle` (module Dossier) : importer `DossierModule` ici
    * créerait un cycle (Dossier a besoin de `SeanceVueService`, exporté par ce module). */
   private async classeActuelleDe(etudiantId: string): Promise<string | null> {
@@ -99,7 +99,7 @@ export class SeancesService {
   }
 
   /** Vérifie qu'`appelant` peut consulter cette séance (personnel, enseignant concerné, ou étudiant de la
-   * classe) puis renvoie sa `SeanceVue` — lève 403 sinon. */
+   * classe) puis renvoie sa `SeanceVue` - lève 403 sinon. */
   async obtenirVue(id: string, appelant: ContexteAppelant) {
     const seance = await this.chargerAvecRelations(id);
     const personnel = appelant.roles.includes("direction") || appelant.roles.includes("scolarite");
@@ -114,7 +114,7 @@ export class SeancesService {
   }
 
   /** CU11/CU37 : publie tous les créneaux `brouillon` du semestre puis matérialise les séances manquantes de
-   * TOUS ses créneaux (déjà publiés ou tout juste publiés) — idempotent, ne régénère jamais une date existante.
+   * TOUS ses créneaux (déjà publiés ou tout juste publiés) - idempotent, ne régénère jamais une date existante.
    * Saute les dates couvertes par un congé/une session d'examens/de rattrapage (calendrier académique, CU37)
    * qui concerne la parité LMD de la classe du créneau (ou tout le monde) : pas de séance générée un jour où
    * les cours sont officiellement suspendus. */
@@ -175,7 +175,7 @@ export class SeancesService {
     return annulee;
   }
 
-  /** CU12 : ne mute jamais la séance d'origine au-delà de son statut — crée une nouvelle ligne, trace d'audit
+  /** CU12 : ne mute jamais la séance d'origine au-delà de son statut - crée une nouvelle ligne, trace d'audit
    * complète. Refuse un report dans le passé ou au-delà de la fin du semestre du créneau. */
   async reporter(id: string, nouvelleDate: string, motif?: string): Promise<SeanceEntity> {
     const nouvelle = await this.dataSource.transaction(async (manager) => {
@@ -244,7 +244,7 @@ export class SeancesService {
   }
 
   /** Refuse une date où la classe, l'enseignant (remplaçant compris) ou la salle (salle modifiée comprise) ont
-   * déjà une séance prévue ou en cours qui chevauche l'horaire — utilisé par le report. */
+   * déjà une séance prévue ou en cours qui chevauche l'horaire - utilisé par le report. */
   private async exigerCreneauLibre(
     manager: EntityManager,
     cible: { date: string; heureDebut: string; heureFin: string; classeId: string; enseignantId: string; salleId: string },

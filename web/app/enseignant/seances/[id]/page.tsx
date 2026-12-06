@@ -94,7 +94,7 @@ export default function PageSeance() {
   const [sansTelephone, setSansTelephone] = useState<Set<string>>(new Set());
 
   // Pendant la séance, la feuille d'appel se met à jour au fil des scans (4 s). Avant le démarrage, un
-  // rythme plus lent (20 s) suffit — mais reste nécessaire : sans lui, le bouton « Démarrer » (gated par
+  // rythme plus lent (20 s) suffit - mais reste nécessaire : sans lui, le bouton « Démarrer » (gated par
   // `peutDemarrer`, qui dépend de l'heure actuelle) ne se réévalue jamais si l'onglet reste ouvert depuis
   // avant l'ouverture de la fenêtre des 30 minutes, tant que rien d'autre ne déclenche un rendu. Idem si la
   // Direction annule/reporte la séance entre-temps (CU12/13) : sans ce sondage, la page resterait figée sur
@@ -136,7 +136,7 @@ export default function PageSeance() {
       { etudiantId: ligne.etudiantId, statut, sansTelephone: statut === "present" && sansTelephone.has(ligne.etudiantId) },
       (r) => {
         const { parentsNotifies } = r as { parentsNotifies: number };
-        return `${ligne.prenom} ${ligne.nom} marqué${statut === "present" ? " présent" : " absent"}${parentsNotifies ? " — parent notifié par SMS" : ""}.`;
+        return `${ligne.prenom} ${ligne.nom} marqué${statut === "present" ? " présent" : " absent"}${parentsNotifies ? " - parent notifié par SMS" : ""}.`;
       }
     );
 

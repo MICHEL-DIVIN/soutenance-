@@ -67,7 +67,7 @@ export default function PresencesScreen() {
       pathname: "/justifications",
       params: {
         occurrence: e.key,
-        label: `${formatLongDate(e.date)} · ${slotLabel(e.session.slot)} — ${e.subject.name}`,
+        label: `${formatLongDate(e.date)} · ${slotLabel(e.session.slot)} - ${e.subject.name}`,
       },
     });
 
@@ -98,7 +98,7 @@ export default function PresencesScreen() {
           <View style={styles.summaryTop}>
             <View>
               <Text style={styles.summaryLabel}>Taux d&apos;assiduité</Text>
-              <Text style={styles.summaryValue}>{rate === null ? "—" : `${rate}%`}</Text>
+              <Text style={styles.summaryValue}>{rate === null ? "-" : `${rate}%`}</Text>
               <Text style={styles.summaryHint}>
                 {filtered.length} séance{filtered.length > 1 ? "s" : ""} sur la période
               </Text>
@@ -184,7 +184,7 @@ export default function PresencesScreen() {
                       <Text style={styles.subjectName} numberOfLines={1}>
                         {s.name}
                       </Text>
-                      <Text style={[styles.subjectRate, { color: t.fg }]}>{r === null ? "—" : `${r}%`}</Text>
+                      <Text style={[styles.subjectRate, { color: t.fg }]}>{r === null ? "-" : `${r}%`}</Text>
                     </View>
                     <View style={styles.miniTrack}>
                       <View style={[styles.miniFill, { width: `${r ?? 0}%`, backgroundColor: t.bar }]} />

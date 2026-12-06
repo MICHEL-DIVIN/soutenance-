@@ -202,7 +202,7 @@ function ConfirmerSeanceContent() {
                   </h2>
                   <p className="text-sm text-ink-muted">
                     Remplie par <strong>{selected.filledBy?.name}</strong>
-                    {selected.filledBy?.role === "Enseignant" && " — à titre de remplacement (R3 bis)"} à{" "}
+                    {selected.filledBy?.role === "Enseignant" && " - à titre de remplacement (R3 bis)"} à{" "}
                     {selected.filledBy?.at}.
                   </p>
                 </div>
@@ -429,7 +429,7 @@ function ConfirmerSeanceContent() {
       <aside className="flex w-80 shrink-0 flex-col gap-6">
         <Card>
           <p className="mb-4 text-sm font-semibold uppercase tracking-wide text-ink-muted">
-            {isToday ? "Séances (aujourd'hui)" : `Séances — ${formatDayLabel(viewDate)}`}
+            {isToday ? "Séances (aujourd'hui)" : `Séances - ${formatDayLabel(viewDate)}`}
           </p>
           <div className="flex flex-col gap-3">
             {daySessions.map((session) => {

@@ -11,10 +11,10 @@ type Props = {
   showAxis?: boolean;
   annotation?: string;
   showLegend?: boolean;
-  /** Échelle haute de l'axe Y — 100 pour un pourcentage, ou la valeur max
+  /** Échelle haute de l'axe Y - 100 pour un pourcentage, ou la valeur max
    * réelle des séries pour une grandeur absolue (heures, effectifs...). */
   max?: number;
-  /** Suffixe affiché après chaque valeur (axe, infobulles, badge) — "%" par
+  /** Suffixe affiché après chaque valeur (axe, infobulles, badge) - "%" par
    * défaut, ou " h" / autre unité pour une grandeur non pourcentage. */
   unit?: string;
 };
@@ -30,7 +30,7 @@ function pointsFor(values: number[], height: number, max: number) {
   });
 }
 
-/** Courbe lissée (Catmull-Rom → Bézier) — le rendu arrondi d'eduKa. */
+/** Courbe lissée (Catmull-Rom → Bézier) - le rendu arrondi d'eduKa. */
 function smoothPath(points: readonly (readonly [number, number])[]) {
   if (points.length < 2) return "";
   let d = `M ${points[0][0]} ${points[0][1]}`;
@@ -127,7 +127,7 @@ export function LineProgressChart({
               {annotation}
             </div>
           )}
-          {/* Valeur du dernier point « réel » toujours visible — sans elle,
+          {/* Valeur du dernier point « réel » toujours visible - sans elle,
               une courbe sans axe ni légende de valeurs ne dit rien de concret
               au lecteur tant qu'il ne survole pas le graphique. Remplacée par
               l'infobulle de survol dès que le curseur est sur le graphique. */}
@@ -152,7 +152,7 @@ export function LineProgressChart({
                 top: `${(hoverActual[1] / height) * 100}%`,
               }}
             >
-              {labels[hoverIndex]} — {actual[hoverIndex]}{unit}
+              {labels[hoverIndex]} - {actual[hoverIndex]}{unit}
               {projected[hoverIndex] !== undefined && (
                 <span className="ml-1.5 font-normal text-white/60">vs {projected[hoverIndex]}{unit} prévu</span>
               )}
@@ -279,7 +279,7 @@ export function LineProgressChart({
             </g>
           )}
 
-          {/* Zone de capture du survol — transparente, posée au-dessus de tout
+          {/* Zone de capture du survol - transparente, posée au-dessus de tout
               le reste pour détecter la position du curseur sur toute la largeur
               du graphique, y compris là où rien n'est peint (pas de fill par défaut). */}
           <rect

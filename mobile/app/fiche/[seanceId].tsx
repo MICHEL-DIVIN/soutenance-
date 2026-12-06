@@ -12,7 +12,7 @@ import type { Chapitre, FicheVue, Referentiel, SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
-/** CU5 — Rédiger (ou corriger après contestation) la fiche de cours d'une séance effectuée. */
+/** CU5 - Rédiger (ou corriger après contestation) la fiche de cours d'une séance effectuée. */
 export default function FicheScreen() {
   const { seanceId } = useLocalSearchParams<{ seanceId: string }>();
   const { donnees: seance } = useApi<SeanceVue>(`seances/${seanceId}`);

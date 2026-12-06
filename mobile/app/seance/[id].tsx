@@ -24,7 +24,7 @@ import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
 /** CU18 hors ligne : régénère localement le contenu/l'expiration du QR à partir du secret mis en cache, sans
- * aucun appel réseau — `null` tant que le secret n'est pas encore connu (ni provenant du fetch en ligne, ni du
+ * aucun appel réseau - `null` tant que le secret n'est pas encore connu (ni provenant du fetch en ligne, ni du
  * cache local d'une lecture précédente). */
 function useQrHorsLigne(actif: boolean, seanceId: string | undefined, secretSeance: string | null): { contenu: string; genereA: string; expireA: string } | null {
   const [local, setLocal] = useState<{ contenu: string; genereA: string; expireA: string } | null>(null);
@@ -56,7 +56,7 @@ function useSecondesRestantes(expireA: string | null | undefined) {
   return restant;
 }
 
-/** CU18 — QR dynamique renouvelé toutes les 30 s ; affichable en plein écran sur la tablette ou le téléphone. */
+/** CU18 - QR dynamique renouvelé toutes les 30 s ; affichable en plein écran sur la tablette ou le téléphone. */
 function BlocQR({ qr, taille, surFondBleu = false }: { qr: QRCourant | null; taille: number; surFondBleu?: boolean }) {
   const restant = useSecondesRestantes(qr?.expireA);
   if (!qr?.contenu) return surFondBleu ? <ActivityIndicator color={colors.white} style={{ height: taille }} /> : <Chargement />;

@@ -12,7 +12,7 @@ import { creneauVue, RELATIONS_CRENEAU_VUE } from "./creneau-vue.js";
 export type FiltresCharge = { semestreId?: string; departementId?: string };
 
 /** Porte `chargeEnseignants` de `lib/server/modules/planification.ts` (CU32) : charge et disponibilité des
- * enseignants — UE dont chacun est titulaire, volume horaire prévu, créneaux publiés/provisoires. */
+ * enseignants - UE dont chacun est titulaire, volume horaire prévu, créneaux publiés/provisoires. */
 @Injectable()
 export class ChargeService {
   constructor(

@@ -78,7 +78,7 @@ export class PointageService {
     return this.construireReponseQR(seance);
   }
 
-  // --- CU18 : QR courant, calculé (jamais réécrit en base — voir `regles.ts`) ---
+  // --- CU18 : QR courant, calculé (jamais réécrit en base - voir `regles.ts`) ---
   async qrCourant(seanceId: string, utilisateurId: string) {
     const seance = await this.chargerSeance(seanceId);
     this.verifierResponsable(seance, utilisateurId);
@@ -87,7 +87,7 @@ export class PointageService {
   }
 
   /** Construit la réponse QR (démarrage et lecture courante partagent exactement le même contrat, y compris
-   * le secret de séance — c'est le seul mécanisme de distribution du secret au(x) appareil(s) du prof, pour
+   * le secret de séance - c'est le seul mécanisme de distribution du secret au(x) appareil(s) du prof, pour
    * qu'il puisse continuer à générer le QR localement s'il perd le réseau ensuite). */
   private async construireReponseQR(seance: SeanceEntity) {
     const maintenant = new Date();
@@ -171,7 +171,7 @@ export class PointageService {
 
     const seance = await this.seances.findOne({ where: { id: analyse.seanceId }, relations: RELATIONS_SEANCE_VUE });
     // Contrairement au scan en ligne, la séance a très bien pu être clôturée (par le job planifié) pendant que
-    // tout le monde était hors ligne — on l'accepte tant qu'elle a bien été démarrée un jour.
+    // tout le monde était hors ligne - on l'accepte tant qu'elle a bien été démarrée un jour.
     if (!seance || !seance.horodatageDemarrage || (seance.statut !== "en_cours" && seance.statut !== "effectuee")) {
       throw new SeanceNonEnCoursException();
     }
@@ -199,7 +199,7 @@ export class PointageService {
     return { deja: resultat.deja };
   }
 
-  /** Vérifie la signature HMAC du QR et sa fenêtre de validité — factorisé entre le scan en ligne et différé
+  /** Vérifie la signature HMAC du QR et sa fenêtre de validité - factorisé entre le scan en ligne et différé
    * puisque les deux doivent appliquer exactement la même règle. */
   private verifierQrSigne(seance: SeanceEntity, analyse: { tranche: number; hmac: string }): void {
     const hmacAttendu = calculerHmacQR(seance.secretSeance as string, seance.id, analyse.tranche);
@@ -211,7 +211,7 @@ export class PointageService {
 
   /** Pin l'appareil au premier scan (ou vérifie qu'il correspond déjà), avec une contrainte d'unicité en base
    * (index partiel sur les étudiants uniquement, voir la migration) pour empêcher qu'un même appareil ne
-   * finisse par être pinné à deux comptes étudiants différents — y compris quand deux scans jamais vus en
+   * finisse par être pinné à deux comptes étudiants différents - y compris quand deux scans jamais vus en
    * ligne (donc jamais confrontés l'un à l'autre avant ce point) sont rejoués en lot au retour du réseau. */
   private async pinAppareilOuVerifier(etudiant: EtudiantEntity, identifiantAppareil: string): Promise<void> {
     if (etudiant.identifiantAppareil) {
@@ -409,10 +409,10 @@ export class PointageService {
   }
 
   /**
-   * CU16/28 — jamais un SMS par séance manquée : la 1ʳᵉ absence de l'étudiant dans la journée prévient tout de
+   * CU16/28 - jamais un SMS par séance manquée : la 1ʳᵉ absence de l'étudiant dans la journée prévient tout de
    * suite son/ses parent(s) (signal rapide, cas le plus fréquent) ; les suivantes le même jour sont mises en
    * attente (`parentNotifie=false`) et regroupées en un seul récapitulatif, envoyé dès qu'il ne reste plus de
-   * séance à venir aujourd'hui pour la classe — que ce soit à la clôture qui déclenche cette absence-ci ou,
+   * séance à venir aujourd'hui pour la classe - que ce soit à la clôture qui déclenche cette absence-ci ou,
    * pour une saisie manuelle tardive (jusqu'à 24h après coup), à l'appel qui la constate.
    * Retourne le nombre de SMS réellement envoyés à l'instant (0 si l'absence vient d'être mise en attente).
    */
@@ -470,7 +470,7 @@ export class PointageService {
         await this.sms.envoyer(parent.contact, message, "absence", etudiant.id);
         envoyes++;
       } catch {
-        // Une notification qui échoue ne doit jamais bloquer le pointage — déjà journalisée dans l'outbox
+        // Une notification qui échoue ne doit jamais bloquer le pointage - déjà journalisée dans l'outbox
         // par SmsGatewayService, à charge du drainage périodique de la réessayer.
       }
     }
@@ -501,7 +501,7 @@ export class PointageService {
   }
 }
 
-/** Code Postgres 23505 = violation de contrainte unique — ici, l'index partiel sur `utilisateurs.identifiantAppareil`
+/** Code Postgres 23505 = violation de contrainte unique - ici, l'index partiel sur `utilisateurs.identifiantAppareil`
  * restreint aux étudiants (voir la migration). */
 function estViolationUniciteAppareil(erreur: unknown): boolean {
   return typeof erreur === "object" && erreur !== null && "code" in erreur && (erreur as { code?: unknown }).code === "23505";

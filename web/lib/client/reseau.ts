@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/** Détection de connectivité (CU18 hors ligne) côté web — `navigator.onLine` + les évènements `online`/
+/** Détection de connectivité (CU18 hors ligne) côté web - `navigator.onLine` + les évènements `online`/
  * `offline` suffisent ici : contrairement au mobile, le web n'a pas de file de scans à drainer (il ne fait
  * qu'afficher le QR, jamais scanner), donc pas besoin d'une librairie de détection plus fine que NetInfo. */
 export function useEnLigne(): boolean {

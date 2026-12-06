@@ -15,7 +15,7 @@ export type FiltresEnseignement = ReturnType<typeof useFiltresEnseignement>;
  *  - les UE proposées sont celles qui sont enseignées à la classe choisie ;
  *  - une classe qui n'appartient plus à l'UE choisie est abandonnée d'elle-même.
  *
- * `ueObligatoire` : la page ne sait montrer qu'une UE à la fois (la progression) — pas de « Toutes les UE »,
+ * `ueObligatoire` : la page ne sait montrer qu'une UE à la fois (la progression) - pas de « Toutes les UE »,
  * la première UE est prise d'office.
  * `actif: false` : la page est partagée avec l'étudiant (emploi du temps) ; rien n'est demandé au serveur.
  */
@@ -24,7 +24,7 @@ export function useFiltresEnseignement({ ueObligatoire = false, actif = true }: 
   const { donnees: ues } = useDonnees<MesUE>(actif ? "enseignant/ues" : null);
   const [ueChoisie, setUeChoisie] = useState(() => searchParams.get("ueId") ?? "");
   const [classeChoisie, setClasseChoisie] = useState(() => searchParams.get("classeId") ?? "");
-  // Resynchronise depuis l'URL quand elle change (navigation via un lien avec ueId/classeId, retour arrière) —
+  // Resynchronise depuis l'URL quand elle change (navigation via un lien avec ueId/classeId, retour arrière) -
   // ajustement pendant le rendu plutôt que dans un effet (pattern React officiel pour dériver un état d'une
   // prop externe qui change) : pas de rendu supplémentaire en cascade.
   const paramsActuels = searchParams.toString();

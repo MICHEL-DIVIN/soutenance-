@@ -16,7 +16,7 @@ import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
 /**
- * Onglet central : l'appel du jour. Équivalent, côté enseignant, du scanner de l'étudiant —
+ * Onglet central : l'appel du jour. Équivalent, côté enseignant, du scanner de l'étudiant -
  * CU23 (démarrer), CU18 (QR dynamique), CU6 (saisie manuelle) et CU19 (clôturer) partent tous d'ici.
  */
 export default function AppelScreen() {

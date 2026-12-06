@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /**
- * File d'attente locale des scans tentés hors ligne (CU17 hors ligne) — persistée le temps que le réseau
+ * File d'attente locale des scans tentés hors ligne (CU17 hors ligne) - persistée le temps que le réseau
  * revienne, puis vidée par `synchronisation.ts` via `POST pointage/scan-differe`. Même pattern qu'`AsyncStorage`
- * déjà utilisé pour la session (`lib/session.ts`) : un seul blob JSON, pas de base locale (`expo-sqlite`) —
+ * déjà utilisé pour la session (`lib/session.ts`) : un seul blob JSON, pas de base locale (`expo-sqlite`) -
  * le volume attendu est minime (quelques scans en attente au plus, jamais des centaines).
  */
 
@@ -18,7 +18,7 @@ export type ScanEnAttente = {
   lng?: number;
   precision?: number;
   identifiantAppareil: string;
-  horodatageScan: string; // ISO 8601, capturé au moment du scan réel — jamais celui de l'envoi
+  horodatageScan: string; // ISO 8601, capturé au moment du scan réel - jamais celui de l'envoi
   tentativesEchouees: number;
   derniereErreur?: string;
 };
@@ -35,7 +35,7 @@ async function persister() {
   try {
     await AsyncStorage.setItem(CLE_FILE, JSON.stringify(file));
   } catch {
-    // Une écriture qui échoue ne doit jamais bloquer le scan en cours — l'entrée reste en mémoire pour
+    // Une écriture qui échoue ne doit jamais bloquer le scan en cours - l'entrée reste en mémoire pour
     // cette session, et sera re-persistée au prochain ajout.
   }
 }
@@ -52,7 +52,7 @@ const hydratation = AsyncStorage.getItem(CLE_FILE)
     emettre();
   });
 
-/** Attend l'hydratation depuis AsyncStorage avant de lire/modifier la file — évite d'écraser une file
+/** Attend l'hydratation depuis AsyncStorage avant de lire/modifier la file - évite d'écraser une file
  * persistée par une file vide si un appel arrive avant la fin du chargement initial. */
 export async function pretePourUtilisation(): Promise<void> {
   await hydratation;
@@ -89,7 +89,7 @@ export async function marquerEchecs(echecs: { idLocal: string; erreur: string }[
   await persister();
 }
 
-/** Identifiant purement local (corrélation avec la réponse du serveur, voir `synchronisation.ts`) — jamais
+/** Identifiant purement local (corrélation avec la réponse du serveur, voir `synchronisation.ts`) - jamais
  * envoyé comme identifiant métier, pas besoin d'être cryptographiquement fort. */
 export function genererIdLocal(): string {
   return `loc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;

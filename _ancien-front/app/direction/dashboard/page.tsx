@@ -57,7 +57,7 @@ function severityFor(type: string): keyof typeof SEVERITY_LABEL {
 }
 
 // Même correspondance que Comptes & Accès : Enseignant = accent, Bureau de
-// Classe = info — la source d'un incident se lit comme un rôle utilisateur.
+// Classe = info - la source d'un incident se lit comme un rôle utilisateur.
 const SOURCE_TONE: Record<Incident["source"], "accent" | "info"> = {
   Enseignant: "accent",
   "Bureau de Classe": "info",
@@ -66,7 +66,7 @@ const SOURCE_TONE: Record<Incident["source"], "accent" | "info"> = {
 export default function DirectionDashboardPage() {
   const { ecuePrograms } = useSharedEcuePrograms();
   // Auparavant deux journaux (Enseignant, Bureau de Classe) invisibles l'un à
-  // l'autre et jamais consultables côté Direction — désormais une seule
+  // l'autre et jamais consultables côté Direction - désormais une seule
   // source, filtrable par qui rapporte, cf. lib/shared-incidents.ts.
   const { incidents } = useSharedIncidents();
   const openIncidentsList = incidents

@@ -2,7 +2,7 @@
 // web (timetableSessions : mêmes id, enseignants, salles) ; les autres
 // complètent chaque classe en un vrai emploi du temps hebdomadaire (≈6
 // matières), avec les enseignants et salles du référentiel web autant que
-// possible. Données propres au mobile — le web n'est pas modifié.
+// possible. Données propres au mobile - le web n'est pas modifié.
 export type SessionType = "CM" | "TD" | "TP";
 
 export type TimetableSession = {
@@ -46,7 +46,7 @@ export function slotLabel(slot: number) {
 }
 
 export const timetableSessions: TimetableSession[] = [
-  // ——— L3 GL ———
+  // --- L3 GL ---
   { id: "ts-1", day: 0, slot: 0, type: "CM", subject: "GL-301", title: "Algorithmique Avancée", teacher: "Dr. M. Ndiaye", room: "Amphi A", classe: "L3 GL", semester: "S1" },
   { id: "l3-2", day: 0, slot: 1, type: "CM", subject: "GL-305", title: "Bases de Données", teacher: "Mme. A. Mbaye", room: "Amphi A", classe: "L3 GL", semester: "S1" },
   { id: "l3-3", day: 0, slot: 2, type: "CM", subject: "MA-301", title: "Mathématiques Discrètes", teacher: "M. P. Nkounkou", room: "Salle 102", classe: "L3 GL", semester: "S1" },
@@ -62,13 +62,13 @@ export const timetableSessions: TimetableSession[] = [
   { id: "l3-13", day: 4, slot: 0, type: "TP", subject: "GL-309", title: "Systèmes d'exploitation", teacher: "Dr. B. Diallo", room: "Labo Info 1", classe: "L3 GL", semester: "S1" },
   { id: "l3-14", day: 4, slot: 1, type: "TD", subject: "LG-301", title: "Anglais Technique", teacher: "Mme. J. Wilson", room: "Salle A102", classe: "L3 GL", semester: "S1" },
 
-  // ——— M1 GL + M1 RT (mutualisés) ———
+  // --- M1 GL + M1 RT (mutualisés) ---
   { id: "ts-4", day: 0, slot: 1, type: "CM", subject: "GL-401", title: "Architecture Logicielle (Mutualisé)", teacher: "Prof. K. Sylla", room: "Amphi B", classe: "M1 GL + M1 RT", semester: "S1" },
   { id: "m1-2", day: 0, slot: 2, type: "CM", subject: "SC-401", title: "Sécurité des Systèmes (Mutualisé)", teacher: "Dr. A. Fall", room: "Amphi B", classe: "M1 GL + M1 RT", semester: "S1" },
   { id: "m1-3", day: 1, slot: 2, type: "CM", subject: "GP-401", title: "Gestion de Projet (Mutualisé)", teacher: "M. R. Mabiala", room: "Amphi A", classe: "M1 GL + M1 RT", semester: "S1" },
   { id: "m1-4", day: 3, slot: 3, type: "TD", subject: "LG-401", title: "Anglais Professionnel", teacher: "Mme. J. Wilson", room: "Salle A102", classe: "M1 GL + M1 RT", semester: "S1" },
 
-  // ——— M1 GL ———
+  // --- M1 GL ---
   { id: "mgl-1", day: 1, slot: 0, type: "CM", subject: "GL-403", title: "Tests & Qualité Logicielle", teacher: "Mme. S. Diop", room: "Salle 204", classe: "M1 GL", semester: "S1" },
   { id: "ts-5", day: 1, slot: 1, type: "TP", subject: "GL-401", title: "Architecture Logicielle", teacher: "Dr. M. Ndiaye", room: "Labo Info 1", classe: "M1 GL", semester: "S1" },
   { id: "mgl-3", day: 2, slot: 0, type: "CM", subject: "GL-405", title: "Cloud & DevOps", teacher: "Dr. F. Kane", room: "Salle 102", classe: "M1 GL", semester: "S1" },
@@ -77,7 +77,7 @@ export const timetableSessions: TimetableSession[] = [
   { id: "mgl-6", day: 4, slot: 0, type: "TP", subject: "GL-403", title: "Tests & Qualité Logicielle", teacher: "Mme. S. Diop", room: "Labo Info 2", classe: "M1 GL", semester: "S1" },
   { id: "mgl-7", day: 4, slot: 1, type: "TD", subject: "GP-401", title: "Gestion de Projet", teacher: "M. R. Mabiala", room: "Salle 102", classe: "M1 GL", semester: "S1" },
 
-  // ——— M1 RT ———
+  // --- M1 RT ---
   { id: "mrt-1", day: 1, slot: 0, type: "CM", subject: "RT-401", title: "Réseaux Avancés", teacher: "Dr. Touré", room: "Amphi A", classe: "M1 RT", semester: "S1" },
   { id: "ts-6", day: 2, slot: 1, type: "TP", subject: "GL-401", title: "Architecture Logicielle", teacher: "Dr. Touré", room: "Labo Info 2", classe: "M1 RT", semester: "S1" },
   { id: "mrt-3", day: 2, slot: 2, type: "TP", subject: "RT-401", title: "Réseaux Avancés", teacher: "M. Fall", room: "Labo Réseaux", classe: "M1 RT", semester: "S1" },

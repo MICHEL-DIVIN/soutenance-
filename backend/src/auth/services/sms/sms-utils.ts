@@ -7,7 +7,7 @@ export function versE164(contact: string): string | null {
 
 /**
  * Liste d'autorisation facultative (`CIRAS_SMS_DESTINATAIRES_AUTORISES`) : tant qu'elle est renseignée, aucun
- * SMS ne part vers un numéro qui n'y figure pas (démonstration — les numéros de parents du seed sont fictifs
+ * SMS ne part vers un numéro qui n'y figure pas (démonstration - les numéros de parents du seed sont fictifs
  * mais pourraient correspondre à de vraies personnes).
  */
 export function numeroAutorise(numero: string, listeAutorisee: string | undefined): boolean {

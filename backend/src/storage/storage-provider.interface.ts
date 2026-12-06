@@ -1,6 +1,6 @@
 export const STORAGE_PROVIDER = Symbol("STORAGE_PROVIDER");
 
-/** Port de stockage des fichiers (justificatifs, CU4) — voir `SupabaseStorageProvider`/`LocalDiskStorageProvider`. */
+/** Port de stockage des fichiers (justificatifs, CU4) - voir `SupabaseStorageProvider`/`LocalDiskStorageProvider`. */
 export interface StorageProvider {
   enregistrer(chemin: string, contenu: Buffer, contentType: string): Promise<void>;
   /** `null` si le fichier n'existe pas. */

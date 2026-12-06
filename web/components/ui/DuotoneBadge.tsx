@@ -11,7 +11,7 @@ const TONE_VAR: Record<TileTone, string> = {
 
 /**
  * Badge circulaire blanc avec icône « duotone » : une copie plus grande en
- * transparence derrière une copie pleine devant, dans la teinte de la carte —
+ * transparence derrière une copie pleine devant, dans la teinte de la carte -
  * plus riche qu'un simple trait blanc sur fond translucide, sans dépendre
  * d'une bibliothèque d'icônes duotone dédiée.
  */

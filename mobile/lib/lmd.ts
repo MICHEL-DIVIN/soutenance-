@@ -17,14 +17,14 @@ export function numeroSemestreLmd(niveau: Niveau, ordre: 1 | 2): number | null {
   return base === undefined ? null : base + (ordre - 1);
 }
 
-/** Étiquette prête à afficher — « S5 » pour un L3 sur le semestre d'ordre 1, ou `null` pour un doctorat. */
+/** Étiquette prête à afficher - « S5 » pour un L3 sur le semestre d'ordre 1, ou `null` pour un doctorat. */
 export function libelleSemestreLmd(niveau: Niveau, ordre: 1 | 2): string | null {
   const n = numeroSemestreLmd(niveau, ordre);
   return n === null ? null : `S${n}`;
 }
 
 /** Semestre en cours dans un cycle donné (licence ou master) : en cours en priorité, sinon le plus proche à
- * venir, sinon le premier connu — jamais `referentiel.semestreCourantId` seul, qui peut pointer vers l'autre
+ * venir, sinon le premier connu - jamais `referentiel.semestreCourantId` seul, qui peut pointer vers l'autre
  * cycle (licences et masters ont des calendriers distincts, voir `Referentiel.semestres`). */
 export function semestreCourantDuCycle(referentiel: Pick<Referentiel, "semestres" | "aujourdhui">, cycle: Cycle) {
   const duCycle = referentiel.semestres.filter((s) => s.cycle === cycle);
@@ -36,7 +36,7 @@ export function semestreCourantDuCycle(referentiel: Pick<Referentiel, "semestres
 
 /** Pour un enseignant, dont les classes peuvent relever des deux cycles à la fois (une UE de licence ET une
  * UE de master) : début de la période « ce semestre » à utiliser pour ses propres statistiques (« mes séances
- * effectuées »), assez tôt pour ne rater les séances d'aucun des deux calendriers — jamais le début d'un seul
+ * effectuées »), assez tôt pour ne rater les séances d'aucun des deux calendriers - jamais le début d'un seul
  * cycle choisi arbitrairement, qui exclurait à tort les séances de l'autre. */
 export function debutPeriodeTousCycles(referentiel: Pick<Referentiel, "semestres" | "aujourdhui">): string | undefined {
   const debuts = (["licence", "master"] as const).map((c) => semestreCourantDuCycle(referentiel, c)?.dateDebut).filter((d): d is string => Boolean(d));

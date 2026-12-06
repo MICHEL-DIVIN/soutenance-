@@ -83,7 +83,7 @@ function consommerCode(base: Base, utilisateurId: string, objet: CodeVerificatio
   return code;
 }
 
-// CU1 — S'authentifier
+// CU1 - S'authentifier
 function connexion(ctx: Contexte) {
   const identifiant = texte(ctx, "identifiant");
   const motDePasse = texte(ctx, "motDePasse");
@@ -121,7 +121,7 @@ function moi(ctx: Contexte) {
   return lire((base) => ({ profil: profilDe(base, utilisateur, ctx.aujourdhui), roles: rolesDe(utilisateur) }));
 }
 
-// CU24 — Activer son compte (mobile uniquement : l'appareil est associé à l'activation)
+// CU24 - Activer son compte (mobile uniquement : l'appareil est associé à l'activation)
 function activation(ctx: Contexte) {
   const matricule = texte(ctx, "matricule");
   const contact = texte(ctx, "contact");
@@ -144,7 +144,7 @@ function activation(ctx: Contexte) {
   });
 }
 
-// CU25 — Changer son mot de passe
+// CU25 - Changer son mot de passe
 function changerMotDePasse(ctx: Contexte) {
   const utilisateur = exigerUtilisateur(ctx);
   const actuel = texte(ctx, "actuel");
@@ -163,7 +163,7 @@ function changerMotDePasse(ctx: Contexte) {
   return reponse;
 }
 
-// CU26 — Réinitialiser son mot de passe oublié
+// CU26 - Réinitialiser son mot de passe oublié
 function demandeReinitialisation(ctx: Contexte) {
   const identifiant = texte(ctx, "identifiant");
   const contact = texte(ctx, "contact");
@@ -216,7 +216,7 @@ function confirmationReinitialisation(ctx: Contexte) {
   return { ok: true };
 }
 
-// CU34 — Mettre à jour son numéro de téléphone
+// CU34 - Mettre à jour son numéro de téléphone
 async function demandeTelephone(ctx: Contexte) {
   const utilisateur = exigerUtilisateur(ctx);
   const nouveau = verifierFormatTelephone(texte(ctx, "contact"));
@@ -264,7 +264,7 @@ function confirmationTelephone(ctx: Contexte) {
   return resultat;
 }
 
-// CU21 — Créer le compte d'un enseignant
+// CU21 - Créer le compte d'un enseignant
 async function creerEnseignant(ctx: Contexte) {
   exigerRole(ctx, "direction");
   const nom = texte(ctx, "nom");
@@ -311,7 +311,7 @@ async function creerEnseignant(ctx: Contexte) {
   return { enseignant, sms };
 }
 
-// CU35 — Gérer le compte d'un étudiant
+// CU35 - Gérer le compte d'un étudiant
 function listerComptesEtudiants(ctx: Contexte): EtudiantVue[] {
   exigerRole(ctx, "scolarite");
   const q = (ctx.query.get("q") ?? "").toLowerCase();

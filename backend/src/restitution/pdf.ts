@@ -1,7 +1,7 @@
 import PDFDocument from "pdfkit";
 
 /**
- * CU29 : rendu tabulaire minimal — même forme de données que `versCsv` (lignes = objets plats, entête tirée
+ * CU29 : rendu tabulaire minimal - même forme de données que `versCsv` (lignes = objets plats, entête tirée
  * des clés du premier enregistrement), juste un autre format de sortie. Pagine automatiquement, réimprime
  * l'entête sur chaque nouvelle page.
  */

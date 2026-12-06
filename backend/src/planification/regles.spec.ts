@@ -109,7 +109,7 @@ describe("pariteSemestreLmd", () => {
     expect(pariteSemestreLmd("M2", 2)).toBe("pairs");
   });
 
-  it("n'assigne jamais de parité au doctorat — jamais concerné par un événement scopé impairs/pairs", () => {
+  it("n'assigne jamais de parité au doctorat - jamais concerné par un événement scopé impairs/pairs", () => {
     expect(pariteSemestreLmd("D3", 1)).toBeNull();
   });
 });

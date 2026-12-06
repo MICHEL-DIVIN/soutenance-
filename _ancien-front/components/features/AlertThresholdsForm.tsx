@@ -15,7 +15,7 @@ export function AlertThresholdsForm() {
   const [justSaved, setJustSaved] = useState(false);
 
   // Resynchronise le brouillon sur la politique réellement enregistrée dès
-  // qu'elle change — au premier rendu (avant hydratation depuis localStorage)
+  // qu'elle change - au premier rendu (avant hydratation depuis localStorage)
   // ou après un enregistrement fait depuis l'autre route qui monte ce même
   // formulaire (Direction et Scolarité partagent maintenant une seule politique).
   useEffect(() => {
@@ -212,7 +212,7 @@ export function AlertThresholdsForm() {
                   </Badge>
                 ))}
                 {activeChannels.length === 0 && (
-                  <span className="text-xs text-ink-muted">Aucun canal actif — les alertes ne seront pas envoyées.</span>
+                  <span className="text-xs text-ink-muted">Aucun canal actif - les alertes ne seront pas envoyées.</span>
                 )}
               </div>
             </div>

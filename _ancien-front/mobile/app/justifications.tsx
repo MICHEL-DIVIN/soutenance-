@@ -74,7 +74,7 @@ export default function JustificationsScreen() {
     setAttachmentUri(null);
     setOccurrenceKey(undefined);
     setError(null);
-    setConfirmation("Demande envoyée — elle apparaît dans l'historique, en attente de traitement.");
+    setConfirmation("Demande envoyée - elle apparaît dans l'historique, en attente de traitement.");
     setTimeout(() => setConfirmation(null), 3500);
   };
 

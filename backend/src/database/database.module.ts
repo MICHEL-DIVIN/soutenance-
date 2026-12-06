@@ -11,7 +11,7 @@ import { avertissementTls, sslPourUrl } from "./ssl.js";
  *
  * `synchronize: false` de façon permanente, y compris en développement : Supabase est une infrastructure réelle
  * dès le premier jour, le schéma n'évolue que par migrations explicites (voir `database/data-source.ts`, qui
- * utilise `DIRECT_URL` — le pooler en mode session — car le mode transaction de PgBouncer ne supporte pas
+ * utilise `DIRECT_URL` (le pooler en mode session) car le mode transaction de PgBouncer ne supporte pas
  * fiablement les opérations DDL des migrations).
  *
  * Chaque module métier enregistre ses propres entités via `TypeOrmModule.forFeature([...])` ;

@@ -52,7 +52,7 @@ export function useJustifications(matricule: string | null) {
   );
 
   // Pas de backend pour faire progresser une demande : tout ce qui est
-  // soumis depuis l'app reste "en_attente" — on ne simule pas une décision
+  // soumis depuis l'app reste "en_attente" - on ne simule pas une décision
   // qui n'a jamais réellement été prise par personne.
   const submit = useCallback(
     (input: { absenceDate: string; reason: string; attachmentUri?: string; occurrenceKey?: string }) => {

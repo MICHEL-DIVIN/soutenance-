@@ -1,4 +1,4 @@
-# Racine du monorepo — backend/, mobile/ et web/ ont chacun leur propre .gitignore (dépendances, builds,
+# Racine du monorepo - backend/, mobile/ et web/ ont chacun leur propre .gitignore (dépendances, builds,
 # env locaux). Ici, seulement ce qui est générique à tout le dépôt, quel que soit le sous-projet.
 
 .DS_Store
@@ -14,6 +14,6 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 
-# Claude Code — session/scratchpad locaux, jamais versionnés
+# Claude Code - session/scratchpad locaux, jamais versionnés
 .claude/
 CLAUDE.md 

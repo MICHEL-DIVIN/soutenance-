@@ -16,7 +16,7 @@ const schema = z
     DATABASE_URL: z.string().url(),
     DIRECT_URL: z.string().url(),
 
-    // Chiffrement au repos des données sensibles (identité, justificatifs) — voir common/util/chiffrement.ts.
+    // Chiffrement au repos des données sensibles (identité, justificatifs) - voir common/util/chiffrement.ts.
     // Clé AES-256 (32 octets) encodée en base64url ; générée une fois avec
     // `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. Sa perte rend
     // irrécupérables toutes les données déjà chiffrées avec elle : à sauvegarder comme un secret de premier ordre,
@@ -28,7 +28,7 @@ const schema = z
     // Origines autorisées en CORS pour le front web (Next.js), séparées par des virgules. Vide : CORS désactivé en
     // production, ouvert en développement (voir config/cors.ts).
     CORS_ORIGINS: z.string().optional(),
-    // Fuseau horaire de l'établissement (voir config/fuseau.ts) — lu avant ConfigModule, déclaré ici pour mémoire.
+    // Fuseau horaire de l'établissement (voir config/fuseau.ts) - lu avant ConfigModule, déclaré ici pour mémoire.
     CIRAS_FUSEAU: z.string().optional(),
 
     // Passerelle SMS (CU16/21/26/34) : voir lib/server/passerelle-sms.ts côté Next.js, logique portée à l'identique.
@@ -55,8 +55,8 @@ const schema = z
     CIRAS_GEOFENCE: z.enum(["on", "off"]).default("on"),
 
     // Stockage des justificatifs (CU4) : bucket Supabase Storage privé. Sans configuration complète, un
-    // stockage disque local de secours est utilisé (uniquement adapté au développement/tests — voir
-    // storage/local-disk.provider.ts — jamais à un déploiement Render, dont le système de fichiers est éphémère).
+    // stockage disque local de secours est utilisé (uniquement adapté au développement/tests - voir
+    // storage/local-disk.provider.ts - jamais à un déploiement Render, dont le système de fichiers est éphémère).
     SUPABASE_URL: z.string().url().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
     SUPABASE_STORAGE_BUCKET: z.string().default("justificatifs"),

@@ -12,7 +12,7 @@ import { EmploiDuTempsEntity } from "../planification/entities/emploi-du-temps.e
 import { SuiviService } from "./services/suivi.service.js";
 import { SuiviController } from "./suivi.controller.js";
 
-/** CU5/7/8/30/33 — fiches de cours, signature, progression, cahier de texte, avancement des programmes. */
+/** CU5/7/8/30/33 - fiches de cours, signature, progression, cahier de texte, avancement des programmes. */
 @Module({
   imports: [
     IdentityModule,

@@ -33,7 +33,7 @@ function indexJourInitial(aujourdhui: string) {
   return index <= 4 ? index : 0;
 }
 
-/** CU2 — Consulter son emploi du temps : mise en page timeline d'origine, sur les vraies séances. */
+/** CU2 - Consulter son emploi du temps : mise en page timeline d'origine, sur les vraies séances. */
 export default function EmploiDuTempsEtudiant() {
   const { profil } = useSession();
   const aujourdhui = dateISO();
@@ -50,9 +50,9 @@ export default function EmploiDuTempsEtudiant() {
 
   const classeInfo = referentiel?.classes.find((c) => c.id === profil.classeId);
   const classe = classeInfo?.nom ?? "";
-  // CIRAS : le calendrier de semestre diffère entre licences et masters — jamais `semestreCourantId` seul,
+  // CIRAS : le calendrier de semestre diffère entre licences et masters - jamais `semestreCourantId` seul,
   // qui peut pointer vers l'autre cycle que celui de l'étudiant. Le numéro LMD (S5, S7...) dépend du niveau
-  // de sa classe, pas juste de l'ordre du semestre dans l'année — voir lib/lmd.ts.
+  // de sa classe, pas juste de l'ordre du semestre dans l'année - voir lib/lmd.ts.
   const semestreDuCycle = classeInfo && referentiel ? semestreCourantDuCycle(referentiel, cycleDuNiveau(classeInfo.niveau)) : null;
   const semestre = classeInfo && semestreDuCycle ? (libelleSemestreLmd(classeInfo.niveau, semestreDuCycle.ordre) ?? semestreDuCycle.libelle) : undefined;
   const semaineCourante = semaineDebut === lundiDe(dateISO());

@@ -29,7 +29,7 @@ export function NavigationSemaine({ lundi, onChange }: { lundi: string; onChange
 }
 
 /** Prévue/en cours/effectuée : un simple trait de couleur à gauche identifie la matière (teinte stable sur le
- * code UE, voir `attribuerTeintes`) — fond neutre, pas un aplat pastel par matière (jugé trop voyant/« IA » à
+ * code UE, voir `attribuerTeintes`) - fond neutre, pas un aplat pastel par matière (jugé trop voyant/« IA » à
  * l'essai) : la couleur reste un repère, jamais la couleur dominante du bloc. Annulée/reportée restent
  * l'exception, fond teinté compris : un changement par rapport au plan normal doit se voir avant tout.
  * `line-through` réservé à `annulee`. */

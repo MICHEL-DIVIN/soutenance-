@@ -19,7 +19,7 @@ export type ConfigOnglets = {
     garderBarre?: boolean;
   };
   icones: Record<string, { active: IoniconName; inactive: IoniconName }>;
-  /** Icône sur mesure (SVG maison) pour un onglet précis — prime sur `icones`. */
+  /** Icône sur mesure (SVG maison) pour un onglet précis - prime sur `icones`. */
   iconesPersonnalisees?: Record<string, (props: { couleur: string }) => ReactNode>;
 };
 
@@ -39,7 +39,7 @@ export function creerTabBar(config: ConfigOnglets) {
       const r = route(nom);
       if (!r) return;
       // Expo Router 58 ne passe plus `navigation` à une barre d'onglets personnalisée : `emitter` et `navigateToTab`
-      // (même chemin que la barre par défaut) — sans quoi un clic sur un onglet plante.
+      // (même chemin que la barre par défaut) - sans quoi un clic sur un onglet plante.
       const event = emitter.emit({ type: "tabPress", target: r.key, canPreventDefault: true });
       if (actif !== nom && !event.defaultPrevented) navigateToTab(r.key);
     };

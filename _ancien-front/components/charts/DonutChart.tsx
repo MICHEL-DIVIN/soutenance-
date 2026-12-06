@@ -10,7 +10,7 @@ const GAP_PX = 3; // léger espace entre les segments plutôt que des jointures 
 
 /** Répartit les fractions en garantissant un minimum visible à chaque part
  * non nulle (une part à 0.8% du total, comme les absences injustifiées,
- * ne doit pas disparaître visuellement — c'est souvent la plus importante). */
+ * ne doit pas disparaître visuellement - c'est souvent la plus importante). */
 function computeFractions(segments: Segment[]) {
   const total = segments.reduce((sum, s) => sum + s.value, 0) || 1;
   const raw = segments.map((s) => s.value / total);

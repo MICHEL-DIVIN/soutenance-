@@ -61,7 +61,7 @@ export class FicheDeCoursEntity {
   })
   chapitres!: ChapitreEntity[];
 
-  /** Tracé manuscrit (CU7) et empreinte qui le lie au contenu signé — absents avant la signature. */
+  /** Tracé manuscrit (CU7) et empreinte qui le lie au contenu signé - absents avant la signature. */
   @Column("jsonb", { nullable: true })
   signature!: SignatureManuscrite | null;
 

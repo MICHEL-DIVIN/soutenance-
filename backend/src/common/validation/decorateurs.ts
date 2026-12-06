@@ -10,7 +10,7 @@ export function TexteNettoye(): PropertyDecorator {
   return Transform(({ value }) => (typeof value === "string" ? nettoyerTexte(value) : value));
 }
 
-/** Date de calendrier réelle au format strict `YYYY-MM-DD` — refuse « abc », « 2026-02-30 », « 2026-1-5 ». */
+/** Date de calendrier réelle au format strict `YYYY-MM-DD` - refuse « abc », « 2026-02-30 », « 2026-1-5 ». */
 export function EstDate(options?: ValidationOptions): PropertyDecorator {
   return ValidateBy(
     {
@@ -24,7 +24,7 @@ export function EstDate(options?: ValidationOptions): PropertyDecorator {
   );
 }
 
-/** Filtre de période passé en paramètre d'URL (`du`, `au`) : absent, ou date valide — jamais transmis tel quel
+/** Filtre de période passé en paramètre d'URL (`du`, `au`) : absent, ou date valide - jamais transmis tel quel
  * à la base, où une valeur mal formée provoquerait une erreur SQL au lieu d'un refus explicite. */
 export function dateFiltre(valeur: string | undefined, nom: string): string | undefined {
   if (valeur === undefined || valeur === "") return undefined;

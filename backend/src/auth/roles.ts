@@ -10,7 +10,7 @@ export const TOUS_LES_ROLES: readonly Role[] = ["etudiant", "enseignant", "scola
 
 /**
  * Porte de `lib/server/contexte.ts::rolesDe` : le rôle n'est jamais stocké, toujours dérivé du type
- * d'utilisateur. Un enseignant peut cumuler un rôle administratif (`roleAdministratif`) sur le MÊME compte —
+ * d'utilisateur. Un enseignant peut cumuler un rôle administratif (`roleAdministratif`) sur le MÊME compte -
  * un utilisateur peut donc porter PLUSIEURS rôles à la fois, ce n'est pas un simple enum à valeur unique.
  */
 export function deriverRoles(utilisateur: UtilisateurEntity): Role[] {

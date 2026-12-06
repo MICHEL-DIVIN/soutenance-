@@ -323,7 +323,7 @@ export default function MesSeancesPage() {
                 Signée par {selected.fiche.approval.by} à {selected.fiche.approval.at}
                 {selected.fiche.approval.by === ENSEIGNANT_USER.name &&
                   selected.filledBy?.role === "Enseignant" &&
-                  " (signature automatique — remplacement)"}
+                  " (signature automatique - remplacement)"}
               </Badge>
             ) : null}
           </>
@@ -485,7 +485,7 @@ export default function MesSeancesPage() {
               </p>
             </div>
             <p className="rounded-xl bg-paper p-4 text-sm text-ink-muted">
-              La séance n&apos;a pas encore eu lieu — la fiche ne peut pas encore être remplie.
+              La séance n&apos;a pas encore eu lieu - la fiche ne peut pas encore être remplie.
             </p>
           </>
         )}

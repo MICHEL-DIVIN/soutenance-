@@ -8,7 +8,7 @@ import { lireSecretSeance, memoriserSecretSeance } from "@/lib/client/qrCache";
 import { qrLocal } from "@/lib/client/qrHorsLigne";
 import { useEnLigne } from "@/lib/client/reseau";
 
-/** CU18 — Affiche le code courant et le temps restant avant son renouvellement (30 s). Hors ligne (CU18 hors
+/** CU18 - Affiche le code courant et le temps restant avant son renouvellement (30 s). Hors ligne (CU18 hors
  * ligne), bascule sur une génération locale à partir du secret de séance mis en cache (voir
  * `lib/client/qrHorsLigne.ts`/`qrCache.ts`) dès que `qr` a été reçu au moins une fois avec un secret. */
 export function QRDynamique({ qr, seanceId, taille = 320 }: { qr: QRCourant | null; seanceId: string; taille?: number }) {
@@ -88,7 +88,7 @@ export function QRDynamique({ qr, seanceId, taille = 320 }: { qr: QRCourant | nu
     <div className="flex flex-col items-center gap-4">
       {horsLigneActif && (
         <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-warning-soft,#fef3c7)] px-3 py-1 text-xs font-medium text-[var(--color-warning-ink,#92400e)]">
-          <WifiOff size={13} /> Hors ligne — QR généré localement, sera revalidé à la reconnexion
+          <WifiOff size={13} /> Hors ligne - QR généré localement, sera revalidé à la reconnexion
         </p>
       )}
       <div className="rounded-3xl bg-white p-4 shadow-[0_10px_40px_rgba(30,42,59,0.12)]">
@@ -119,7 +119,7 @@ export function QRDynamique({ qr, seanceId, taille = 320 }: { qr: QRCourant | nu
             {restant}
           </text>
         </svg>
-        <p className="text-sm text-ink-muted">Nouveau code dans {restant} s — scannez depuis l&apos;application mobile.</p>
+        <p className="text-sm text-ink-muted">Nouveau code dans {restant} s - scannez depuis l&apos;application mobile.</p>
       </div>
     </div>
   );

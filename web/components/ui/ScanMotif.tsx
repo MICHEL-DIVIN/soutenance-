@@ -1,5 +1,5 @@
 /**
- * Anneaux concentriques évoquant le pouls d'un scan d'empreinte — la seule
+ * Anneaux concentriques évoquant le pouls d'un scan d'empreinte - la seule
  * touche décorative de l'app, posée une fois derrière le logo de la sidebar.
  * Pas une illustration littérale : un écho abstrait de la technologie
  * biométrique qui distingue réellement eduKa d'un tableau de bord SaaS

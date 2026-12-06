@@ -4,7 +4,7 @@ import { nomComplet } from "../regles.js";
 /** Relations qu'un `EmploiDuTempsEntity` doit porter avant d'être passé à `creneauVue`. */
 export const RELATIONS_CRENEAU_VUE = { ue: true, classe: true, salle: true, enseignant: true } as const;
 
-/** Porte `creneauVue` de `lib/server/vues.ts` — fonction pure, les relations sont déjà chargées. */
+/** Porte `creneauVue` de `lib/server/vues.ts` - fonction pure, les relations sont déjà chargées. */
 export function creneauVue(edt: EmploiDuTempsEntity) {
   return {
     id: edt.id,

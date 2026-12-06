@@ -21,7 +21,7 @@ export class ChapitreEntity {
   @Column("text", { nullable: true })
   parentId!: string | null;
 
-  /** Auto-référence (arborescence de chapitres) — supprimer un chapitre parent supprime ses sous-chapitres. */
+  /** Auto-référence (arborescence de chapitres) - supprimer un chapitre parent supprime ses sous-chapitres. */
   @ManyToOne(() => ChapitreEntity, { onDelete: "CASCADE", nullable: true })
   @JoinColumn({ name: "parentId" })
   parent!: ChapitreEntity | null;

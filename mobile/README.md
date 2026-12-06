@@ -1,6 +1,6 @@
-# eduKa — app mobile (Expo/React Native)
+# eduKa - app mobile (Expo/React Native)
 
-App étudiant + enseignant, appelle le backend NestJS (`../backend`) en HTTP — jamais de données mockées.
+App étudiant + enseignant, appelle le backend NestJS (`../backend`) en HTTP - jamais de données mockées.
 
 ## Mise en place
 
@@ -24,7 +24,7 @@ notification. Voir `backend/README.md` (« Notifications push ») pour la liste 
 fonctionne normalement, sans push. Mise en service, une seule fois :
 
 1. **Projet EAS** : `npx eas-cli login` (compte Expo), puis `npx eas-cli init` dans `mobile/`. Cela ajoute
-   `extra.eas.projectId` dans `app.json` — sans lui, Expo ne délivre aucun jeton et l'application n'enregistre
+   `extra.eas.projectId` dans `app.json` - sans lui, Expo ne délivre aucun jeton et l'application n'enregistre
    jamais le téléphone (sans erreur visible).
 2. **Nom de paquet Android** : à fixer dans `app.json` → `android.package` (ex. `cg.ciras.eduka`) ; `eas build` le
    demande sinon au premier build.
@@ -67,13 +67,13 @@ configurés (`expo-build-properties`).
 **Contexte** : dans le cadre du mode hors ligne du pointage (CU17/18) et du chiffrement des données sensibles,
 trois dépendances **natives** avaient été ajoutées :
 
-- `expo-secure-store` — pour stocker la clé de chiffrement du stockage local dans le Keychain (iOS) /
+- `expo-secure-store` - pour stocker la clé de chiffrement du stockage local dans le Keychain (iOS) /
   Keystore (Android) plutôt qu'en clair dans AsyncStorage.
-- `expo-crypto` — génération de nombres aléatoires cryptographiquement sûrs (clé + nonces).
-- `@react-native-community/netinfo` — détection de connectivité en temps réel (événement système), pour
+- `expo-crypto` - génération de nombres aléatoires cryptographiquement sûrs (clé + nonces).
+- `@react-native-community/netinfo` - détection de connectivité en temps réel (événement système), pour
   déclencher la synchronisation de la file de pointage dès le retour du réseau.
 
-Un module **natif** (contrairement à un module JS pur) doit être compilé dans le binaire de l'app — il ne
+Un module **natif** (contrairement à un module JS pur) doit être compilé dans le binaire de l'app - il ne
 peut pas être chargé à chaud par Metro. Comme le client de développement utilisé pour tester (Expo Go ou un
 dev client déjà construit) n'avait pas ces trois modules compilés, l'app plantait au démarrage
 (`Cannot find native module 'ExpoAsset'`, `runtime not ready`, `"main" has not been registered`).
@@ -84,7 +84,7 @@ fonctionnellement proches mais dégradés :
 
 | Fonctionnalité | Avant (natif) | Maintenant (JS pur) | Perte |
 |---|---|---|---|
-| Chiffrement du stockage local (session, identifiant d'appareil, file de scans, cache du secret QR) | AES-256-GCM, clé dans le Keychain/Keystore (`lib/chiffrementLocal.ts`, supprimé) | **Aucun** — retour à AsyncStorage en clair (`lib/session.ts`, `lib/filePointage.ts`, `lib/qrCache.ts`) | Ces données ne sont plus chiffrées au repos sur l'appareil |
+| Chiffrement du stockage local (session, identifiant d'appareil, file de scans, cache du secret QR) | AES-256-GCM, clé dans le Keychain/Keystore (`lib/chiffrementLocal.ts`, supprimé) | **Aucun** - retour à AsyncStorage en clair (`lib/session.ts`, `lib/filePointage.ts`, `lib/qrCache.ts`) | Ces données ne sont plus chiffrées au repos sur l'appareil |
 | Détection réseau | `NetInfo`, événement système instantané | Réactive : `lib/api.ts` signale l'état après chaque requête (`lib/reseau.ts::signalerResultatReseau`), + sondage toutes les 20s dans `lib/synchronisation.ts` | Détection du retour réseau non instantanée (jusqu'à ~20s de latence), et aucune détection avant le tout premier échec réseau |
 
 **Pour restaurer la version native** (recommandé dès que possible, pas urgent pour tester le reste) :
@@ -102,6 +102,6 @@ l'identique : AES-256-GCM via `@noble/ciphers/aes.js`, clé dans `expo-secure-st
 dessus, et réintroduire `@react-native-community/netinfo` dans `lib/reseau.ts` (event listener natif au lieu
 du signal réactif de `api.ts`).
 
-Un rebuild natif est nécessaire à **chaque fois** qu'un module natif est ajouté/retiré — un simple
+Un rebuild natif est nécessaire à **chaque fois** qu'un module natif est ajouté/retiré - un simple
 `npm install` ne suffit jamais, contrairement à un module JS pur (`@noble/hashes` par exemple, resté en place
 sans souci : aucun code natif, utilisé pour la génération du QR hors ligne).

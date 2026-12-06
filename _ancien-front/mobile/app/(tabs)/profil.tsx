@@ -22,9 +22,9 @@ import { fontFamily } from "@/theme/typography";
 const HELP_TEXT =
   "Pour toute question sur votre emploi du temps, vos absences ou l'utilisation de l'application, contactez le secrétariat de la Scolarité de votre établissement. eduKa Étudiant est un outil de consultation : les décisions (validation d'une absence, changement d'emploi du temps) restent prises par l'administration.";
 const PRIVACY_TEXT =
-  "eduKa Étudiant n'a pas de serveur : toutes vos informations (session, justifications, photo de profil, présences scannées) restent stockées uniquement sur cet appareil. Rien n'est transmis automatiquement à votre établissement — c'est pourquoi vos scans restent « en attente de sync ».";
+  "eduKa Étudiant n'a pas de serveur : toutes vos informations (session, justifications, photo de profil, présences scannées) restent stockées uniquement sur cet appareil. Rien n'est transmis automatiquement à votre établissement - c'est pourquoi vos scans restent « en attente de sync ».";
 const ABOUT_TEXT =
-  "eduKa Étudiant — version 1.1.0.\n\nApplication qui donne à chaque étudiant un accès direct à son emploi du temps, à son assiduité par matière, à ses justifications d'absence et à la validation de sa présence par QR code.";
+  "eduKa Étudiant - version 1.1.0.\n\nApplication qui donne à chaque étudiant un accès direct à son emploi du temps, à son assiduité par matière, à ses justifications d'absence et à la validation de sa présence par QR code.";
 
 type ModalKey = "aide" | "confidentialite" | "apropos" | "photo" | null;
 
@@ -71,7 +71,7 @@ export default function ProfilScreen() {
         />
 
         <View style={styles.stats}>
-          <Stat value={rate === null ? "—" : `${rate}%`} label={`Assiduité ${sem}`} icon="stats-chart" tone={colors.primary} />
+          <Stat value={rate === null ? "-" : `${rate}%`} label={`Assiduité ${sem}`} icon="stats-chart" tone={colors.primary} />
           <Stat value={String(semHistory.length)} label="Séances suivies" icon="school-outline" tone={colors.success} />
           <Stat value={String(pending)} label="En attente" icon="hourglass-outline" tone={colors.warning} />
         </View>

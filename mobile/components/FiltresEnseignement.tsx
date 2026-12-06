@@ -4,7 +4,7 @@ import type { FiltresEnseignement as Etat } from "@/lib/filtresEnseignement";
 
 /**
  * Les filtres de l'enseignant sous leur forme unique : une barre de pastilles « UE » et « Classe », à poser sous les
- * cartes de synthèse de l'écran. Ils restent affichés même avec un seul choix — on y lit alors le contexte (quelle UE,
+ * cartes de synthèse de l'écran. Ils restent affichés même avec un seul choix - on y lit alors le contexte (quelle UE,
  * quelle classe) au lieu de se demander si un filtre existe. `avant` ajoute d'autres champs propres à l'écran (la
  * période de l'assiduité) en tête de la même barre.
  */

@@ -2,7 +2,7 @@ import type { PieceJustificatifEntity } from "./entities/piece-justificatif.enti
 
 /**
  * Ce que les clients voient des pièces d'un justificatif : `fichiers` (une entrée par pièce, dans l'ordre de
- * dépôt) et `fichierJustificatif`, l'ancien champ à pièce unique — conservé pour les applications déjà installées,
+ * dépôt) et `fichierJustificatif`, l'ancien champ à pièce unique - conservé pour les applications déjà installées,
  * qui ne connaissent pas `fichiers`. Toujours des chemins de l'API, jamais une adresse de stockage.
  */
 export function vuePieces(presenceId: string, pieces: PieceJustificatifEntity[] | undefined) {

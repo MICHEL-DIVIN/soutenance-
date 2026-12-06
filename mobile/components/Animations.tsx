@@ -40,7 +40,7 @@ export function useMouvementReduit(): boolean {
   return reduit;
 }
 
-/** Apparition en fondu, en montant légèrement — `delai` permet les entrées en cascade. */
+/** Apparition en fondu, en montant légèrement - `delai` permet les entrées en cascade. */
 export function Apparition({
   children,
   delai = 0,

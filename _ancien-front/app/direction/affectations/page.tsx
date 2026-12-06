@@ -38,7 +38,7 @@ function classStatus(ecue: Ecue, classe: string) {
       : { label: "Pas commencé", tone: "neutral" as const };
   }
   const progress = ecue.progress.find((p) => p.level === classe);
-  if (!progress) return { label: "—", tone: "neutral" as const };
+  if (!progress) return { label: "-", tone: "neutral" as const };
   const doneHours = ecue.syllabus.reduce((sum, c) => sum + (progress.doneHours[c.title] ?? 0), 0);
   if (progress.validated) return { label: "Validé", tone: "success" as const };
   if (doneHours >= totalHours && totalHours > 0) return { label: "Prêt à valider", tone: "accent" as const };
@@ -268,7 +268,7 @@ export default function AffectationsPage() {
         <div>
           <h1 className="font-display text-2xl font-medium text-ink">Affectations Pédagogiques</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Vue d&apos;ensemble Enseignant · ECUE · Groupe · Semestre — la Direction affecte et
+            Vue d&apos;ensemble Enseignant · ECUE · Groupe · Semestre - la Direction affecte et
             réaffecte chaque intervenant, arbitre la charge de service, et garde un historique par
             année académique.
           </p>
@@ -315,7 +315,7 @@ export default function AffectationsPage() {
           <Card className="flex items-center gap-3 border-warning/30 bg-warning-soft/40">
             <Archive size={16} className="text-warning" />
             <p className="text-sm text-ink">
-              Année <span className="font-semibold">{year}</span> archivée — lecture seule. Les
+              Année <span className="font-semibold">{year}</span> archivée - lecture seule. Les
               affectations et volumes horaires sont figés à la clôture de l&apos;année.
             </p>
           </Card>

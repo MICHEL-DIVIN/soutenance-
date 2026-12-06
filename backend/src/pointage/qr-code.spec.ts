@@ -34,7 +34,7 @@ describe("calculerHmacQR", () => {
 
   // Vecteur figé (secret="secret-vecteur-fixe", seanceId="sea_ref", tranche=1000000) : l'implémentation
   // mobile (@noble/hashes, voir mobile/lib/qrHorsLigne.ts) doit produire EXACTEMENT la même sortie sur ce même
-  // vecteur — c'est le test de compatibilité croisée backend/mobile, à rejouer côté mobile.
+  // vecteur - c'est le test de compatibilité croisée backend/mobile, à rejouer côté mobile.
   it("vecteur de référence fixe (pour compatibilité croisée avec l'implémentation mobile)", () => {
     expect(calculerHmacQR("secret-vecteur-fixe", "sea_ref", 1_000_000)).toBe("ttaRPYB5XiKBLA");
   });

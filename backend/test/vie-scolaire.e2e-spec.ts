@@ -226,7 +226,7 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
     expect(transport.de(JETON_ETU, "RAPPEL_JUSTIFICATIF")).toHaveLength(1);
   });
 
-  it("export ciblé : une séance, un étudiant, un enseignant, une seule partie — jamais au-delà de ses droits", async () => {
+  it("export ciblé : une séance, un étudiant, un enseignant, une seule partie - jamais au-delà de ses droits", async () => {
     // Dépend du test précédent : séance seanceIds[0] effectuée aujourd'hui, l'étudiant y est absent.
     const lignes = (csv: string) => (csv ? csv.split("\n").slice(1) : []);
     const exporter = (cookie: string, params: Record<string, string>) =>

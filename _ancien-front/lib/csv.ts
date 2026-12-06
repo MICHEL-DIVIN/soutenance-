@@ -3,7 +3,7 @@ function escapeCsvCell(value: string | number): string {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** Téléchargement CSV côté client — pas de backend, donc "Exporter"/"Rapport"/
+/** Téléchargement CSV côté client - pas de backend, donc "Exporter"/"Rapport"/
  * "Excel" produisent un vrai fichier à partir des données déjà à l'écran
  * plutôt qu'un bouton qui ne fait rien. Le BOM UTF-8 (﻿) est nécessaire
  * pour qu'Excel affiche correctement les accents français. */

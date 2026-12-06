@@ -62,15 +62,15 @@ export function formatDateCourte(dateIso: string): string {
 }
 
 export function formatHorodatage(iso: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const d = new Date(iso);
   return `${d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" })} à ${heureHM(d)}`;
 }
 
 /** Heure d'un pointage : l'API renvoie un horodatage complet (« 2026-11-27T09:20:00.000Z »), l'ancien serveur
- * une heure « HH:MM » — les deux s'affichent « 10:20 », à l'heure locale. */
+ * une heure « HH:MM » - les deux s'affichent « 10:20 », à l'heure locale. */
 export function formatHeure(valeur: string | null | undefined): string {
-  if (!valeur) return "—";
+  if (!valeur) return "-";
   if (!valeur.includes("T")) return valeur.slice(0, 5);
   const d = new Date(valeur);
   return Number.isNaN(d.getTime()) ? valeur : heureHM(d);
@@ -78,7 +78,7 @@ export function formatHeure(valeur: string | null | undefined): string {
 
 /** Date seule, lisible (« 10 sept. 2026 »), qu'on reçoive « 2026-09-10 » ou un horodatage complet. */
 export function formatDate(valeur: string | null | undefined): string {
-  if (!valeur) return "—";
+  if (!valeur) return "-";
   const d = valeur.includes("T") ? new Date(valeur) : parseDate(valeur.slice(0, 10));
   return Number.isNaN(d.getTime()) ? valeur : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 }

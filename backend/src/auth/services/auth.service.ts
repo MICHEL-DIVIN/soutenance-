@@ -220,7 +220,7 @@ export class AuthService {
 
   /**
    * CU26, étape 1 : toujours le même message générique (pas d'énumération de compte), sauf pour le cas
-   * `en_attente_activation` qui redirige explicitement vers l'activation mobile — comportement identique à
+   * `en_attente_activation` qui redirige explicitement vers l'activation mobile - comportement identique à
    * l'original, assumé tel quel dans le plan de migration.
    */
   async motDePasseOublie(identifiant: string, contact: string): Promise<void> {

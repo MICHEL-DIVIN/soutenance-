@@ -6,13 +6,13 @@ type LigneParent = { id: string; nom: string; prenom: string; contact: string };
 
 /**
  * Chiffre au repos les données d'identité déjà en base (`nom`/`prenom`/`contact` sur `utilisateurs` et
- * `parents`, `dateNaissance` sur `utilisateurs`) — voir `common/util/chiffrement.ts` pour le détail des deux
+ * `parents`, `dateNaissance` sur `utilisateurs`) - voir `common/util/chiffrement.ts` pour le détail des deux
  * modes utilisés (non déterministe pour nom/prénom/date, déterministe pour `contact`, recherché par égalité).
  *
  * Migration de DONNÉES, pas seulement de schéma : `up()` lit chaque ligne, la chiffre avec `CIRAS_CLE_CHIFFREMENT`
  * (doit être définie dans l'environnement qui exécute la migration), et la réécrit. À ne JAMAIS rejouer sur des
  * données déjà chiffrées avec la même clé (rechiffrerait un chiffré comme s'il était en clair, corrompant la
- * donnée) — le suivi normal des migrations de TypeORM (table `migrations`) empêche déjà une double exécution
+ * donnée) - le suivi normal des migrations de TypeORM (table `migrations`) empêche déjà une double exécution
  * tant qu'on ne force pas un revert suivi d'un re-run.
  *
  * `dateNaissance` passe de `date` à `text` : une colonne `date` ne peut pas contenir un chiffré, qui n'est plus

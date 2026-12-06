@@ -12,7 +12,7 @@ import { genererId } from "../src/common/util/id-generator.js";
 
 /**
  * Intégrité des données (audit du 20/10/2026, migration IntegriteDonnees) : aucun doublon, aucune référence
- * inconnue, aucune incohérence de dates ou d'heures ne passe — et chaque refus est un 400/404/409 explicite,
+ * inconnue, aucune incohérence de dates ou d'heures ne passe - et chaque refus est un 400/404/409 explicite,
  * jamais une erreur 500.
  */
 function formatDate(d: Date): string {

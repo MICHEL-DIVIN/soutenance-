@@ -5,7 +5,7 @@ import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js
 
 /**
  * Remplace `CodeVerification` de `lib/server/db.ts` (mot de passe oublié CU26, changement de téléphone CU34).
- * `codeHash` (HMAC à clé serveur) plutôt que le code en clair — un dump de base ne suffit pas à tester les
+ * `codeHash` (HMAC à clé serveur) plutôt que le code en clair - un dump de base ne suffit pas à tester les
  * 6 chiffres hors ligne. Les codes restent valides 10 min et limités à 5 tentatives.
  */
 @Entity({ name: "codes_verification" })

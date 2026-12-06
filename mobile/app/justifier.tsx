@@ -18,7 +18,7 @@ type Piece = { uri: string; nom: string; type: string };
 /** Même limite que le serveur (`NB_MAX_PIECES`) : un justificatif compte au plus 5 photos. */
 const NB_MAX_PIECES = 5;
 
-/** CU4 — Justifier une absence : motif et pièce jointe, soumis à la Scolarité. */
+/** CU4 - Justifier une absence : motif et pièce jointe, soumis à la Scolarité. */
 export default function JustifierScreen() {
   const { presenceId, libelle } = useLocalSearchParams<{ presenceId: string; libelle?: string }>();
   const [motif, setMotif] = useState("");

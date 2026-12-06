@@ -4,7 +4,7 @@ import type { DataSource } from "typeorm";
 import { Public } from "../common/decorators/public.decorator.js";
 
 /**
- * Vérifie que l'application répond ET que la connexion à Postgres (Supabase) fonctionne réellement — pas
+ * Vérifie que l'application répond ET que la connexion à Postgres (Supabase) fonctionne réellement - pas
  * seulement que le process Node est vivant. C'est le point de sortie de la Phase 0 : une fois ce endpoint
  * déployé sur Render et vert, les risques d'environnement/réseau/TLS entre Render et Supabase sont purgés
  * avant de construire quoi que ce soit dessus.

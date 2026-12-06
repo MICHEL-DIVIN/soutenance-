@@ -5,7 +5,7 @@ import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academ
 import { STATUT_INSCRIPTION, type StatutInscription } from "./enums.js";
 
 /**
- * Porte `Inscription` de `lib/domain.ts` (CU9) — l'association étudiant↔classe↔année dont le mémoire cite
+ * Porte `Inscription` de `lib/domain.ts` (CU9) - l'association étudiant↔classe↔année dont le mémoire cite
  * explicitement le caractère « ternaire » comme raison du choix de Postgres. Entité posée ici en amont,
  * strictement pour les besoins de lecture du module Pointage (CU17/19/28 : qui est inscrit dans la classe
  * d'une séance) ; le CRUD complet (inscription, réinscription, changement de statut) reste à construire dans

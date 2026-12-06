@@ -6,6 +6,6 @@ import type { Role } from "./roles.js";
 export interface RequeteAuthentifiee extends Request {
   utilisateur?: UtilisateurEntity;
   roles?: Role[];
-  /** Session résolue — sert à rattacher un jeton de notification push à la session qui l'a enregistré. */
+  /** Session résolue - sert à rattacher un jeton de notification push à la session qui l'a enregistré. */
   sessionId?: string;
 }

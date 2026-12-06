@@ -186,7 +186,7 @@ export default function ScannerScreen() {
                   {target.session.title}
                 </Text>
                 <Text style={styles.sessionMeta} numberOfLines={1}>
-                  {target.session.room} — {target.session.teacher}
+                  {target.session.room} - {target.session.teacher}
                 </Text>
               </View>
               <View style={[styles.statusChip, targetScanned ? styles.statusDone : styles.statusTodo]}>
@@ -386,7 +386,7 @@ function ResultSheet({ result, onRetry, onClose }: { result: ScanOutcome | null;
             <View style={styles.resultCard}>
               <ResultRow icon="book-outline" label="Séance" value={result.session.title} tint={tint!.fg} />
               <ResultRow icon="time-outline" label="Créneau" value={slotLabel(result.session.slot)} tint={tint!.fg} />
-              <ResultRow icon="location-outline" label="Salle" value={`${result.session.room} — ${result.session.teacher}`} tint={tint!.fg} />
+              <ResultRow icon="location-outline" label="Salle" value={`${result.session.room} - ${result.session.teacher}`} tint={tint!.fg} />
               <View style={styles.resultChips}>
                 <View style={[styles.chip, { backgroundColor: colors.successSoft }]}>
                   <Text style={[styles.chipText, { color: colors.successInk }]}>Présent</Text>

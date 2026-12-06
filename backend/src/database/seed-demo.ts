@@ -31,11 +31,11 @@ import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
 
 /**
  * Jeu de démonstration RICHE (structure académique, étudiants, emploi du temps, historique de séances,
- * présences, fiches de cours) — porté depuis `lib/server/seed.ts` (ancien backend Next.js/JSON) vers Postgres.
+ * présences, fiches de cours) - porté depuis `lib/server/seed.ts` (ancien backend Next.js/JSON) vers Postgres.
  * IDEMPOTENT au niveau global uniquement (s'arrête si des classes existent déjà) : contrairement à `seed.ts`
  * (comptes de démo, rejouable), celui-ci ne doit être exécuté qu'une fois sur une base vide/quasi vide.
  *
- * Usage : npm run seed:demo   (lit backend/.env — DIRECT_URL, jamais DATABASE_URL, voir seed.ts).
+ * Usage : npm run seed:demo   (lit backend/.env - DIRECT_URL, jamais DATABASE_URL, voir seed.ts).
  */
 const MOT_DE_PASSE_DEMO = "Demo2026!";
 
@@ -166,7 +166,7 @@ async function main() {
 
   const classesExistantes = await dataSource.getRepository(ClasseEntity).count();
   if (classesExistantes > 0) {
-    console.log(`Des classes existent déjà (${classesExistantes}) — seed-demo n'écrit rien pour éviter les doublons.`);
+    console.log(`Des classes existent déjà (${classesExistantes}) - seed-demo n'écrit rien pour éviter les doublons.`);
     await dataSource.destroy();
     return;
   }
@@ -194,7 +194,7 @@ async function main() {
   const presenceRepo = dataSource.getRepository(PresenceEntity);
   const ficheRepo = dataSource.getRepository(FicheDeCoursEntity);
 
-  // ---- Comptes de démo déjà créés par `npm run seed` — on les récupère plutôt que d'en recréer. ----
+  // ---- Comptes de démo déjà créés par `npm run seed` - on les récupère plutôt que d'en recréer. ----
   const direction = await utilisateursRepo.findOneOrFail({ where: { identifiant: "DIRECTION" } });
   const scolarite = await utilisateursRepo.findOneOrFail({ where: { identifiant: "SCOLARITE" } });
   const ens0001 = await enseignantRepo.findOneOrFail({ where: { identifiant: "ENS-0001" } });
@@ -204,7 +204,7 @@ async function main() {
 
   // ---- Année académique / semestres ----
   // CIRAS : toutes les licences démarrent au même moment ; les masters ont leur propre rentrée (décalée ici de
-  // deux semaines, à titre illustratif — la Direction ajuste les vraies dates via « Structure académique »).
+  // deux semaines, à titre illustratif - la Direction ajuste les vraies dates via « Structure académique »).
   const annee: AnneeAcademiqueEntity = { id: genererId("ann"), libelle: `${anneeDebut}-${anneeDebut + 1}`, dateDebut: `${anneeDebut}-09-01`, dateFin: `${anneeDebut + 1}-07-15` };
   await anneeRepo.insert(annee);
   const s1: SemestreEntity = { id: genererId("sem"), anneeId: annee.id, annee, libelle: "Semestre 1", cycle: "licence", ordre: 1, dateDebut: `${anneeDebut}-09-01`, dateFin: `${anneeDebut + 1}-01-31` };
@@ -387,7 +387,7 @@ async function main() {
 
   const statutPour = (semestre: SemestreEntity) => (semestre.dateDebut <= aujourdhui ? "publie" : "brouillon");
   // Chaque créneau pointe vers le semestre du CYCLE de sa classe : m1gl (master) sur sm1/sm2, l3gl/l2rt
-  // (licence) sur s1/s2 — jamais le même calendrier pour les deux, voir le commentaire plus haut.
+  // (licence) sur s1/s2 - jamais le même calendrier pour les deux, voir le commentaire plus haut.
   const semestreDeLaClasse = (cls: ClasseEntity, ordreDansLeCycle: 1 | 2) => (cycleDuNiveau(cls.niveau) === "master" ? (ordreDansLeCycle === 1 ? sm1 : sm2) : ordreDansLeCycle === 1 ? s1 : s2);
   const creneaux: EmploiDuTempsEntity[] = [];
   for (const ordreDansLeCycle of [1, 2] as const) {
@@ -526,7 +526,7 @@ async function main() {
     ficheAContester.motifContestation = "Le diagramme de séquence n'a été qu'introduit : merci de ne cocher que le chapitre effectivement traité.";
   }
 
-  // Insertion par lots (des centaines de lignes, un semestre entier) — APRÈS la boucle de l'historique, qui passe
+  // Insertion par lots (des centaines de lignes, un semestre entier) - APRÈS la boucle de l'historique, qui passe
   // les séances passées à « effectuee » avec leurs horodatages : insérées avant, elles restaient toutes « prevue »
   // en base malgré leurs présences et leurs fiches (tableau de bord, cahier de texte et avancement vides).
   for (let i = 0; i < seancesAInserer.length; i += 200) await seanceRepo.insert(seancesAInserer.slice(i, i + 200));

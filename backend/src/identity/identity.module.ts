@@ -7,7 +7,7 @@ import { PersonnelAdministratifEntity } from "./entities/personnel-administratif
 import { ParentEntity } from "./entities/parent.entity.js";
 
 /**
- * Entités/repositories « utilisateur » partagés par tous les modules métier (aucun contrôleur ici — voir
+ * Entités/repositories « utilisateur » partagés par tous les modules métier (aucun contrôleur ici - voir
  * `ComptesModule` pour la couche HTTP). Importé par `AuthModule` et par chaque module qui a besoin de
  * résoudre un utilisateur (guards, etc.).
  */

@@ -20,13 +20,13 @@ function persist(departments: Department[]) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(departments));
   } catch {
-    // localStorage indisponible (mode privé, etc.) — l'état reste local à l'onglet.
+    // localStorage indisponible (mode privé, etc.) - l'état reste local à l'onglet.
   }
 }
 
 /** Source unique de la structure Département > Parcours > Classe, partagée
  * entre Direction (qui la définit : departements/page.tsx) et Scolarité (qui
- * y inscrit des étudiants : etudiants-classes/page.tsx) — même schéma que
+ * y inscrit des étudiants : etudiants-classes/page.tsx) - même schéma que
  * useSharedEcuePrograms/useSharedSessions. */
 export function useSharedDepartments() {
   const [departments, setDepartments] = useState<Department[]>(SEED);

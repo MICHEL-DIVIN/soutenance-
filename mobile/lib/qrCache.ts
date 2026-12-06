@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /**
- * Cache local du secret de séance (CU18 hors ligne) — reçu au démarrage ou à chaque lecture réussie du QR
+ * Cache local du secret de séance (CU18 hors ligne) - reçu au démarrage ou à chaque lecture réussie du QR
  * (`GET seances/:id/qr`), il permet à l'app enseignant de continuer à générer le QR localement si le réseau
  * tombe ensuite (voir `lib/qrHorsLigne.ts`). Jamais réutilisé pour une autre séance, purgé à sa clôture.
  */

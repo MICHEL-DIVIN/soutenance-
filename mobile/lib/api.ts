@@ -63,7 +63,7 @@ export const messageErreur = (e: unknown) => (e instanceof ErreurApi ? e.message
 export type FormatExport = "csv" | "pdf";
 
 /**
- * CU29 — Exporter un état consulté. L'API reconstruit l'état sur le périmètre demandé (CSV) ; on le confie ensuite à la feuille
+ * CU29 - Exporter un état consulté. L'API reconstruit l'état sur le périmètre demandé (CSV) ; on le confie ensuite à la feuille
  * de partage du téléphone (CSV) ou à l'impression du système, qui permet d'enregistrer en PDF.
  */
 export async function exporterEtat(parametres: Record<string, string | null | undefined>, format: FormatExport = "csv"): Promise<void> {

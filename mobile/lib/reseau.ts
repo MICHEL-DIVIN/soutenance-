@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 
 /**
- * Détection de connectivité (CU17/18 hors ligne) — version JS pure, réactive plutôt que proactive.
+ * Détection de connectivité (CU17/18 hors ligne) - version JS pure, réactive plutôt que proactive.
  *
  * `@react-native-community/netinfo` (détection native, temps réel) a dû être retiré temporairement : c'est un
  * module natif, il casse le client de développement actuel tant qu'il n'a pas été recompilé (voir
  * `README.md` « À refaire »). En attendant ce rebuild, `api.ts` appelle `signalerResultatReseau()` après
- * chaque requête (succès ou échec réseau) — on en déduit un état « en ligne / hors ligne » approximatif, mis
+ * chaque requête (succès ou échec réseau) - on en déduit un état « en ligne / hors ligne » approximatif, mis
  * à jour dès la prochaine requête plutôt qu'en temps réel par le système d'exploitation. `synchronisation.ts`
  * compense l'absence de notification instantanée par un sondage périodique.
  */
@@ -20,7 +20,7 @@ function definirEtat(valeur: boolean) {
   abonnesEtat.forEach((a) => a(enLigneActuel));
 }
 
-/** Appelé par `api.ts` après chaque requête — `true` dès qu'une réponse HTTP est reçue (même une erreur 4xx/5xx,
+/** Appelé par `api.ts` après chaque requête - `true` dès qu'une réponse HTTP est reçue (même une erreur 4xx/5xx,
  * ça prouve que le réseau fonctionne), `false` uniquement sur un échec réseau (`fetch` qui lève lui-même). */
 export function signalerResultatReseau(succes: boolean): void {
   definirEtat(succes);

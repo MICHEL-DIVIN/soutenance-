@@ -62,7 +62,7 @@ function GrilleDisponibilite({ charge }: { charge: ChargeEnseignant }) {
   );
 }
 
-/** CU32 — Charge et disponibilité des enseignants ; CU21 — Créer le compte d'un enseignant recruté. */
+/** CU32 - Charge et disponibilité des enseignants ; CU21 - Créer le compte d'un enseignant recruté. */
 export default function PageEnseignants() {
   const notifier = useToast();
   const { referentiel, rafraichir } = useReferentiel();
@@ -295,7 +295,7 @@ export default function PageEnseignants() {
         </ModalFooter>
       </Modal>
 
-      <Modal open={enEdition !== null} onClose={() => setEnEdition(null)} title="Modifier l'enseignant" description="Corrige une coquille sur l'identité ou le contact — sans effet sur les UE ou créneaux déjà affectés.">
+      <Modal open={enEdition !== null} onClose={() => setEnEdition(null)} title="Modifier l'enseignant" description="Corrige une coquille sur l'identité ou le contact - sans effet sur les UE ou créneaux déjà affectés.">
         {enEdition && (
           <>
             {erreurEdition && (

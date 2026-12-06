@@ -13,7 +13,7 @@ export type FiltresEnseignement = ReturnType<typeof useFiltresEnseignement>;
  *  - les UE proposées sont celles qui sont enseignées à la classe choisie ;
  *  - une classe qui n'appartient plus à l'UE choisie est abandonnée d'elle-même.
  *
- * `ueObligatoire` : l'écran ne sait montrer qu'une UE à la fois (la progression) — pas de choix « Toutes les UE »,
+ * `ueObligatoire` : l'écran ne sait montrer qu'une UE à la fois (la progression) - pas de choix « Toutes les UE »,
  * la première UE est prise d'office.
  */
 export function useFiltresEnseignement({ ueObligatoire = false, ueInitiale = "" }: { ueObligatoire?: boolean; ueInitiale?: string } = {}) {

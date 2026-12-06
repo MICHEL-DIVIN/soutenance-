@@ -21,7 +21,7 @@ function formatDayLabel(iso: string): string {
 }
 
 /** Reprend la présence déjà enregistrée pour cette séance si elle existe ;
- * sinon part de "présent" par défaut pour chaque inscrit réel du groupe —
+ * sinon part de "présent" par défaut pour chaque inscrit réel du groupe -
  * jamais une liste vide tant qu'il y a des inscrits à afficher. */
 function initPresence(session: SharedSession | undefined, enrollment: Enrollment[]): Record<string, boolean> {
   if (!session) return {};
@@ -53,7 +53,7 @@ export default function PresenceManuellePage() {
   // Resynchronise la présence affichée sur la séance sélectionnée à chaque
   // fois que son id change (navigation) OU que sa présence enregistrée change
   // (chargement post-hydratation depuis localStorage, ou juste après un
-  // enregistrement) — sans ça, la présence chargée au tout premier rendu
+  // enregistrement) - sans ça, la présence chargée au tout premier rendu
   // (avant hydratation, donc sans les données réellement sauvegardées) ne se
   // corrigeait jamais une fois la vraie donnée disponible.
   useEffect(() => {
@@ -291,12 +291,12 @@ export default function PresenceManuellePage() {
         )}
       </aside>
 
-      {/* Fiche imprimable — masquée à l'écran, seule visible à l'impression
+      {/* Fiche imprimable - masquée à l'écran, seule visible à l'impression
           (voir print:hidden ci-dessus sur le reste de la page + print:block
           ici) : c'est elle, pas le tableau de bord, qui devient le PDF. */}
       {selected && (
         <div className="hidden print:block">
-          <h1 className="text-xl font-semibold text-black">eduKa — Fiche de Présence</h1>
+          <h1 className="text-xl font-semibold text-black">eduKa - Fiche de Présence</h1>
           <div className="mt-4 grid grid-cols-2 gap-2 text-sm text-black">
             <p>
               <strong>Date :</strong> {formatDayLabel(selected.date)}

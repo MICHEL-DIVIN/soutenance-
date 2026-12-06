@@ -13,8 +13,8 @@ import { fontFamily } from "@/theme/typography";
 // bordure dès que le contenu défile dessous.
 export const HOME_HEADER_TOOLBAR_H = 72;
 
-/** Petit étirement de la capsule au clic — pas un panneau, juste un
- * retour tactile — avant d'ouvrir les notifications. */
+/** Petit étirement de la capsule au clic - pas un panneau, juste un
+ * retour tactile - avant d'ouvrir les notifications. */
 function useCapsuleStretch(onDone: () => void) {
   const scale = useRef(new Animated.Value(1)).current;
   const play = () => {

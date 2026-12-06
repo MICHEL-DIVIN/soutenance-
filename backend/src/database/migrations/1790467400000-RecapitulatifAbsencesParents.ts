@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-/** CU16/28 : regroupe les SMS parents en un seul récap/jour au-delà de la 1ʳᵉ absence — voir
+/** CU16/28 : regroupe les SMS parents en un seul récap/jour au-delà de la 1ʳᵉ absence - voir
  * `PointageService.notifierAbsenceParent`. Les lignes déjà en base sont considérées comme déjà notifiées
  * (elles l'ont été, sous l'ancien envoi-par-clôture) : seules les nouvelles absences suivent la nouvelle règle. */
 export class RecapitulatifAbsencesParents1790467400000 implements MigrationInterface {

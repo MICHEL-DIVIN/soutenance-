@@ -5,7 +5,7 @@ import type { TintKey } from "@/theme/colors";
 // icône/couleur choisies à la main), les UE réelles viennent de l'API et sont
 // trop nombreuses pour être cataloguées une par une. Chaque UE reçoit une
 // icône et une teinte stables (dérivées de son code), pour garder le même
-// principe visuel — un repère constant par matière — sans inventer de
+// principe visuel (un repère constant par matière) sans inventer de
 // signification qu'on ne connaît pas.
 const ICONES: IoniconName[] = [
   "book-outline",

@@ -21,13 +21,13 @@ function persist(enrollments: Enrollment[]) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(enrollments));
   } catch {
-    // localStorage indisponible (mode privé, etc.) — l'état reste local à l'onglet.
+    // localStorage indisponible (mode privé, etc.) - l'état reste local à l'onglet.
   }
 }
 
 /** Source unique des étudiants inscrits, partagée entre Étudiants & Classes
  * (inscription), Empreintes Biométriques (statut d'enrôlement), Historique
- * des Notifications et Présence Manuelle (lecture) — sans quoi un étudiant
+ * des Notifications et Présence Manuelle (lecture) - sans quoi un étudiant
  * inscrit sur l'une reste invisible sur les autres. Même schéma que
  * useSharedEcuePrograms. */
 export function useSharedEnrollment() {

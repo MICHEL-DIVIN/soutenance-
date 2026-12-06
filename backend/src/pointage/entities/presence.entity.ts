@@ -39,16 +39,16 @@ export class PresenceEntity {
   @Column("boolean", { default: false })
   sansTelephone!: boolean;
 
-  /** CU16/28 : `true` dès que cette absence a été couverte par un SMS aux parents — soit tout de suite (1ʳᵉ
+  /** CU16/28 : `true` dès que cette absence a été couverte par un SMS aux parents - soit tout de suite (1ʳᵉ
    * absence de l'étudiant ce jour-là), soit dans le récapitulatif envoyé à la dernière séance non close de sa
-   * classe ce même jour (voir `PointageService.notifierAbsenceParent`) — jamais un SMS par séance manquée. */
+   * classe ce même jour (voir `PointageService.notifierAbsenceParent`) - jamais un SMS par séance manquée. */
   @Column("boolean", { default: false })
   parentNotifie!: boolean;
 
   @Column("text", { nullable: true, transformer: transformerChiffre })
   motifJustificatif!: string | null;
 
-  /** Pièces du justificatif (photos, PDF), dans l'ordre de dépôt — vide tant qu'aucun justificatif n'est déposé. */
+  /** Pièces du justificatif (photos, PDF), dans l'ordre de dépôt - vide tant qu'aucun justificatif n'est déposé. */
   @OneToMany(() => PieceJustificatifEntity, (p) => p.presence)
   pieces!: PieceJustificatifEntity[];
 
@@ -63,7 +63,7 @@ export class PresenceEntity {
   @Column({ type: "enum", enum: STATUT_JUSTIFICATIF, enumName: "statut_justificatif", nullable: true })
   statutValidationJustificatif!: StatutJustificatif | null;
 
-  // --- Traçabilité du scan (CU17/18 hors ligne) — absents pour une saisie manuelle. `horodatageScanClient`
+  // --- Traçabilité du scan (CU17/18 hors ligne) - absents pour une saisie manuelle. `horodatageScanClient`
   // est l'horodatage capturé côté téléphone au moment du scan (distinct de `heureValidation`, l'horodatage
   // serveur) : leur écart est une donnée d'audit exploitable, notamment pour un scan différé.
 

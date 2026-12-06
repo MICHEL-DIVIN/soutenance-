@@ -56,7 +56,7 @@ function persistRead(next: string[]) {
   AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
 }
 
-/** Créneau de la séance ("séance de 13h00 à 15h00") — le jour est donné par
+/** Créneau de la séance ("séance de 13h00 à 15h00") - le jour est donné par
  * l'en-tête de section de l'écran, l'heure affichée à gauche est celle de
  * l'envoi (fin de séance). */
 function entryWhen(e: HistoryEntry) {
@@ -89,7 +89,7 @@ export function buildNotifications(
             ? "/(tabs)/presences"
             : {
                 pathname: "/justifications",
-                params: { occurrence: e.key, label: `${formatLongDate(e.date)} · ${slotLabel(e.session.slot)} — ${e.subject.name}` },
+                params: { occurrence: e.key, label: `${formatLongDate(e.date)} · ${slotLabel(e.session.slot)} - ${e.subject.name}` },
               },
       });
     });
@@ -114,7 +114,7 @@ export function buildNotifications(
         id: `just:${j.id}`,
         type: "JUSTIFICATION",
         title: "Justification envoyée",
-        body: `${j.reason} — ${j.absenceDate}`,
+        body: `${j.reason} - ${j.absenceDate}`,
         createdAt: new Date(Number(j.id.slice(4))),
         href: "/justifications",
       });
@@ -129,7 +129,7 @@ export function buildNotifications(
       id: `seance:${next.key}`,
       type: "SEANCE",
       title: next.start <= now ? `En cours : ${next.subject.name}` : `Aujourd'hui : ${next.subject.name}`,
-      body: `${slotLabel(next.session.slot)} · ${next.session.room} — ${next.session.teacher}`,
+      body: `${slotLabel(next.session.slot)} · ${next.session.room} - ${next.session.teacher}`,
       createdAt: sevenAm < now ? sevenAm : now,
       href: next.start <= now ? "/(tabs)/scanner" : "/(tabs)/emploi-du-temps",
     });

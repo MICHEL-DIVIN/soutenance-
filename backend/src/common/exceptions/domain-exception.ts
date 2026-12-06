@@ -3,7 +3,7 @@ import { HttpException } from "@nestjs/common";
 /**
  * Base de toutes les erreurs métier de l'API. Porte toujours un `code` machine-readable en plus du message,
  * pour reproduire exactement l'enveloppe `{erreur, code}` que `lib/server/contexte.ts` produit aujourd'hui côté
- * Next.js — les deux clients (web et mobile) font déjà des branchements sur `code` (ex. `NON_AUTHENTIFIE`,
+ * Next.js - les deux clients (web et mobile) font déjà des branchements sur `code` (ex. `NON_AUTHENTIFIE`,
  * `MOT_DE_PASSE_A_CHANGER`), donc ce contrat ne doit pas changer pendant la bascule.
  *
  * Les sous-classes spécifiques à un module (ex. `HorsPerimetreException`, `QrExpireException`) sont ajoutées

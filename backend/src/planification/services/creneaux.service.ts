@@ -26,7 +26,7 @@ type ChampsCreneau = { heureDebut: string; heureFin: string; jour: string; semes
 /**
  * CU11 : un créneau ne peut chevaucher un autre créneau du MÊME semestre et du MÊME jour partageant
  * l'enseignant, la salle ou la classe (CU10/CU12/CU13). Vérification + insertion dans la même transaction,
- * sérialisées par un verrou consultatif Postgres sur `(semestreId, jour)` — sans lui, deux créations
+ * sérialisées par un verrou consultatif Postgres sur `(semestreId, jour)` - sans lui, deux créations
  * concurrentes pourraient toutes deux lire "pas de conflit" avant que l'une des deux ne committe (exactement
  * la race qu'un simple `SELECT` puis `INSERT` laisserait passer).
  */

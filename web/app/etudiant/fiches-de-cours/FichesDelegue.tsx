@@ -112,7 +112,7 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
   );
 }
 
-/** CU5 — Rédiger et soumettre une fiche de cours (délégué, sans pouvoir sur les présences). */
+/** CU5 - Rédiger et soumettre une fiche de cours (délégué, sans pouvoir sur les présences). */
 export function FichesDelegue() {
   const { donnees, erreur, recharger } = useDonnees<SeanceVue[]>("delegue/seances");
   const [onglet, setOnglet] = useState<Onglet>("a_rediger");

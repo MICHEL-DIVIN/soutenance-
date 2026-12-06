@@ -3,7 +3,7 @@ import { normaliserLibelle } from "../../common/util/texte.js";
 import type { LienFiliation } from "../entities/enums.js";
 
 /**
- * CU9 — lecture de la liste des inscriptions tenue par la secrétaire (CSV enregistré depuis Excel). Fonctions pures,
+ * CU9 - lecture de la liste des inscriptions tenue par la secrétaire (CSV enregistré depuis Excel). Fonctions pures,
  * sans base : la confrontation aux classes et aux étudiants déjà connus se fait dans `ImportInscriptionsService`.
  * Les cas traités ici ont été relevés sur de vrais fichiers produits par Excel (voir `fixtures/`).
  */
@@ -15,7 +15,7 @@ const LIGNES_AVANT_ENTETE = 10;
 export type ParentImporte = { nom: string; prenom: string; contact: string; lienFiliation: LienFiliation };
 
 /** Le lien de filiation est une liste fermée (« Mère », « Père », « Tuteur ») : la colonne libre du fichier y est
- * ramenée — « maman », « MERE », « mère » donnent « Mère » ; tout autre lien (oncle, grand-mère, tante…) devient
+ * ramenée - « maman », « MERE », « mère » donnent « Mère » ; tout autre lien (oncle, grand-mère, tante…) devient
  * « Tuteur », le seul qui puisse se répéter. */
 export function lienFiliationDe(texte: string): LienFiliation {
   const cle = normaliserLibelle(texte);

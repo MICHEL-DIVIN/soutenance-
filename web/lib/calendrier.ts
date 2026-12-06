@@ -7,7 +7,7 @@ export function moisCourant(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 }
 
-/** `anneeMois` au format `"YYYY-MM"`, `delta` en mois (peut être négatif) — traverse les bornes d'année sans
+/** `anneeMois` au format `"YYYY-MM"`, `delta` en mois (peut être négatif) - traverse les bornes d'année sans
  * cas particulier grâce au constructeur `Date` qui normalise un mois hors [0,11]. */
 export function moisSuivant(anneeMois: string, delta: number): string {
   const [annee, mois] = anneeMois.split("-").map(Number);
@@ -53,7 +53,7 @@ export function matriceMois(anneeMois: string): CelluleMois[][] {
 
 export type JourFerie = { date: string; libelle: string };
 
-/** Dimanche de Pâques (algorithme de Meeus/Jones/Butcher, calendrier grégorien) — sert à dériver les trois
+/** Dimanche de Pâques (algorithme de Meeus/Jones/Butcher, calendrier grégorien) - sert à dériver les trois
  * fêtes mobiles du calendrier congolais plutôt que de les écrire en dur, pour rester exact au-delà de 2026. */
 function dimanchePaques(annee: number): string {
   const a = annee % 19;
@@ -74,7 +74,7 @@ function dimanchePaques(annee: number): string {
 }
 
 /**
- * Jours fériés légaux de la République du Congo (Brazzaville) pour une année donnée — vérifiés via
+ * Jours fériés légaux de la République du Congo (Brazzaville) pour une année donnée - vérifiés via
  * congopaie.com / ecolesaucongo.com / lepetitjournal.com (recherche 2026). Les fêtes mobiles (Pâques,
  * Ascension, Pentecôte) sont dérivées de `dimanchePaques` plutôt qu'écrites en dur.
  */

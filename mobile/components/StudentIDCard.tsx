@@ -53,7 +53,7 @@ export function StudentIDCard({
             <Text style={styles.name}>
               {prenom} {nom}
             </Text>
-            <Text style={styles.className}>{classe ?? "—"}</Text>
+            <Text style={styles.className}>{classe ?? "-"}</Text>
           </View>
         </View>
 

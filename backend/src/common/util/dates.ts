@@ -1,4 +1,4 @@
-/** Porte les utilitaires date « calendrier » (pas d'heure) de `lib/dates.ts` — fonctions pures, aucune
+/** Porte les utilitaires date « calendrier » (pas d'heure) de `lib/dates.ts` - fonctions pures, aucune
  * dépendance DB. Les dates manipulées ici sont toujours des chaînes `YYYY-MM-DD` en heure LOCALE. */
 
 function parseDate(dateIso: string): Date {
@@ -13,7 +13,7 @@ export function dateISO(d: Date): string {
   return `${y}-${m}-${j}`;
 }
 
-/** Date du jour `YYYY-MM-DD` en heure LOCALE (fuseau de l'établissement, voir `config/fuseau.ts`) — jamais
+/** Date du jour `YYYY-MM-DD` en heure LOCALE (fuseau de l'établissement, voir `config/fuseau.ts`) - jamais
  * `new Date().toISOString().slice(0, 10)`, qui donne la date UTC : la veille entre minuit et 1 h à Brazzaville. */
 export function aujourdhui(): string {
   return dateISO(new Date());

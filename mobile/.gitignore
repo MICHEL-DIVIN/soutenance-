@@ -40,5 +40,5 @@ yarn-error.*
 /ios
 /android
 
-# Claude Code — session/scratchpad locaux, jamais versionnés
+# Claude Code - session/scratchpad locaux, jamais versionnés
 .claude/

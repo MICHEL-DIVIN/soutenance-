@@ -30,7 +30,7 @@ import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 export const TAILLE_MAX_PHOTO = 3 * 1024 * 1024;
 
 /**
- * CU9 (le reste : compte étudiant, parents) + CU31 (dossier d'assiduité individuel) — scolarité uniquement,
+ * CU9 (le reste : compte étudiant, parents) + CU31 (dossier d'assiduité individuel) - scolarité uniquement,
  * voir les guards des contrôleurs. Complète le sous-ensemble « inscriptions » déjà posé par
  * `InscriptionsService`/`InscriptionsController`.
  */
@@ -89,7 +89,7 @@ export class EtudiantsService {
   }
 
   /** Coquille la plus fréquente à la saisie : année inversée ou tapée par erreur (ex. l'année en cours). Partagé
-   * entre `inscrireNouvelEtudiant` et `modifierEtudiant` — même règle à la création et à la correction. */
+   * entre `inscrireNouvelEtudiant` et `modifierEtudiant` - même règle à la création et à la correction. */
   private validerDateNaissance(dateNaissance: string): void {
     const naissance = new Date(dateNaissance);
     const ageAns = (Date.now() - naissance.getTime()) / (365.25 * 24 * 3600 * 1000);
@@ -111,7 +111,7 @@ export class EtudiantsService {
     return classeId ? vues.filter((v) => v.inscription?.classeId === classeId) : vues;
   }
 
-  /** CU9 : première inscription — attribue un matricule unique (`CIRAS-{année}-{n}`, compteur atomique par
+  /** CU9 : première inscription - attribue un matricule unique (`CIRAS-{année}-{n}`, compteur atomique par
    * année), ouvre le compte en `en_attente_activation` (activé plus tard par l'étudiant lui-même, CU24), et
    * envoie un SMS avec le matricule si un numéro est connu. Le téléphone est facultatif : la secrétaire n'en
    * note pas toujours. Le matricule reste affiché à l'écran même si le SMS échoue ou n'est pas envoyé : la
@@ -172,7 +172,7 @@ export class EtudiantsService {
     return { etudiant: await this.versVue(await this.chargerEtudiant(etudiant.id)), sms };
   }
 
-  /** Texte du SMS de matricule — partagé avec l'import en nombre (`ImportInscriptionsService`). */
+  /** Texte du SMS de matricule - partagé avec l'import en nombre (`ImportInscriptionsService`). */
   static messageMatricule(etudiant: { prenom: string; nom: string; matricule: string }): string {
     return `Eduka : ${etudiant.prenom} ${etudiant.nom}, votre matricule est ${etudiant.matricule}. Activez votre compte dans l'application mobile eduKa avec ce matricule.`;
   }
@@ -255,7 +255,7 @@ export class EtudiantsService {
     return { etudiant: await this.versVue(await this.chargerEtudiant(id)), sms };
   }
 
-  /** Corrige l'identité de l'étudiant lui-même (coquille au moment de l'inscription — nom, prénom, date de
+  /** Corrige l'identité de l'étudiant lui-même (coquille au moment de l'inscription - nom, prénom, date de
    * naissance, contact) : rien ne permettait de revenir dessus jusqu'ici, contrairement aux parents
    * (`modifierParent`). Le contact reste unique tous types de compte confondus (même règle que
    * `ComptesService.modifierEnseignant`/`AuthService.telephone`), pas seulement parmi les étudiants. */
@@ -356,11 +356,11 @@ export class EtudiantsService {
     return this.versVue(await this.chargerEtudiant(etudiantId));
   }
 
-  /** Corrige un parent déjà enregistré (coquille sur le nom, mauvais numéro...) — rien à l'inscription initiale
+  /** Corrige un parent déjà enregistré (coquille sur le nom, mauvais numéro...) - rien à l'inscription initiale
    * ne permettait de revenir dessus. Le contact reste unique tous parents confondus (dédoublonnage utilisé par
    * `ajouterParent`) : le changer vers un numéro déjà pris par un AUTRE parent est refusé plutôt que de fusionner
    * silencieusement deux personnes. `ParentEntity` pouvant être partagée entre plusieurs enfants (fratrie), la
-   * correction s'applique à tous les étudiants qui le partagent — c'est la même personne partout. */
+   * correction s'applique à tous les étudiants qui le partagent - c'est la même personne partout. */
   async modifierParent(etudiantId: string, parentId: string, dto: ModifierParentDto) {
     const etudiant = await this.chargerEtudiant(etudiantId);
     const parent = etudiant.parents.find((p) => p.id === parentId);
@@ -380,7 +380,7 @@ export class EtudiantsService {
     if (dto.contact !== undefined && contact !== parent.contact) {
       const autrePorteur = await this.parents.findOne({ where: { contact } });
       if (autrePorteur && autrePorteur.id !== parentId) {
-        throw new ConflitException(`Ce numéro est déjà utilisé par un autre parent (${autrePorteur.prenom} ${autrePorteur.nom}) — fusion non automatique.`);
+        throw new ConflitException(`Ce numéro est déjà utilisé par un autre parent (${autrePorteur.prenom} ${autrePorteur.nom}) - fusion non automatique.`);
       }
     }
 
@@ -396,7 +396,7 @@ export class EtudiantsService {
     return this.versVue(await this.chargerEtudiant(etudiantId));
   }
 
-  /** Détache un parent de CET étudiant uniquement — jamais de suppression de `ParentEntity`, potentiellement
+  /** Détache un parent de CET étudiant uniquement - jamais de suppression de `ParentEntity`, potentiellement
    * partagée avec une fratrie. Un étudiant sans aucun parent reste un état valide (les absences ne seront
    * simplement notifiées à personne, voir CU16) : pas de minimum imposé ici. */
   async retirerParent(etudiantId: string, parentId: string): Promise<void> {
@@ -405,7 +405,7 @@ export class EtudiantsService {
     await this.dataSource.createQueryBuilder().relation(EtudiantEntity, "parents").of(etudiantId).remove(parentId);
   }
 
-  /** Annule un message qui n'a pas encore réellement quitté le système — en attente d'une nouvelle tentative
+  /** Annule un message qui n'a pas encore réellement quitté le système - en attente d'une nouvelle tentative
    * après un échec transitoire de la passerelle (voir `SmsGatewayService.drainer`). Un SMS déjà envoyé, en
    * échec définitif ou bloqué ne peut plus être « supprimé » : il a déjà eu son effet (ou son non-effet)
    * réel, l'historique le garde tel quel plutôt que de le faire disparaître. */
@@ -423,7 +423,7 @@ export class EtudiantsService {
   }
 
   /**
-   * Envoi libre d'un SMS ponctuel de la Scolarité vers un parent — en complément des notifications
+   * Envoi libre d'un SMS ponctuel de la Scolarité vers un parent - en complément des notifications
    * automatiques (absence CU16/28, régularisation), jamais à leur place : celles-ci restent immédiates/groupées
    * sans intervention humaine (voir `PointageService.notifierAbsenceParent`). Même politique d'échec que le
    * reste (`inscrireNouvelEtudiant`) : un SMS qui échoue ne fait pas échouer la requête, le statut réel de
@@ -437,13 +437,13 @@ export class EtudiantsService {
     try {
       await this.sms.envoyer(parent.contact, message, "message_scolarite", etudiantId);
     } catch {
-      // Le statut réel (échec compris) est relu juste après — jamais d'exception non gérée pour un envoi manuel.
+      // Le statut réel (échec compris) est relu juste après - jamais d'exception non gérée pour un envoi manuel.
     }
     const dernierEnvoi = await this.envois.findOne({ where: { etudiantId, objet: "message_scolarite" }, order: { date: "DESC" } });
     return dernierEnvoi ? { statut: dernierEnvoi.statut, erreur: dernierEnvoi.erreur } : { statut: "echec" as const, erreur: "Envoi introuvable." };
   }
 
-  /** CU31 : dossier d'assiduité individuel — toutes les présences de l'étudiant sur l'année (et, en option,
+  /** CU31 : dossier d'assiduité individuel - toutes les présences de l'étudiant sur l'année (et, en option,
    * la période) demandée. L'historique des notifications envoyées à ses parents est porté par `dossier()`,
    * affiché à côté de la fiche Parents plutôt qu'ici. */
   async assiduite(id: string, filtres: { anneeId?: string; du?: string; au?: string }) {

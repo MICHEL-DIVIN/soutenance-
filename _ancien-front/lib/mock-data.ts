@@ -1,10 +1,10 @@
-// Données de démonstration statiques — pas encore branchées à une API.
+// Données de démonstration statiques - pas encore branchées à une API.
 
 export const dashboardStats = {
   studentsEnrolled: { value: 1248, trend: "+2%" },
   // Comptes de connexion n'existent pas pour les étudiants dans eduKa (seuls
   // Scolarité/Direction/Enseignant/Bureau de Classe en ont, cf. comptes-acces)
-  // — la vraie mesure « 1 étudiant = 1 profil actif » côté Scolarité est
+  // - la vraie mesure « 1 étudiant = 1 profil actif » côté Scolarité est
   // l'enrôlement biométrique, pas un compte.
   biometricEnrollment: { value: 1190, total: 1248 },
   pendingJustifications: { value: 24, trend: "+5" },
@@ -56,7 +56,7 @@ export const recentActivity = [
 
 // Organisation LMD (Licence-Master-Doctorat) : chaque classe porte un niveau
 // structuré, indépendant de son nom libre (qui reste un identifiant lisible,
-// ex. "L3 GL (A)") — c'est ce niveau qui alimente le sélecteur de création,
+// ex. "L3 GL (A)") - c'est ce niveau qui alimente le sélecteur de création,
 // les filtres réels et la répartition par cycle, pas un parsing du nom.
 export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2" | "D1" | "D2" | "D3";
 export type Cycle = "Licence" | "Master" | "Doctorat";
@@ -75,18 +75,18 @@ export const NIVEAU_CYCLE: Record<Niveau, Cycle> = {
 };
 
 export const NIVEAU_LABEL: Record<Niveau, string> = {
-  L1: "L1 — Licence 1re année",
-  L2: "L2 — Licence 2e année",
-  L3: "L3 — Licence 3e année",
-  M1: "M1 — Master 1re année",
-  M2: "M2 — Master 2e année",
-  D1: "D1 — Doctorat 1re année",
-  D2: "D2 — Doctorat 2e année",
-  D3: "D3 — Doctorat 3e année",
+  L1: "L1 - Licence 1re année",
+  L2: "L2 - Licence 2e année",
+  L3: "L3 - Licence 3e année",
+  M1: "M1 - Master 1re année",
+  M2: "M2 - Master 2e année",
+  D1: "D1 - Doctorat 1re année",
+  D2: "D2 - Doctorat 2e année",
+  D3: "D3 - Doctorat 3e année",
 };
 
 /** Extrait un niveau LMD (préfixe L/M/D + chiffre) d'un identifiant de classe
- * en texte libre (ex. "L3 GL" → "L3") — pour les référentiels de classes qui
+ * en texte libre (ex. "L3 GL" → "L3") - pour les référentiels de classes qui
  * ne portent pas encore de champ niveau structuré (Emploi du Temps, ECUE),
  * plutôt que de dupliquer un second champ niveau à ces endroits. */
 export function parseNiveau(label: string): Niveau | undefined {
@@ -95,11 +95,11 @@ export function parseNiveau(label: string): Niveau | undefined {
 }
 
 // Le "S1"/"S2" que portent ECUE, séances et affectations désigne le premier ou
-// second semestre de l'année en cours — un repère de calendrier partagé au même
+// second semestre de l'année en cours - un repère de calendrier partagé au même
 // moment par tous les niveaux. Mais la numérotation LMD réelle est continue sur
 // tout le cursus (L1 = S1/S2, L2 = S3/S4, L3 = S5/S6, M1 = S7/S8, M2 = S9/S10) :
 // une classe de L3 en "S1" de son année est en réalité en S5. Le Doctorat n'est
-// volontairement pas numéroté ici — il ne suit pas ce découpage semestriel/ECTS.
+// volontairement pas numéroté ici - il ne suit pas ce découpage semestriel/ECTS.
 export const NIVEAU_SEMESTERS: Partial<Record<Niveau, [number, number]>> = {
   L1: [1, 2],
   L2: [3, 4],
@@ -114,7 +114,7 @@ export function absoluteSemester(niveau: Niveau | undefined, half: "S1" | "S2"):
 }
 
 /** Libellé combinant le repère d'année (S1/S2) et le vrai numéro LMD qui en
- * découle pour ce niveau, ex. "S1 (S5)" pour une classe de L3 — accepte soit
+ * découle pour ce niveau, ex. "S1 (S5)" pour une classe de L3 - accepte soit
  * un niveau déjà résolu, soit un identifiant de classe en texte libre. */
 export function semesterLabel(niveauOrClasse: Niveau | string, half: "S1" | "S2"): string {
   const niveau = (NIVEAUX as string[]).includes(niveauOrClasse) ? (niveauOrClasse as Niveau) : parseNiveau(niveauOrClasse);
@@ -123,7 +123,7 @@ export function semesterLabel(niveauOrClasse: Niveau | string, half: "S1" | "S2"
 }
 
 // Un département se décline en parcours (filières), chacun portant ses propres
-// classes/promotions — hiérarchie Département > Parcours > Classe, alignée sur
+// classes/promotions - hiérarchie Département > Parcours > Classe, alignée sur
 // l'organisation réelle d'une direction des études (elle définit la structure ;
 // la Scolarité ne fait qu'y inscrire des étudiants, cf. lib/calendar.ts pour le
 // même principe appliqué aux dates).
@@ -147,7 +147,7 @@ export const departments: Department[] = [
       },
       {
         // M1 GL est déjà référencée par l'ECUE GL-401 (mutualisée avec M1 RT,
-        // groupe TP à 40 étudiants) et par l'Emploi du Temps — elle n'avait
+        // groupe TP à 40 étudiants) et par l'Emploi du Temps - elle n'avait
         // simplement jamais été rattachée à un parcours réel côté structure
         // académique, effectif repris du groupe TP existant plutôt qu'inventé.
         name: "Architecture & Ingénierie Logicielle",
@@ -171,7 +171,7 @@ export const departments: Department[] = [
 ];
 
 /** Répartition des effectifs par cycle LMD (Licence/Master/Doctorat), toutes
- * classes confondues — source de la vue "par cycle" sur Départements. */
+ * classes confondues - source de la vue "par cycle" sur Départements. */
 export function cycleBreakdown(depts: Department[]): Record<Cycle, number> {
   const counts: Record<Cycle, number> = { Licence: 0, Master: 0, Doctorat: 0 };
   for (const department of depts) {
@@ -199,7 +199,7 @@ export const academicOverview = {
 };
 
 // Flux mensuel (pas un cumul) : nouvelles inscriptions et désistements du
-// mois même, pas un total qui roule — ça fluctue réellement d'un mois à
+// mois même, pas un total qui roule - ça fluctue réellement d'un mois à
 // l'autre (pic en septembre/janvier aux rentrées, creux en cours d'année),
 // contrairement à un total cumulé qui ne peut que croître. Le total actuel
 // (academicOverview.totalStudents) reste affiché ailleurs sur la page.
@@ -285,7 +285,7 @@ export const biometricStats = {
 
 // Le tuteur est identifié par (tutorName + tutorPhone) : Thomas Leroy et Sarah
 // Martin partagent volontairement le même couple nom/téléphone pour modéliser
-// un tuteur avec plusieurs enfants inscrits — le cas réel qui justifie une vue
+// un tuteur avec plusieurs enfants inscrits - le cas réel qui justifie une vue
 // "Tuteur" distincte de la fiche par étudiant.
 export const enrollmentList = [
   {
@@ -372,14 +372,14 @@ export const enrollmentList = [
 
 /** Retire le suffixe de section ("(A)", "(B)"...) d'un nom de classe précis
  * pour retrouver le niveau/groupe global auquel il appartient, ex.
- * "L3 GL (A)" → "L3 GL" — les séances (Emploi du Temps, cahier de texte)
+ * "L3 GL (A)" → "L3 GL" - les séances (Emploi du Temps, cahier de texte)
  * ne portent que ce niveau global, pas la section précise. */
 function classBase(className: string): string {
   return className.replace(/\s*\([^)]*\)\s*$/, "").trim();
 }
 
 /** Étudiants réellement inscrits correspondant au groupe d'une séance (ex.
- * "L3 GL" retrouve les inscrits de "L3 GL (A)" et "L3 GL (B)") — la feuille
+ * "L3 GL" retrouve les inscrits de "L3 GL (A)" et "L3 GL (B)") - la feuille
  * de présence nominative n'invente jamais de noms, elle peut simplement
  * revenir vide pour un groupe qui n'a pas d'inscrits réels en base. Prend le
  * référentiel d'inscrits en paramètre (source partagée, cf. shared-enrollment.ts)
@@ -389,7 +389,7 @@ export function rosterForClass<T extends { className: string }>(group: string, r
   return roster.filter((e) => e.className === group || classBase(e.className) === group);
 }
 
-// Modèles réutilisables pour les SMS envoyés aux tuteurs — remplacent la
+// Modèles réutilisables pour les SMS envoyés aux tuteurs - remplacent la
 // saisie libre par un texte standard par catégorie, avec des jetons
 // remplacés à l'envoi ({etudiant}, {classe}, {date}).
 export type MessageTemplate = {
@@ -422,7 +422,7 @@ export const messageTemplates: MessageTemplate[] = [
     id: "tpl-4",
     category: "Information",
     label: "Information générale",
-    body: "eduKa : information concernant {etudiant} ({classe}) — merci de consulter votre espace parent pour plus de détails.",
+    body: "eduKa : information concernant {etudiant} ({classe}) - merci de consulter votre espace parent pour plus de détails.",
   },
 ];
 
@@ -433,7 +433,7 @@ export type AttendanceEntry = {
   status: "present" | "absent" | "retard" | "justifie";
 };
 
-/** Historique de présence par étudiant, clé = matricule — consultable depuis la fiche biométrique. */
+/** Historique de présence par étudiant, clé = matricule - consultable depuis la fiche biométrique. */
 export const studentAttendanceHistory: Record<string, AttendanceEntry[]> = {
   "L3-2023-045": [
     { date: "2024-11-12", course: "Architecture Logicielle", type: "CM", status: "present" },
@@ -541,7 +541,7 @@ export const deliveryOverview = {
   failedToday: 4,
 };
 
-// Bornes réelles des semestres (dates ISO), pas de simples libellés texte —
+// Bornes réelles des semestres (dates ISO), pas de simples libellés texte -
 // c'est ce qui permet au calendrier de savoir dans quel semestre se trouve
 // le mois affiché, plutôt que de porter un statut ("S1 en cours") figé à la
 // main et potentiellement faux dès que la date change.
@@ -591,7 +591,7 @@ export const alertThresholds = {
 
 // Heures enseignées par semaine (pas un cumul) : fluctue naturellement d'une
 // semaine à l'autre (Sem 3 = semaine allégée), contrairement à un pourcentage
-// d'avancement qui ne peut que croître — c'est justement ce qui permet à la
+// d'avancement qui ne peut que croître - c'est justement ce qui permet à la
 // courbe d'onduler sans mentir sur ce qu'elle représente.
 export const weeklyTeachingLoad = {
   labels: ["Sem 1", "Sem 2", "Sem 3", "Sem 4", "Sem 5", "Sem 6"],
@@ -635,19 +635,19 @@ export type TimetableSession = {
   teacher: string;
   room: string;
   // Une classe précise (le TD/TP d'une promotion donnée), ou plusieurs classes
-  // jointes par " + " pour un CM mutualisé — même convention que EcueGroup.classe
+  // jointes par " + " pour un CM mutualisé - même convention que EcueGroup.classe
   // dans les Affectations, pour rester cohérent entre les deux pages.
   classe: string;
   semester: "S1" | "S2";
   color: "accent" | "violet" | "success";
   // Rattache le créneau à une année académique réelle (même référentiel que
-  // academicYears, cf. Affectations) — sans ce champ, l'Emploi du Temps ne
+  // academicYears, cf. Affectations) - sans ce champ, l'Emploi du Temps ne
   // pouvait représenter qu'une seule version de S1/S2, sans possibilité de
   // préparer l'année suivante à l'avance ni de consulter les années passées.
   academicYear: string;
 };
 
-// Classes réellement enseignées par département — sert à la fois de filtre
+// Classes réellement enseignées par département - sert à la fois de filtre
 // "Niveau" dans l'Emploi du temps et de source pour le champ Classe des
 // Affectations, pour que les deux pages parlent du même référentiel.
 export const departmentClasses: Record<string, string[]> = {
@@ -655,7 +655,7 @@ export const departmentClasses: Record<string, string[]> = {
   "Réseaux & Télécoms": ["L2 RT", "M1 RT"],
 };
 
-// Capacité réelle des salles — une affectation de créneau qui dépasse l'effectif
+// Capacité réelle des salles - une affectation de créneau qui dépasse l'effectif
 // de la classe sur la capacité de la salle doit être bloquée, comme dans un vrai
 // système de gestion d'emploi du temps.
 export const rooms = [
@@ -668,7 +668,7 @@ export const rooms = [
 ];
 
 // Les créneaux reprennent les mêmes enseignants et les mêmes ECUE que les
-// Affectations Pédagogiques (teacherRoster / ecuePrograms) — l'emploi du temps
+// Affectations Pédagogiques (teacherRoster / ecuePrograms) - l'emploi du temps
 // est la mise en séances de ce qui a été affecté, pas un référentiel séparé.
 export const timetableSessions: TimetableSession[] = [
   { id: "ts-1", day: 0, slot: 0, type: "CM", title: "Algorithmique Avancée", teacher: "Dr. M. Ndiaye", room: "Amphi A", classe: "L3 GL", semester: "S1", color: "accent", academicYear: "2024-2025" },
@@ -681,7 +681,7 @@ export const timetableSessions: TimetableSession[] = [
   { id: "ts-8", day: 1, slot: 0, type: "TP", title: "Réseaux Avancés (Groupe 1)", teacher: "M. Fall", room: "Labo Info 1", classe: "L2 RT", semester: "S2", color: "success", academicYear: "2024-2025" },
   { id: "ts-9", day: 2, slot: 0, type: "TP", title: "Réseaux Avancés (Groupe 2)", teacher: "Dr. Touré", room: "Labo Info 2", classe: "L2 RT", semester: "S2", color: "success", academicYear: "2024-2025" },
 
-  // Année archivée — reprend les mêmes ECUE/enseignants que
+  // Année archivée - reprend les mêmes ECUE/enseignants que
   // ecueProgramsArchive["2023-2024"] (GL-301/GL-401/RT-210), pas une
   // nouvelle donnée inventée, pour que l'Emploi du Temps consulté en lecture
   // seule raconte la même histoire que les Affectations de cette année-là.
@@ -719,7 +719,7 @@ export const upcomingPriorities = [
   { title: "Vérifier les disponibilités enseignants", detail: "14:00 - 15:00", badge: "Aujourd'hui" },
 ];
 
-// Exceptions enseignants — absences/indisponibilités déclarées qui impactent
+// Exceptions enseignants - absences/indisponibilités déclarées qui impactent
 // l'emploi du temps déjà publié, distinctes des conflits (qui sont des
 // erreurs de planification, pas des aléas côté enseignant).
 export const teacherExceptions = [
@@ -728,19 +728,19 @@ export const teacherExceptions = [
     teacher: "Dr. M. Ndiaye",
     type: "Absence" as const,
     dateRange: "8 Nov, journée",
-    reason: "Congé maladie — 2 séances (GL-301) à reprogrammer.",
+    reason: "Congé maladie - 2 séances (GL-301) à reprogrammer.",
   },
   {
     id: "exc-2",
     teacher: "Dr. A. Fall",
     type: "Indisponibilité" as const,
     dateRange: "14 Nov, 08:00 - 12:00",
-    reason: "Jury de soutenance externe — TP Réseaux Avancés à décaler.",
+    reason: "Jury de soutenance externe - TP Réseaux Avancés à décaler.",
   },
 ];
 
 // Une ECUE réunit plusieurs groupes (CM mutualisé, TD/TP dédoublés) qui peuvent
-// chacun avoir un intervenant distinct du responsable de l'UE — comme dans une
+// chacun avoir un intervenant distinct du responsable de l'UE - comme dans une
 // maquette pédagogique réelle où le cours magistral et les groupes de TD/TP
 // n'ont pas forcément le même chargé. Un groupe porte une "classe" : soit une
 // classe précise (le TD/TP d'une promotion donnée), soit "Toutes" pour un CM
@@ -758,7 +758,7 @@ export type EcueGroup = {
 // maquette, commune à toutes les classes qui suivent l'ECUE. En revanche,
 // l'avancement réel (heures faites, validation) est propre à chaque classe :
 // deux promotions qui suivent la même ECUE progressent à des rythmes
-// différents, avec des séances distinctes — c'est cette réalité qu'un
+// différents, avec des séances distinctes - c'est cette réalité qu'un
 // avancement unique et global à l'ECUE ne pouvait pas représenter.
 export type EcueChapter = { title: string; hours: number; description: string };
 export type ClassProgress = { level: string; validated: boolean; doneHours: Record<string, number> };
@@ -868,7 +868,7 @@ export const teacherRoster = [
 // Vue historique par année académique : les années passées sont consultables
 // mais figées (archive), seule l'année en cours est éditable par la Direction.
 // Le premier élément est toujours dérivé de academicYear.current (déclaré
-// plus haut) — jamais un second libellé écrit à la main, qui a fini par
+// plus haut) - jamais un second libellé écrit à la main, qui a fini par
 // diverger (espaces différents, jusqu'à une année différente ailleurs).
 export const academicYears = [academicYear.current.replace(/\s*-\s*/, "-"), "2023-2024"] as const;
 
@@ -997,7 +997,7 @@ export const teacherActivity = [
 
 // `chapters`/`globalProgress` ne sont plus stockés ici : ils sont calculés en
 // direct depuis le cahier de texte via computeEcueProgress (lib/shared-sessions.ts)
-// partout où ils sont affichés (avancement-pédagogique, dashboard enseignant) —
+// partout où ils sont affichés (avancement-pédagogique, dashboard enseignant) -
 // une seule source de vérité, jamais deux nombres qui pourraient diverger.
 export const teacherEcueProgress = {
   code: "GL-301",
@@ -1089,9 +1089,9 @@ export const bureauMembers = [
 ];
 
 export const bureauActionHistory = [
-  { text: "Séance confirmée — Architecture Logicielle", meta: "Amadou Fall · Hier, 16:05" },
-  { text: "Présence manuelle saisie — 32/35 présents", meta: "Ibrahim Ba · Lundi, 14:10" },
-  { text: "Incident signalé — Vidéoprojecteur HS (Salle 104)", meta: "Amadou Fall · Vendredi, 09:20" },
+  { text: "Séance confirmée - Architecture Logicielle", meta: "Amadou Fall · Hier, 16:05" },
+  { text: "Présence manuelle saisie - 32/35 présents", meta: "Ibrahim Ba · Lundi, 14:10" },
+  { text: "Incident signalé - Vidéoprojecteur HS (Salle 104)", meta: "Amadou Fall · Vendredi, 09:20" },
 ];
 
 export const bureauIncidentSessionOptions = ["Architecture Logicielle - Salle 104 (En cours)"];

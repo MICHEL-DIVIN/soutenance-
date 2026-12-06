@@ -25,7 +25,7 @@ const TONE_TYPE: Record<TypeEvenementAcademique, BadgeTone> = {
 type Form = { anneeId: string; type: TypeEvenementAcademique; libelle: string; dateDebut: string; dateFin: string; semestresConcernes: "" | "impairs" | "pairs" };
 type Edition = { id?: string; valeurs: Form };
 
-/** CU37 — Calendrier académique institutionnel : congés, sessions d'examens, conseils pédagogiques,
+/** CU37 - Calendrier académique institutionnel : congés, sessions d'examens, conseils pédagogiques,
  * soutenances, concours d'entrée... Distinct de l'emploi du temps (créneaux par classe, CU11). */
 export default function PageCalendrierAcademique() {
   const notifier = useToast();
@@ -72,7 +72,7 @@ export default function PageCalendrierAcademique() {
       <PageHeader
         titre="Calendrier académique"
         cas="CU37"
-        description="Congés, sessions d'examens, conseils pédagogiques, soutenances, concours d'entrée — les grandes dates de l'année, communes à l'école ou à un groupe de semestres. Distinct de l'emploi du temps, propre à chaque classe."
+        description="Congés, sessions d'examens, conseils pédagogiques, soutenances, concours d'entrée - les grandes dates de l'année, communes à l'école ou à un groupe de semestres. Distinct de l'emploi du temps, propre à chaque classe."
         actions={
           <Bouton icone={<Plus size={15} />} onClick={nouveau}>
             Ajouter un événement

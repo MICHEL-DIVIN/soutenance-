@@ -42,7 +42,7 @@ function referentiel(ctx: Contexte): Referentiel {
     chapitres: base.chapitres,
     salles: base.salles,
     enseignants: base.utilisateurs.filter((u) => u.type === "enseignant").map(enseignantRef),
-    // Legacy : ce module en mémoire n'a jamais porté le calendrier académique (CU37, ajouté côté backend réel) — jamais vide en pratique, `web/` ne parle qu'à `backend/`.
+    // Legacy : ce module en mémoire n'a jamais porté le calendrier académique (CU37, ajouté côté backend réel) - jamais vide en pratique, `web/` ne parle qu'à `backend/`.
     evenementsAcademiques: [],
     anneeCouranteId: anneeCourante(base, ctx.aujourdhui)?.id ?? null,
     semestreCourantId: semestreCourant(base, ctx.aujourdhui)?.id ?? null,
@@ -50,7 +50,7 @@ function referentiel(ctx: Contexte): Referentiel {
   }));
 }
 
-// ---------- CU10 — Structure académique et affectation des enseignants ----------
+// ---------- CU10 - Structure académique et affectation des enseignants ----------
 
 function trouver<T extends { id: string }>(liste: T[], id: string, quoi: string): T {
   const element = liste.find((x) => x.id === id);
@@ -286,7 +286,7 @@ const supprimerSalle = (ctx: Contexte) => {
   });
 };
 
-// ---------- CU11 — Planifier puis publier l'emploi du temps ----------
+// ---------- CU11 - Planifier puis publier l'emploi du temps ----------
 
 function conflitCreneau(base: Base, candidat: Omit<EmploiDuTemps, "id" | "statut">, saufId?: string): string | null {
   for (const autre of base.emploisDuTemps) {
@@ -406,7 +406,7 @@ const publierSemestre = (ctx: Contexte) => {
   });
 };
 
-// ---------- CU2 / CU20 — Consulter emploi du temps et séances ----------
+// ---------- CU2 / CU20 - Consulter emploi du temps et séances ----------
 
 function listerSeances(ctx: Contexte): SeanceVue[] {
   const utilisateur = exigerUtilisateur(ctx);
@@ -455,7 +455,7 @@ function detailSeance(ctx: Contexte): SeanceVue {
   });
 }
 
-// ---------- CU12 — Séance exceptionnelle ; CU13 — Remplaçant ----------
+// ---------- CU12 - Séance exceptionnelle ; CU13 - Remplaçant ----------
 
 function seanceModifiable(base: Base, id: string): Seance {
   const seance = trouver(base.seances, id, "Séance");
@@ -562,7 +562,7 @@ const affecterRemplacant = (ctx: Contexte) => {
   });
 };
 
-// ---------- CU32 — Charge et disponibilité des enseignants ----------
+// ---------- CU32 - Charge et disponibilité des enseignants ----------
 
 function chargeEnseignants(ctx: Contexte): ChargeEnseignant[] {
   exigerRole(ctx, "direction");

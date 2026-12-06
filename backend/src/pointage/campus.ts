@@ -2,7 +2,7 @@ import type { ConfigService } from "@nestjs/config";
 import type { EnvVariables } from "../config/env.validation.js";
 import type { Campus } from "./regles.js";
 
-/** Résout le périmètre du campus (CU17) depuis l'environnement — `null` si non configuré ou désactivé. */
+/** Résout le périmètre du campus (CU17) depuis l'environnement - `null` si non configuré ou désactivé. */
 export function resoudreCampus(config: ConfigService<EnvVariables, true>): Campus | null {
   if (config.get("CIRAS_GEOFENCE", { infer: true }) === "off") return null;
   const lat = config.get("CIRAS_CAMPUS_LAT", { infer: true });

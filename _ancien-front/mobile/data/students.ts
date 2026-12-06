@@ -1,6 +1,6 @@
-// Miroir fidèle de enrollmentList (d:/archive/edutrack/lib/mock-data.ts) —
+// Miroir fidèle de enrollmentList (d:/archive/edutrack/lib/mock-data.ts) -
 // mêmes étudiants, mêmes matricules, mêmes classes. Le seul champ ajouté est
-// `pin`, qui n'existe pas côté web — vestige de l'ancien écran de connexion
+// `pin`, qui n'existe pas côté web - vestige de l'ancien écran de connexion
 // (retiré : l'app s'ouvre directement sur l'étudiant par défaut, cf.
 // lib/session.ts), conservé pour ne pas altérer le jeu de données.
 export type Student = {
@@ -80,7 +80,7 @@ export const students: Student[] = [
 ];
 
 /** Retire le suffixe de section ("(A)", "(B)"...) d'un nom de classe précis,
- * même logique que classBase() côté web — une séance d'emploi du temps
+ * même logique que classBase() côté web - une séance d'emploi du temps
  * porte le niveau global ("L3 GL"), pas la section précise. */
 export function classBase(className: string): string {
   return className.replace(/\s*\([^)]*\)\s*$/, "").trim();

@@ -7,7 +7,7 @@ export type IoniconName = ComponentProps<typeof Ionicons>["name"];
 // Matières (ECUE) suivies par chaque classe mockée. GL-301 (Algorithmique
 // Avancée) et GL-401 (Architecture Logicielle) reprennent les ECUE réelles
 // du web (ecuePrograms) ; les autres complètent la maquette pour qu'une
-// classe ait un vrai semestre complet (≈6 matières) côté mobile — choix
+// classe ait un vrai semestre complet (≈6 matières) côté mobile - choix
 // validé explicitement ("enrichir le mobile"), le web n'est pas modifié.
 export type Subject = {
   code: string;

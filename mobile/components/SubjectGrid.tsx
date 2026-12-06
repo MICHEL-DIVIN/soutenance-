@@ -7,7 +7,7 @@ import { fontFamily } from "@/theme/typography";
 
 export type UERate = { ue: { code: string; nom: string }; rate: number | null };
 
-/** ≥95 % vert, 80-94 % bleu, en dessous orange — code couleur de la maquette. */
+/** ≥95 % vert, 80-94 % bleu, en dessous orange - code couleur de la maquette. */
 export function rateTone(rate: number | null) {
   if (rate === null) return { bg: colors.surfaceMuted, fg: colors.inkMuted, bar: colors.border };
   if (rate >= 95) return { bg: colors.successSoft, fg: colors.successInk, bar: colors.success };
@@ -36,7 +36,7 @@ export function SubjectGrid({ items, onPress }: { items: UERate[]; onPress: (ue:
                 <Ionicons name={iconeUE(ue.code)} size={24} color={tint.fg} />
               </View>
               <View style={[styles.rate, { backgroundColor: tone.bg }]}>
-                <Text style={[styles.rateText, { color: tone.fg }]}>{rate === null ? "—" : `${rate}%`}</Text>
+                <Text style={[styles.rateText, { color: tone.fg }]}>{rate === null ? "-" : `${rate}%`}</Text>
               </View>
             </View>
             {/* Android coupe un mot trop long au milieu ("Algorithmiqu/e") :

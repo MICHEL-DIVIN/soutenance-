@@ -8,7 +8,7 @@ import type {
   useSpeechRecognitionEvent as useSpeechRecognitionEventType,
 } from "expo-speech-recognition";
 
-// Recherche vocale — même mécanique que hooks/useVoiceSearch.ts de
+// Recherche vocale - même mécanique que hooks/useVoiceSearch.ts de
 // `expo-speech-recognition` exige un module natif absent
 // d'Expo Go : on ne l'importe pas du tout dans Expo Go (l'import planterait
 // l'app au chargement), et le micro y affiche une explication honnête.

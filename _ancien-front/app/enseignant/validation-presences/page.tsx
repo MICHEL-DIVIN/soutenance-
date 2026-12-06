@@ -21,7 +21,7 @@ export default function ValidationPresencesPage() {
   const allSessions = [...liveSessions, ...sessionArchive];
 
   // Seules les séances de cet enseignant où une feuille de présence nominative
-  // a réellement été prise (via Présence Manuelle) apparaissent ici — plus de
+  // a réellement été prise (via Présence Manuelle) apparaissent ici - plus de
   // liste fictive déconnectée de ce que le Bureau de Classe a saisi.
   const mySessions = allSessions
     .filter((s) => s.teacher === ENSEIGNANT_USER.name && s.attendees && s.attendees.length > 0)
@@ -81,7 +81,7 @@ export default function ValidationPresencesPage() {
                     {session.title} ({session.group})
                   </h2>
                   <p className="text-sm text-ink-muted">
-                    Saisie par : {session.filledBy?.name ?? "—"}
+                    Saisie par : {session.filledBy?.name ?? "-"}
                     {session.filledBy?.role === "Bureau de Classe" && " (Bureau de Classe)"}
                   </p>
                 </div>
@@ -132,7 +132,7 @@ export default function ValidationPresencesPage() {
                     </div>
                   ) : (
                     <p className="border-t border-line pt-4 text-sm text-ink-muted">
-                      Le cahier de texte de cette séance n&apos;a pas encore été soumis — rien à valider pour
+                      Le cahier de texte de cette séance n&apos;a pas encore été soumis - rien à valider pour
                       l&apos;instant, la présence saisie reste visible ci-dessus.
                     </p>
                   )}

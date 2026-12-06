@@ -21,13 +21,13 @@ function persist(thresholds: AlertThresholds) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(thresholds));
   } catch {
-    // localStorage indisponible (mode privé, etc.) — l'état reste local à l'onglet.
+    // localStorage indisponible (mode privé, etc.) - l'état reste local à l'onglet.
   }
 }
 
 /** Politique d'alerte unique de l'établissement, partagée entre Direction et
  * Scolarité (qui montent toutes deux AlertThresholdsForm sur leur propre
- * route) — auparavant deux brouillons locaux indépendants, perdus au
+ * route) - auparavant deux brouillons locaux indépendants, perdus au
  * changement de page, sans lien entre les deux. Même schéma que
  * useSharedEcuePrograms. */
 export function useSharedAlertThresholds() {

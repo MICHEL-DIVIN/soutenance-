@@ -12,10 +12,10 @@ const JOURS_ENTETE = ["L", "M", "M", "J", "V", "S", "D"];
 
 type Evenement = { date: string; libelle: string; tone: "ferie" | "jalon" | "conge" | "academique" };
 
-/** CU37 (calendrier académique) + jours fériés légaux + jalons de semestre — mini-calendrier réel, aucune
+/** CU37 (calendrier académique) + jours fériés légaux + jalons de semestre - mini-calendrier réel, aucune
  * donnée inventée : les événements viennent de `referentiel.evenementsAcademiques`/`semestres`, les fériés
  * sont calculés (voir `lib/calendrier.ts`). Volontairement scopé au calendrier académique institutionnel,
- * jamais à l'emploi du temps d'une classe précise (CU11, une autre page) — pas de séances ici. */
+ * jamais à l'emploi du temps d'une classe précise (CU11, une autre page) - pas de séances ici. */
 export function CalendrierWidget({ className = "" }: { className?: string }) {
   const [mois, setMois] = useState(moisCourant());
   const [jourChoisi, setJourChoisi] = useState<string | null>(null);
@@ -26,7 +26,7 @@ export function CalendrierWidget({ className = "" }: { className?: string }) {
     return new Map([...joursFeriesCongo(anneeVisible - 1), ...joursFeriesCongo(anneeVisible), ...joursFeriesCongo(anneeVisible + 1)].map((f) => [f.date, f.libelle]));
   }, [mois]);
 
-  // CU37 : congés, sessions d'examens... — une plage de dates, pas un jour précis, donc testée par
+  // CU37 : congés, sessions d'examens... - une plage de dates, pas un jour précis, donc testée par
   // chevauchement plutôt que par égalité stricte. Liste courte (quelques dizaines d'événements par an au
   // plus) : pas besoin de mémoïser ce filtre, recalculé à chaque rendu.
   const evenementCeJour = (date: string) => (referentiel?.evenementsAcademiques ?? []).filter((e) => e.dateDebut <= date && date <= e.dateFin);

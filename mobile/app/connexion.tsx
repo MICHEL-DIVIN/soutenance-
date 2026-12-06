@@ -22,7 +22,7 @@ const LOGO_HAUTEUR = 52;
 const FOND_TRANSPARENT = "rgba(244,246,251,0)";
 const FOND_VOILE = "rgba(244,246,251,0.96)";
 
-/** CU1 — S'authentifier (Étudiant ou Enseignant : la Scolarité et la Direction n'ont que le web). */
+/** CU1 - S'authentifier (Étudiant ou Enseignant : la Scolarité et la Direction n'ont que le web). */
 export default function ConnexionScreen() {
   const [identifiant, setIdentifiant] = useState("");
   const [motDePasse, setMotDePasse] = useState("");

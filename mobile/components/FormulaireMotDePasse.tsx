@@ -6,7 +6,7 @@ import { Bandeau } from "@/components/Ui";
 import { api, messageErreur } from "@/lib/api";
 import { fermerSession } from "@/lib/session";
 
-/** CU25 — Changer son mot de passe ; toutes les sessions sont fermées ensuite. */
+/** CU25 - Changer son mot de passe ; toutes les sessions sont fermées ensuite. */
 export function FormulaireMotDePasse({ impose = false }: { impose?: boolean }) {
   const [actuel, setActuel] = useState("");
   const [nouveau, setNouveau] = useState("");

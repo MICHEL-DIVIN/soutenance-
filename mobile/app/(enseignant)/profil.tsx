@@ -40,13 +40,13 @@ export default function ProfilEnseignant() {
   const { donnees: notifications } = useApi<Notification[]>("notifications");
   const nonLues = (notifications ?? []).filter((n) => !n.lue).length;
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
-  // Un enseignant peut assurer des UE de licence ET de master, deux calendriers distincts — voir lib/lmd.ts.
+  // Un enseignant peut assurer des UE de licence ET de master, deux calendriers distincts - voir lib/lmd.ts.
   const debutPeriode = referentiel ? debutPeriodeTousCycles(referentiel) : undefined;
   const { donnees: effectuees } = useApi<SeanceVue[]>(debutPeriode ? `seances?du=${debutPeriode}&au=${dateISO()}&statut=effectuee` : null);
 
   if (!profil) return null;
 
-  const anneeAcademique = referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId)?.libelle ?? "—";
+  const anneeAcademique = referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId)?.libelle ?? "-";
   const aSigner = (fiches ?? []).filter((f) => f.statutSignature === "en_attente").length;
   const animees = (effectuees ?? []).filter((s) => s.enseignant.id === profil.id).length;
 
@@ -84,15 +84,15 @@ export default function ProfilEnseignant() {
         />
 
         <View style={styles.stats}>
-          <Stat value={String(ues?.length ?? "—")} label="UE assurées" icon="book-outline" tone={colors.primary} />
-          <Stat value={effectuees ? String(animees) : "—"} label="Séances animées" icon="school-outline" tone={colors.success} />
-          <Stat value={fiches ? String(aSigner) : "—"} label="Fiches à signer" icon="create-outline" tone={colors.warning} />
+          <Stat value={String(ues?.length ?? "-")} label="UE assurées" icon="book-outline" tone={colors.primary} />
+          <Stat value={effectuees ? String(animees) : "-"} label="Séances animées" icon="school-outline" tone={colors.success} />
+          <Stat value={fiches ? String(aSigner) : "-"} label="Fiches à signer" icon="create-outline" tone={colors.warning} />
         </View>
 
         <GroupTitle>Informations</GroupTitle>
         <GroupCard>
           <InfoRow icon="id-card-outline" label="Matricule" value={profil.matricule ?? profil.identifiant} />
-          <InfoRow icon="library-outline" label="UE assurées" value={ues && ues.length > 0 ? ues.map((m) => m.ue.code).join(", ") : "—"} />
+          <InfoRow icon="library-outline" label="UE assurées" value={ues && ues.length > 0 ? ues.map((m) => m.ue.code).join(", ") : "-"} />
           <InfoRow icon="call-outline" label="Téléphone" value={profil.contact ?? "Non renseigné"} last />
         </GroupCard>
 

@@ -37,7 +37,7 @@ export function StatCard({
 }) {
   if (variant === "tile") {
     // Refonte : carte blanche dont seule la valeur porte la couleur (comme la carte de température du modèle),
-    // plutôt qu'une tuile entièrement en dégradé — quatre tuiles colorées côte à côte chargeaient la page.
+    // plutôt qu'une tuile entièrement en dégradé - quatre tuiles colorées côte à côte chargeaient la page.
     const tileTone = (tone as TileTone) in TILE_CLASS ? (tone as TileTone) : "green";
     const { fg, bg } = TONE_COLORS[tileTone];
     return (

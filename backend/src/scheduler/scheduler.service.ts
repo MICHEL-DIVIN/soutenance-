@@ -10,12 +10,12 @@ import { combinerDateHeure } from "../pointage/regles.js";
 /**
  * Porte `lib/server/planificateur.ts` : l'acteur « Système » du modèle de cas d'utilisation. Contrairement à
  * l'original, qui déclenchait AUSSI cette logique de façon opportuniste sur chaque requête entrante
- * (`facade.ts`), ici seul l'intervalle déclenche — changement de comportement assumé (voir le plan de
+ * (`facade.ts`), ici seul l'intervalle déclenche - changement de comportement assumé (voir le plan de
  * migration) : interroger Postgres est bien moins coûteux que relire tout un fichier JSON, la fenêtre de 5s
  * suffit largement sans ce doublon.
  *
  * Il n'y a plus de rotation de QR à faire tourner ici (CU18 hors ligne) : depuis que le QR est un jeton HMAC
- * dérivé de `(secretSeance, tranche temporelle)`, il n'existe plus d'état mutable à réécrire en base — voir
+ * dérivé de `(secretSeance, tranche temporelle)`, il n'existe plus d'état mutable à réécrire en base - voir
  * `PointageService.construireReponseQR` et `pointage/regles.ts`.
  */
 @Injectable()
@@ -23,7 +23,7 @@ export class SchedulerService {
   private readonly logger = new Logger(SchedulerService.name);
 
   /** Fixe l'instant où la base est devenue injoignable (coupure réseau, DNS, etc.), pour ne journaliser la
-   * trace complète qu'une fois par panne — pas à chaque tick de 5s tant qu'elle dure, et un message de
+   * trace complète qu'une fois par panne - pas à chaque tick de 5s tant qu'elle dure, et un message de
    * rétablissement quand elle se termine. */
   private baseIndisponibleDepuis: Date | null = null;
 

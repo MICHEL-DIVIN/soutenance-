@@ -37,7 +37,7 @@ export default function ConflitsExceptionsPage() {
     const now = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
     setExceptions((prev) => prev.filter((e) => e.id !== exception.id));
     setResolvedLog((prev) => [
-      { title: exception.teacher, note: `Exception prise en compte — ${exception.type.toLowerCase()}`, at: now },
+      { title: exception.teacher, note: `Exception prise en compte - ${exception.type.toLowerCase()}`, at: now },
       ...prev,
     ]);
   };

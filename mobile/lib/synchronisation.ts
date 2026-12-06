@@ -4,7 +4,7 @@ import { marquerEchecs, retirerScansEnAttente, scansEnAttente, pretePourUtilisat
 import { enLigne, onChangementReseau } from "./reseau";
 
 /**
- * Vidage automatique de la file de pointage hors ligne (CU17 hors ligne) dès le retour du réseau — déclenché
+ * Vidage automatique de la file de pointage hors ligne (CU17 hors ligne) dès le retour du réseau - déclenché
  * par la transition offline→online (`reseau.ts`), et rejoué à l'activation de l'app (`AppState`) au cas où la
  * transition aurait eu lieu pendant que l'app était tuée en arrière-plan.
  */
@@ -36,7 +36,7 @@ export async function drainerFilePointage(): Promise<void> {
         resultats = await api<ReponseItem[]>("pointage/scan-differe", { methode: "POST", corps: { scans: versPayload(lot) } });
       } catch (e) {
         // Panne réseau ou serveur : on arrête ce passage, la prochaine reconnexion/activation réessaiera
-        // l'intégralité de la file — aucune entrée n'est perdue.
+        // l'intégralité de la file - aucune entrée n'est perdue.
         if (e instanceof ErreurApi && e.code === "RESEAU") return;
         throw e;
       }

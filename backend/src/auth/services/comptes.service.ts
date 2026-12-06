@@ -15,7 +15,7 @@ import { periodeCourante } from "../../planification/regles.js";
 import { aujourdhui } from "../../common/util/dates.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 
-/** `"{3 chiffres}Ci{3 chiffres}ra"` — format fixe garantissant `erreurRobustesse` (lettres + chiffres), pas
+/** `"{3 chiffres}Ci{3 chiffres}ra"` - format fixe garantissant `erreurRobustesse` (lettres + chiffres), pas
  * besoin de le revalider. Porte le format de `lib/server/modules/comptes.ts` (CU21). */
 export function genererMotDePasseTemporaire(): string {
   const a = String(randomInt(0, 1000)).padStart(3, "0");
@@ -128,10 +128,10 @@ export class ComptesService {
   /**
    * CU21. Le matricule (`ENS-{n}`, compteur global) sert aussi d'identifiant de connexion. Le mot de passe
    * temporaire est envoyé par SMS ; si l'envoi échoue réellement (passerelle configurée mais en échec), toute
-   * la création est annulée — comportement volontairement identique à l'original plutôt qu'une « fausse saga ».
+   * la création est annulée - comportement volontairement identique à l'original plutôt qu'une « fausse saga ».
    */
   async creerEnseignant(donnees: { nom: string; prenom: string; contact: string; specialite: string; roleAdministratif?: string }): Promise<{ matricule: string }> {
-    // Même règle que pour un étudiant : numéro valide, normalisé (chiffres et « + »), et propre à un seul compte —
+    // Même règle que pour un étudiant : numéro valide, normalisé (chiffres et « + »), et propre à un seul compte -
     // c'est aussi ce qui empêche de créer deux fois le même enseignant.
     const contact = normaliserTelephone(donnees.contact);
     const erreurNumero = erreurFormatTelephone(contact);

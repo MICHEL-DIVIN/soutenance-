@@ -11,7 +11,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { deconnecter } from "./deconnexion";
 
 /** Lien de navigation sur fond vert plein : blanc atténué au repos, pastille blanche à texte vert quand la page est
- * ouverte — l'élément actif se lit d'un coup d'œil, même barre repliée. */
+ * ouverte - l'élément actif se lit d'un coup d'œil, même barre repliée. */
 function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const pathname = usePathname();
   const active = pathname === item.href || pathname.startsWith(`${item.href}/`);

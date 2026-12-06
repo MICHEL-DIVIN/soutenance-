@@ -7,7 +7,7 @@ import { Alerte, Bouton } from "@/components/ui/Kit";
 import { FormField, inputClasses } from "@/components/ui/Modal";
 import { api, messageErreur } from "@/lib/client/api";
 
-/** CU25 — Changer son mot de passe (volontaire ou imposé à la première connexion). */
+/** CU25 - Changer son mot de passe (volontaire ou imposé à la première connexion). */
 export function FormulaireMotDePasse({ impose = false, cadreAuth = false }: { impose?: boolean; cadreAuth?: boolean }) {
   const champ = cadreAuth ? `${inputClasses} ${CHAMP_AUTH}` : inputClasses;
   const bouton = cadreAuth ? BOUTON_AUTH : "";

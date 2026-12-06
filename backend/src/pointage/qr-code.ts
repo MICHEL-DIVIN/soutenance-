@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const LONGUEUR_HMAC_OCTETS = 10; // 80 bits, largement suffisant contre un tiers qui n'a pas le secret
 
-/** Secret unique par séance (CU18 hors ligne), distribué une seule fois au démarrage — jamais réutilisé pour
+/** Secret unique par séance (CU18 hors ligne), distribué une seule fois au démarrage - jamais réutilisé pour
  * une autre séance, jamais renvoyé qu'au titulaire/remplaçant authentifié (voir `PointageService`). */
 export function genererSecretSeance(): string {
   return randomBytes(32).toString("base64url");

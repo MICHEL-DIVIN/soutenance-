@@ -10,7 +10,7 @@ export type ModeValidation = "automatique" | "manuel";
 export type StatutJustificatif = "en_attente" | "valide" | "refuse";
 export type StatutSignature = "en_attente" | "signe" | "conteste";
 export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2" | "D1" | "D2" | "D3";
-/** CIRAS : les licences (L1/L2/L3) partagent un calendrier de semestre, les masters (M1/M2) le leur — voir
+/** CIRAS : les licences (L1/L2/L3) partagent un calendrier de semestre, les masters (M1/M2) le leur - voir
  * `lib/lmd.ts`. */
 export type Cycle = "licence" | "master";
 
@@ -121,7 +121,7 @@ export type Referentiel = {
   anneeCouranteId: string | null;
   aujourdhui: string;
   semestreCourantId: string | null;
-  /** `ordre` : 1er ou 2e semestre DU CYCLE — voir `lib/lmd.ts`. */
+  /** `ordre` : 1er ou 2e semestre DU CYCLE - voir `lib/lmd.ts`. */
   semestres: { id: string; libelle: string; cycle: Cycle; ordre: 1 | 2; dateDebut: string; dateFin: string }[];
 };
 

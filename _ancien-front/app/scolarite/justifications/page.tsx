@@ -36,14 +36,14 @@ export default function JustificationsPage() {
     setTimeout(() => setFeedback(null), 3000);
   };
 
-  const accept = () => advance("Justification acceptée — l'absence est couverte.");
+  const accept = () => advance("Justification acceptée - l'absence est couverte.");
 
   const refuse = () => {
     if (!comment.trim()) {
       setRefuseError(true);
       return;
     }
-    advance("Justification refusée — absence non justifiée maintenue, motif enregistré.");
+    advance("Justification refusée - absence non justifiée maintenue, motif enregistré.");
   };
 
   return (
@@ -204,7 +204,7 @@ export default function JustificationsPage() {
                 />
                 {refuseError && (
                   <p className="mt-1.5 text-xs font-medium text-danger">
-                    Un refus doit être motivé — l&apos;étudiant peut faire appel de la décision.
+                    Un refus doit être motivé - l&apos;étudiant peut faire appel de la décision.
                   </p>
                 )}
               </div>
@@ -238,14 +238,14 @@ export default function JustificationsPage() {
       <Modal
         open={viewingAttachment !== null}
         onClose={() => setViewingAttachment(null)}
-        title={viewingAttachment ? `Pièce ${viewingAttachment.page} — ${viewingAttachment.request.id}` : "Pièce jointe"}
+        title={viewingAttachment ? `Pièce ${viewingAttachment.page} - ${viewingAttachment.request.id}` : "Pièce jointe"}
         description={viewingAttachment?.request.student}
       >
         {viewingAttachment && (
           <div className="rounded-2xl border border-border bg-paper p-6">
             <div className="mb-4 flex items-center gap-2 border-b border-line pb-4">
               <School size={18} className="text-accent" />
-              <p className="font-display text-sm font-medium text-ink">Justificatif d&apos;absence — eduKa</p>
+              <p className="font-display text-sm font-medium text-ink">Justificatif d&apos;absence - eduKa</p>
             </div>
             <div className="flex flex-col gap-3 text-sm text-ink">
               <div className="flex justify-between">

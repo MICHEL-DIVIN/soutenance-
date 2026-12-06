@@ -161,7 +161,7 @@ export default function MonMandatPage() {
         open={delegateOpen}
         onClose={() => setDelegateOpen(false)}
         title="Déléguer une tâche"
-        description="La responsabilité reste la vôtre — le délégué agit en votre nom pour la période indiquée."
+        description="La responsabilité reste la vôtre - le délégué agit en votre nom pour la période indiquée."
       >
         <div className="flex flex-col gap-4">
           <FormField label="Tâche à déléguer">

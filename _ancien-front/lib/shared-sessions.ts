@@ -18,7 +18,7 @@ export type FicheChapter = {
   title: string;
   detail: string;
   subsections: FicheSubsection[];
-  /** Volume horaire prévu pour ce chapitre — réparti à parts égales entre ses
+  /** Volume horaire prévu pour ce chapitre - réparti à parts égales entre ses
    * sous-sections pour calculer les heures réalisées à partir des fiches
    * réellement soumises (voir computeEcueProgress). */
   plannedHours?: number;
@@ -44,7 +44,7 @@ export type FicheCours = {
 export type FilledBy = { role: "Bureau de Classe" | "Enseignant"; name: string; at: string };
 
 /** Présence nominative d'un étudiant réellement inscrit pour cette séance
- * précise — indépendante du cahier de texte (FicheCours) : la présence se
+ * précise - indépendante du cahier de texte (FicheCours) : la présence se
  * prend souvent en début de séance, avant que le contenu couvert (chapitres)
  * ne soit connu, donc les deux ne partagent pas le même moment de saisie. */
 export type Attendee = { matricule: string; name: string; present: boolean };
@@ -59,24 +59,24 @@ export type SharedSession = {
   group: string;
   room: string;
   teacher: string;
-  /** Effectif réel du groupe — plafonne la saisie de présence, remplace un
+  /** Effectif réel du groupe - plafonne la saisie de présence, remplace un
    * "35" générique qui s'appliquait auparavant à toutes les séances. */
   groupSize: number;
   /** Code ECUE réel (cf. lib/mock-data.ts ecuePrograms) quand la séance
-   * correspond à un ECUE suivi ailleurs dans l'app — permet à computeEcueProgress
+   * correspond à un ECUE suivi ailleurs dans l'app - permet à computeEcueProgress
    * de relier le cahier de texte à l'avancement pédagogique de cet ECUE. */
   ecueCode?: string;
   ficheStatus: "non-effectuee" | "effectuee";
   filledBy: FilledBy | null;
   fiche: FicheCours | null;
   defaultChapters: FicheChapter[];
-  /** Feuille de présence nominative de cette séance, une fois prise — absente
+  /** Feuille de présence nominative de cette séance, une fois prise - absente
    * tant qu'elle n'a pas été saisie (pas de liste vide par défaut à distinguer
    * d'un "personne n'est venu"). */
   attendees?: Attendee[];
 };
 
-/** Modèle canonique des chapitres de GL-301 (Algorithmique Avancée) — utilisé
+/** Modèle canonique des chapitres de GL-301 (Algorithmique Avancée) - utilisé
  * à la fois comme plan de séance par défaut dans le cahier de texte et comme
  * base d'agrégation pour computeEcueProgress. Les sous-sections démarrent
  * toutes à "non fait" : ce que chaque fiche réellement soumise a couvert
@@ -115,7 +115,7 @@ export const GL301_CHAPTERS: FicheChapter[] = [
 
 /** Agrège toutes les fiches réellement soumises (effectuee) pour un ECUE
  * donné, et calcule les heures réalisées / statut de chaque chapitre du plan
- * canonique à partir de ce qui a vraiment été coché — la seule source de
+ * canonique à partir de ce qui a vraiment été coché - la seule source de
  * vérité, plutôt qu'un pourcentage saisi à la main. */
 export function computeEcueProgress(template: FicheChapter[], sessions: SharedSession[], ecueCode: string) {
   const relevant = sessions.filter((s) => s.ecueCode === ecueCode && s.ficheStatus === "effectuee" && s.fiche);
@@ -154,7 +154,7 @@ export function parseAttendance(value: string, total: number): number | null {
 
 const STORAGE_KEY = "edutrack:seances-du-jour";
 
-/** "Aujourd'hui" pour les 3 séances du jour — recalculé à chaque chargement
+/** "Aujourd'hui" pour les 3 séances du jour - recalculé à chaque chargement
  * du module plutôt que figé, pour que la démo reste datée du jour réel. */
 export const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
@@ -164,7 +164,7 @@ function daysAgoISO(n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Historique du cahier de texte — séances passées déjà tenues, remplies et
+/** Historique du cahier de texte - séances passées déjà tenues, remplies et
  * signées, pas synchronisées via localStorage (contrairement à SEED) puisque
  * l'historique ne se modifie pas depuis l'UI de confirmation du jour même.
  * Fournit à computeEcueProgress la matière déjà couverte avant aujourd'hui. */
@@ -372,21 +372,21 @@ function persist(sessions: SharedSession[]) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
   } catch {
-    // localStorage indisponible (mode privé, etc.) — l'état reste local à l'onglet.
+    // localStorage indisponible (mode privé, etc.) - l'état reste local à l'onglet.
   }
 }
 
 export function useSharedSessions() {
   // Initialisé à SEED (jamais à load()) : le rendu serveur n'a pas accès à
   // localStorage et produit toujours SEED, donc le premier rendu client doit
-  // matcher SEED lui aussi pour éviter un mismatch d'hydratation React — la
+  // matcher SEED lui aussi pour éviter un mismatch d'hydratation React - la
   // vraie valeur de localStorage n'est lue qu'après coup, dans l'effet ci-dessous.
   const [sessions, setSessions] = useState<SharedSession[]>(SEED);
 
   useEffect(() => {
     // Un seul setState synchrone ici, volontaire : c'est la synchronisation
     // initiale post-hydratation depuis localStorage (voir le commentaire sur
-    // l'état ci-dessus) — pas un cas où l'effet pourrait être évité, puisque
+    // l'état ci-dessus) - pas un cas où l'effet pourrait être évité, puisque
     // localStorage n'est lisible qu'après le montage côté client.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSessions(load());
@@ -431,7 +431,7 @@ export function useSharedSessions() {
   };
 
   /** Enregistre la feuille de présence nominative d'une séance. N'écrit que
-   * les champs de présence — si une fiche de cahier de texte existe déjà pour
+   * les champs de présence - si une fiche de cahier de texte existe déjà pour
    * cette séance, ses heures présentes/total sont recalculées depuis cette
    * liste réelle plutôt que de laisser deux décomptes indépendants diverger. */
   const recordAttendance = (id: string, attendees: Attendee[]) => {

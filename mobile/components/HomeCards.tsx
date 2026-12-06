@@ -100,7 +100,7 @@ export function AttendanceRailCard({
       <View style={styles.textCol}>
         <Text style={styles.eyebrow}>Assiduité {semester}</Text>
         <View style={styles.bigRow}>
-          <Text style={styles.big}>{rate === null ? "—" : `${rate}%`}</Text>
+          <Text style={styles.big}>{rate === null ? "-" : `${rate}%`}</Text>
           <View style={[styles.verdict, { backgroundColor: tone.bg }]}>
             <Text style={[styles.verdictText, { color: tone.fg }]} numberOfLines={1}>
               {verdict}

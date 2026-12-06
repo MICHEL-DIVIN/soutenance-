@@ -217,7 +217,7 @@ export type EtudiantVue = {
   parents: { id: string; nom: string; prenom: string; contact: string; lienFiliation: string }[];
 };
 
-/** Adoption de l'application par classe (année en cours) — `GET /comptes-etudiants/adoption`. */
+/** Adoption de l'application par classe (année en cours) - `GET /comptes-etudiants/adoption`. */
 export type AdoptionClasse = { classeId: string; classe: string; inscrits: number; actives: number; telephones: number; notifications: number };
 
 export type DossierEtudiant = EtudiantVue & {
@@ -276,7 +276,7 @@ export type StatutEnvoiSms = "en_attente" | "envoye" | "echec" | "non_configure"
 /** Ce que l'API dit d'un SMS qu'elle vient de provoquer : son état, jamais son contenu (code de vérification, mot de passe temporaire). */
 export type ReponseSms = { sms?: { destinataire: string | null; statut: StatutEnvoiSms | "sans_telephone"; erreur: string | null } };
 
-/** CU35 — ligne de `GET /comptes-etudiants` (pas une `EtudiantVue` : ni inscription ni parents). */
+/** CU35 - ligne de `GET /comptes-etudiants` (pas une `EtudiantVue` : ni inscription ni parents). */
 export type CompteEtudiantVue = {
   id: string;
   nom: string;
@@ -291,7 +291,7 @@ export type CompteEtudiantVue = {
   telephoneRenseigne: boolean;
 };
 
-/** CU9 — verdict d'une ligne de la liste des inscriptions importée. */
+/** CU9 - verdict d'une ligne de la liste des inscriptions importée. */
 export type VerdictImport = "creation" | "reinscription" | "deja_inscrit" | "doublon" | "rejet";
 
 export type RapportImport = {

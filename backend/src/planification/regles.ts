@@ -1,4 +1,4 @@
-/** Porte `anneeCourante`/`semestreCourant` de `lib/server/regles.ts` — logique pure, aucune dépendance DB. */
+/** Porte `anneeCourante`/`semestreCourant` de `lib/server/regles.ts` - logique pure, aucune dépendance DB. */
 
 import type { Niveau, PariteSemestre } from "./entities/enums.js";
 
@@ -45,10 +45,10 @@ const JOUR_VERS_INDEX_JS: Record<string, number> = { dimanche: 0, lundi: 1, mard
 
 /**
  * Porte `genererSeances` de `lib/server/regles.ts` (matérialisation, CU11) : toutes les dates `YYYY-MM-DD`
- * correspondant au jour de semaine du créneau, entre les bornes du semestre (incluses). Fonction pure — la
+ * correspondant au jour de semaine du créneau, entre les bornes du semestre (incluses). Fonction pure - la
  * construction en `Date` locale (pas `new Date("YYYY-MM-DD")`, qui est UTC) évite tout décalage de fuseau.
  */
-/** Combine une date `YYYY-MM-DD` et une heure `HH:MM` en `Date` LOCALE — jamais `new Date("YYYY-MM-DDTHH:MM")`,
+/** Combine une date `YYYY-MM-DD` et une heure `HH:MM` en `Date` LOCALE - jamais `new Date("YYYY-MM-DDTHH:MM")`,
  * qui est UTC. Doublon volontaire de `pointage/regles.ts::combinerDateHeure` : éviter un import inter-module
  * pour une fonction de 4 lignes n'a pas paru justifier la dépendance. */
 export function combinerDateHeure(date: string, heure: string): Date {
@@ -91,7 +91,7 @@ export function datesDesSeances(jour: string, dateDebutSemestre: string, dateFin
 }
 
 /** Numéro LMD du 1er semestre de chaque niveau (le 2e est `+1`) : L1→S1/S2, L2→S3/S4, L3→S5/S6, M1→S7/S8,
- * M2→S9/S10 — reproduit `lib/lmd.ts` côté web. Le doctorat (D1-D3) n'a pas de numérotation semestrielle
+ * M2→S9/S10 - reproduit `lib/lmd.ts` côté web. Le doctorat (D1-D3) n'a pas de numérotation semestrielle
  * standard en LMD : `null`, l'appelant ne doit alors jamais rattacher ces classes à une parité précise. */
 const BASE_SEMESTRE_LMD: Partial<Record<Niveau, number>> = { L1: 1, L2: 3, L3: 5, M1: 7, M2: 9 };
 
@@ -101,7 +101,7 @@ export function numeroSemestreLmd(niveau: Niveau, ordre: 1 | 2): number | null {
 }
 
 /** CU37 : une session d'examens/rattrapage/résultats déclarée « semestres impairs » ou « pairs » (comme au
- * CFI-CIRAS) ne concerne QUE les classes dont le numéro LMD a cette parité — `null` pour le doctorat, qui
+ * CFI-CIRAS) ne concerne QUE les classes dont le numéro LMD a cette parité - `null` pour le doctorat, qui
  * n'est donc jamais concerné par un événement scopé à une parité (seuls les événements `null`, ex. congé,
  * s'appliquent à tout le monde). */
 export function pariteSemestreLmd(niveau: Niveau, ordre: 1 | 2): PariteSemestre | null {

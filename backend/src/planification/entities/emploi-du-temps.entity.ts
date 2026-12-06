@@ -6,7 +6,7 @@ import { SemestreEntity } from "./semestre.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { JOURS, STATUT_EMPLOI_DU_TEMPS, type Jour, type StatutEmploiDuTemps } from "./enums.js";
 
-/** Créneau hebdomadaire récurrent (CU11) — le « gabarit » à partir duquel `Seance` matérialise une occurrence
+/** Créneau hebdomadaire récurrent (CU11) - le « gabarit » à partir duquel `Seance` matérialise une occurrence
  * par semaine une fois le semestre publié (voir `genererSeances`). */
 @Entity({ name: "emplois_du_temps" })
 @Index(["semestreId", "jour"])

@@ -2,7 +2,7 @@
 
 import { chiffrer, dechiffrer } from "./chiffrementLocal";
 
-/** Cache local du secret de séance (CU18 hors ligne) côté web — équivalent de `mobile/lib/qrCache.ts`, sur
+/** Cache local du secret de séance (CU18 hors ligne) côté web - équivalent de `mobile/lib/qrCache.ts`, sur
  * `localStorage` plutôt qu'AsyncStorage, chiffré (voir `chiffrementLocal.ts` et sa limite assumée côté web).
  * Permet au poste/tablette enseignant de continuer à générer le QR localement si le réseau tombe, tant que le
  * secret a été reçu au moins une fois en ligne. */

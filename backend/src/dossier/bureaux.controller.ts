@@ -3,7 +3,7 @@ import { Roles } from "../auth/decorators/roles.decorator.js";
 import { BureauService } from "./services/bureau.service.js";
 import { CreerElectionDto } from "./dto/bureau.dto.js";
 
-/** CU15 (sous-ensemble lecture/élection) — scolarité uniquement. */
+/** CU15 (sous-ensemble lecture/élection) - scolarité uniquement. */
 @Roles("scolarite")
 @Controller("bureaux")
 export class BureauxController {

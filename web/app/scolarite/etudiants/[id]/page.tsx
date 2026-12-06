@@ -299,7 +299,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
         )}
       </Modal>
 
-      <Modal open={identiteOuverte} onClose={() => setIdentiteOuverte(false)} title="Modifier l'identité" description="Corrige une coquille à l'inscription — matricule et historique restent inchangés.">
+      <Modal open={identiteOuverte} onClose={() => setIdentiteOuverte(false)} title="Modifier l'identité" description="Corrige une coquille à l'inscription - matricule et historique restent inchangés.">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Nom">
             <input className={inputClasses} value={identite.nom} onChange={(e) => setIdentite({ ...identite, nom: e.target.value })} />
@@ -421,7 +421,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
                 maxLength={300}
                 value={texteMessage}
                 onChange={(e) => setTexteMessage(e.target.value)}
-                placeholder="Ponctuel — hors absences et régularisations, déjà notifiées automatiquement."
+                placeholder="Ponctuel - hors absences et régularisations, déjà notifiées automatiquement."
               />
             </FormField>
             <p className="mt-1 text-right text-xs text-ink-muted">{texteMessage.length}/300</p>
@@ -457,7 +457,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
   );
 }
 
-/** CU31 — Dossier d'assiduité individuel, avec enchaînement possible sur CU14. */
+/** CU31 - Dossier d'assiduité individuel, avec enchaînement possible sur CU14. */
 function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
@@ -468,7 +468,7 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
   const requete = new URLSearchParams({ ...(anneeId && { anneeId }), ...(periode && { du: periode.du, au: periode.au }) }).toString();
   const { donnees, erreur, recharger } = useDonnees<AssiduiteEtudiant>(`etudiants/${etudiantId}/assiduite${requete ? `?${requete}` : ""}`);
   const [action, setAction] = useState<string | null>(null);
-  // Refus en cours de rédaction (motif obligatoire, lu par l'étudiant) — voir FenetreRefus.
+  // Refus en cours de rédaction (motif obligatoire, lu par l'étudiant) - voir FenetreRefus.
   const [aRefuser, setARefuser] = useState<{ id: string; libelle: string } | null>(null);
   if (erreur) return <Alerte>{erreur}</Alerte>;
   if (!donnees) return <Chargement />;

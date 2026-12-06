@@ -7,7 +7,7 @@ import type { StorageProvider } from "./storage-provider.interface.js";
 
 const DELAI_MAX_MS = 15_000;
 
-/** Bucket privé Supabase Storage, via son API REST (pas de SDK — même approche « fetch nu » que les
+/** Bucket privé Supabase Storage, via son API REST (pas de SDK - même approche « fetch nu » que les
  * fournisseurs SMS, pour ne pas ajouter de dépendance lourde pour trois appels HTTP). */
 @Injectable()
 export class SupabaseStorageProvider implements StorageProvider {

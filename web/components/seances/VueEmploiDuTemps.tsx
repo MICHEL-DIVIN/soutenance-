@@ -10,7 +10,7 @@ import { FiltresEnseignement } from "@/components/suivi/FiltresEnseignement";
 import { Alerte, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { GrilleEmploiDuTemps, NavigationSemaine } from "./GrilleEmploiDuTemps";
 
-/** CU2 — Consulter son emploi du temps : créneaux publiés et séances de la semaine, avec annulations et reports. */
+/** CU2 - Consulter son emploi du temps : créneaux publiés et séances de la semaine, avec annulations et reports. */
 export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "etudiant" | "enseignant"; onSelection?: (s: SeanceVue) => void }) {
   const [lundi, setLundi] = useState(() => lundiDe(dateISO()));
   // Filtres UE / classe : réservés à l'enseignant, qui peut assurer plusieurs UE devant plusieurs classes.

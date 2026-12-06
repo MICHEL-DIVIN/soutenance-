@@ -111,7 +111,7 @@ describe("QR dynamique signé", () => {
 
     it("reste valide même vérifiée très longtemps après (scan différé synchronisé des heures plus tard)", () => {
       const tranche = trancheTemporelle(new Date("2026-09-22T09:05:00.000Z"));
-      // La fonction ne dépend jamais de "maintenant" — seule la position de la tranche compte.
+      // La fonction ne dépend jamais de "maintenant" - seule la position de la tranche compte.
       expect(qrSigneDansLaFenetre(tranche, horodatageDemarrage, heureFinPrevue)).toBe(true);
     });
   });

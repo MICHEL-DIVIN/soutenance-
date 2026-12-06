@@ -26,7 +26,7 @@ import { genererId } from "../../common/util/id-generator.js";
  * N créations simultanées d'un créneau chevauchant le MÊME enseignant pourraient toutes lire « pas de conflit »
  * avant qu'aucune n'ait committé.
  */
-describe("CreneauxService — concurrence réelle", () => {
+describe("CreneauxService - concurrence réelle", () => {
   let dataSource: DataSource;
   let service: CreneauxService;
   let departementId: string;
@@ -109,7 +109,7 @@ describe("CreneauxService — concurrence réelle", () => {
   });
 
   afterAll(async () => {
-    // `idsSalles` (ou les id ci-dessous) peuvent rester vides si `beforeAll` a échoué avant de les remplir —
+    // `idsSalles` (ou les id ci-dessous) peuvent rester vides si `beforeAll` a échoué avant de les remplir -
     // `.delete([])`/`.delete({ id: undefined })` lève "Empty criteria(s)" chez TypeORM, ce qui masquerait
     // l'erreur d'origine derrière une seconde erreur de nettoyage sans rapport.
     await dataSource.query('DELETE FROM "emplois_du_temps"');

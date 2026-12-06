@@ -6,7 +6,7 @@ import { ScannerDto } from "./dto/scanner.dto.js";
 import { ScannerDiffereDto } from "./dto/scanner-differe.dto.js";
 import type { EtudiantEntity } from "../identity/entities/etudiant.entity.js";
 
-/** CU17 — mobile uniquement côté client, mais rien n'empêche l'appel côté serveur : le rôle suffit à protéger la route. */
+/** CU17 - mobile uniquement côté client, mais rien n'empêche l'appel côté serveur : le rôle suffit à protéger la route. */
 @Roles("etudiant")
 @Controller("pointage")
 export class ScanController {
@@ -18,7 +18,7 @@ export class ScanController {
     return this.pointage.scanner(etudiant, dto.contenu, { lat: dto.lat, lng: dto.lng, precision: dto.precision }, dto.identifiantAppareil);
   }
 
-  /** CU17/18 hors ligne — lot de scans mis en file par le mobile pendant une coupure réseau, rejoué au retour. */
+  /** CU17/18 hors ligne - lot de scans mis en file par le mobile pendant une coupure réseau, rejoué au retour. */
   @Post("scan-differe")
   @HttpCode(HttpStatus.OK)
   scannerDiffere(@CurrentUser() etudiant: EtudiantEntity, @Body() dto: ScannerDiffereDto) {

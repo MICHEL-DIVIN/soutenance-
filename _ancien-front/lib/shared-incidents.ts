@@ -36,12 +36,12 @@ function persist(incidents: Incident[]) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(incidents));
   } catch {
-    // localStorage indisponible (mode privé, etc.) — l'état reste local à l'onglet.
+    // localStorage indisponible (mode privé, etc.) - l'état reste local à l'onglet.
   }
 }
 
 /** Journal d'incidents unique, partagé entre les deux rôles qui en signalent
- * (Enseignant, Bureau de Classe) — remplace deux `useState` locaux
+ * (Enseignant, Bureau de Classe) - remplace deux `useState` locaux
  * indépendants (`incidentHistory`, `bureauIncidentHistory`) qui rendaient
  * chaque rapport invisible à la Direction, seule à ne jamais rien voir des
  * deux. Même schéma que useSharedEcuePrograms. */

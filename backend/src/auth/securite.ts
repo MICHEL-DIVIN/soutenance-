@@ -4,9 +4,9 @@ import { hacherAvecCleSecrete } from "../common/util/chiffrement.js";
 
 /**
  * Porte `lib/server/securite.ts` côté Next.js, avec deux durcissements assumés dans le plan de migration :
- *   - argon2id au lieu de scrypt (aucune donnée réelle à migrer, seulement du seed/démo — bascule propre) ;
+ *   - argon2id au lieu de scrypt (aucune donnée réelle à migrer, seulement du seed/démo - bascule propre) ;
  *   - les jetons de session et codes de vérification ne sont plus stockés en clair, seulement leur empreinte
- *     (`hacherJeton`/`hacherCode`) — les OTP utilisent un HMAC secret, résistant au test hors ligne des 6 chiffres.
+ *     (`hacherJeton`/`hacherCode`) - les OTP utilisent un HMAC secret, résistant au test hors ligne des 6 chiffres.
  */
 
 // Paramètres de base OWASP pour argon2id ; à ajuster une fois mesurée la latence réelle sur l'instance Render
@@ -17,7 +17,7 @@ export async function hacherMotDePasse(motDePasse: string): Promise<string> {
   return hash(motDePasse, PARAMETRES_ARGON2);
 }
 
-/** `verify` d'argon2 est déjà en temps constant — pas besoin d'un `timingSafeEqual` manuel comme avec scrypt. */
+/** `verify` d'argon2 est déjà en temps constant - pas besoin d'un `timingSafeEqual` manuel comme avec scrypt. */
 export async function verifierMotDePasse(motDePasse: string, hachage: string): Promise<boolean> {
   try {
     return await verify(hachage, motDePasse);
@@ -28,7 +28,7 @@ export async function verifierMotDePasse(motDePasse: string, hachage: string): P
 }
 
 /**
- * Politique de robustesse : au moins 8 caractères, au moins une lettre et un chiffre — identique à
+ * Politique de robustesse : au moins 8 caractères, au moins une lettre et un chiffre - identique à
  * `erreurRobustesse` côté Next.js. Retourne un message d'erreur, ou `null` si le mot de passe est acceptable.
  */
 export function erreurRobustesse(motDePasse: string): string | null {
@@ -38,7 +38,7 @@ export function erreurRobustesse(motDePasse: string): string | null {
   return null;
 }
 
-/** Jeton de session opaque (32 octets aléatoires, base64url) — jamais un JWT, voir la note de sécurité du plan. */
+/** Jeton de session opaque (32 octets aléatoires, base64url) - jamais un JWT, voir la note de sécurité du plan. */
 export function nouveauJeton(): string {
   return randomBytes(32).toString("base64url");
 }
@@ -56,7 +56,7 @@ export function hacherCode(code: string): string {
   return hacherAvecCleSecrete(code, "code-verification");
 }
 
-/** Garde uniquement chiffres et « + » — identique à `normaliserTelephone` côté Next.js. */
+/** Garde uniquement chiffres et « + » - identique à `normaliserTelephone` côté Next.js. */
 export function normaliserTelephone(contact: string): string {
   return contact.replace(/[^\d+]/g, "");
 }

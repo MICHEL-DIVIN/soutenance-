@@ -8,7 +8,7 @@ import { CreerChapitreDto, DeplacerChapitreDto, ModifierChapitreDto } from "./dt
 import { CreerSalleDto, ModifierSalleDto } from "./dto/salle.dto.js";
 import { CreerAnneeDto, ModifierAnneeDto, CreerSemestreDto, ModifierSemestreDto } from "./dto/annee-semestre.dto.js";
 
-/** CU10 — gestion de la structure académique. Toutes les routes sont réservées à la direction. */
+/** CU10 - gestion de la structure académique. Toutes les routes sont réservées à la direction. */
 @Roles("direction")
 @Controller()
 export class StructureController {

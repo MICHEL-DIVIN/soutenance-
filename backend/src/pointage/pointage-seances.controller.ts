@@ -5,7 +5,7 @@ import { PointageService } from "./services/pointage.service.js";
 import { PresenceManuelleDto } from "./dto/presences-manuelles.dto.js";
 import type { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
 
-/** CU6/18/19/20/23 — toujours l'enseignant titulaire OU remplaçant de la séance (vérifié dans le service). */
+/** CU6/18/19/20/23 - toujours l'enseignant titulaire OU remplaçant de la séance (vérifié dans le service). */
 @Roles("enseignant")
 @Controller("seances")
 export class PointageSeancesController {

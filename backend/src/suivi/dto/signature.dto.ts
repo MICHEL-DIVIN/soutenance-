@@ -2,7 +2,7 @@ import { ArrayNotEmpty, IsArray, IsNotEmpty, IsString, MaxLength } from "class-v
 
 /**
  * La forme précise (`traits: [number, number][][]`) est validée par `erreurSignature` (voir `signature.ts`),
- * pas par des décorateurs class-validator — les tuples imbriqués s'y prêtent mal et la vérification bornes/
+ * pas par des décorateurs class-validator - les tuples imbriqués s'y prêtent mal et la vérification bornes/
  * longueur/étendue vit déjà à un seul endroit, faite pour ça.
  */
 export class SignerFicheDto {

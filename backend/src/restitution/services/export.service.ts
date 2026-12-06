@@ -50,7 +50,7 @@ const ROLES_PAR_ETAT: Record<EtatExportable, Role[]> = {
 };
 
 /** Ce que l'utilisateur a choisi d'exporter : un cours, une classe, un enseignant, un étudiant, une séance, une
- * période — chaque filtre est facultatif et ils se combinent. */
+ * période - chaque filtre est facultatif et ils se combinent. */
 export type FiltresExport = {
   du?: string;
   au?: string;
@@ -108,7 +108,7 @@ export class ExportService {
           const ligne: Record<string, unknown> = { Matricule: e.matricule, Nom: e.nom, Prénom: e.prenom };
           for (const s of a.seances) {
             const c = e.cellules[s.id];
-            ligne[`${s.date} ${s.heureDebut} ${s.ue.nom} ${s.classe.nom}`] = c ? `${LIBELLE_STATUT_PRESENCE[c.statut]} (${c.mode}${c.sansTelephone ? ", sans téléphone" : ""})` : "—";
+            ligne[`${s.date} ${s.heureDebut} ${s.ue.nom} ${s.classe.nom}`] = c ? `${LIBELLE_STATUT_PRESENCE[c.statut]} (${c.mode}${c.sansTelephone ? ", sans téléphone" : ""})` : "-";
           }
           ligne["Taux (%)"] = e.taux;
           return ligne;
@@ -147,7 +147,7 @@ export class ExportService {
 
   /**
    * Une ligne par présence enregistrée (séance par séance, étudiant par étudiant), restreinte aux filtres choisis :
-   * c'est l'état « au détail » — une séance précise, un cours, un enseignant, un étudiant — plutôt qu'une synthèse.
+   * c'est l'état « au détail » (une séance précise, un cours, un enseignant, un étudiant) plutôt qu'une synthèse.
    * `restreintA` : un enseignant sans rôle administratif n'exporte que les séances qu'il a assurées (RG31).
    */
   private async presencesEnDetail(f: FiltresExport, restreintA: string | null): Promise<Record<string, unknown>[]> {

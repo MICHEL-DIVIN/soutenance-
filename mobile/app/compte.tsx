@@ -11,7 +11,7 @@ import type { EtatSms, ProfilSession } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
-/** CU25 — Changer son mot de passe ; CU34 — Mettre à jour son numéro de téléphone. */
+/** CU25 - Changer son mot de passe ; CU34 - Mettre à jour son numéro de téléphone. */
 export default function CompteScreen() {
   const { profil } = useSession();
   const [etape, setEtape] = useState<"saisie" | "code">("saisie");

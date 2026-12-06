@@ -22,7 +22,7 @@ const emptyDepartment = { name: "" };
 const emptyParcours = { name: "" };
 const STOPWORDS = new Set(["de", "du", "des", "la", "le", "les", "et", "d", "l"]);
 
-/** Initiales des mots significatifs du nom (accents et connecteurs ignorés) —
+/** Initiales des mots significatifs du nom (accents et connecteurs ignorés) -
  * ex. "Réseaux & Télécoms" → "RT", "Développement & Architecture Logicielle" → "DAL". */
 function initials(name: string): string {
   return name
@@ -33,7 +33,7 @@ function initials(name: string): string {
     .join("");
 }
 
-/** Code toujours dérivé du nom, jamais saisi — désambiguïsé par un suffixe
+/** Code toujours dérivé du nom, jamais saisi - désambiguïsé par un suffixe
  * numérique en cas de collision plutôt que laissé à la saisie manuelle. */
 function generateCode(name: string, taken: Set<string>, prefix = "", fallback = "XX"): string {
   const base = `${prefix}${initials(name) || fallback}`;
@@ -80,7 +80,7 @@ export default function DepartementsPage() {
     setFormErrors(nextErrors);
     if (nextErrors.name) return;
     if (editing) {
-      // Le code ne change pas au renommage — il a été fixé à la création et
+      // Le code ne change pas au renommage - il a été fixé à la création et
       // reste la clé stable référencée ailleurs (ECUE, emploi du temps).
       setDepartments((current) =>
         current.map((department) =>
@@ -90,7 +90,7 @@ export default function DepartementsPage() {
     } else {
       const taken = new Set(departments.map((d) => d.code.split(" ")[0]));
       const code = generateCode(form.name.trim(), taken, "", "DP");
-      setDepartments((current) => [...current, { name: form.name.trim(), code, attendance: "—", parcours: [] }]);
+      setDepartments((current) => [...current, { name: form.name.trim(), code, attendance: "-", parcours: [] }]);
     }
     setOpen(false);
   };
@@ -388,7 +388,7 @@ export default function DepartementsPage() {
         open={classModalFor !== null}
         onClose={() => setClassModalFor(null)}
         title="Nouvelle classe"
-        description={classModalFor ? `${classModalFor.department} — ${classModalFor.parcours}` : undefined}
+        description={classModalFor ? `${classModalFor.department} - ${classModalFor.parcours}` : undefined}
       >
         <div className="flex flex-col gap-4">
           <FormField label="Niveau (LMD)">

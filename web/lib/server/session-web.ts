@@ -4,7 +4,7 @@ import { ROLE_ESPACE, type ProfilSession, type Role } from "@/lib/domain";
 
 const COOKIE_SESSION = "ciras_session";
 
-// Voir lib/client/api.ts : même variable, toujours renseignée (le backend NestJS est la seule API — voir
+// Voir lib/client/api.ts : même variable, toujours renseignée (le backend NestJS est la seule API - voir
 // .env.example). Les pages serveur (SSR) ne peuvent pas utiliser `fetch(..., {credentials:"include"})` comme
 // le client : le cookie httpOnly est lu ici directement et rejoué explicitement dans l'en-tête `Cookie`.
 //

@@ -21,7 +21,7 @@ function tonPoint(taux: number) {
   return colors.danger;
 }
 
-/** CU27 — Assiduité de mes cours : taux de présence du semestre et rail des dernières séances effectuées. */
+/** CU27 - Assiduité de mes cours : taux de présence du semestre et rail des dernières séances effectuées. */
 export function AssiduiteCoursCard({
   semestre,
   taux,
@@ -46,7 +46,7 @@ export function AssiduiteCoursCard({
       <View style={styles.textCol}>
         <Text style={styles.eyebrow}>Assiduité · {semestre}</Text>
         <View style={styles.bigRow}>
-          <Text style={styles.big}>{taux === null ? "—" : `${taux}%`}</Text>
+          <Text style={styles.big}>{taux === null ? "-" : `${taux}%`}</Text>
           <View style={[styles.verdict, { backgroundColor: ton.bg }]}>
             <Text style={[styles.verdictText, { color: ton.fg }]} numberOfLines={1}>
               {verdict}
@@ -75,7 +75,7 @@ export function AssiduiteCoursCard({
 const FRAME = 50;
 const CORNER = 14;
 
-/** CU7 — Fiches de cours à signer, rédigées par les délégués. */
+/** CU7 - Fiches de cours à signer, rédigées par les délégués. */
 export function FichesASignerCard({ nombre, items, onPress }: { nombre: number; items: { ue: string; quand: string }[]; onPress: () => void }) {
   const aucune = nombre === 0;
   const [largeurCarte, surLayout] = useCardWidth();

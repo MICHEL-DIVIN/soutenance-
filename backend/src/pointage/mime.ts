@@ -1,5 +1,5 @@
 /**
- * Détection du type réel d'un fichier par ses octets magiques — ne fait jamais confiance au seul
+ * Détection du type réel d'un fichier par ses octets magiques - ne fait jamais confiance au seul
  * `Content-Type` déclaré par le client (voir le plan de sécurité : « liste blanche MIME renforcée par une
  * vraie lecture des octets »).
  */

@@ -1,5 +1,5 @@
 /**
- * Fuseau horaire de l'établissement — à importer EN PREMIER par chaque point d'entrée (serveur, seeds).
+ * Fuseau horaire de l'établissement - à importer EN PREMIER par chaque point d'entrée (serveur, seeds).
  *
  * Toutes les heures du métier (créneaux, séances, QR, clôture automatique) sont des heures murales locales
  * combinées en `Date` locale (`combinerDateHeure`). Sans fuseau fixé, elles prenaient celui de la machine :

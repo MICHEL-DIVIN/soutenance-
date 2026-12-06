@@ -171,7 +171,7 @@ export function EnteteFicheEtudiant({ dossier, recharger, cas, actions }: { doss
                 )}
               </Info>
               <Info icone={<CalendarCheck size={15} />} libelle="Inscrit le">
-                {dossier.inscription ? formatDateLongue(dossier.inscription.dateInscription) : "—"}
+                {dossier.inscription ? formatDateLongue(dossier.inscription.dateInscription) : "-"}
               </Info>
               <Info icone={<Smartphone size={15} />} libelle="Dernière connexion">
                 {dossier.dernierAcces ? formatHorodatage(dossier.dernierAcces) : <span className="font-normal text-ink-muted">Jamais connecté</span>}

@@ -13,8 +13,8 @@ import { userAccounts as initialAccounts, accessOverview, securityActivity } fro
 const ROLE_FILTERS = ["Tous les rôles", "Scolarité", "Direction", "Enseignant", "Bureau de Classe"];
 const ROLES = ["Scolarité", "Direction", "Enseignant", "Bureau de Classe"];
 
-// Une teinte par rôle — les quatre rôles réels de l'app, pas une liste
-// arbitraire — réutilisée à la fois dans la liste "Aperçu des Accès" et sur
+// Une teinte par rôle - les quatre rôles réels de l'app, pas une liste
+// arbitraire - réutilisée à la fois dans la liste "Aperçu des Accès" et sur
 // le badge de rôle du tableau, pour que les deux racontent la même histoire.
 const ROLE_TONE: Record<string, BadgeTone> = {
   "Scolarité": "accent",
@@ -353,7 +353,7 @@ export default function ComptesAccesPage() {
         open={deactivateTarget !== null}
         onClose={() => setDeactivateTarget(null)}
         title="Désactiver ce compte ?"
-        description={deactivateTarget ? `${deactivateTarget.name} — ${deactivateTarget.email}` : undefined}
+        description={deactivateTarget ? `${deactivateTarget.name} - ${deactivateTarget.email}` : undefined}
       >
         <p className="text-sm text-ink-muted">
           Le compte ne pourra plus se connecter tant qu&apos;il n&apos;aura pas été réactivé.

@@ -8,8 +8,8 @@ export const STATUT_ENVOI_SMS = ["en_attente", "envoye", "echec", "non_configure
 export type StatutEnvoiSms = (typeof STATUT_ENVOI_SMS)[number];
 
 /**
- * File d'attente SMS durable (« outbox ») — porte `EnvoiSms` de `lib/server/db.ts`. En Phase 1, seul l'envoi
- * immédiat (avec 1er essai synchrone pour les flux critiques — création d'enseignant, mot de passe oublié)
+ * File d'attente SMS durable (« outbox ») - porte `EnvoiSms` de `lib/server/db.ts`. En Phase 1, seul l'envoi
+ * immédiat (avec 1er essai synchrone pour les flux critiques - création d'enseignant, mot de passe oublié)
  * est implémenté ; le drainage périodique des envois `en_attente`/en échec transitoire (retries avec backoff
  * `[30s, 2min, 10min]`, identique à `lib/server/notifications.ts`) est ajouté par `SchedulerModule` en Phase 3.
  */

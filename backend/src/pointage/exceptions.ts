@@ -36,7 +36,7 @@ export class AppareilNonReconnuException extends DomainException {
   }
 }
 
-/** Un autre compte étudiant a déjà pinné cet appareil — empêche un même téléphone de valider deux comptes
+/** Un autre compte étudiant a déjà pinné cet appareil - empêche un même téléphone de valider deux comptes
  * différents (y compris en enchaînant deux scans hors ligne jamais vus en ligne). */
 export class AppareilDejaUtiliseException extends DomainException {
   constructor() {

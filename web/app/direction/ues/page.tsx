@@ -13,7 +13,7 @@ import type { Chapitre, UE } from "@/lib/domain";
 type EditionUE = { id?: string; nom: string; volumeHoraire: string; departementId: string; titulaireId: string };
 type EditionChapitre = { id?: string; ueId: string; parentId: string | null; titre: string; objectifPedagogique: string };
 
-/** CU10 — UE, découpage en chapitres et affectation des enseignants titulaires (« qui enseigne quoi »). */
+/** CU10 - UE, découpage en chapitres et affectation des enseignants titulaires (« qui enseigne quoi »). */
 export default function PageUEs() {
   const notifier = useToast();
   const { referentiel, rafraichir } = useReferentiel();
@@ -45,7 +45,7 @@ export default function PageUEs() {
   const ue = referentiel.ues.find((u) => u.id === ueSelectionnee) ?? null;
   const chapitres = referentiel.chapitres.filter((c) => c.ueId === ue?.id);
   const racines = chapitres.filter((c) => !c.parentId).sort((a, b) => a.ordre - b.ordre);
-  const enseignants = referentiel.enseignants.map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom} — ${e.specialite}` }));
+  const enseignants = referentiel.enseignants.map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom} - ${e.specialite}` }));
   const sansTitulaire = referentiel.ues.filter((u) => !u.titulaireId).length;
 
   const ligneChapitre = (c: Chapitre, sous = false) => (
@@ -115,7 +115,7 @@ export default function PageUEs() {
                         </p>
                       </button>
                       <div className="w-60">
-                        <Select value={u.titulaireId ?? ""} onChange={(v) => affecter(u, v)} options={[{ value: "", label: "— Sans titulaire —" }, ...enseignants]} error={!u.titulaireId} />
+                        <Select value={u.titulaireId ?? ""} onChange={(v) => affecter(u, v)} options={[{ value: "", label: "- Sans titulaire -" }, ...enseignants]} error={!u.titulaireId} />
                       </div>
                       <button type="button" aria-label="Modifier l'UE" onClick={() => setEditionUE({ id: u.id, nom: u.nom, volumeHoraire: String(u.volumeHoraire), departementId: u.departementId, titulaireId: u.titulaireId ?? "" })} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
                         <Pencil size={14} />
@@ -178,7 +178,7 @@ export default function PageUEs() {
               <Select value={editionUE.departementId} onChange={(v) => setEditionUE({ ...editionUE, departementId: v })} options={referentiel.departements.map((d) => ({ value: d.id, label: d.nom }))} />
             </FormField>
             <FormField label="Enseignant titulaire">
-              <Select value={editionUE.titulaireId} onChange={(v) => setEditionUE({ ...editionUE, titulaireId: v })} options={[{ value: "", label: "— Sans titulaire —" }, ...enseignants]} />
+              <Select value={editionUE.titulaireId} onChange={(v) => setEditionUE({ ...editionUE, titulaireId: v })} options={[{ value: "", label: "- Sans titulaire -" }, ...enseignants]} />
             </FormField>
           </div>
         )}

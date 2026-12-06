@@ -11,22 +11,22 @@ import { SmsNonEnvoyeException } from "../../exceptions.js";
 
 /**
  * Point d'entrée unique pour envoyer un SMS (porte `envoyerSms`/`notifierParents` de `lib/server/notifications.ts`
- * pour la partie « premier essai synchrone » — le drainage périodique des envois en attente/en échec
+ * pour la partie « premier essai synchrone » - le drainage périodique des envois en attente/en échec
  * transitoire est ajouté en Phase 3 par `SchedulerModule`).
  *
  * Politique de repli (décision explicite, faute de pouvoir revérifier chaque branche de l'original ligne à
  * ligne) : une passerelle non configurée ou un numéro hors liste d'autorisation démo sont des états « sans
- * effet » attendus en développement — ils sont journalisés puis n'empêchent pas l'appelant de continuer.
+ * effet » attendus en développement - ils sont journalisés puis n'empêchent pas l'appelant de continuer.
  * Un échec RÉEL (passerelle configurée mais l'envoi échoue, définitivement ou non) lève `SmsNonEnvoyeException` :
  * c'est ce que `ComptesService` attrape pour annuler la création d'un compte enseignant si le mot de passe
  * temporaire n'a pas pu être transmis.
  */
-const DELAIS_REPRISE_MS = [30_000, 120_000, 600_000]; // 30s, 2min, 10min — identique à lib/server/notifications.ts
+const DELAIS_REPRISE_MS = [30_000, 120_000, 600_000]; // 30s, 2min, 10min - identique à lib/server/notifications.ts
 const TENTATIVES_MAX = 4;
 
 /** Objets dont le texte porte un secret réutilisable (code OTP, mot de passe temporaire) : leur contenu est
  * effacé une fois l'envoi terminal. Les autres (absence, régularisation, message libre, compte, changement de
- * téléphone) ne sont que des communications opérationnelles — les effacer romprait l'historique consulté par
+ * téléphone) ne sont que des communications opérationnelles - les effacer romprait l'historique consulté par
  * la Scolarité (dossier étudiant) sans réduire aucun risque, puisqu'ils ne contiennent aucun secret. */
 const OBJETS_SENSIBLES: readonly ObjetSms[] = ["code_verification", "mot_de_passe_temporaire"];
 
@@ -40,7 +40,7 @@ export class SmsGatewayService {
     @Optional() @Inject(SMS_PROVIDER) private readonly fournisseur: SmsProvider | null,
   ) {}
 
-  /** Après un envoi terminal, efface le numéro et le texte — mais seulement pour les objets qui portent un
+  /** Après un envoi terminal, efface le numéro et le texte - mais seulement pour les objets qui portent un
    * secret (voir OBJETS_SENSIBLES) ; les autres restent lisibles pour l'historique de la Scolarité. */
   private effacerContenu(envoi: EnvoiSmsEntity): void {
     if (!OBJETS_SENSIBLES.includes(envoi.objet)) return;
@@ -70,7 +70,7 @@ export class SmsGatewayService {
 
     if (!this.fournisseur) {
       // Contrairement aux autres branches terminales, le contenu n'est PAS effacé ici : rien n'a quitté
-      // l'application (aucun appel réseau), donc pas de surface de fuite externe à limiter — et c'est
+      // l'application (aucun appel réseau), donc pas de surface de fuite externe à limiter - et c'est
       // précisément l'état attendu en développement/CI (voir le commentaire de classe), où cette ligne,
       // déjà chiffrée au repos, reste le seul moyen d'observer un OTP/mot de passe temporaire.
       envoi.statut = "non_configure";

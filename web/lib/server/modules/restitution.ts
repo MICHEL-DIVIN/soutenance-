@@ -16,7 +16,7 @@ function periode(base: Base, ctx: Contexte) {
 
 const taux = (presents: number, total: number) => (total ? Math.round((presents / total) * 100) : 100);
 
-// CU22 — Tableau de bord des présences (Scolarité et Direction, lecture seule)
+// CU22 - Tableau de bord des présences (Scolarité et Direction, lecture seule)
 export function calculerTableauDeBord(base: Base, ctx: Contexte): TableauDeBord {
   const { du, au } = periode(base, ctx);
   const classeId = ctx.query.get("classeId");
@@ -99,7 +99,7 @@ function tableauDeBord(ctx: Contexte): TableauDeBord {
   return lire((base) => calculerTableauDeBord(base, ctx));
 }
 
-// CU27 — Assiduité de ses cours (nominative, limitée aux séances assurées)
+// CU27 - Assiduité de ses cours (nominative, limitée aux séances assurées)
 export function calculerAssiduiteCours(base: Base, ctx: Contexte, enseignantId: string): AssiduiteCours {
   const { du, au } = periode(base, ctx);
   const classeId = ctx.query.get("classeId");
@@ -139,7 +139,7 @@ function assiduiteCours(ctx: Contexte): AssiduiteCours {
   return lire((base) => calculerAssiduiteCours(base, ctx, enseignant.id));
 }
 
-// CU29 — Exporter un état (CSV). Le PDF est produit par l'impression de la vue consultée.
+// CU29 - Exporter un état (CSV). Le PDF est produit par l'impression de la vue consultée.
 function echapperCsv(valeur: string | number): string {
   const texte = String(valeur);
   return /[";\n]/.test(texte) ? `"${texte.replace(/"/g, '""')}"` : texte;
@@ -174,7 +174,7 @@ function exporter(ctx: Contexte) {
             e.prenom,
             ...a.seances.map((s) => {
               const c = e.cellules[s.id];
-              return c ? `${LIBELLE_STATUT_PRESENCE[c.statut]} (${c.mode}${c.sansTelephone ? ", sans téléphone" : ""})` : "—";
+              return c ? `${LIBELLE_STATUT_PRESENCE[c.statut]} (${c.mode}${c.sansTelephone ? ", sans téléphone" : ""})` : "-";
             }),
             e.taux,
           ]),

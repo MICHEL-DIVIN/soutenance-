@@ -1,4 +1,4 @@
-// CU29 — l'API fournit l'état exporté en CSV ; le PDF est composé ici à partir de ces mêmes lignes, puis confié à l'impression du système
+// CU29 - l'API fournit l'état exporté en CSV ; le PDF est composé ici à partir de ces mêmes lignes, puis confié à l'impression du système
 // (qui propose « Enregistrer en PDF »), comme le bouton PDF du web. Les deux formats portent donc exactement le même périmètre.
 
 /** Analyse le CSV de l'API : séparateur « ; », guillemets doublés, BOM éventuel. */

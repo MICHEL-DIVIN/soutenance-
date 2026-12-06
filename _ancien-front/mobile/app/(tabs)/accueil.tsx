@@ -87,7 +87,7 @@ export default function AccueilScreen() {
       id: "seance",
       kicker: ongoing ? `Séance en cours • ${slotLabel(occ.session.slot)}` : `${dayLabel} • ${slotLabel(occ.session.slot)}`,
       title: occ.session.title,
-      subtitle: `${occ.session.room} — ${occ.session.teacher}`,
+      subtitle: `${occ.session.room} - ${occ.session.teacher}`,
       ctaLabel: ongoing ? (scanned ? "Présence envoyée" : "Scanner mon code") : "Emploi du temps",
       ctaIcon: ongoing && scanned ? "checkmark-circle" : undefined,
       onPress: ongoing
@@ -148,7 +148,7 @@ export default function AccueilScreen() {
                 pathname: "/justifications",
                 params: {
                   occurrence: toJustify[0].key,
-                  label: `${formatShortDate(toJustify[0].date)} · ${slotLabel(toJustify[0].session.slot)} — ${toJustify[0].subject.name}`,
+                  label: `${formatShortDate(toJustify[0].date)} · ${slotLabel(toJustify[0].session.slot)} - ${toJustify[0].subject.name}`,
                 },
               })
             : router.push("/justifications")

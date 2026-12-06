@@ -5,7 +5,7 @@ import type { ProfilSession } from "./types";
  * Remontée des plantages vers Firebase Crashlytics (Android, iOS). Les plantages natifs et les exceptions
  * JavaScript non rattrapées sont envoyés automatiquement (voir firebase.json) ; ce module ajoute le contexte.
  *
- * Données personnelles : seuls l'identifiant interne du compte et son rôle sont transmis — jamais le nom, le
+ * Données personnelles : seuls l'identifiant interne du compte et son rôle sont transmis - jamais le nom, le
  * matricule, le téléphone ni le contenu des écrans. La collecte est désactivée en développement
  * (`crashlytics_debug_enabled: false`) : seules les versions installées (APK, Play Store) envoient des rapports.
  * Le fichier `crashlytics.ts` (sans `.native`) est la version web, qui ne fait rien.
@@ -20,7 +20,7 @@ export function identifierUtilisateur(profil: Pick<ProfilSession, "id" | "role" 
   void setAttribute(c, "delegue", profil?.estDelegue ? "oui" : "non").catch(() => {});
 }
 
-/** Fil d'Ariane joint au prochain rapport (écran ouvert, action lancée) — sans donnée personnelle. */
+/** Fil d'Ariane joint au prochain rapport (écran ouvert, action lancée) - sans donnée personnelle. */
 export function journal(message: string): void {
   log(instance(), message);
 }

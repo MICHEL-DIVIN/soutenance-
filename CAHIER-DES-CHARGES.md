@@ -1,8 +1,8 @@
-# CIRAS / eduKa — Cahier des charges complet
+# CIRAS / eduKa - Cahier des charges complet
 
 | | |
 |---|---|
-| **Projet** | CIRAS / eduKa — plateforme de suivi des présences et de l'avancement pédagogique |
+| **Projet** | CIRAS / eduKa - plateforme de suivi des présences et de l'avancement pédagogique |
 | **Version du document** | 2.0 (reconstruite à partir du code, 19/10/2026) |
 | **Sources** | Code de `backend/` (source de vérité), `web/`, `mobile/`, `README-ROLES.md`, `backend/README.md` |
 | **Conventions** | **RG-xx** = règle de gestion · **CU-n** = cas d'utilisation du mémoire · les codes d'erreur sont ceux renvoyés par l'API (`{erreur, code}`) |
@@ -184,10 +184,10 @@ DTO (validation).
 
 ## 5. Modules : spécification détaillée
 
-### 5.1 Comptes et authentification (`auth/`) — CU1, 21, 24, 25, 26, 34, 35
+### 5.1 Comptes et authentification (`auth/`) - CU1, 21, 24, 25, 26, 34, 35
 
 #### 5.1.1 Création des comptes
-**Enseignant (CU21)** — acteur : Direction.
+**Enseignant (CU21)** - acteur : Direction.
 - Entrées : nom, prénom, contact, spécialité, `roleAdministratif` (facultatif : « Direction » ou « Gestionnaire de scolarité »).
 - RG-CPT-1 Matricule `ENS-{n sur 4 chiffres}` issu d'un compteur atomique ; il sert aussi d'identifiant de connexion.
 - RG-CPT-2 Mot de passe temporaire au format `{3 chiffres}Ci{3 chiffres}ra` (conforme à la politique de robustesse).
@@ -247,14 +247,14 @@ DTO (validation).
 - Le téléphone **de pointage** (appareil) est distinct du numéro de contact.
 
 #### 5.1.7 Gestion des comptes étudiants par la Scolarité (CU35)
-Liste filtrable (matricule, identifiant, nom, prénom — filtre en mémoire car nom/prénom sont chiffrés),
+Liste filtrable (matricule, identifiant, nom, prénom - filtre en mémoire car nom/prénom sont chiffrés),
 **suspension** (invalide les sessions), **réactivation** (uniquement si suspendu, sinon 409), **annulation
 d'activation**, **réinitialisation d'appareil** (efface `identifiantAppareil`). Un compte ne révèle jamais
 l'identifiant technique de l'appareil, seulement s'il y en a un.
 
 ---
 
-### 5.2 Dossier étudiant, inscriptions, import (`dossier/`) — CU9, 31
+### 5.2 Dossier étudiant, inscriptions, import (`dossier/`) - CU9, 31
 
 #### 5.2.1 Inscription d'un nouvel étudiant
 - Entrées : nom, prénom, date de naissance, classe, contact (**facultatif**), date d'inscription (déf. aujourd'hui),
@@ -305,7 +305,7 @@ année et période) + historique des SMS envoyés à ses parents.
 
 ---
 
-### 5.3 Structure académique et planification (`planification/`) — CU9, 10, 11, 12, 13, 32
+### 5.3 Structure académique et planification (`planification/`) - CU9, 10, 11, 12, 13, 32
 
 #### 5.3.1 Structure (Direction)
 | Objet | Création | Règle |
@@ -354,12 +354,12 @@ Unicité (créneau, date) garantie en base.
 | **Reporter** (CU12) | séance `prevue` ; date ≥ aujourd'hui ; date ≤ fin du semestre ; pas de séance déjà à cette date | l'originale devient `reportee`, une **nouvelle** séance `prevue` (mêmes heures) est créée avec `reportDeId` = originale (trace d'audit complète) |
 | **Changer la salle** (CU13) | séance `prevue` ou `en_cours` ; salle libre (409 sinon) | `salleId` de la séance (prioritaire sur celle du créneau) ; conflit calculé sur la salle effective |
 | **Désigner un remplaçant** (CU13) | séance `prevue` ou `en_cours` ; enseignant **sans conflit d'horaire** ce jour-là et différent du titulaire (409 sinon) ; `null` retire le remplaçant | `remplacantId` |
-| Lister les remplaçants possibles | — | enseignants disponibles sur ce créneau |
+| Lister les remplaçants possibles | - | enseignants disponibles sur ce créneau |
 
 Le remplaçant obtient les droits du titulaire sur la séance (appel, QR, signature de la fiche, notifications).
 
 #### 5.3.5 Séances (CU2, CU20) : liste et détail
-Liste filtrable (semestre, enseignant, classe, UE, statut, période — déf. la semaine en cours, lundi→dimanche) sur
+Liste filtrable (semestre, enseignant, classe, UE, statut, période - déf. la semaine en cours, lundi→dimanche) sur
 créneaux **publiés** uniquement. Visibilité : étudiant → sa classe ; enseignant → ses séances (titulaire ou remplaçant) ;
 Direction/Scolarité → tout. Le détail d'une séance hors périmètre → 403.
 
@@ -369,12 +369,12 @@ Par enseignant : UE dont il est titulaire, volume horaire prévu, heures hebdoma
 
 ---
 
-### 5.4 Pointage (`pointage/`) — CU6, 16, 17, 18, 19, 20, 23, 28
+### 5.4 Pointage (`pointage/`) - CU6, 16, 17, 18, 19, 20, 23, 28
 
 #### 5.4.1 Démarrage (CU23)
 - Acteur : enseignant titulaire ou remplaçant de la séance (sinon 403).
 - **RG-PTG-1** La séance doit être `prevue` ; démarrage autorisé de **30 minutes avant** l'heure de début jusqu'à l'heure
-  de fin (exclue) — sinon `INVALIDE` « Trop tôt pour démarrer ».
+  de fin (exclue) - sinon `INVALIDE` « Trop tôt pour démarrer ».
 - **RG-PTG-2** Le serveur fixe `horodatageDemarrage`, passe la séance `en_cours` et génère un **secret de séance**
   aléatoire.
 - Réponse : QR courant, secret de séance, nombre de présents et d'inscrits, heure de fin.
@@ -454,9 +454,9 @@ chemin du fichier.
 
 ---
 
-### 5.5 Justificatifs d'absence (`pointage/`) — CU4, CU14
+### 5.5 Justificatifs d'absence (`pointage/`) - CU4, CU14
 
-**Dépôt (étudiant)** — `POST /presences/:id/justificatif` (multipart : fichier + motif ≤ 500 car. facultatif).
+**Dépôt (étudiant)** - `POST /presences/:id/justificatif` (multipart : fichier + motif ≤ 500 car. facultatif).
 - RG-JUS-1 Seule **sa propre** absence (403 sinon), de statut `absent`.
 - RG-JUS-2 **Un seul justificatif par absence** : s'il y en a déjà un (en attente, validé **ou refusé**), toute
   nouvelle tentative est refusée. Un refus est donc définitif.
@@ -474,12 +474,12 @@ chemin du fichier.
 - RG-JUS-8 Pas de SMS à la décision : l'étudiant est notifié dans l'application (7 jours) ; les parents avaient déjà
   été alertés au moment de l'absence.
 
-**Lecture du fichier** — `GET /fichiers/justificatifs/:presenceId` : propriétaire de l'absence ou Scolarité uniquement ;
+**Lecture du fichier** - `GET /fichiers/justificatifs/:presenceId` : propriétaire de l'absence ou Scolarité uniquement ;
 en-têtes `nosniff` et `no-store`.
 
 ---
 
-### 5.6 Suivi pédagogique (`suivi/`) — CU5, 7, 8, 30, 33
+### 5.6 Suivi pédagogique (`suivi/`) - CU5, 7, 8, 30, 33
 
 #### 5.6.1 Fiche de cours (CU5)
 - Acteur : étudiant **délégué ou sous-délégué** de la classe de la séance, pour l'année courante.
@@ -538,7 +538,7 @@ attente, fiches contestées. **Détail** : progression de l'UE pour la classe + 
 
 ---
 
-### 5.7 Restitution (`restitution/`) — CU22, CU27, CU29
+### 5.7 Restitution (`restitution/`) - CU22, CU27, CU29
 
 #### 5.7.1 Tableau de bord des présences (Direction, Scolarité)
 Filtres : période (déf. du début du semestre courant, sinon 30 jours, jusqu'à aujourd'hui), classe, UE. Calculé sur les
@@ -570,7 +570,7 @@ texte, lien.
 
 ---
 
-### 5.8 SMS et notifications aux parents (`auth/services/sms`) — CU16, 21, 26, 34
+### 5.8 SMS et notifications aux parents (`auth/services/sms`) - CU16, 21, 26, 34
 
 #### 5.8.1 Passerelle
 - Objets : `absence`, `regularisation`, `mot_de_passe_temporaire`, `code_verification`, `compte`, `changement_telephone`.
@@ -594,7 +594,7 @@ Jamais un SMS par séance manquée :
 
 ---
 
-### 5.9 Planificateur (`scheduler/`) — CU28 (acteur « Système »)
+### 5.9 Planificateur (`scheduler/`) - CU28 (acteur « Système »)
 Toutes les **5 secondes** : (1) clôture de toute séance `en_cours` dont l'heure de fin prévue est dépassée ;
 (2) drainage de la file SMS. Une erreur sur une séance est journalisée sans interrompre les autres.
 
@@ -642,7 +642,7 @@ Les identifiants sont des chaînes préfixées (`usr_`, `ses_`, `sea_`, `pre_`, 
 `sal_`, `ann_`, `sem_`, `cod_`…). 🔒 = chiffré au repos (AES-256-GCM).
 
 ### 7.1 Identité et accès
-**`utilisateurs`** — héritage mono-table (discriminant : étudiant / enseignant / personnel)
+**`utilisateurs`** - héritage mono-table (discriminant : étudiant / enseignant / personnel)
 | Champ | Type | Notes |
 |---|---|---|
 | id | texte, PK | |
@@ -663,7 +663,7 @@ Les identifiants sont des chaînes préfixées (`usr_`, `ses_`, `sea_`, `pre_`, 
 **`sessions`** : id, tokenHash (**unique**), utilisateurId → utilisateurs (cascade), client (`web`/`mobile`), creeLe, expiresAt.
 **`codes_verification`** : id, objet (`reinitialisation`/`telephone`), utilisateurId → utilisateurs (cascade), codeHash, nouveauContact 🔒, creeLe, expireA, utilise, tentatives.
 **`envois_sms`** : id, date, destinataire 🔒, message 🔒, objet, etudiantId, statut, tentatives, prochaineTentative, envoyeLe, idExterne, erreur.
-**`sequences`** : key, value — compteurs atomiques (matricules).
+**`sequences`** : key, value - compteurs atomiques (matricules).
 
 ### 7.2 Structure académique
 **`annees_academiques`** : id, libelle, dateDebut, dateFin.
@@ -842,7 +842,7 @@ Clôture automatique à l'heure de fin prévue ; drainage et reprise de la file 
 
 ## 12. Scénarios de bout en bout
 
-### S1 — Mise en place d'un semestre
+### S1 - Mise en place d'un semestre
 1. La Direction crée l'année, le semestre, les départements, les classes, les salles.
 2. Elle crée les enseignants (SMS de mot de passe temporaire), les UE et leurs chapitres.
 3. Elle saisit les créneaux (brouillons) ; les conflits sont refusés.
@@ -850,40 +850,40 @@ Clôture automatique à l'heure de fin prévue ; drainage et reprise de la file 
 5. La Scolarité importe la liste d'inscriptions (aperçu, import), remet les matricules, élit les délégués.
 6. Chaque étudiant active son compte sur son téléphone avec son matricule.
 
-### S2 — Une séance normale
+### S2 - Une séance normale
 1. T − 30 min : l'enseignant démarre ; le secret est généré.
 2. Les étudiants scannent le QR : 7 contrôles, présence `automatique`.
 3. Un étudiant sans téléphone est marqué présent « sans téléphone » à la main.
 4. À l'heure de fin (ou avant), clôture : les non-pointés deviennent absents ; SMS aux parents selon RG-SMS/8.
 5. Le délégué rédige la fiche ; l'enseignant la signe ; elle entre dans le cahier de texte et l'avancement.
 
-### S3 — Coupure réseau pendant la séance
+### S3 - Coupure réseau pendant la séance
 1. L'enseignant a démarré en ligne ; le réseau tombe ; son QR continue de s'afficher (calcul local).
 2. Un étudiant scanne hors ligne ; le scan est mis en file avec GPS et heure.
 3. À 18 h, le réseau revient : le scan est envoyé, accepté (séance clôturée mais démarrée), mode `automatique_differe`.
 
-### S4 — Absence justifiée
+### S4 - Absence justifiée
 1. L'étudiant absent dépose un certificat (PDF).
 2. La Scolarité le valide : l'absence devient `absent_justifie`, définitive.
 3. L'étudiant est notifié ; le taux de présence est recalculé.
 4. S'il avait été refusé, il n'aurait plus pu redéposer.
 
-### S5 — Fiche contestée
+### S5 - Fiche contestée
 1. Le délégué soumet une fiche incomplète ; l'enseignant la conteste avec un motif.
 2. Le délégué est notifié, corrige, resoumet : la fiche repart `en_attente`.
 3. L'enseignant signe : empreinte et référence générées ; la fiche devient visible dans le cahier de texte.
 
-### S6 — Imprévu de planning
+### S6 - Imprévu de planning
 1. La Direction constate une absence d'enseignant : elle liste les remplaçants possibles et en désigne un.
 2. Le remplaçant démarre la séance, fait l'appel et signe la fiche.
 3. Autre cas : report de la séance à une date libre avant la fin du semestre ; l'ancienne est `reportee`, la nouvelle liée.
 
-### S7 — Téléphone perdu
+### S7 - Téléphone perdu
 1. L'étudiant prévient la Scolarité ; elle réinitialise l'appareil.
 2. Au premier scan sur le nouveau téléphone, l'appareil est épinglé.
 3. Si le nouveau téléphone est déjà épinglé à un autre étudiant : `APPAREIL_DEJA_UTILISE`.
 
-### S8 — Activation frauduleuse
+### S8 - Activation frauduleuse
 1. Un tiers active le compte avec un matricule deviné ; l'étudiant reçoit le SMS d'alerte.
 2. La Scolarité annule l'activation ; l'étudiant se réactive depuis son propre téléphone.
 

@@ -34,7 +34,7 @@ function indexJourInitial(aujourdhui: string) {
   return index <= 4 ? index : 0;
 }
 
-/** CU2 — Consulter son emploi du temps (grille horaire hebdomadaire) : mise en page timeline de l'étudiant, sur les créneaux de l'enseignant. */
+/** CU2 - Consulter son emploi du temps (grille horaire hebdomadaire) : mise en page timeline de l'étudiant, sur les créneaux de l'enseignant. */
 export function EmploiDuTemps() {
   const { profil } = useSession();
   const aujourdhui = dateISO();
@@ -49,7 +49,7 @@ export function EmploiDuTemps() {
   if (!profil) return null;
 
   // CIRAS : le calendrier de semestre diffère entre licences et masters. Un enseignant peut voir des séances
-  // des deux cycles à la fois (`semestreCourantId` seul serait donc ambigu, voire faux) — on ne calcule un
+  // des deux cycles à la fois (`semestreCourantId` seul serait donc ambigu, voire faux) - on ne calcule un
   // numéro LMD que lorsqu'une classe précise est filtrée ; sinon, pas de semestre affiché plutôt qu'un
   // numéro potentiellement erroné pour certaines des séances listées.
   const classeFiltree = filtres.classeId ? referentiel?.classes.find((c) => c.id === filtres.classeId) : undefined;

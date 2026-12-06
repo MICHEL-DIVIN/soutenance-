@@ -1,8 +1,8 @@
 // Seed reprenant les vraies demandes de justificationRequests
 // (d:/archive/edutrack/lib/mock-data.ts) pour les étudiants qui en ont déjà
-// une côté web — même id, motif, date, pièces jointes. Le matricule et le
+// une côté web - même id, motif, date, pièces jointes. Le matricule et le
 // statut sont ajoutés : ils n'existent pas dans le modèle web actuel
-// (justificationRequests ne stocke qu'un nom en clair, jamais de statut —
+// (justificationRequests ne stocke qu'un nom en clair, jamais de statut -
 // une demande disparaît simplement de la liste "en attente" quand elle est
 // traitée). Ici le statut est explicite pour pouvoir l'afficher à
 // l'étudiant, et toute nouvelle demande soumise depuis l'app reste
@@ -17,7 +17,7 @@ export type Justification = {
   reason: string;
   attachments: number;
   // URI locale (photo/document choisi via expo-image-picker) pour les
-  // demandes envoyées depuis l'app — absent pour les entrées du seed (elles
+  // demandes envoyées depuis l'app - absent pour les entrées du seed (elles
   // reprennent une pièce jointe déjà comptée côté web avant que ce champ
   // n'existe, pas de vraie image à afficher pour celles-là).
   attachmentUri?: string;

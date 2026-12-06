@@ -7,7 +7,7 @@ import { STATUT_COMPTE, type StatutCompte } from "./enums.js";
  * (`EnseignantEntity`, `EtudiantEntity`, `PersonnelAdministratifEntity`), discriminés par la colonne `type`.
  * Remplace la partie « utilisateurs » de `lib/domain.ts` (`Utilisateur`/`Enseignant`/`Etudiant`/
  * `PersonnelAdministratif`) + `UtilisateurStocke` de `lib/server/db.ts` (qui ajoute `motDePasseHash`, jamais
- * exposé dans les DTO renvoyés aux clients — voir `ProfilSession`).
+ * exposé dans les DTO renvoyés aux clients - voir `ProfilSession`).
  */
 /** Un numéro de téléphone n'appartient qu'à un compte (le chiffrement déterministe du contact rend l'index
  * possible) ; identifiant unique sans tenir compte de la casse, comme la recherche à la connexion. */
@@ -26,7 +26,7 @@ export abstract class UtilisateurEntity {
   @Column("text")
   identifiant!: string;
 
-  /** Chiffré au repos (AES-256-GCM, IV aléatoire) — voir `common/util/chiffrement.ts`. Jamais comparé par
+  /** Chiffré au repos (AES-256-GCM, IV aléatoire) - voir `common/util/chiffrement.ts`. Jamais comparé par
    * égalité SQL ni recherché en base : le filtrage/tri par nom se fait en mémoire après déchiffrement
    * transparent (voir les appelants de `ComptesService.listerComptesEtudiants`/`EtudiantsService.lister`). */
   @Column("text", { transformer: transformerChiffre })
@@ -36,7 +36,7 @@ export abstract class UtilisateurEntity {
   prenom!: string;
 
   /** Chiffré au repos, mais de façon déterministe (même valeur → même chiffré) pour que `WHERE contact = ...`
-   * continue de fonctionner (vérification d'unicité à la création/au changement de numéro) — voir
+   * continue de fonctionner (vérification d'unicité à la création/au changement de numéro) - voir
    * `chiffrerDeterministe` pour le compromis de sécurité que ce choix implique. `null` : étudiant inscrit sans
    * téléphone (liste de la secrétaire), complété plus tard par la Scolarité ou par l'étudiant (CU34). */
   @Column("text", { transformer: transformerChiffreDeterministe, nullable: true })
@@ -52,7 +52,7 @@ export abstract class UtilisateurEntity {
   identifiantAppareil!: string | null;
 
   /** CU24 : description lisible du téléphone qui a activé le compte (marque, modèle, système) et date de
-   * l'activation — consultées par la Scolarité si un étudiant signale une activation qui n'est pas de lui. */
+   * l'activation - consultées par la Scolarité si un étudiant signale une activation qui n'est pas de lui. */
   @Column("text", { nullable: true })
   appareilDecrit!: string | null;
 
@@ -62,7 +62,7 @@ export abstract class UtilisateurEntity {
   @Column("boolean", { default: false })
   motDePasseAChanger!: boolean;
 
-  /** Jamais renvoyé dans un DTO client — voir `ProfilSession` dans lib/domain.ts. */
+  /** Jamais renvoyé dans un DTO client - voir `ProfilSession` dans lib/domain.ts. */
   @Column("text", { nullable: true })
   motDePasseHash!: string | null;
 

@@ -4,7 +4,7 @@ import { ComptesService } from "./services/comptes.service.js";
 import { CreerEnseignantDto } from "./dto/creer-enseignant.dto.js";
 import { ModifierEnseignantDto } from "./dto/modifier-enseignant.dto.js";
 
-/** CU21 (création) + gestion du compte (lecture, correction, suspension) — direction uniquement : la gestion
+/** CU21 (création) + gestion du compte (lecture, correction, suspension) - direction uniquement : la gestion
  * du personnel enseignant est une prérogative de la direction, à la différence des comptes étudiants
  * (`ComptesEtudiantsController`, scolarité). */
 @Roles("direction")

@@ -32,7 +32,7 @@ const emptyChapter = { title: "", detail: "", planned: "" };
 
 export default function AvancementPedagogiqueEnseignantPage() {
   // Les chapitres réellement couverts et leurs heures faites viennent des
-  // fiches du cahier de texte effectivement soumises (aujourd'hui + archive) —
+  // fiches du cahier de texte effectivement soumises (aujourd'hui + archive) -
   // plus une donnée à corriger à la main ici, cocher une sous-section dans
   // "Mes Séances" fait directement avancer ces chiffres.
   const { sessions } = useSharedSessions();
@@ -45,7 +45,7 @@ export default function AvancementPedagogiqueEnseignantPage() {
 
   // "Ajouter Chapitre" écrit réellement dans le syllabus partagé de l'ECUE
   // (visible depuis Direction > ECUE & Programmes) plutôt que dans une liste
-  // locale perdue à la navigation — les chapitres déjà suivis par le calcul
+  // locale perdue à la navigation - les chapitres déjà suivis par le calcul
   // de progression ci-dessus (GL301_CHAPTERS) ne sont pas dupliqués ici.
   const { ecuePrograms, update: setEcuePrograms } = useSharedEcuePrograms();
   const ecue = ecuePrograms.find((e) => e.code === teacherEcueProgress.code);

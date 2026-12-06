@@ -8,7 +8,7 @@ const RACINE = resolve(process.cwd(), "storage-local");
 
 /**
  * Repli de développement/test quand Supabase Storage n'est pas configuré (`SUPABASE_URL`/
- * `SUPABASE_SERVICE_ROLE_KEY` absents) — jamais utilisé en production : le système de fichiers de Render est
+ * `SUPABASE_SERVICE_ROLE_KEY` absents) - jamais utilisé en production : le système de fichiers de Render est
  * éphémère, c'est précisément pour ça que `SupabaseStorageProvider` existe (voir `main.ts`, avertissement au
  * démarrage si ce repli est actif hors développement).
  */

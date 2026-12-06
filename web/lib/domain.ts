@@ -71,13 +71,13 @@ export type Chapitre = {
 };
 
 export type AnneeAcademique = { id: string; libelle: string; dateDebut: string; dateFin: string };
-/** CIRAS : les licences (L1/L2/L3) partagent un calendrier, les masters (M1/M2) ont le leur — deux `cycle`
- * distincts par année. `ordre` : 1er ou 2e semestre DU CYCLE — sert à dériver le numéro LMD par niveau, voir
+/** CIRAS : les licences (L1/L2/L3) partagent un calendrier, les masters (M1/M2) ont le leur - deux `cycle`
+ * distincts par année. `ordre` : 1er ou 2e semestre DU CYCLE - sert à dériver le numéro LMD par niveau, voir
  * `lib/lmd.ts`. */
 export type Cycle = "licence" | "master";
 export type Semestre = { id: string; anneeId: string; libelle: string; cycle: Cycle; ordre: 1 | 2; dateDebut: string; dateFin: string };
 
-/** CU37 — calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
+/** CU37 - calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
  * soutenances, concours d'entrée...), distinct de l'emploi du temps par classe. */
 export const TYPES_EVENEMENT_ACADEMIQUE = ["conge", "session_examens", "session_rattrapage", "soutenances", "conseil_pedagogique", "concours_entree", "resultats", "autre"] as const;
 export type TypeEvenementAcademique = (typeof TYPES_EVENEMENT_ACADEMIQUE)[number];
@@ -92,7 +92,7 @@ export const LIBELLE_TYPE_EVENEMENT: Record<TypeEvenementAcademique, string> = {
   autre: "Autre",
 };
 /** Un congé ou une session d'examens/rattrapage suspend les cours des classes concernées ; les autres types
- * sont informatifs. Dérivé du type, jamais stocké séparément — voir `enums.ts` côté backend. */
+ * sont informatifs. Dérivé du type, jamais stocké séparément - voir `enums.ts` côté backend. */
 export const TYPES_SUSPENDANT_COURS: readonly TypeEvenementAcademique[] = ["conge", "session_examens", "session_rattrapage"];
 
 export type PariteSemestre = "impairs" | "pairs";
