@@ -17,7 +17,7 @@ type Onglet = "a_rediger" | "conteste" | "en_attente" | "signe";
 /** CU5 - Séances effectuées de la classe, à documenter par le délégué. */
 export default function FichesDeCoursScreen() {
   const { profil } = useSession();
-  const { donnees, erreur, chargement, recharger } = useApi<SeanceVue[]>(profil?.estDelegue ? "delegue/seances" : null);
+  const { donnees, erreur, recharger } = useApi<SeanceVue[]>(profil?.estDelegue ? "delegue/seances" : null);
   const [onglet, setOnglet] = useState<Onglet>("a_rediger");
   if (profil && !profil.estDelegue) return <Redirect href="/" />;
 
@@ -26,10 +26,10 @@ export default function FichesDeCoursScreen() {
   const liste = (donnees ?? []).filter((s) => categorie(s) === onglet);
 
   return (
-    <Ecran onRefresh={recharger} refreshing={chargement && donnees !== null} bas={40}>
+    <Ecran onRefresh={recharger} bas={40}>
       <ScreenHeader back title="Fiches de cours" subtitle="Délégué : ce qui a été traité à chaque séance" />
       <View style={{ marginBottom: 14 }}>
-        <Chips
+        <Chips pilule
           options={[
             { value: "a_rediger", label: `À rédiger (${compte("a_rediger")})` },
             { value: "conteste", label: `À corriger (${compte("conteste")})` },

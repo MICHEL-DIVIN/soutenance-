@@ -5,7 +5,7 @@ import { EduArrow } from "@/components/EduIcons";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
-// Cartes 2 et 3 du carrousel de l'accueil, sur fond blanc : le contenu à
+// Cartes 2 et 3 du carrousel de l'accueil, sur le même fond vert que la première : le contenu à
 // gauche, l'illustration détourée en bas à droite qui déborde des bords (la
 // carte, arrondie et overflow hidden, masque ses coupures), comme les autres
 // cartes d'action de l'accueil.
@@ -16,6 +16,11 @@ const IMG_ATTENDANCE_RATIO = 900 / 647;
 const IMG_JUSTIFY = require("../assets/images/hero_student_justification.png");
 const IMG_JUSTIFY_RATIO = 900 / 655;
 const IMG_BLEED = 18;
+
+/** Halo vert clair derrière les illustrations des trois cartes du carrousel (sur le fond vert de la carte). */
+export const HALO = `${colors.primaryLight}8C`;
+
+const BLANC_DOUX = "rgba(255,255,255,0.88)";
 
 /** Sous-ensemble de StatutPresence utile au rail : pas d'état "en attente de sync" (backend réel, confirmation immédiate). */
 export type RailStatus = "present" | "absent" | "justifie";
@@ -52,12 +57,17 @@ export function Illustration({
 }) {
   if (cardWidth === 0) return null;
   const width = Math.round(cardWidth * part);
+  const height = Math.round(width / ratio);
+  // Halo vert très clair derrière l'illustration : il la détache du fond blanc (et fait ressortir les vêtements sombres).
+  const d = Math.round(width * 1.05);
   return (
-    <Image
-      source={source}
-      style={[styles.illustration, { width, height: Math.round(width / ratio), right: -debord, bottom: -debord }]}
-      resizeMode="contain"
-    />
+    <>
+      <View
+        pointerEvents="none"
+        style={[styles.halo, { width: d, height: d, borderRadius: d / 2, right: -debord + (width - d) / 2, bottom: -debord + (height - d) / 2 }]}
+      />
+      <Image source={source} style={[styles.illustration, { width, height, right: -debord, bottom: -debord }]} resizeMode="contain" />
+    </>
   );
 }
 
@@ -158,7 +168,7 @@ export function JustifyFrameCard({
       <Illustration source={IMG_JUSTIFY} ratio={IMG_JUSTIFY_RATIO} cardWidth={cardWidth} />
 
       <View style={styles.textCol}>
-        <Text style={[styles.eyebrow, { color: colors.primary }]}>Justifications</Text>
+        <Text style={styles.eyebrow}>Justifications</Text>
         <View style={styles.justifyRow}>
           <View style={styles.frame}>
             <View style={[styles.corner, styles.cTL]} />
@@ -166,7 +176,7 @@ export function JustifyFrameCard({
             <View style={[styles.corner, styles.cBR]} />
             <View style={[styles.corner, styles.cBL]} />
             {none ? (
-              <Ionicons name="checkmark" size={26} color={colors.primary} />
+              <Ionicons name="checkmark" size={26} color={colors.white} />
             ) : (
               <Text style={styles.frameCount}>{count}</Text>
             )}
@@ -193,7 +203,7 @@ export function JustifyFrameCard({
 
       <View style={styles.solidBtn}>
         <Text style={styles.solidBtnText}>{none ? "Mes présences" : "Justifier"}</Text>
-        <EduArrow size={15} color={colors.white} strokeWidth={2.5} />
+        <EduArrow size={15} color={colors.primary} strokeWidth={2.5} />
       </View>
     </Pressable>
   );
@@ -211,12 +221,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "flex-start",
     overflow: "hidden",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
+    backgroundColor: colors.primary,
   },
   pressed: { opacity: 0.94 },
   // Illustration détourée, grande, calée en bas à droite et débordante.
+  halo: { position: "absolute", backgroundColor: HALO },
   illustration: { position: "absolute", right: -IMG_BLEED, bottom: -IMG_BLEED },
   // Colonne de contenu : s'arrête avant le personnage.
   textCol: { width: "58%" },
@@ -225,49 +234,49 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 0.8,
     textTransform: "uppercase",
-    color: colors.inkMuted,
+    color: BLANC_DOUX,
   },
   bigRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 8, marginTop: 2 },
-  big: { fontFamily: fontFamily.display, fontSize: 34, color: colors.ink, letterSpacing: -1 },
+  big: { fontFamily: fontFamily.display, fontSize: 34, color: colors.white, letterSpacing: -1 },
   verdict: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   verdictText: { fontFamily: fontFamily.bodySemiBold, fontSize: 11.5 },
-  railLabel: { fontFamily: fontFamily.bodyMedium, fontSize: 12, color: colors.inkMuted, marginTop: 8, marginBottom: 4 },
+  railLabel: { fontFamily: fontFamily.bodyMedium, fontSize: 12, color: BLANC_DOUX, marginTop: 8, marginBottom: 4 },
   rail: { height: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  railLine: { position: "absolute", left: 4, right: 4, height: 2, backgroundColor: colors.border, borderRadius: 1 },
-  railDot: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.surface },
+  railLine: { position: "absolute", left: 4, right: 4, height: 2, backgroundColor: "rgba(255,255,255,0.35)", borderRadius: 1 },
+  railDot: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.white },
   railDotLast: { width: 18, height: 18, borderRadius: 9, borderWidth: 4 },
-  muted: { fontFamily: fontFamily.body, fontSize: 12.5, color: colors.inkSecondary, marginTop: 6 },
+  muted: { fontFamily: fontFamily.body, fontSize: 12.5, color: BLANC_DOUX, marginTop: 6 },
   link: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
     backgroundColor: colors.surface,
     borderRadius: 999,
-    paddingVertical: 4,
-    paddingRight: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
   },
   linkText: { fontFamily: fontFamily.bodySemiBold, fontSize: 13.5, color: colors.primary },
 
   justifyRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8 },
   frame: { width: FRAME, height: FRAME, alignItems: "center", justifyContent: "center" },
-  corner: { position: "absolute", width: CORNER, height: CORNER, borderColor: colors.primary },
+  corner: { position: "absolute", width: CORNER, height: CORNER, borderColor: colors.white },
   cTL: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 10 },
   cTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 10 },
   cBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 10 },
   cBL: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 10 },
-  frameCount: { fontFamily: fontFamily.display, fontSize: 26, color: colors.primary, letterSpacing: -1 },
-  justifyTitle: { flex: 1, fontFamily: fontFamily.bodyBold, fontSize: 15, lineHeight: 19, color: colors.ink },
+  frameCount: { fontFamily: fontFamily.display, fontSize: 26, color: colors.white, letterSpacing: -1 },
+  justifyTitle: { flex: 1, fontFamily: fontFamily.bodyBold, fontSize: 15, lineHeight: 19, color: colors.white },
   absRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
-  absDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.danger },
-  absText: { flex: 1, fontFamily: fontFamily.bodyMedium, fontSize: 12.5, color: colors.ink },
+  absDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.white },
+  absText: { flex: 1, fontFamily: fontFamily.bodyMedium, fontSize: 12.5, color: colors.white },
   solidBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.white,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  solidBtnText: { fontFamily: fontFamily.bodySemiBold, fontSize: 13, color: colors.white },
+  solidBtnText: { fontFamily: fontFamily.bodySemiBold, fontSize: 13, color: colors.primary },
 });

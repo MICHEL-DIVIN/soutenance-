@@ -205,7 +205,7 @@ export default function ProgressionScreen() {
           <Text style={styles.aide}>Le statut de chaque chapitre est déduit des fiches signées qui le citent, jamais saisi à la main.</Text>
           {compte.tous > 0 && (
             <View style={{ marginBottom: 16 }}>
-              <Chips
+              <Chips pilule
                 options={[
                   { value: "tous", label: `Tous (${compte.tous})` },
                   { value: "en_cours", label: `En cours (${compte.en_cours})` },

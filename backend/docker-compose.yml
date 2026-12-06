@@ -1,0 +1,54 @@
+# Postgres local de DÉVELOPPEMENT (remplace Supabase : voir `.env`, où les chaînes Supabase sont en commentaire).
+#
+# Pourquoi : la base Supabase est à Dublin ; chaque requête de l'API payait 3 à 6 allers-retours réseau de
+# 100 à 200 ms. Un Postgres sur le même poste que l'API ramène chaque aller-retour sous la milliseconde.
+#
+# Usage (depuis backend/) :
+#   npm run db:up          # démarre le conteneur et attend qu'il soit prêt
+#   npm run migration:run  # crée le schéma
+#   npm run seed           # comptes de base (DIRECTION, SCOLARITE, ENS-0001, CIRAS-0001)
+#   npm run seed:demo      # jeu de données riche (classes, créneaux, séances, fiches)
+#
+# Les données vivent dans le volume nommé `ciras-dev-donnees` : elles survivent à `docker compose down`.
+# `npm run db:reset` les supprime (volume compris) pour repartir d'une base vide.
+#
+# Distinct de docker-compose.test.yml (port 5433, base jetable des tests d'intégration/e2e).
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ciras-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ciras
+      POSTGRES_PASSWORD: ciras
+      POSTGRES_DB: ciras
+      TZ: Africa/Brazzaville
+    ports:
+      # Lié à 127.0.0.1 : la base n'est joignable que depuis ce poste, jamais depuis le réseau local.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ciras-dev-donnees:/var/lib/postgresql/data
+    # Réglages adaptés au développement (rapide, sans garanties de durabilité de production) :
+    #   - fsync/synchronous_commit désactivés : écritures nettement plus rapides, au prix d'une base à refaire
+    #     (npm run db:reset puis seeds) en cas de coupure brutale de la machine ;
+    #   - max_connections modeste, suffisant pour l'API (pool de 10) + le CLI de migrations.
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - max_connections=50
+      - -c
+      - shared_buffers=128MB
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ciras -d ciras"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  ciras-dev-donnees:

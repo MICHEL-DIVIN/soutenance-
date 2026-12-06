@@ -1,7 +1,8 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
+  Animated,
+  Easing,
   FlatList,
-  Image,
   ImageSourcePropType,
   ListRenderItem,
   NativeScrollEvent,
@@ -14,7 +15,9 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { IoniconName } from "@/lib/icons";
+import { useMouvementReduit } from "@/components/Animations";
 import { EduArrow } from "@/components/EduIcons";
+import { HALO } from "@/components/HomeCards";
 import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
@@ -27,7 +30,7 @@ import { fontFamily } from "@/theme/typography";
 // - illustration détourée ancrée en bas à droite, qui déborde du bord.
 // Couleurs unies (pas de dégradé).
 export const HERO_GRADIENTS = {
-  brand: [colors.primaryDark],
+  brand: [colors.primary],
 } as const;
 
 export const HERO_ACCENTS = {
@@ -43,6 +46,8 @@ export type HeroSlide = {
   subtitle?: string;
   ctaLabel?: string;
   ctaIcon?: IoniconName;
+  /** Séance en direct : le surtitre porte un point qui pulse. */
+  live?: boolean;
   onPress?: () => void;
   image?: ImageSourcePropType;
   /** Largeur / hauteur de l'illustration. > 1 = paysage, affichée en entier. */
@@ -84,6 +89,9 @@ export function HeroCarousel({
   const listRef = useRef<FlatList<HeroSlide>>(null);
   const indexRef = useRef(0);
   const [active, setActive] = useState(0);
+  // Le doigt prime sur le défilement automatique : il se met en pause pendant le glissement puis repart de zéro.
+  const [relance, setRelance] = useState(0);
+  const enGlissement = useRef(false);
   useEffect(() => {
     onActiveChange?.(active);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -101,9 +109,11 @@ export function HeroCarousel({
 
   useEffect(() => {
     if (snapUnit <= 0 || slides.length <= 1) return;
-    const id = setInterval(() => scrollToIndex((indexRef.current + 1) % slides.length), AUTO_MS);
+    const id = setInterval(() => {
+      if (!enGlissement.current) scrollToIndex((indexRef.current + 1) % slides.length);
+    }, AUTO_MS);
     return () => clearInterval(id);
-  }, [snapUnit, slides.length, scrollToIndex]);
+  }, [snapUnit, slides.length, scrollToIndex, relance]);
 
   // Si le nombre de cartes diminue (ex. plus de séance à venir), on revient
   // sur une carte existante plutôt que de pointer dans le vide.
@@ -118,6 +128,8 @@ export function HeroCarousel({
       const clamped = Math.max(0, Math.min(idx, slides.length - 1));
       indexRef.current = clamped;
       setActive(clamped);
+      enGlissement.current = false;
+      setRelance((n) => n + 1);
     },
     [snapUnit, slides.length]
   );
@@ -153,24 +165,61 @@ export function HeroCarousel({
         disableIntervalMomentum
         renderItem={renderItem}
         getItemLayout={getItemLayout}
+        onScrollBeginDrag={() => {
+          enGlissement.current = true;
+        }}
         onMomentumScrollEnd={onMomentumScrollEnd}
         nestedScrollEnabled
         style={styles.list}
       />
       <View style={styles.dots}>
         {slides.map((s, i) => (
-          <View
+          <Pressable
             key={s.id}
-            style={[
-              styles.dot,
-              i === active ? styles.dotActive : styles.dotInactive,
-              i === active && { backgroundColor: s.accent },
-            ]}
+            onPress={() => scrollToIndex(i)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`Carte ${i + 1} sur ${slides.length}`}
+            accessibilityState={{ selected: i === active }}
+            style={[styles.dot, i === active ? styles.dotActive : styles.dotInactive, i === active && { backgroundColor: s.accent }]}
           />
         ))}
       </View>
     </View>
   );
+}
+
+/** Léger va-et-vient vertical de l'illustration (3 s) : la carte vit sans distraire. Figé si l'on réduit les animations. */
+function useFlottement(actif: boolean) {
+  const p = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!actif) return;
+    const boucle = Animated.loop(
+      Animated.sequence([
+        Animated.timing(p, { toValue: 1, duration: 3000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(p, { toValue: 0, duration: 3000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ])
+    );
+    boucle.start();
+    return () => boucle.stop();
+  }, [actif, p]);
+  return p.interpolate({ inputRange: [0, 1], outputRange: [0, -5] });
+}
+
+/** Point « en direct » : il pulse doucement pendant une séance. */
+function PointEnDirect() {
+  const p = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const boucle = Animated.loop(
+      Animated.sequence([
+        Animated.timing(p, { toValue: 1, duration: 800, useNativeDriver: true }),
+        Animated.timing(p, { toValue: 0, duration: 800, useNativeDriver: true }),
+      ])
+    );
+    boucle.start();
+    return () => boucle.stop();
+  }, [p]);
+  return <Animated.View style={[styles.live, { opacity: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }) }]} />;
 }
 
 function FeaturedCard({ slide, cardWidth }: { slide: HeroSlide; cardWidth: number }) {
@@ -186,13 +235,22 @@ function FeaturedCard({ slide, cardWidth }: { slide: HeroSlide; cardWidth: numbe
   // transparent, ordinateur plus bas) ; il s'arrête avant le personnage.
   const debord = slide.imageDebord ?? IMG_BLEED;
   const textReserve = landscape ? { marginRight: Math.round(imgW * (1 - (slide.imageChevauchement ?? 0.45))) - debord } : null;
+  const reduit = useMouvementReduit();
+  const flottement = useFlottement(!reduit && !!slide.image);
+  // Halo vert derrière l'illustration, identique à celui des deux autres cartes (`Illustration`, dans HomeCards).
+  const d = Math.round(imgW * 1.05);
+  const halo = { width: d, height: d, borderRadius: d / 2, right: -debord + (imgW - d) / 2, bottom: -debord + (imgH - d) / 2 };
 
   return (
-    <View style={[styles.card, { backgroundColor: slide.gradient?.[0] ?? colors.primaryDark }]}>
+    <View style={[styles.card, { backgroundColor: slide.gradient?.[0] ?? colors.primary }]}>
+      {slide.image && landscape ? <View pointerEvents="none" style={[styles.disque, halo]} /> : null}
       <View style={styles.textCol}>
-        <Text style={[styles.kicker, slide.badge && styles.kickerWithBadge]} numberOfLines={1}>
-          {slide.kicker}
-        </Text>
+        <View style={[styles.kickerPastille, slide.badge && styles.kickerWithBadge]}>
+          {slide.live && <PointEnDirect />}
+          <Text style={styles.kicker} numberOfLines={1}>
+            {slide.kicker}
+          </Text>
+        </View>
         <Text style={[styles.title, textReserve]} numberOfLines={2}>
           {slide.title}
         </Text>
@@ -214,13 +272,13 @@ function FeaturedCard({ slide, cardWidth }: { slide: HeroSlide; cardWidth: numbe
       </View>
       {slide.image ? (
         landscape ? (
-          <Image
+          <Animated.Image
             source={slide.image}
-            style={[styles.heroImageLandscape, { width: imgW, height: imgH, right: -debord, bottom: -debord }]}
+            style={[styles.heroImageLandscape, { width: imgW, height: imgH, right: -debord, bottom: -debord, transform: [{ translateY: flottement }] }]}
             resizeMode="contain"
           />
         ) : (
-          <Image source={slide.image} style={styles.heroImage} resizeMode="contain" />
+          <Animated.Image source={slide.image} style={[styles.heroImage, { transform: [{ translateY: flottement }] }]} resizeMode="contain" />
         )
       ) : null}
 
@@ -266,16 +324,30 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   textCol: { flex: 1, paddingRight: 4, zIndex: 2, paddingBottom: 4 },
+  kickerPastille: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    marginBottom: 10,
+  },
   kicker: {
+    flexShrink: 1,
     fontFamily: fontFamily.bodySemiBold,
-    fontSize: 11,
-    color: "rgba(255,255,255,0.88)",
+    fontSize: 10.5,
+    color: "rgba(255,255,255,0.95)",
     textTransform: "uppercase",
     letterSpacing: 0.8,
-    marginBottom: 6,
   },
-  kickerWithBadge: { paddingRight: 28 },
-  title: { fontFamily: fontFamily.bodyBold, fontSize: 18, color: "#FFFFFF", lineHeight: 24, marginBottom: 6 },
+  kickerWithBadge: { marginRight: 36 },
+  live: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primaryLight },
+  disque: { position: "absolute", backgroundColor: HALO },
+  title: { fontFamily: fontFamily.bodyBold, fontSize: 20, color: "#FFFFFF", lineHeight: 26, marginBottom: 6, letterSpacing: -0.3 },
   sub: { fontFamily: fontFamily.body, fontSize: 12, color: "rgba(255,255,255,0.92)", marginBottom: 14 },
   cta: {
     flexDirection: "row",
