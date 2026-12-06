@@ -16,7 +16,7 @@
       "package": "cg.ciras.eduka",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#0068FC",
+        "backgroundColor": "#1DA75F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -32,7 +32,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#0068FC",
+          "color": "#1DA75F",
           "defaultChannel": "default"
         }
       ],

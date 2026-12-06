@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Avatar } from "@/components/Avatar";
 import { colors } from "@/theme/colors";
@@ -28,7 +28,7 @@ export function StudentIDCard({
   /** Surtitre de la carte ; « CARTE ÉTUDIANT » par défaut. */
   libelleCarte?: string;
   icone?: "school" | "easel";
-  onEditPhoto?: () => void;
+  onEditPhoto?: (e: GestureResponderEvent) => void;
 }) {
   return (
     <View style={[styles.shadow, shadowFloat]}>

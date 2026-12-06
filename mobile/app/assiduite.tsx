@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { Avatar } from "@/components/Avatar";
+import { ChevronDepliant } from "@/components/ChevronDepliant";
 import { BoutonExport } from "@/components/BoutonExport";
 import { AnneauProgression, CarteHero, ChiffreHero, heroStyles, RangeeChiffres, VerdictHero } from "@/components/CarteHero";
-import { Chips } from "@/components/Chips";
 import { EmptyState } from "@/components/EmptyState";
 import { FiltresEnseignement } from "@/components/FiltresEnseignement";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SearchBar } from "@/components/SearchBar";
+import { Segments } from "@/components/Segments";
 import { Bandeau, Chargement, Ecran, PastilleJustificatif, PastillePresence } from "@/components/Ui";
 import { useApi } from "@/lib/api";
+import { animerDepliage } from "@/lib/depliage";
 import { useFiltresEnseignement } from "@/lib/filtresEnseignement";
 import { ajouterJours, dateISO, formatCourt, formatJour } from "@/lib/dates";
 import type { AssiduiteCours } from "@/lib/types";
@@ -103,7 +104,11 @@ function LigneEtudiant({ e, seances }: { e: Etudiant; seances: AssiduiteCours["s
 
   return (
     <View style={styles.etudiant}>
-      <Pressable onPress={() => setOuvert(!ouvert)} accessibilityRole="button" accessibilityState={{ expanded: ouvert }} style={({ pressed }) => pressed && { opacity: 0.85 }}>
+      <Pressable onPress={() => {
+          animerDepliage();
+          setOuvert(!ouvert);
+        }}
+        accessibilityRole="button" accessibilityState={{ expanded: ouvert }} style={({ pressed }) => pressed && { opacity: 0.85 }}>
         <View style={styles.etudiantHaut}>
           <Avatar name={`${e.prenom} ${e.nom}`} size={40} />
           <View style={{ flex: 1 }}>
@@ -114,7 +119,7 @@ function LigneEtudiant({ e, seances }: { e: Etudiant; seances: AssiduiteCours["s
           </View>
           <View style={{ alignItems: "flex-end" }}>
             <Text style={[styles.taux, { color: couleurNombre(e.taux) }]}>{e.taux}%</Text>
-            <Ionicons name={ouvert ? "chevron-up" : "chevron-down"} size={16} color={colors.inkMuted} />
+            <ChevronDepliant ouvert={ouvert} size={16} color={colors.inkMuted} />
           </View>
         </View>
         <Jauge valeur={e.taux} couleur={couleur} />
@@ -200,6 +205,20 @@ export default function AssiduiteScreen() {
       />
       {erreur && <Bandeau texte={erreur} />}
       {erreurExport && <Bandeau texte={erreurExport} ton="warning" />}
+
+      {/* La période pilote la carte de synthèse, les filtres et les listes : elle est donc en tête. */}
+      <View style={styles.periode}>
+        <Segments
+          options={[
+            { value: "semestre", label: LIBELLE_PERIODE.semestre },
+            { value: "30j", label: LIBELLE_PERIODE["30j"] },
+            { value: "7j", label: LIBELLE_PERIODE["7j"] },
+          ]}
+          selected={periode}
+          onSelect={setPeriode}
+        />
+      </View>
+
       {!donnees && !erreur && <Chargement />}
       {donnees && seances.length > 0 && (
           <CarteHero>
@@ -223,24 +242,11 @@ export default function AssiduiteScreen() {
           </CarteHero>
       )}
 
-      {/* Sous la carte qu'ils pilotent ; la barre reste là même quand aucune séance ne correspond, pour pouvoir les défaire. */}
-      <FiltresEnseignement
-        filtres={filtres}
-        avant={[
-          {
-            cle: "periode",
-            titre: "Période",
-            valeur: periode,
-            parDefaut: "semestre",
-            options: [
-              { value: "semestre", label: "Ce semestre" },
-              { value: "30j", label: "30 derniers jours" },
-              { value: "7j", label: "7 derniers jours" },
-            ],
-            onChange: (v) => setPeriode(v as Periode),
-          },
-        ]}
-      />
+      {/* UE et classe : deux champs de même largeur sur toute la rangée. Ils restent là même quand aucune séance ne
+          correspond, pour pouvoir les défaire. */}
+      <View style={styles.sousCarte}>
+        <FiltresEnseignement filtres={filtres} remplir />
+      </View>
 
       {donnees && seances.length === 0 && (
         <EmptyState icon="clipboard-outline" title="Aucune séance effectuée" text={periode === "semestre" ? "L'historique apparaît dès qu'une séance est clôturée." : "Essayez une période plus large."} />
@@ -249,7 +255,7 @@ export default function AssiduiteScreen() {
       {donnees && seances.length > 0 && (
         <>
           <View style={{ marginBottom: 14 }}>
-            <Chips
+            <Segments
               options={[
                 { value: "etudiants", label: `Par étudiant (${etudiants.length})` },
                 { value: "seances", label: `Par séance (${seances.length})` },
@@ -326,6 +332,9 @@ export default function AssiduiteScreen() {
 }
 
 const styles = StyleSheet.create({
+  periode: { marginBottom: 14 },
+  // Respiration sous la carte de synthèse (elle n'a pas de marge basse) ; la marge basse vient de FiltresEnseignement.
+  sousCarte: { marginTop: 18 },
   filtres: { gap: 8, marginBottom: 16 },
   barres: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 6, marginTop: 12 },
   barreCol: { flex: 1, alignItems: "center", gap: 6 },
@@ -339,7 +348,7 @@ const styles = StyleSheet.create({
   railPoint: { width: 9, height: 9, borderRadius: 5 },
   railVide: { borderWidth: 1.5, borderColor: colors.border },
   groupe: { fontFamily: fontFamily.bodyBold, fontSize: 15, color: colors.ink, marginTop: 20, marginBottom: 10 },
-  etudiant: { ...cardRaised, backgroundColor: colors.surface, borderRadius: 18, padding: 14 },
+  etudiant: { overflow: "hidden", ...cardRaised, backgroundColor: colors.surface, borderRadius: 18, padding: 14 },
   etudiantHaut: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 10 },
   nom: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: colors.ink },
   matricule: { fontFamily: fontFamily.body, fontSize: 12.5, color: colors.inkMuted, marginTop: 1 },

@@ -11,8 +11,10 @@ const schema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     PORT: z.coerce.number().int().positive().default(3001),
 
-    // Base de données Supabase : DATABASE_URL (pooler transaction, port 6543) pour l'application à l'exécution,
-    // DIRECT_URL (pooler session, port 5432) réservé aux migrations TypeORM (voir database/data-source.ts).
+    // Base de données : Postgres local dans Docker (docker-compose.yml). Les deux URL pointent la même base ; elles
+    // restent distinctes pour pouvoir revenir à Supabase (désactivé, voir .env), où DATABASE_URL est le pooler
+    // transaction (port 6543, application) et DIRECT_URL le pooler session (port 5432, migrations TypeORM -
+    // voir database/data-source.ts).
     DATABASE_URL: z.string().url(),
     DIRECT_URL: z.string().url(),
 
@@ -43,7 +45,8 @@ const schema = z
     EXPO_ACCESS_TOKEN: z.string().optional(),
     CIRAS_SMS_DESTINATAIRES_AUTORISES: z.string().optional(),
 
-    // Certificat racine (PEM) de l'autorité de Supabase : active la vérification complète du certificat de la base
+    // [SUPABASE - inactif avec le Postgres local, qui n'utilise pas TLS] Certificat racine (PEM) de l'autorité de
+    // Supabase : active la vérification complète du certificat de la base
     // (voir database/ssl.ts). Facultatif pour ne pas casser un déploiement existant ; sans lui, un avertissement
     // est journalisé à chaque démarrage.
     CIRAS_DB_CA_CERT: z.string().optional(),
@@ -54,7 +57,8 @@ const schema = z
     CIRAS_CAMPUS_RAYON: z.coerce.number().positive().default(300),
     CIRAS_GEOFENCE: z.enum(["on", "off"]).default("on"),
 
-    // Stockage des justificatifs (CU4) : bucket Supabase Storage privé. Sans configuration complète, un
+    // [SUPABASE - désactivé dans .env, Cloudinary prend le relais] Stockage des justificatifs (CU4) : bucket
+    // Supabase Storage privé. Sans configuration complète, un
     // stockage disque local de secours est utilisé (uniquement adapté au développement/tests - voir
     // storage/local-disk.provider.ts - jamais à un déploiement Render, dont le système de fichiers est éphémère).
     SUPABASE_URL: z.string().url().optional(),

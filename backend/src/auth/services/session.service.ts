@@ -8,8 +8,25 @@ import { genererId } from "../../common/util/id-generator.js";
 
 const DUREE_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * Cache mémoire des sessions résolues. Chaque requête authentifiée commençait par une lecture en base
+ * (session + utilisateur), soit un aller-retour de plus avant même de toucher aux données. Pendant cette courte
+ * durée, un jeton déjà résolu est réutilisé tel quel.
+ *
+ * Sûreté : le cache ne survit pas à un changement qui doit couper l'accès. La déconnexion, le changement de mot de
+ * passe, la suspension ou la réinitialisation d'un compte passent toutes par `supprimerParJeton` /
+ * `supprimerToutesDe`, qui vident aussi le cache ; l'expiration de la session est revérifiée à chaque requête.
+ * Une modification de profil (téléphone, etc.) peut mettre au plus `DUREE_CACHE_MS` à être vue par l'API.
+ * Valable pour une seule instance du serveur ; avec plusieurs instances, la durée courte borne l'écart.
+ */
+const DUREE_CACHE_MS = 15_000;
+const TAILLE_MAX_CACHE = 1_000;
+type EntreeCache = { session: SessionEntity; valideJusqua: number };
+
 @Injectable()
 export class SessionService {
+  private readonly cache = new Map<string, EntreeCache>();
+
   constructor(@InjectRepository(SessionEntity) private readonly sessions: Repository<SessionEntity>) {}
 
   /** Retourne le jeton EN CLAIR (à renvoyer une seule fois au client) - seul son hash est persisté. */
@@ -28,23 +45,53 @@ export class SessionService {
 
   /** `null` si le jeton est absent, expiré, ou si le compte n'est plus actif (suspendu, etc.). */
   async resoudre(jetonBrut: string): Promise<SessionEntity | null> {
-    const session = await this.sessions.findOne({
-      where: { tokenHash: hacherJeton(jetonBrut) },
-      relations: { utilisateur: true },
-    });
+    const tokenHash = hacherJeton(jetonBrut);
+    const maintenant = Date.now();
+
+    const memoire = this.cache.get(tokenHash);
+    if (memoire && memoire.valideJusqua > maintenant) {
+      // L'expiration de la session reste vérifiée à chaque requête, même quand la lecture vient du cache.
+      if (memoire.session.expiresAt.getTime() < maintenant) {
+        this.cache.delete(tokenHash);
+        return null;
+      }
+      return copie(memoire.session);
+    }
+
+    const session = await this.sessions.findOne({ where: { tokenHash }, relations: { utilisateur: true } });
     if (!session) return null;
-    if (session.expiresAt.getTime() < Date.now()) return null;
+    if (session.expiresAt.getTime() < maintenant) return null;
     if (session.utilisateur.statutCompte !== "actif") return null;
+
+    if (this.cache.size >= TAILLE_MAX_CACHE) this.purgerCache(maintenant);
+    // On range une copie : un contrôleur qui modifierait l'utilisateur de sa requête ne doit pas altérer le cache.
+    this.cache.set(tokenHash, { session: copie(session), valideJusqua: maintenant + DUREE_CACHE_MS });
     return session;
+  }
+
+  /** Retire les entrées périmées ; si le cache reste plein (rafale de jetons distincts), le vide entièrement. */
+  private purgerCache(maintenant: number): void {
+    for (const [cle, entree] of this.cache) if (entree.valideJusqua <= maintenant) this.cache.delete(cle);
+    if (this.cache.size >= TAILLE_MAX_CACHE) this.cache.clear();
   }
 
   /** Déconnexion : supprime uniquement la session courante. */
   async supprimerParJeton(jetonBrut: string): Promise<void> {
-    await this.sessions.delete({ tokenHash: hacherJeton(jetonBrut) });
+    const tokenHash = hacherJeton(jetonBrut);
+    this.cache.delete(tokenHash);
+    await this.sessions.delete({ tokenHash });
   }
 
   /** Changement/réinitialisation de mot de passe, suspension : invalide TOUTES les sessions de l'utilisateur. */
   async supprimerToutesDe(utilisateurId: string): Promise<void> {
+    for (const [cle, entree] of this.cache) if (entree.session.utilisateurId === utilisateurId) this.cache.delete(cle);
     await this.sessions.delete({ utilisateurId });
   }
+}
+
+/** Copie de la session et de son utilisateur en conservant la classe (`deriverRoles` s'appuie sur `instanceof`). */
+function copie(session: SessionEntity): SessionEntity {
+  const clone = Object.assign(Object.create(Object.getPrototypeOf(session)), session) as SessionEntity;
+  clone.utilisateur = Object.assign(Object.create(Object.getPrototypeOf(session.utilisateur)), session.utilisateur);
+  return clone;
 }

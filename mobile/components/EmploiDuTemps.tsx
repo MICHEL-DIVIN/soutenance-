@@ -1,26 +1,27 @@
 import { useState } from "react";
+import type { Anchor } from "@/components/PopupSheet";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Button } from "@/components/Button";
-import { EduArrow } from "@/components/EduIcons";
+import { Apparition } from "@/components/Animations";
+import { DetailSeance, GrilleSemaine, OPTIONS_MODE, SelecteurSemaine, type ModeEDT } from "@/components/EmploiDuTempsVues";
 import { EmptyState } from "@/components/EmptyState";
 import { FiltresEnseignement } from "@/components/FiltresEnseignement";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { Segments } from "@/components/Segments";
 import { Bandeau, Chargement, PastilleSeance } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { useFiltresEnseignement } from "@/lib/filtresEnseignement";
-import { ajouterJours, dateISO, formatCourt, libelleMois, lundiDe, parseDate } from "@/lib/dates";
+import { ajouterJours, dateISO, formatCourt, formatJour, libelleRelatif, lundiDe, parseDate } from "@/lib/dates";
 import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
 import { useSession } from "@/lib/session";
 import { iconeUE, teinteUE } from "@/lib/subjectVisuals";
 import type { Referentiel, SeanceVue } from "@/lib/types";
 import { colors, tints } from "@/theme/colors";
-import { radius, SCREEN_PADDING, shadowCard, shadowSoft } from "@/theme/layout";
+import { radius, SCREEN_PADDING, shadowCard } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
-
-const JOURS_COURTS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 
 /** Le week-end, on montre la semaine suivante (comme l'emploi du temps de l'étudiant). */
 function semaineInitiale(aujourdhui: string) {
@@ -40,6 +41,8 @@ export function EmploiDuTemps() {
   const aujourdhui = dateISO();
   const [semaineDebut, setSemaineDebut] = useState(() => semaineInitiale(aujourdhui));
   const [jourIndex, setJourIndex] = useState(() => indexJourInitial(aujourdhui));
+  const [mode, setMode] = useState<ModeEDT>("jour");
+  const [detail, setDetail] = useState<{ seance: SeanceVue; ancre: Anchor | undefined } | null>(null);
 
   const filtres = useFiltresEnseignement();
   const critere = `${filtres.ueId ? `&ueId=${filtres.ueId}` : ""}${filtres.classeId ? `&classeId=${filtres.classeId}` : ""}`;
@@ -72,113 +75,140 @@ export function EmploiDuTemps() {
 
         {erreur && <Bandeau texte={erreur} />}
 
-        <View style={[styles.weekCard, shadowCard]}>
-          <View style={styles.weekNav}>
-            <Pressable onPress={() => setSemaineDebut(ajouterJours(semaineDebut, -7))} hitSlop={8} style={styles.navBtn} accessibilityLabel="Semaine précédente">
-              <EduArrow direction="left" size={18} color={colors.ink} />
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                setSemaineDebut(semaineInitiale(aujourdhui));
-                setJourIndex(indexJourInitial(aujourdhui));
-              }}
-            >
-              <Text style={styles.weekLabel}>
-                {formatCourt(jours[0])} – {formatCourt(jours[nbJours - 1])}
-              </Text>
-              <Text style={styles.weekSub}>{semaineCourante ? "Cette semaine" : libelleMois(jours[0])}</Text>
-            </Pressable>
-            <Pressable onPress={() => setSemaineDebut(ajouterJours(semaineDebut, 7))} hitSlop={8} style={styles.navBtn} accessibilityLabel="Semaine suivante">
-              <EduArrow size={18} color={colors.ink} />
-            </Pressable>
-          </View>
-
-          <View style={styles.days}>
-            {jours.map((d, i) => {
-              const active = i === jourActif;
-              const count = parJour(d).length;
-              return (
-                <Pressable
-                  key={d}
-                  onPress={() => setJourIndex(i)}
-                  style={({ pressed }) => [styles.day, active && styles.dayActive, pressed && { opacity: 0.85 }]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                >
-                  <Text style={[styles.dayName, active && styles.dayTextActive]}>{JOURS_COURTS[i]}</Text>
-                  <Text style={[styles.dayNum, active && styles.dayTextActive]}>{parseDate(d).getDate()}</Text>
-                  <View style={styles.dotRow}>
-                    {Array.from({ length: Math.min(count, 3) }).map((_, k) => (
-                      <View key={k} style={[styles.dayDot, active ? { backgroundColor: colors.white } : d === aujourdhui && { backgroundColor: colors.primary }]} />
-                    ))}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
+        <View style={styles.mode}>
+          <Segments options={OPTIONS_MODE} selected={mode} onSelect={setMode} />
         </View>
 
-        {/* Sous la carte de la semaine, dont la liste des séances dépend des filtres. */}
-        <FiltresEnseignement filtres={filtres} />
+        <SelecteurSemaine
+          jours={jours}
+          jourActif={jourActif}
+          aujourdhui={aujourdhui}
+          semaineCourante={semaineCourante}
+          nbSeances={jours.map((j) => parJour(j).length)}
+          afficherJours={mode === "jour"}
+          onJour={setJourIndex}
+          onSemaine={(delta) => setSemaineDebut(ajouterJours(semaineDebut, 7 * delta))}
+          onAujourdhui={() => {
+            setSemaineDebut(semaineInitiale(aujourdhui));
+            setJourIndex(indexJourInitial(aujourdhui));
+          }}
+        />
 
-        {!seances && !erreur ? (
-          <Chargement />
-        ) : duJour.length === 0 ? (
-          <View style={styles.empty}>
-            <EmptyState icon="cafe-outline" title="Journée libre" text="Aucune séance prévue ce jour-là." />
-          </View>
-        ) : (
-          <View style={styles.timeline}>
-            {duJour.map((s, i) => {
-              const last = i === duJour.length - 1;
-              const tint = tints[teinteUE(s.ue.code)];
-              const enCours = s.statut === "en_cours";
-              const assureeParAutre = s.enseignant.id !== profil.id;
-              const ouvrable = !assureeParAutre && s.statut !== "annulee";
-              return (
-                <View key={s.id} style={styles.row}>
-                  <TimeCol label={s.heureDebut} last={last} active={enCours} />
-                  <Pressable
-                    disabled={!ouvrable}
-                    onPress={() => router.push(`/seance/${s.id}`)}
-                    style={({ pressed }) => [styles.card, shadowCard, enCours && styles.cardOngoing, s.statut === "annulee" && { opacity: 0.6 }, pressed && { opacity: 0.94 }]}
-                  >
-                    <View style={styles.cardTop}>
-                      <View style={[styles.subjectIcon, { backgroundColor: tint.bg }]}>
-                        <Ionicons name={iconeUE(s.ue.code)} size={20} color={tint.fg} />
-                      </View>
-                      <View style={{ flex: 1 }} />
-                      {enCours ? (
-                        <View style={styles.livePill}>
-                          <View style={styles.liveDot} />
-                          <Text style={styles.liveText}>En cours</Text>
-                        </View>
-                      ) : s.statut !== "prevue" ? (
-                        <PastilleSeance statut={s.statut} />
-                      ) : null}
-                    </View>
-                    <Text style={[styles.cardTitle, s.statut === "annulee" && { textDecorationLine: "line-through" }]}>{s.ue.nom}</Text>
-                    {(s.remplacant || s.reporteeVers) && (
-                      <Text style={styles.warn}>
-                        {s.reporteeVers
-                          ? `Reportée au ${formatCourt(s.reporteeVers.date)} à ${s.reporteeVers.heureDebut}`
-                          : assureeParAutre
-                            ? `Assurée par ${s.remplacant!.nom}`
-                            : `Vous remplacez ${s.titulaire.nom}`}
-                      </Text>
-                    )}
-                    <View style={styles.metaRow}>
-                      <Meta icon="time-outline" text={`${s.heureDebut} - ${s.heureFin}`} />
-                      <Meta icon="location-outline" text={`${s.salle.nom}${s.salle.exceptionnelle ? " (exceptionnelle)" : ""}`} />
-                    </View>
-                    <Meta icon="people-outline" text={`${s.classe.nom} · ${s.nbInscrits} inscrits`} />
-                    {enCours && !assureeParAutre && <Button label="Afficher le QR et l'appel" icon="qr-code-outline" onPress={() => router.push(`/seance/${s.id}`)} style={styles.action} />}
-                  </Pressable>
+        {/* Sous la carte de la semaine, dont la liste des séances dépend des filtres. */}
+        <View style={styles.filtres}>
+          <FiltresEnseignement filtres={filtres} remplir />
+        </View>
+
+        <Apparition key={mode} decalage={10} duree={360}>
+          {mode === "semaine" ? (
+            !seances && !erreur ? (
+              <Chargement />
+            ) : (
+              <View style={{ marginTop: 16 }}>
+                <GrilleSemaine
+                  jours={jours}
+                  seances={seances ?? []}
+                  aujourdhui={aujourdhui}
+                  jourActif={jourActif}
+                  surJour={(i) => {
+                    setJourIndex(i);
+                    setMode("jour");
+                  }}
+                  surSeance={(seance, ancre) => setDetail({ seance, ancre })}
+                />
+              </View>
+            )
+          ) : (
+            <>
+              {duJour.length > 0 && (
+                <View style={styles.titreJour}>
+                  <Text style={styles.titreJourTexte}>{libelleRelatif(dateSelectionnee, aujourdhui)}</Text>
+                  <Text style={styles.titreJourSous}>
+                    {duJour.length} séance{duJour.length > 1 ? "s" : ""}
+                    {dateSelectionnee === aujourdhui ? "" : ` · ${formatJour(dateSelectionnee)}`}
+                  </Text>
                 </View>
-              );
-            })}
-          </View>
-        )}
+              )}
+              {!seances && !erreur ? (
+                <Chargement />
+              ) : duJour.length === 0 ? (
+                <View style={styles.empty}>
+                  <EmptyState icon="cafe-outline" title="Journée libre" text="Aucune séance prévue ce jour-là." />
+                </View>
+              ) : (
+                <View style={styles.timeline}>
+                  {duJour.map((s, i) => {
+                    const last = i === duJour.length - 1;
+                    const tint = tints[teinteUE(s.ue.code)];
+                    const enCours = s.statut === "en_cours";
+                    const assureeParAutre = s.enseignant.id !== profil.id;
+                    const ouvrable = !assureeParAutre && s.statut !== "annulee";
+                    return (
+                      <View key={s.id} style={styles.row}>
+                        <TimeCol label={s.heureDebut} last={last} active={enCours} />
+                        <Pressable
+                          disabled={!ouvrable}
+                          onPress={() => router.push(`/seance/${s.id}`)}
+                          style={({ pressed }) => [styles.card, shadowCard, enCours && styles.cardOngoing, s.statut === "annulee" && { opacity: 0.6 }, pressed && { opacity: 0.94 }]}
+                        >
+                          <View style={styles.cardTop}>
+                            <View style={[styles.subjectIcon, { backgroundColor: tint.bg }]}>
+                              <Ionicons name={iconeUE(s.ue.code)} size={20} color={tint.fg} />
+                            </View>
+                            <View style={{ flex: 1 }} />
+                            {enCours ? (
+                              <View style={styles.livePill}>
+                                <View style={styles.liveDot} />
+                                <Text style={styles.liveText}>En cours</Text>
+                              </View>
+                            ) : s.statut !== "prevue" ? (
+                              <PastilleSeance statut={s.statut} />
+                            ) : null}
+                          </View>
+                          <Text style={[styles.cardTitle, s.statut === "annulee" && { textDecorationLine: "line-through" }]}>{s.ue.nom}</Text>
+                          {(s.remplacant || s.reporteeVers) && (
+                            <Text style={styles.warn}>
+                              {s.reporteeVers
+                                ? `Reportée au ${formatCourt(s.reporteeVers.date)} à ${s.reporteeVers.heureDebut}`
+                                : assureeParAutre
+                                  ? `Assurée par ${s.remplacant!.nom}`
+                                  : `Vous remplacez ${s.titulaire.nom}`}
+                            </Text>
+                          )}
+                          <View style={styles.metaRow}>
+                            <Meta icon="time-outline" text={`${s.heureDebut} - ${s.heureFin}`} />
+                            <Meta icon="location-outline" text={`${s.salle.nom}${s.salle.exceptionnelle ? " (exceptionnelle)" : ""}`} />
+                          </View>
+                          <Meta icon="people-outline" text={`${s.classe.nom} · ${s.nbInscrits} inscrits`} />
+                          {enCours && !assureeParAutre && <Button label="Afficher le QR et l'appel" icon="qr-code-outline" onPress={() => router.push(`/seance/${s.id}`)} style={styles.action} />}
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </>
+          )}
+        </Apparition>
+
+        <DetailSeance
+          seance={detail?.seance ?? null}
+          ancre={detail?.ancre}
+          onClose={() => setDetail(null)}
+          qui={(x) => ({ icone: "people-outline", texte: `${x.classe.nom} · ${x.nbInscrits} inscrits` })}
+          action={(x) =>
+            x.enseignant.id === profil.id && x.statut !== "annulee"
+              ? {
+                  libelle: x.statut === "en_cours" ? "Afficher le QR et l'appel" : "Ouvrir la séance",
+                  icone: x.statut === "en_cours" ? "qr-code-outline" : "open-outline",
+                  onPress: () => {
+                    setDetail(null);
+                    router.push(`/seance/${x.id}`);
+                  },
+                }
+              : null
+          }
+        />
 
         {dateSelectionnee < aujourdhui && duJour.length > 0 && <Text style={styles.hint}>Touchez une séance effectuée pour revoir l&apos;appel.</Text>}
       </ScrollView>
@@ -208,19 +238,12 @@ function Meta({ icon, text }: { icon: "time-outline" | "location-outline" | "peo
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.paper },
   container: { paddingHorizontal: SCREEN_PADDING, paddingTop: 12, paddingBottom: 96 },
-  weekCard: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: 14 },
-  weekNav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
-  navBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.surfaceMuted, alignItems: "center", justifyContent: "center" },
-  weekLabel: { fontFamily: fontFamily.bodyBold, fontSize: 16, color: colors.ink, textAlign: "center" },
-  weekSub: { fontFamily: fontFamily.body, fontSize: 12.5, color: colors.inkMuted, textAlign: "center", marginTop: 1 },
-  days: { flexDirection: "row", gap: 8 },
-  day: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: radius.lg, backgroundColor: colors.surfaceMuted },
-  dayActive: { backgroundColor: colors.primary, ...shadowSoft },
-  dayName: { fontFamily: fontFamily.bodyMedium, fontSize: 12.5, color: colors.inkSecondary },
-  dayNum: { fontFamily: fontFamily.bodyBold, fontSize: 19, color: colors.ink, marginTop: 2 },
-  dayTextActive: { color: colors.white },
-  dotRow: { flexDirection: "row", gap: 3, height: 6, marginTop: 4 },
-  dayDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.inkMuted },
+  mode: { marginBottom: 12 },
+  // UE et classe sous la carte de la semaine : de l'air au-dessus, un peu moins en dessous (le titre du jour a le sien).
+  filtres: { marginTop: 16, marginBottom: -8 },
+  titreJour: { marginTop: 18, marginBottom: -6 },
+  titreJourTexte: { fontFamily: fontFamily.bodyBold, fontSize: 18, color: colors.ink, letterSpacing: -0.3 },
+  titreJourSous: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkMuted, marginTop: 2 },
   empty: { marginTop: 20 },
   timeline: { marginTop: 20 },
   row: { flexDirection: "row" },

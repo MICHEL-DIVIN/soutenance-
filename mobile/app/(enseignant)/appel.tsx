@@ -23,7 +23,7 @@ export default function AppelScreen() {
   const { profil } = useSession();
   const aujourdhui = dateISO();
   const { demarrer, enCours: demarrage, erreur: erreurDemarrage } = useDemarrerSeance();
-  const { donnees, erreur, chargement, recharger } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 15_000);
+  const { donnees, erreur, recharger } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 15_000);
 
   if (!profil) return null;
 
@@ -34,7 +34,7 @@ export default function AppelScreen() {
   const ouvrir = (s: SeanceVue) => router.push(`/seance/${s.id}`);
 
   return (
-    <Ecran onRefresh={recharger} refreshing={chargement && donnees !== null}>
+    <Ecran onRefresh={recharger}>
       <ScreenHeader title="Lancer l'appel" subtitle="Le démarrage vaut preuve de votre présence" />
       {erreur && <Bandeau texte={erreur} />}
       {erreurDemarrage && <Bandeau texte={erreurDemarrage} />}

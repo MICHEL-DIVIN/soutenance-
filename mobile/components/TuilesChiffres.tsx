@@ -25,7 +25,8 @@ export function TuilesChiffres({ tuiles }: { tuiles: Tuile[] }) {
 
 const styles = StyleSheet.create({
   rangee: { flexDirection: "row", gap: 8, marginBottom: 16 },
-  tuile: { flex: 1, alignItems: "center", paddingVertical: 11, shadowOpacity: 0, elevation: 0 },
-  valeur: { fontFamily: fontFamily.bodyBold, fontSize: 20 },
-  libelle: { fontFamily: fontFamily.body, fontSize: 11.5, color: colors.inkSecondary, marginTop: 2 },
+  // Remplissage réduit (la carte de base en met 16 de chaque côté) : « d'enseignement » tient sans se serrer.
+  tuile: { flex: 1, alignItems: "center", paddingVertical: 8, paddingHorizontal: 6, shadowOpacity: 0, elevation: 0 },
+  valeur: { fontFamily: fontFamily.bodyBold, fontSize: 19 },
+  libelle: { fontFamily: fontFamily.body, fontSize: 11.5, color: colors.inkSecondary, marginTop: 1 },
 });

@@ -5,6 +5,7 @@ import { origineCors } from "./config/cors.js";
 import { Logger, ValidationPipe } from "@nestjs/common";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import compression from "compression";
 import { AppModule } from "./app.module.js";
 import { HttpExceptionFilter } from "./common/filters/http-exception.filter.js";
 import type { EnvVariables } from "./config/env.validation.js";
@@ -14,6 +15,9 @@ async function bootstrap() {
   const config = app.get(ConfigService<EnvVariables, true>);
 
   app.use(helmet());
+  // Compression gzip des réponses JSON : `presences/moi` (62 Ko) et `cahier-de-texte` (58 Ko) passent à une dizaine de
+  // Ko, ce qui compte sur une connexion mobile. Seuil à 1 Ko : en dessous, le gain ne vaut pas le coût processeur.
+  app.use(compression({ threshold: 1024 }));
   app.use(cookieParser());
   // Render est derrière un reverse proxy : nécessaire pour que l'IP cliente (utilisée par le throttler) soit
   // la vraie IP de l'appelant plutôt que celle du proxy.

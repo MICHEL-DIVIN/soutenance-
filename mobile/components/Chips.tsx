@@ -10,12 +10,15 @@ export function Chips<T extends string>({
   selected,
   onSelect,
   bleed = true,
+  pilule = false,
 }: {
   options: { value: T; label: string }[];
   selected: T;
   onSelect: (value: T) => void;
   /** Déborde jusqu'aux bords de l'écran (défilement bord à bord). */
   bleed?: boolean;
+  /** Coins complètement arrondis, comme le contrôle `Segments` ; sinon les coins moyens habituels. */
+  pilule?: boolean;
 }) {
   // React Native 0.87+ : la référence d'un composant est son type « instance », plus la classe elle-même.
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -45,7 +48,7 @@ export function Chips<T extends string>({
             onPress={() => onSelect(o.value)}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.chip, pilule && styles.chipPilule, active && styles.chipActive, pressed && styles.pressed]}
           >
             <Text style={[styles.text, active && styles.textActive]}>{o.label}</Text>
           </Pressable>
@@ -67,6 +70,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#F1F5F9",
   },
+  chipPilule: { borderRadius: radius.full },
   chipActive: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
   pressed: { opacity: 0.88 },
   text: { fontFamily: fontFamily.bodyMedium, fontSize: 13, color: "#64748B" },

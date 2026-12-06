@@ -5,6 +5,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 // présentation ne doit s'afficher qu'une fois, pas à chaque lancement.
 const STORAGE_KEY = "eduka-etudiant:onboarding-seen";
 
+/**
+ * TEMPORAIRE - mise au point du design : tant que ce drapeau vaut `true`, la présentation se rejoue à CHAQUE lancement
+ * ou rechargement, même déjà vue. Terminer la présentation fonctionne normalement pendant la session.
+ * Une fois le design validé, passer à `false` : la présentation ne s'affiche alors qu'au premier lancement.
+ */
+const REJOUER_A_CHAQUE_LANCEMENT = true;
+
 type State = { seen: boolean; hydrated: boolean };
 
 let current: State = { seen: false, hydrated: false };
@@ -16,7 +23,7 @@ function emit() {
 
 AsyncStorage.getItem(STORAGE_KEY)
   .then((raw) => {
-    current = { seen: raw === "1", hydrated: true };
+    current = { seen: !REJOUER_A_CHAQUE_LANCEMENT && raw === "1", hydrated: true };
     emit();
   })
   .catch(() => {

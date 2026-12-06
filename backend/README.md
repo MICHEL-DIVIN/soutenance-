@@ -1,6 +1,6 @@
 # ciras-api
 
-Backend NestJS de CIRAS/eduKa - API Postgres (Supabase) qui a remplacé la route catch-all Next.js
+Backend NestJS de CIRAS/eduKa - API Postgres (local, dans Docker ; Supabase est désactivé) qui a remplacé la route catch-all Next.js
 (`app/api/[...chemin]`) et le datastore JSON (`lib/server/db.ts`) du dépôt racine, module par module, en
 portant fidèlement les 35 cas d'utilisation (CU) du mémoire. C'est la seule API réelle du projet : le web
 (`app/`, racine du dépôt) et le mobile (`mobile/`) parlent tous les deux à `ciras-api`, jamais à Next.js pour
@@ -57,8 +57,21 @@ Chaque module suit la même forme : `*.controller.ts` (routes + guards `@Roles`)
 
 ```bash
 npm install
-cp .env.example .env   # renseigner DATABASE_URL / DIRECT_URL (Supabase) et CIRAS_CLE_CHIFFREMENT au minimum
+cp .env.example .env   # renseigner CIRAS_CLE_CHIFFREMENT au minimum ; DATABASE_URL / DIRECT_URL pointent déjà le Postgres Docker
+npm run db:up          # démarre Postgres dans Docker (docker-compose.yml) et attend qu'il soit prêt
+npm run migration:run  # crée le schéma
+npm run seed           # comptes de base ; puis `npm run seed:demo` pour le jeu de données riche
 npm run start:dev
+```
+
+Docker Desktop doit être installé et lancé. `npm run db:down` arrête la base (données conservées dans le volume
+`ciras-dev-donnees`), `npm run db:reset` la supprime et repart d'une base vide, `npm run db:logs` suit ses journaux.
+
+**Retour à Supabase** (désactivé, pas supprimé) : dans `.env`, décommenter les lignes préfixées `#[SUPABASE]` et
+commenter les deux chaînes `localhost`. Motif du passage au Postgres local : la base Supabase était à Dublin, chaque
+requête payait 3 à 6 allers-retours de 100 à 200 ms.
+
+```bash
 ```
 
 `ConfigModule` valide l'environnement au démarrage (`src/config/env.validation.ts`) : toute variable
@@ -71,8 +84,8 @@ Voir `.env.example` pour le détail ; résumé :
 
 | Variable | Obligatoire | Rôle |
 |---|---|---|
-| `DATABASE_URL` | oui | Pooler Supabase **transaction** (port 6543) - utilisé par l'application à l'exécution |
-| `DIRECT_URL` | oui | Pooler Supabase **session** (port 5432) - utilisé uniquement par le CLI de migrations |
+| `DATABASE_URL` | oui | Postgres Docker local (`postgresql://ciras:ciras@localhost:5432/ciras`) - utilisé par l'application à l'exécution. [SUPABASE désactivé : pooler *transaction*, port 6543] |
+| `DIRECT_URL` | oui | Même base - utilisé uniquement par le CLI de migrations. [SUPABASE désactivé : pooler *session*, port 5432] |
 | `CIRAS_CLE_CHIFFREMENT` | oui | Clé AES-256 (32 octets, base64url) pour le chiffrement au repos (identité, justificatifs) - voir [Sécurité](#sécurité). Secret de premier ordre, jamais dans le dépôt |
 | `PORT` | non (déf. 3001) | Port HTTP |
 | `NODE_ENV` | non (déf. development) | `development` / `test` / `production` |
@@ -87,16 +100,22 @@ Voir `.env.example` pour le détail ; résumé :
 | `CIRAS_SMS_URL` | non | Surcharge d'URL (tests) |
 | `EXPO_ACCESS_TOKEN` | non | Jeton d'accès Expo pour les notifications push, seulement si la sécurité renforcée des notifications est activée sur le projet EAS |
 | `CIRAS_SMS_DESTINATAIRES_AUTORISES` | non | Liste blanche (environnements de test du fournisseur) |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | ensemble ou pas du tout | Bucket privé Supabase Storage pour les justificatifs ; sans eux, repli sur disque local (dev/tests uniquement - jamais en production, le système de fichiers de Render est éphémère) |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | ensemble ou pas du tout - **désactivées dans `.env`** (Cloudinary est actif) | Bucket privé Supabase Storage pour les justificatifs ; sans eux, repli sur disque local (dev/tests uniquement - jamais en production, le système de fichiers de Render est éphémère) |
 | `SUPABASE_STORAGE_BUCKET` | non (déf. `justificatifs`) | Nom du bucket |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | les trois ensemble ou pas du tout | Stockage Cloudinary des justificatifs, **prioritaire sur Supabase** quand il est configuré. Fichiers envoyés chiffrés, en `raw` et livraison `authenticated` (aucune URL publique). Si Supabase reste configuré, les fichiers déjà envoyés restent lisibles (repli en lecture) |
 
 ## Base de données et migrations
 
-Deux chaînes de connexion Supabase, deux usages :
-- `DATABASE_URL` (pooler transaction, port 6543) - application à l'exécution (`src/database/database.module.ts`).
-- `DIRECT_URL` (pooler session, port 5432) - CLI de migrations (`src/database/data-source.ts`) uniquement ; le
-  mode transaction de PgBouncer ne supporte pas fiablement les opérations DDL.
+Deux chaînes de connexion, deux usages (identiques avec le Postgres Docker local) :
+- `DATABASE_URL` - application à l'exécution (`src/database/database.module.ts`, pool de 10 connexions).
+- `DIRECT_URL` - CLI de migrations (`src/database/data-source.ts`) uniquement.
+
+[SUPABASE - désactivé] Avec Supabase, `DATABASE_URL` était le pooler en mode transaction (port 6543) et
+`DIRECT_URL` le pooler en mode session (port 5432) : le mode transaction de PgBouncer ne supporte pas fiablement
+les opérations DDL.
+
+**Performances** : les sessions résolues sont gardées 15 s en mémoire (`SessionService`, invalidées à la
+déconnexion, au changement de mot de passe et à la suspension) et les réponses sont compressées en gzip (`main.ts`).
 
 `synchronize` est toujours `false`, y compris en développement : le schéma n'évolue que par migration.
 
@@ -347,8 +366,9 @@ suivant.
 
 ## Pièges connus
 
-- **Jamais de test/seed/migration contre Supabase sans confirmation explicite.** Le flux sûr : Postgres
-  jetable local (`docker-compose.test.yml`) pour tout développement/test, migration relue à la main, puis
+- **Jamais de test/seed/migration contre Supabase sans confirmation explicite** (désormais désactivé dans `.env` :
+  les migrations et seeds visent le Postgres Docker local). Le flux sûr : Postgres jetable local
+  (`docker-compose.test.yml`) pour tout test, migration relue à la main, puis
   seulement sur demande explicite `npm run migration:run` sans override d'URL (utilise `.env`, donc Supabase).
 - **Process resté vivant sur le port 3001** : un `node dist/main.js` précédent qui n'a pas été arrêté proprement
   fait échouer silencieusement un nouveau démarrage (`EADDRINUSE`, visible seulement dans les logs du process,
