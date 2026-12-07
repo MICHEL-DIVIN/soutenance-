@@ -14,6 +14,7 @@ import { useSession } from "@/lib/session";
 import type { SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 /**
  * Onglet central : l'appel du jour. Équivalent, côté enseignant, du scanner de l'étudiant -
@@ -23,12 +24,12 @@ export default function AppelScreen() {
   const { profil } = useSession();
   const aujourdhui = dateISO();
   const { demarrer, enCours: demarrage, erreur: erreurDemarrage } = useDemarrerSeance();
-  const { donnees, erreur, recharger } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 15_000);
+  const { donnees, erreur, nature, recharger } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 15_000);
 
   if (!profil) return null;
 
   const miennes = (donnees ?? []).filter((s) => s.enseignant.id === profil.id && s.statut !== "annulee").sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
-  const aLancer = miennes.filter((s) => s.statut === "en_cours" || s.statut === "prevue").sort((a, b) => Number(b.statut === "en_cours") - Number(a.statut === "en_cours"));
+  const aLancer = miennes.filter((s) => s.statut === "en_cours" || (s.statut === "prevue" && !s.nonAssuree)).sort((a, b) => Number(b.statut === "en_cours") - Number(a.statut === "en_cours"));
   const terminees = miennes.filter((s) => s.statut === "effectuee");
   const [prochaine, ...ensuite] = aLancer;
   const ouvrir = (s: SeanceVue) => router.push(`/seance/${s.id}`);
@@ -36,7 +37,7 @@ export default function AppelScreen() {
   return (
     <Ecran onRefresh={recharger}>
       <ScreenHeader title="Lancer l'appel" subtitle="Le démarrage vaut preuve de votre présence" />
-      {erreur && <Bandeau texte={erreur} />}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!donnees} onReessayer={recharger} />
       {erreurDemarrage && <Bandeau texte={erreurDemarrage} />}
       {!donnees && !erreur && <Chargement />}
 

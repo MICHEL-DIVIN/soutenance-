@@ -1,6 +1,9 @@
+import { normaliserTelephone } from "../../securite.js";
+
 /** Porte `versE164` de `lib/server/passerelle-sms.ts` : normalise, préfixe `+` si absent, `null` si invalide. */
 export function versE164(contact: string): string | null {
-  const nettoye = contact.replace(/[^\d+]/g, "");
+  // Un numéro national congolais (« 061234567 ») reçoit l'indicatif +242 au lieu d'un « + » qui le rendrait faux.
+  const nettoye = normaliserTelephone(contact).replace(/^00/, "+");
   const e164 = nettoye.startsWith("+") ? nettoye : `+${nettoye}`;
   return /^\+\d{9,15}$/.test(e164) ? e164 : null;
 }

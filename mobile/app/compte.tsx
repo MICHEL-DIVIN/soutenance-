@@ -10,12 +10,15 @@ import { mettreAJourProfil, useSession } from "@/lib/session";
 import type { EtatSms, ProfilSession } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
+import { erreurTelephone } from "@/lib/telephone";
 
 /** CU25 - Changer son mot de passe ; CU34 - Mettre à jour son numéro de téléphone. */
 export default function CompteScreen() {
   const { profil } = useSession();
   const [etape, setEtape] = useState<"saisie" | "code">("saisie");
   const [contact, setContact] = useState("");
+  // Vérifié avant l'envoi : numéro congolais à 9 chiffres (le serveur applique la même règle).
+  const [erreurNumero, setErreurNumero] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [sms, setSms] = useState<EtatSms | undefined>();
   const [message, setMessage] = useState<{ texte: string; ton: "danger" | "success" } | null>(null);
@@ -44,7 +47,19 @@ export default function CompteScreen() {
           <Text style={styles.actuel}>Actuel : {profil?.contact}</Text>
           {etape === "saisie" ? (
             <>
-              <Input label="Nouveau numéro" icon="call-outline" keyboardType="phone-pad" value={contact} onChangeText={setContact} />
+              <Input
+                label="Nouveau numéro"
+                icon="call-outline"
+                keyboardType="phone-pad"
+                placeholder="06 123 45 67"
+                value={contact}
+                onChangeText={(v) => {
+                  setContact(v);
+                  setErreurNumero(null);
+                }}
+                onBlur={() => contact.trim() && setErreurNumero(erreurTelephone(contact))}
+                error={erreurNumero ?? undefined}
+              />
               <Button
                 label="Recevoir un code"
                 variant="outline"
@@ -52,6 +67,8 @@ export default function CompteScreen() {
                 disabled={!contact}
                 onPress={() =>
                   executer(async () => {
+                    const invalide = erreurTelephone(contact);
+                    if (invalide) return setErreurNumero(invalide);
                     const r = await api<{ sms?: EtatSms }>("auth/telephone", { methode: "POST", corps: { nouveauContact: contact } });
                     setSms(r.sms);
                     setEtape("code");

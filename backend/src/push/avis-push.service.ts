@@ -157,11 +157,15 @@ export class AvisPushService {
     return this.sansErreur("séance reportée", async () => {
       const [origine, nouvelle] = await Promise.all([this.charger(origineId), this.charger(nouvelleId)]);
       if (!origine || !nouvelle) return;
+      // L'origine encore « prévue » est une séance non assurée : la nouvelle séance en est le rattrapage.
+      const rattrapage = origine.statut === "prevue";
       await this.prevenirSeance(
         nouvelle,
         "SEANCE_REPORTEE",
-        "Séance reportée",
-        `${nouvelle.emploiDuTemps.ue.nom} du ${jour(origine.date)} est reportée au ${jour(nouvelle.date)} (${nouvelle.heureDebut}-${nouvelle.heureFin}).`,
+        rattrapage ? "Séance de rattrapage" : "Séance reportée",
+        rattrapage
+          ? `${nouvelle.emploiDuTemps.ue.nom} du ${jour(origine.date)}, non assurée, est rattrapée le ${jour(nouvelle.date)} (${nouvelle.heureDebut}-${nouvelle.heureFin}).`
+          : `${nouvelle.emploiDuTemps.ue.nom} du ${jour(origine.date)} est reportée au ${jour(nouvelle.date)} (${nouvelle.heureDebut}-${nouvelle.heureFin}).`,
       );
     });
   }

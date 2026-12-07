@@ -7,6 +7,7 @@ import { BOUTON_AUTH, CadreAuth, CarteAuth, CHAMP_AUTH } from "@/components/auth
 import { Alerte, Bouton } from "@/components/ui/Kit";
 import { FormField, inputClasses } from "@/components/ui/Modal";
 import { api, messageErreur } from "@/lib/client/api";
+import { MESSAGE_FORMAT_TELEPHONE, MOTIF_TELEPHONE } from "@/lib/telephone";
 
 export default function PageMotDePasseOublie() {
   const [etape, setEtape] = useState<"demande" | "code" | "termine">("demande");
@@ -64,7 +65,7 @@ export default function PageMotDePasseOublie() {
               <input className={`${inputClasses} ${CHAMP_AUTH}`} value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} required autoFocus />
             </FormField>
             <FormField label="Numéro de téléphone enregistré sur le compte">
-              <input className={`${inputClasses} ${CHAMP_AUTH}`} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="+242 06 …" inputMode="tel" required />
+              <input className={`${inputClasses} ${CHAMP_AUTH}`} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} required />
             </FormField>
             <Bouton type="submit" chargement={enCours} icone={<Send size={15} />} className={BOUTON_AUTH}>
               Recevoir un code

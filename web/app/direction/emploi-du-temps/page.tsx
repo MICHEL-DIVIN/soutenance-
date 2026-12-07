@@ -13,19 +13,16 @@ import { JOURS, type Jour } from "@/lib/domain";
 import { chevauche, formatDateCourte, minutes } from "@/lib/dates";
 import { cycleDuNiveau, libelleSemestreLmd } from "@/lib/lmd";
 import { GrilleHoraire, type BlocHoraire, type ColonneHoraire } from "@/components/ui/GrilleHoraire";
-import { TONE_COLORS, type TileTone } from "@/components/ui/ToneBadge";
-import { attribuerTeintes } from "@/lib/teintes";
+import type { TileTone } from "@/components/ui/ToneBadge";
+import { attribuerTeintes, styleBlocTeinte } from "@/lib/teintes";
 
-/** Un simple trait de couleur à gauche identifie la matière (sans collision sur l'ensemble affiché, voir
- * `attribuerTeintes`) - fond neutre, pas un aplat pastel par matière (jugé trop voyant/« IA » à l'essai) : la
- * couleur reste un repère, jamais la couleur dominante du bloc. Le brouillon/publié reste visible via le
- * style du trait (pointillé et légèrement atténué vs plein) : les deux signaux (matière + statut) restent
- * lisibles en même temps. */
+/** Chaque matière a son bloc à peine teinté, bordure fine de la même teinte tout autour (sans collision sur
+ * l'ensemble affiché, voir `attribuerTeintes` et `styleBlocTeinte`). Pas de trait coloré sur le bord gauche, jugé
+ * trop « IA » à l'essai. Brouillon : bordure en pointillé et bloc légèrement atténué. */
 function styleCreneau(c: CreneauVue, teintesParUe: Map<string, TileTone>) {
-  const teinte = TONE_COLORS[teintesParUe.get(c.ue.code)!];
   return {
-    className: `border border-border bg-surface border-l-[3px] ${c.statut === "brouillon" ? "border-dashed opacity-80" : ""}`,
-    style: { borderLeftColor: teinte.fg },
+    className: `border ${c.statut === "brouillon" ? "border-dashed opacity-80" : ""}`,
+    style: styleBlocTeinte(teintesParUe.get(c.ue.code)!),
   };
 }
 
@@ -69,7 +66,14 @@ export default function PageEmploiDuTempsDirection() {
   const semestreId = (semestreChoisi && semestresDuCycle.some((s) => s.id === semestreChoisi) ? semestreChoisi : semestreCourantDuCycle?.id) ?? "";
   const { donnees: creneaux, recharger } = useDonnees<CreneauVue[]>(semestreId ? `creneaux?semestreId=${semestreId}&perimetre=etablissement` : null);
 
-  const duSemestre = useMemo(() => creneaux ?? [], [creneaux]);
+  // Après un changement d'enseignant, le créneau de l'ancien est borné et un créneau jumeau prend le relais : la
+  // grille ne montre que le plus récent (avec « dès le … »), l'historique reste sur les séances.
+  const duSemestre = useMemo(() => {
+    const liste = creneaux ?? [];
+    return liste.filter(
+      (c) => !c.valableAu || !liste.some((x) => x.id !== c.id && x.classeId === c.classeId && x.jour === c.jour && x.heureDebut === c.heureDebut && x.ueId === c.ueId && !!x.valableDu && x.valableDu > c.valableAu!)
+    );
+  }, [creneaux]);
   const deLaClasse = duSemestre.filter((c) => c.classeId === classeId);
   const teintesParUe = attribuerTeintes(deLaClasse.map((c) => c.ue.code));
   const brouillons = duSemestre.filter((c) => c.statut === "brouillon");
@@ -218,6 +222,13 @@ export default function PageEmploiDuTempsDirection() {
                   </div>
                   <p className="tabular truncate text-[10px] leading-tight text-ink-muted">{c.heureDebut}–{c.heureFin}</p>
                   <p className="truncate text-[10px] leading-tight text-ink-muted">{c.enseignant.nom} · {c.salle.nom}</p>
+                  {(c.valableDu || c.valableAu) && (
+                    <p className="truncate text-[10px] font-medium leading-tight text-warning">
+                      {c.valableDu ? `Dès le ${formatDateCourte(c.valableDu)}` : ""}
+                      {c.valableDu && c.valableAu ? " · " : ""}
+                      {c.valableAu ? `Jusqu'au ${formatDateCourte(c.valableAu)}` : ""}
+                    </p>
+                  )}
                 </>
               ),
             };
@@ -231,7 +242,6 @@ export default function PageEmploiDuTempsDirection() {
       <Modal
         open={formulaire !== null}
         onClose={() => setFormulaire(null)}
-        width="max-w-xl"
         title={formulaire?.id ? "Modifier le créneau" : "Nouveau créneau"}
         description={`${referentiel.classes.find((c) => c.id === classeId)?.nom} · ${semestre?.libelle}${formulaire?.statut === "publie" ? " · créneau publié : seules les séances à venir seront régénérées" : ""}`}
       >

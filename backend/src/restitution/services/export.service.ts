@@ -6,7 +6,7 @@ import { AssiduiteService } from "./assiduite.service.js";
 import { SuiviService } from "../../suivi/services/suivi.service.js";
 import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { versCsv } from "../csv.js";
-import { versPdf } from "../pdf.js";
+import { versPdf, type OptionsPdf } from "../pdf.js";
 import { InterditException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import type { Role } from "../../auth/roles.js";
 import type { StatutPresence } from "../../pointage/entities/enums.js";
@@ -30,6 +30,20 @@ export type FormatExportable = (typeof FORMATS_EXPORTABLES)[number];
 /** Une seule partie du tableau de bord, plutôt que tout regroupé dans un même fichier. */
 export const PARTIES_TABLEAU_DE_BORD = ["tout", "synthese", "classes", "ues", "etudiants"] as const;
 export type PartieTableauDeBord = (typeof PARTIES_TABLEAU_DE_BORD)[number];
+
+/** Présences en détail : une séance par bandeau (date, horaire, UE, classe, enseignant écrits une seule fois),
+ * avec son bilan, et le statut de chaque étudiant en couleur. */
+const OPTIONS_PDF: Partial<Record<EtatExportable, OptionsPdf>> = {
+  presences: {
+    regrouperPar: ["Date", "Horaire", "UE", "Classe", "Enseignant"],
+    resumeGroupe: (lignes) => {
+      const presents = lignes.filter((l) => l.Statut === LIBELLE_STATUT_PRESENCE.present).length;
+      const absents = lignes.length - presents;
+      return `${presents} présent${presents > 1 ? "s" : ""} · ${absents} absent${absents > 1 ? "s" : ""}`;
+    },
+    couleurs: { Statut: { [LIBELLE_STATUT_PRESENCE.present]: "#16864c", [LIBELLE_STATUT_PRESENCE.absent]: "#c83f20", [LIBELLE_STATUT_PRESENCE.absent_justifie]: "#92551f" } },
+  },
+};
 
 const TITRE_ETAT: Record<EtatExportable, string> = {
   "tableau-de-bord": "Tableau de bord des présences",
@@ -83,7 +97,7 @@ export class ExportService {
     const lignes = await this.construire(etat as EtatExportable, utilisateurId, roles, filtres);
     const date = dateDuJour();
     if (formatChoisi === "pdf") {
-      return { nomFichier: `${etat}-${date}.pdf`, contentType: "application/pdf", contenu: await versPdf(TITRE_ETAT[etat as EtatExportable], lignes) };
+      return { nomFichier: `${etat}-${date}.pdf`, contentType: "application/pdf", contenu: await versPdf(TITRE_ETAT[etat as EtatExportable], lignes, OPTIONS_PDF[etat as EtatExportable]) };
     }
     return { nomFichier: `${etat}-${date}.csv`, contentType: "text/csv; charset=utf-8", contenu: versCsv(lignes) };
   }

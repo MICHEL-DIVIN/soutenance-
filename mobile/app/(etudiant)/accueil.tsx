@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { SearchBar } from "@/components/SearchBar";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SqueletteGrille, SqueletteLignes } from "@/components/Squelette";
-import { Bandeau, Carte } from "@/components/Ui";
+import { Carte } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { useAvatar } from "@/lib/avatar";
 import { dateHeure, dateISO, formatCourt, libelleRelatif, nomJour } from "@/lib/dates";
@@ -24,6 +24,7 @@ import type { Notification, PresenceEtudiantVue, Referentiel, SeanceVue } from "
 import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 const IMG_BOOKS = require("../../assets/images/hero_student_laptop.png");
 const IMG_BOOKS_RATIO = 900 / 627;
@@ -48,8 +49,8 @@ export default function AccueilEtudiant() {
   const [query, setQuery] = useState("");
   const [heroIndex, setHeroIndex] = useState(0);
 
-  const { donnees: seances, erreur, recharger: rechargerSeances } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 20_000);
-  const { donnees: presences, erreur: erreurPresences, recharger: rechargerPresences } = useApi<PresenceEtudiantVue[]>("presences/moi");
+  const { donnees: seances, erreur, nature, recharger: rechargerSeances } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 20_000);
+  const { donnees: presences, erreur: erreurPresences, nature: naturePresences, recharger: rechargerPresences } = useApi<PresenceEtudiantVue[]>("presences/moi");
   const { donnees: notifications } = useApi<Notification[]>("notifications");
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
   const { donnees: aRediger } = useApi<SeanceVue[]>(profil?.estDelegue ? "delegue/seances" : null);
@@ -189,7 +190,11 @@ export default function AccueilEtudiant() {
         }}
         refreshControl={<RefreshControl refreshing={rafraichissement} onRefresh={rafraichir} tintColor={colors.primary} />}
       >
-        {(erreur ?? erreurPresences) && <Bandeau texte={(erreur ?? erreurPresences)!} />}
+        {erreur ? (
+          <ErreurChargement compact erreur={erreur} nature={nature} aDesDonnees={!!seances} onReessayer={rechargerSeances} />
+        ) : (
+          <ErreurChargement compact erreur={erreurPresences} nature={naturePresences} aDesDonnees={!!presences} onReessayer={rechargerPresences} />
+        )}
         <Apparition>
           <View style={styles.hero}>
             <HeroCarousel slides={heroSlides} onActiveChange={setHeroIndex} />

@@ -67,7 +67,7 @@ describe("analyserListe", () => {
         classe: "L1 GL",
         telephone: "+242061234567",
         dateInscription: null,
-        parent: { nom: "MOUKALA", prenom: "Jean", contact: "051234567", lienFiliation: "Père" },
+        parent: { nom: "MOUKALA", prenom: "Jean", contact: "+242051234567", lienFiliation: "Père" },
       },
     });
   });
@@ -113,7 +113,7 @@ describe("analyserListe", () => {
 
   it("rétablit le 0 initial effacé par Excel, avec un avertissement", () => {
     const [l] = lire("A;B;01/01/2004;L1 GL;61234567").lignes;
-    expect(l.saisie?.telephone).toBe("061234567");
+    expect(l.saisie?.telephone).toBe("+242061234567");
     expect(l.avertissements[0]).toContain("0 initial effacé par Excel");
   });
 
@@ -195,16 +195,16 @@ describe("fichiers réels enregistrés par Excel", () => {
       expect(r.ligneEntete).toBe(3);
       expect(r.formatDates).toBe("JJ/MM/AAAA");
       expect(resume(fichier)).toEqual({
-        4: "MOUKALA 2005-03-12 061234567",
+        4: "MOUKALA 2005-03-12 +242061234567",
         5: "NGOMA 2004-01-25 -",
         6: "ÉLENGA 2003-11-02 +242065554433",
         7: "KOUBA 2004-07-30 -",
-        10: "MABIALA 2003-07-05 066778899",
+        10: "MABIALA 2003-07-05 +242066778899",
         11: "REJET Date de naissance « 05/07/03 » : année sur deux chiffres, écrire l'année entière (ex. 2003).",
         12: "moukala 2005-03-12 -",
         13: "SITA 2002-02-04 -",
       });
-      expect(r.lignes.find((x) => x.ligne === 4)!.saisie?.parent).toEqual({ nom: "MOUKALA", prenom: "Jean", contact: "051234567", lienFiliation: "Père" });
+      expect(r.lignes.find((x) => x.ligne === 4)!.saisie?.parent).toEqual({ nom: "MOUKALA", prenom: "Jean", contact: "+242051234567", lienFiliation: "Père" });
       expect(r.lignes.find((x) => x.ligne === 7)!.avertissements[0]).toContain("notation scientifique");
     });
   }
@@ -215,5 +215,23 @@ describe("fichiers réels enregistrés par Excel", () => {
     const fr = resume("excel-dates-fr.csv");
     const us = resume("excel-dates-us.csv");
     for (const ligne of [4, 5, 6, 7, 12, 13]) expect(us[ligne]).toBe(fr[ligne]);
+  });
+});
+
+describe("colonne matricule (carte déjà imprimée)", () => {
+  const lire = (...lignes: string[]) => analyserListe(["nom;prenom;date_naissance;classe;matricule", ...lignes].join("\r\n"), AUJOURDHUI);
+
+  it("reprend le matricule de la carte, espaces et minuscules tolérés", () => {
+    expect(lire("BOUTSINDI;Divin Michel;05/05/2004;L1 GL;24 lc 05").lignes[0].saisie?.matricule).toBe("24LC05");
+  });
+
+  it("laisse l'application attribuer le matricule quand la case est vide", () => {
+    expect(lire("MBONGO;Esther;05/07/2005;L1 GL;").lignes[0].saisie?.matricule).toBeNull();
+  });
+
+  it("rejette la ligne si le matricule est illisible, plutôt que d'en donner un autre", () => {
+    const [l] = lire("A;B;01/01/2004;L1 GL;CIRAS-12").lignes;
+    expect(l.saisie).toBeNull();
+    expect(l.erreurs[0]).toContain("24LC05");
   });
 });

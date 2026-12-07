@@ -12,7 +12,7 @@ import { api, useDonnees, useReferentiel } from "@/lib/client/api";
 import { ROLE_ESPACE, ROLE_LIBELLE, type ProfilSession, type Role } from "@/lib/domain";
 import type { EtudiantVue, Notification } from "@/lib/api-types";
 import { useSidebar } from "./SidebarContext";
-import { deconnecter } from "./deconnexion";
+import { useDeconnexion } from "./deconnexion";
 import { useVisiteGuidee } from "./VisiteGuidee";
 
 /** Libellés courts du bouton de changement d'espace (l'en-tête est étroit ; le menu du profil garde le libellé complet). */
@@ -86,6 +86,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
     void api("notifications/lues", { methode: "POST" }).then(recharger, () => undefined);
   };
 
+  const { demanderDeconnexion, confirmation } = useDeconnexion();
   return (
     <header className="print:hidden flex items-center gap-3 px-4 pb-3 pt-6 sm:gap-4 sm:px-8 sm:pt-8">
       <button
@@ -222,7 +223,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
               <Link href="/compte" onClick={() => setProfileOpen(false)} className="flex items-center gap-2.5 px-4 py-3 text-sm font-medium text-ink hover:bg-paper">
                 <UserRound size={16} /> Mon compte
               </Link>
-              <button type="button" onClick={deconnecter} className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-sm font-medium text-danger hover:bg-danger-soft">
+              <button type="button" onClick={demanderDeconnexion} className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-sm font-medium text-danger hover:bg-danger-soft">
                 <LogOut size={16} /> Déconnexion
               </button>
             </div>
@@ -267,6 +268,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
           );
         })()}
       </Modal>
+      {confirmation}
     </header>
   );
 }

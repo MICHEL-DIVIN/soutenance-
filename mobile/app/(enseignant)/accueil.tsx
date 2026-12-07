@@ -10,10 +10,11 @@ import { HomeHeader } from "@/components/HomeHeader";
 import { GroupCard, MenuRow } from "@/components/ProfilParts";
 import { SeanceLigne } from "@/components/SeanceLigne";
 import { SectionHeader } from "@/components/SectionHeader";
-import { SubjectGrid, type UERate } from "@/components/SubjectGrid";
+import { ClassesGrid, type ClasseResume } from "@/components/ClassesGrid";
 import { SqueletteGrille, SqueletteLignes } from "@/components/Squelette";
 import { Bandeau } from "@/components/Ui";
 import { useApi } from "@/lib/api";
+import { classesDe } from "@/lib/classesEnseignant";
 import { useAvatar } from "@/lib/avatar";
 import { dateHeure, dateISO, formatCourt, libelleRelatif, peutDemarrer } from "@/lib/dates";
 import { debutPeriodeTousCycles } from "@/lib/lmd";
@@ -22,6 +23,7 @@ import { useSession } from "@/lib/session";
 import type { FicheVue, MesUE, Notification, Referentiel, SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 // Illustration détourée (agenda, livres, horloge) : mêmes règles de placement que celles de l'accueil étudiant (bas droite, débordante).
 const IMG_AGENDA = require("../../assets/images/hero_enseignant_agenda.png");
@@ -29,7 +31,7 @@ const IMG_AGENDA_RATIO = 900 / 530;
 
 const pourcentage = (presents: number, inscrits: number) => (inscrits ? Math.round((presents / inscrits) * 100) : null);
 
-/** Accueil enseignant : la séance du moment (CU23), les fiches à signer (CU7), l'assiduité (CU27), puis les séances du jour (CU20) et les raccourcis (CU8, CU27). */
+/** Accueil enseignant : la séance du moment (CU23), les fiches à signer (CU7), l'assiduité (CU27), puis les séances du jour (CU20), ses classes (chacune ouvre l'appel du jour et ses UE) et les raccourcis (CU8, CU27). */
 export default function AccueilEnseignant() {
   const { profil } = useSession();
   const { uri: photoUri } = useAvatar(profil?.matricule ?? null);
@@ -38,7 +40,7 @@ export default function AccueilEnseignant() {
   const [rafraichissement, setRafraichissement] = useState(false);
   const { demarrer, enCours: demarrage, erreur: erreurDemarrage } = useDemarrerSeance();
 
-  const { donnees: seancesDuJour, erreur, recharger: rechargerJour } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 20_000);
+  const { donnees: seancesDuJour, erreur, nature, recharger: rechargerJour } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 20_000);
   const { donnees: fiches, recharger: rechargerFiches } = useApi<FicheVue[]>("fiches?statut=toutes");
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
   const { donnees: ues, erreur: erreurUes } = useApi<MesUE>("enseignant/ues");
@@ -61,20 +63,24 @@ export default function AccueilEnseignant() {
   );
   const recentes = miennes.slice(-8).map((s) => pourcentage(s.nbPresents, s.nbInscrits) ?? 0);
 
-  const tauxParUE: UERate[] = useMemo(() => {
-    const parCode = new Map<string, { ue: { code: string; nom: string }; presents: number; inscrits: number }>();
-    for (const s of miennes) {
-      const cur = parCode.get(s.ue.code) ?? { ue: s.ue, presents: 0, inscrits: 0 };
-      cur.presents += s.nbPresents;
-      cur.inscrits += s.nbInscrits;
-      parCode.set(s.ue.code, cur);
-    }
-    // Toutes les UE assurées figurent dans la grille, même sans séance effectuée ce semestre.
-    return (ues ?? []).map(({ ue }) => {
-      const v = parCode.get(ue.code);
-      return { ue, rate: v ? pourcentage(v.presents, v.inscrits) : null };
-    });
-  }, [miennes, ues]);
+  // Une carte par classe : présence du semestre sur les séances assurées par l'enseignant, séances du jour.
+  const mesClasses: ClasseResume[] = useMemo(
+    () =>
+      classesDe(ues).map((c) => {
+        const ici = miennes.filter((s) => s.classe.id === c.id);
+        const duJourIci = (seancesDuJour ?? []).filter((s) => s.classe.id === c.id && s.enseignant.id === profil?.id && s.statut !== "annulee" && s.statut !== "reportee");
+        return {
+          ...c,
+          taux: pourcentage(
+            ici.reduce((n, s) => n + s.nbPresents, 0),
+            ici.reduce((n, s) => n + s.nbInscrits, 0)
+          ),
+          aujourdhui: duJourIci.length,
+          appelEnCours: duJourIci.some((s) => s.statut === "en_cours"),
+        };
+      }),
+    [ues, miennes, seancesDuJour, profil?.id]
+  );
 
   const nonLues = (notifications ?? []).filter((n) => !n.lue).length;
   const aSigner = (fiches ?? []).filter((f) => f.statutSignature === "en_attente");
@@ -148,8 +154,6 @@ export default function AccueilEnseignant() {
     content: <AssiduiteCoursCard semestre="ce semestre" taux={taux} seances={miennes.length} recentes={recentes} onPress={() => router.push("/assiduite")} />,
   });
 
-  const ueParCode = new Map((ues ?? []).map((m) => [m.ue.code, m.ue.id]));
-
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <HomeHeader
@@ -173,7 +177,7 @@ export default function AccueilEnseignant() {
         }}
         refreshControl={<RefreshControl refreshing={rafraichissement} onRefresh={rafraichir} tintColor={colors.primary} />}
       >
-        {erreur && <Bandeau texte={erreur} />}
+        <ErreurChargement compact erreur={erreur} nature={nature} aDesDonnees={!!seancesDuJour} onReessayer={rechargerJour} />
         {erreurDemarrage && <Bandeau texte={erreurDemarrage} />}
         <Apparition>
           <View style={styles.hero}>
@@ -197,16 +201,13 @@ export default function AccueilEnseignant() {
         </Apparition>
 
         <Apparition delai={PAS_CASCADE * 3} style={styles.section}>
-          <SectionHeader title="Mes UE" onAction={tauxParUE.length > 0 ? () => router.push("/assiduite") : undefined} />
+          <SectionHeader title="Mes classes" onAction={mesClasses.length > 0 ? () => router.push("/(enseignant)/seances") : undefined} />
           {ues === null && !erreurUes ? (
-            <SqueletteGrille cellules={3} />
-          ) : tauxParUE.length === 0 ? (
-            <EmptyState icon="book-outline" title="Aucune UE assurée" />
+            <SqueletteGrille cellules={2} />
+          ) : mesClasses.length === 0 ? (
+            <EmptyState icon="people-outline" title="Aucune classe pour l'instant" text="Vos classes apparaissent ici dès qu'un créneau publié vous est affecté." />
           ) : (
-            <SubjectGrid
-              items={tauxParUE}
-              onPress={(ue) => router.push({ pathname: "/assiduite", params: { ueId: ueParCode.get(ue.code) ?? "" } })}
-            />
+            <ClassesGrid classes={mesClasses} onPress={(c) => router.push({ pathname: "/classe/[id]", params: { id: c.id } })} />
           )}
         </Apparition>
 

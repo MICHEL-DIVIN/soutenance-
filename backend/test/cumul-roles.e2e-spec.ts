@@ -85,8 +85,8 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
 
     const dep = await http().post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `CUM-${Date.now()}` }).expect(201);
     departementId = dep.body.id;
-    const classe1 = await http().post("/classes").set("Cookie", cookieDirection).send({ nom: "L3 GL cumul", filiere: "GL", niveau: "L3", departementId }).expect(201);
-    const classe2 = await http().post("/classes").set("Cookie", cookieDirection).send({ nom: "L2 GL cumul", filiere: "GL", niveau: "L2", departementId }).expect(201);
+    const classe1 = await http().post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L3 GL cumul", filiere: "GL", niveau: "L3", departementId }).expect(201);
+    const classe2 = await http().post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L2 GL cumul", filiere: "GL", niveau: "L2", departementId }).expect(201);
     const ue = await http().post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `CUM-${Date.now()}`, volumeHoraire: 40, departementId }).expect(201);
     const salle1 = await http().post("/salles").set("Cookie", cookieDirection).send({ nom: "CUM1", capacite: 30, batiment: "A" }).expect(201);
     const salle2 = await http().post("/salles").set("Cookie", cookieDirection).send({ nom: "CUM2", capacite: 30, batiment: "A" }).expect(201);

@@ -20,11 +20,12 @@ import { periodeCourante } from "../../planification/regles.js";
 import { SequenceService } from "../../common/services/sequence.service.js";
 import { SmsGatewayService } from "../../auth/services/sms/sms-gateway.service.js";
 import { genererId } from "../../common/util/id-generator.js";
-import { erreurFormatTelephone, normaliserTelephone } from "../../auth/securite.js";
+import { erreurFormatTelephone, MESSAGE_FORMAT_TELEPHONE, normaliserTelephone } from "../../auth/securite.js";
 import { ConflitException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { LIENS_FILIATION_UNIQUES, type LienFiliation } from "../entities/enums.js";
 import type { AjouterParentDto, InscrireEtudiantDto, ModifierEtudiantDto, ModifierParentDto } from "../dto/etudiant.dto.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
+import { erreurPrefixeMatricule, FORMAT_MATRICULE, formaterMatricule, prefixeMatricule } from "../matricule.js";
 
 /** Une photo d'identité réduite côté navigateur pèse quelques centaines de Ko ; 3 Mo laisse une marge confortable. */
 export const TAILLE_MAX_PHOTO = 3 * 1024 * 1024;
@@ -111,15 +112,14 @@ export class EtudiantsService {
     return classeId ? vues.filter((v) => v.inscription?.classeId === classeId) : vues;
   }
 
-  /** CU9 : première inscription - attribue un matricule unique (`CIRAS-{année}-{n}`, compteur atomique par
-   * année), ouvre le compte en `en_attente_activation` (activé plus tard par l'étudiant lui-même, CU24), et
+  /** CU9 : première inscription - attribue un matricule unique (« 24LC05 », voir `dossier/matricule.ts`), ouvre le compte en `en_attente_activation` (activé plus tard par l'étudiant lui-même, CU24), et
    * envoie un SMS avec le matricule si un numéro est connu. Le téléphone est facultatif : la secrétaire n'en
    * note pas toujours. Le matricule reste affiché à l'écran même si le SMS échoue ou n'est pas envoyé : la
    * Scolarité le remet alors à l'étudiant. */
   async inscrireNouvelEtudiant(dto: InscrireEtudiantDto) {
     // Facultatif : la secrétaire ne note pas toujours le numéro (complété plus tard, voir `renseignerTelephone`).
     const contact = dto.contact?.trim() ? normaliserTelephone(dto.contact) : null;
-    if (contact && erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
+    if (contact && erreurFormatTelephone(contact)) throw new InvalideException(MESSAGE_FORMAT_TELEPHONE);
 
     this.validerDateNaissance(dto.dateNaissance);
 
@@ -197,11 +197,36 @@ export class EtudiantsService {
   async creerDansTransaction(
     manager: EntityManager,
     annee: AnneeAcademiqueEntity,
-    saisie: { nom: string; prenom: string; dateNaissance: string; contact: string | null; classeId: string; dateInscription: string; parents: { nom: string; prenom: string; contact: string; lienFiliation: LienFiliation }[] },
+    saisie: {
+      nom: string;
+      prenom: string;
+      dateNaissance: string;
+      contact: string | null;
+      classeId: string;
+      dateInscription: string;
+      parents: { nom: string; prenom: string; contact: string; lienFiliation: LienFiliation }[];
+      /** Matricule déjà imprimé sur la carte (import) : repris tel quel, l'unicité est vérifiée par l'appelant. */
+      matricule?: string | null;
+    },
   ): Promise<EtudiantEntity> {
-    const prefixe = `CIRAS-${annee.libelle.slice(0, 4)}-`;
-    const n = await this.sequences.prochaineValeur(manager, `etudiant_matricule_${prefixe}`);
-    const matricule = `${prefixe}${String(n).padStart(4, "0")}`;
+    // Matricule de la carte d'étudiant (« 24LC05 ») : année d'entrée, cycle, lettre de la classe, numéro d'ordre
+    // par année et par lettre. Attribué ici, à la première inscription seulement : il ne change plus ensuite.
+    const classe = await manager.getRepository(ClasseEntity).findOne({ where: { id: saisie.classeId } });
+    if (!classe) throw new IntrouvableException("Classe introuvable.");
+    let matricule: string;
+    const repris = saisie.matricule ? FORMAT_MATRICULE.exec(saisie.matricule) : null;
+    const erreurCode = repris ? null : erreurPrefixeMatricule(classe);
+    if (erreurCode) throw new InvalideException(erreurCode);
+    if (repris) {
+      // Carte déjà imprimée : on garde son numéro, et le compteur de son préfixe passe au-dessus pour ne jamais
+      // le redonner à un autre étudiant.
+      matricule = repris[0];
+      await this.sequences.releverAuMoins(manager, `etudiant_matricule_${repris[1]}`, Number(repris[2]));
+    } else {
+      const prefixe = prefixeMatricule(annee, classe);
+      const n = await this.sequences.prochaineValeur(manager, `etudiant_matricule_${prefixe}`);
+      matricule = formaterMatricule(prefixe, n);
+    }
 
     const repoEtudiants = manager.getRepository(EtudiantEntity);
     const etudiant = await repoEtudiants.save(
@@ -242,7 +267,7 @@ export class EtudiantsService {
    * son matricule. Une fois le compte activé, c'est l'étudiant qui change son numéro lui-même (CU34). */
   async renseignerTelephone(id: string, brut: string) {
     const contact = normaliserTelephone(brut);
-    if (erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
+    if (erreurFormatTelephone(contact)) throw new InvalideException(MESSAGE_FORMAT_TELEPHONE);
     const etudiant = await this.chargerEtudiant(id);
     if (etudiant.statutCompte !== "en_attente_activation") {
       throw new ConflitException("Compte déjà activé : l'étudiant change lui-même son numéro depuis l'application.");
@@ -271,7 +296,7 @@ export class EtudiantsService {
 
     if (dto.contact !== undefined) {
       const contact = normaliserTelephone(dto.contact);
-      if (erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
+      if (erreurFormatTelephone(contact)) throw new InvalideException(MESSAGE_FORMAT_TELEPHONE);
       if (contact !== etudiant.contact) {
         const existant = await this.utilisateurs.findOne({ where: { contact } });
         if (existant && existant.id !== id) throw new ConflitException("Ce numéro de téléphone est déjà associé à un autre compte.");
@@ -367,7 +392,7 @@ export class EtudiantsService {
     if (!parent) throw new IntrouvableException("Ce parent n'est pas rattaché à cet étudiant.");
 
     const contact = dto.contact !== undefined ? normaliserTelephone(dto.contact) : parent.contact;
-    if (dto.contact !== undefined && erreurFormatTelephone(contact)) throw new InvalideException("Numéro de téléphone invalide.");
+    if (dto.contact !== undefined && erreurFormatTelephone(contact)) throw new InvalideException(MESSAGE_FORMAT_TELEPHONE);
     if (dto.nom !== undefined && !dto.nom.trim()) throw new InvalideException("Le nom ne peut pas être vide.");
     if (dto.prenom !== undefined && !dto.prenom.trim()) throw new InvalideException("Le prénom ne peut pas être vide.");
 

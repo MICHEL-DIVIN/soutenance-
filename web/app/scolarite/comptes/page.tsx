@@ -13,6 +13,7 @@ import { formatHorodatage } from "@/lib/dates";
 import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ChampRecherche } from "@/components/ui/ChampRecherche";
 import { AUCUNE_CLASSE, ChampsFiltreClasses, classesFiltrees, correspond, type FiltreClasses } from "@/components/ui/FiltreClasses";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 type Filtres = { q: string; classe: FiltreClasses; statut: string; appareil: string; telephone: string };
 const AUCUN_FILTRE: Filtres = { q: "", classe: AUCUNE_CLASSE, statut: "", appareil: "", telephone: "" };
@@ -49,7 +50,7 @@ export default function PageComptesEtudiants() {
   const { referentiel } = useReferentiel();
   // Les comptes ne portent pas la classe : on la reprend de la liste des étudiants (inscription de l'année en
   // cours) et on filtre ici, sur la liste complète, plutôt que de rappeler l'API à chaque frappe.
-  const { donnees: comptes, erreur, recharger } = useDonnees<CompteEtudiantVue[]>("comptes-etudiants");
+  const { donnees: comptes, erreur, nature, recharger } = useDonnees<CompteEtudiantVue[]>("comptes-etudiants");
   const { donnees: etudiants, erreur: erreurEtudiants } = useDonnees<EtudiantVue[]>("etudiants");
   const [filtres, setFiltres] = useState<Filtres>(AUCUN_FILTRE);
   const [action, setAction] = useState<Action | null>(null);
@@ -150,7 +151,7 @@ export default function PageComptesEtudiants() {
           </Bouton>
         )}
       </BarreFiltres>
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={comptes !== null} onReessayer={recharger} accueil="/scolarite" />
       {erreurEtudiants && <Alerte>Classes indisponibles : {erreurEtudiants}</Alerte>}
       {chargement && <Chargement />}
       {comptes && (

@@ -1,3 +1,4 @@
+import { estTelephoneValide, MESSAGE_FORMAT_TELEPHONE } from "@/lib/telephone";
 import { NextResponse } from "next/server";
 import type { EtudiantVue, ReponseSms } from "@/lib/api-types";
 import {
@@ -37,7 +38,7 @@ function exigerRobustesse(motDePasse: string) {
 
 function verifierFormatTelephone(contact: string): string {
   const normalise = normaliserTelephone(contact);
-  if (!/^\+?\d{9,15}$/.test(normalise)) throw invalide("Numéro de téléphone invalide.");
+  if (!estTelephoneValide(normalise)) throw invalide(MESSAGE_FORMAT_TELEPHONE);
   return normalise;
 }
 

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { IdentityModule } from "../identity/identity.module.js";
+import { AuthModule } from "../auth/auth.module.js";
 import { DepartementEntity } from "./entities/departement.entity.js";
 import { ClasseEntity } from "./entities/classe.entity.js";
 import { UeEntity } from "./entities/ue.entity.js";
@@ -28,6 +29,8 @@ import { SemestresController } from "./semestres.controller.js";
 import { SeancesController } from "./seances.controller.js";
 import { ChargeController } from "./charge.controller.js";
 import { EvenementsAcademiquesController } from "./evenements-academiques.controller.js";
+import { AffectationsController } from "./affectations.controller.js";
+import { AffectationsService } from "./services/affectations.service.js";
 
 /**
  * CU9(structure)/10/11/12/13/32 - structure académique, créneaux, séances, charge enseignants.
@@ -40,6 +43,7 @@ import { EvenementsAcademiquesController } from "./evenements-academiques.contro
 @Module({
   imports: [
     IdentityModule,
+    AuthModule,
     TypeOrmModule.forFeature([
       DepartementEntity,
       ClasseEntity,
@@ -56,8 +60,8 @@ import { EvenementsAcademiquesController } from "./evenements-academiques.contro
       FicheDeCoursEntity,
     ]),
   ],
-  controllers: [ReferentielController, StructureController, CreneauxController, SemestresController, SeancesController, ChargeController, EvenementsAcademiquesController],
-  providers: [ReferentielService, StructureService, CreneauxService, SeancesService, ChargeService, SeanceVueService, EvenementsAcademiquesService],
+  controllers: [ReferentielController, StructureController, CreneauxController, SemestresController, SeancesController, ChargeController, EvenementsAcademiquesController, AffectationsController],
+  providers: [ReferentielService, StructureService, CreneauxService, SeancesService, ChargeService, SeanceVueService, EvenementsAcademiquesService, AffectationsService],
   exports: [TypeOrmModule, SeancesService, CreneauxService, SeanceVueService],
 })
 export class PlanificationModule {}

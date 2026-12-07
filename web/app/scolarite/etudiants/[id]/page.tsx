@@ -6,9 +6,10 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Check, MessageSquareText, Pencil, Phone, Plus, Send, Trash2, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { Alerte, BadgeCompte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, Onglets, useToast } from "@/components/ui/Kit";
+import { BadgeCompte, BadgeJustificatif, BadgePresence, Bouton, Chargement, EtatVide, Onglets, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
+import { useConfirmation } from "@/components/ui/Confirmation";
 import { FiltresPeriode } from "@/components/restitution/FiltresPeriode";
 import { StatutSms } from "@/components/auth/StatutSms";
 import { api, messageErreur, urlApi, useDonnees, useReferentiel } from "@/lib/client/api";
@@ -18,6 +19,8 @@ import { formatDate, formatDateLongue, formatHorodatage } from "@/lib/dates";
 import { FenetreRefus } from "@/components/justificatifs/FenetreRefus";
 import { EnteteFicheEtudiant } from "@/components/dossier/EnteteFicheEtudiant";
 import { FenetreExport } from "@/components/restitution/FenetreExport";
+import { EcranErreur } from "@/components/ui/EcranErreur";
+import { MESSAGE_FORMAT_TELEPHONE, MOTIF_TELEPHONE } from "@/lib/telephone";
 
 const LIBELLE_ENVOI: Record<StatutEnvoiSms, string> = {
   envoye: "envoyé",
@@ -39,6 +42,7 @@ function Ligne({ libelle, valeur }: { libelle: string; valeur: string }) {
 
 function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recharger: () => void }) {
   const notifier = useToast();
+  const confirmer = useConfirmation();
   const { referentiel } = useReferentiel();
   const [parentOuvert, setParentOuvert] = useState(false);
   const [parent, setParent] = useState({ nom: dossier.nom, prenom: "", contact: "", lienFiliation: "Mère" });
@@ -193,8 +197,14 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
                   icone={<Trash2 size={13} />}
                   aria-label="Retirer"
                   chargement={enCours}
-                  onClick={() => {
-                    if (confirm(`Retirer ${p.prenom} ${p.nom} des parents de cet étudiant ?`)) executer(() => api(`etudiants/${dossier.id}/parents/${p.id}`, { methode: "DELETE" }), "Parent retiré.");
+                  onClick={async () => {
+                    const ok = await confirmer({
+                      titre: "Retirer ce parent ?",
+                      texte: <>{p.prenom} {p.nom} ne sera plus rattaché à cet étudiant et ne recevra plus ses notifications.</>,
+                      bouton: "Retirer",
+                      danger: true,
+                    });
+                    if (ok) executer(() => api(`etudiants/${dossier.id}/parents/${p.id}`, { methode: "DELETE" }), "Parent retiré.");
                   }}
                 />
               </div>
@@ -219,8 +229,15 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
                   <button
                     type="button"
                     className="shrink-0 text-[11px] font-medium text-danger hover:underline"
-                    onClick={() => {
-                      if (confirm("Annuler ce message pas encore envoyé ?")) executer(() => api(`etudiants/${dossier.id}/messages/${n.id}`, { methode: "DELETE" }), "Message annulé.");
+                    onClick={async () => {
+                      const ok = await confirmer({
+                        titre: "Annuler ce message ?",
+                        texte: "Ce message n'a pas encore été envoyé aux parents. Une fois annulé, il ne partira pas.",
+                        bouton: "Annuler le message",
+                        annuler: "Garder le message",
+                        danger: true,
+                      });
+                      if (ok) executer(() => api(`etudiants/${dossier.id}/messages/${n.id}`, { methode: "DELETE" }), "Message annulé.");
                     }}
                   >
                     Annuler
@@ -259,7 +276,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
         ) : (
           <div className="flex flex-col gap-4">
             <FormField label="Numéro">
-              <input className={inputClasses} value={telephone ?? ""} onChange={(e) => setTelephone(e.target.value)} placeholder="+242 06 …" inputMode="tel" />
+              <input className={inputClasses} value={telephone ?? ""} onChange={(e) => setTelephone(e.target.value)} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
             </FormField>
             <ModalFooter>
               <Bouton variante="secondaire" onClick={() => setTelephone(null)}>
@@ -311,7 +328,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
             <input type="date" className={inputClasses} value={identite.dateNaissance} onChange={(e) => setIdentite({ ...identite, dateNaissance: e.target.value })} />
           </FormField>
           <FormField label="Téléphone">
-            <input className={inputClasses} value={identite.contact ?? ""} onChange={(e) => setIdentite({ ...identite, contact: e.target.value })} inputMode="tel" />
+            <input className={inputClasses} value={identite.contact ?? ""} onChange={(e) => setIdentite({ ...identite, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
           </FormField>
         </div>
         <ModalFooter>
@@ -338,7 +355,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
             <input className={inputClasses} value={parent.prenom} onChange={(e) => setParent({ ...parent, prenom: e.target.value })} />
           </FormField>
           <FormField label="Téléphone">
-            <input className={inputClasses} value={parent.contact} onChange={(e) => setParent({ ...parent, contact: e.target.value })} inputMode="tel" />
+            <input className={inputClasses} value={parent.contact} onChange={(e) => setParent({ ...parent, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
           </FormField>
           <FormField label="Lien de filiation">
             <Select
@@ -379,7 +396,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
                 <input className={inputClasses} value={parentEnEdition.prenom} onChange={(e) => setParentEnEdition({ ...parentEnEdition, prenom: e.target.value })} />
               </FormField>
               <FormField label="Téléphone">
-                <input className={inputClasses} value={parentEnEdition.contact} onChange={(e) => setParentEnEdition({ ...parentEnEdition, contact: e.target.value })} inputMode="tel" />
+                <input className={inputClasses} value={parentEnEdition.contact} onChange={(e) => setParentEnEdition({ ...parentEnEdition, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
               </FormField>
               <FormField label="Lien de filiation">
                 <Select
@@ -466,11 +483,11 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
   const annee = referentiel?.annees.find((a) => a.id === (anneeId || referentiel.anneeCouranteId));
   const requete = new URLSearchParams({ ...(anneeId && { anneeId }), ...(periode && { du: periode.du, au: periode.au }) }).toString();
-  const { donnees, erreur, recharger } = useDonnees<AssiduiteEtudiant>(`etudiants/${etudiantId}/assiduite${requete ? `?${requete}` : ""}`);
+  const { donnees, erreur, nature, recharger } = useDonnees<AssiduiteEtudiant>(`etudiants/${etudiantId}/assiduite${requete ? `?${requete}` : ""}`);
   const [action, setAction] = useState<string | null>(null);
   // Refus en cours de rédaction (motif obligatoire, lu par l'étudiant) - voir FenetreRefus.
   const [aRefuser, setARefuser] = useState<{ id: string; libelle: string } | null>(null);
-  if (erreur) return <Alerte>{erreur}</Alerte>;
+  if (erreur && !donnees) return <EcranErreur nature={nature ?? "inattendue"} message={erreur} onReessayer={recharger} accueil="/scolarite" />;
   if (!donnees) return <Chargement />;
   const { totaux } = donnees;
 
@@ -597,10 +614,10 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
 
 export default function PageDossierEtudiant() {
   const { id } = useParams<{ id: string }>();
-  const { donnees: dossier, erreur, recharger } = useDonnees<DossierEtudiant>(`etudiants/${id}`);
+  const { donnees: dossier, erreur, nature, recharger } = useDonnees<DossierEtudiant>(`etudiants/${id}`);
   const [onglet, setOnglet] = useState<"dossier" | "assiduite">("dossier");
 
-  if (erreur) return <Alerte>{erreur}</Alerte>;
+  if (erreur && !dossier) return <EcranErreur nature={nature ?? "inattendue"} message={erreur} onReessayer={recharger} accueil="/scolarite" titre={nature === "introuvable" ? "Étudiant introuvable" : undefined} />;
   if (!dossier) return <Chargement />;
 
   return (

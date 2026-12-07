@@ -61,7 +61,7 @@ export function SeanceLigne({
             <Text style={[styles.ue, annulee && { textDecorationLine: "line-through" }]} numberOfLines={2}>
               {s.ue.nom}
             </Text>
-            {s.statut !== "prevue" && <PastilleSeance statut={s.statut} />}
+            {(s.statut !== "prevue" || s.nonAssuree) && <PastilleSeance statut={s.statut} nonAssuree={s.nonAssuree} />}
           </View>
 
           <View style={styles.metas}>

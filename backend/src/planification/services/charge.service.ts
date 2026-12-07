@@ -33,11 +33,17 @@ export class ChargeService {
     ]);
 
     const duree = (e: EmploiDuTempsEntity) => (minutes(e.heureFin) - minutes(e.heureDebut)) / 60;
+    // Après un changement d'enseignant, le créneau de l'ancien est borné : il ne pèse plus dans sa charge une fois
+    // terminé (repère : aujourd'hui, ramené dans les dates du semestre consulté).
+    const semestre = semestreId ? await this.semestres.findOne({ where: { id: semestreId } }) : null;
+    const jour = dateDuJour();
+    const repere = !semestre ? jour : jour < semestre.dateDebut ? semestre.dateDebut : jour > semestre.dateFin ? semestre.dateFin : jour;
+    const enCours = creneaux.filter((c) => !c.valableAu || c.valableAu >= repere);
 
     return enseignants
       .map((e) => {
         const uesDeLenseignant = ues.filter((ue) => ue.titulaireId === e.id && (!filtres.departementId || ue.departementId === filtres.departementId));
-        const creneauxDeLenseignant = creneaux.filter((c) => c.enseignantId === e.id);
+        const creneauxDeLenseignant = enCours.filter((c) => c.enseignantId === e.id);
         return {
           enseignant: { id: e.id, nom: e.nom, prenom: e.prenom, matricule: e.matricule, specialite: e.specialite, statutCompte: e.statutCompte },
           ues: uesDeLenseignant.map((ue) => ({ id: ue.id, code: ue.code, nom: ue.nom, volumeHoraire: ue.volumeHoraire })),

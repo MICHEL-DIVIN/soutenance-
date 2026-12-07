@@ -28,6 +28,7 @@ import { BureauDeClasseEntity } from "../dossier/entities/bureau-de-classe.entit
 import { PresenceEntity } from "../pointage/entities/presence.entity.js";
 import { PieceJustificatifEntity } from "../pointage/entities/piece-justificatif.entity.js";
 import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
+import { formaterMatricule, prefixeMatricule } from "../dossier/matricule.js";
 
 /**
  * Jeu de démonstration RICHE (structure académique, étudiants, emploi du temps, historique de séances,
@@ -233,11 +234,11 @@ async function main() {
   const rt: DepartementEntity = { id: genererId("dep"), nom: "Réseaux & Télécoms", code: "RT" };
   await departementRepo.insert([gl, rt]);
 
-  const classe = (nom: string, filiere: string, niveau: ClasseEntity["niveau"], departementId: string): ClasseEntity =>
-    ({ id: genererId("cls"), nom, filiere, niveau, departementId } as ClasseEntity);
-  const l3gl = classe("L3 Génie Logiciel", "Génie Logiciel", "L3", gl.id);
-  const m1gl = classe("M1 Génie Logiciel", "Génie Logiciel", "M1", gl.id);
-  const l2rt = classe("L2 Réseaux & Télécoms", "Réseaux & Télécoms", "L2", rt.id);
+  const classe = (nom: string, filiere: string, niveau: ClasseEntity["niveau"], departementId: string, codeMatricule: string): ClasseEntity =>
+    ({ id: genererId("cls"), nom, filiere, niveau, departementId, codeMatricule } as ClasseEntity);
+  const l3gl = classe("L3 Génie Logiciel", "Génie Logiciel", "L3", gl.id, "LC");
+  const m1gl = classe("M1 Génie Logiciel", "Génie Logiciel", "M1", gl.id, "MC");
+  const l2rt = classe("L2 Réseaux & Télécoms", "Réseaux & Télécoms", "L2", rt.id, "RT");
   await classeRepo.insert([l3gl, m1gl, l2rt]);
 
   const salle = (nom: string, capacite: number, batiment: string): SalleEntity => ({ id: genererId("sal"), nom, capacite, batiment });
@@ -275,15 +276,21 @@ async function main() {
   await chapitreRepo.insert(chapitresAInserer.filter((c) => c.parentId !== null));
 
   // ---- Étudiants, parents, inscriptions ----
-  let sequence = 2; // CIRAS-0001 (ancien format) existe déjà ; les nouveaux suivent le format réel de l'app.
-  const prefixeMatricule = `CIRAS-${annee.libelle.slice(0, 4)}-`;
+  // CIRAS-0001 (ancien format, seed minimal) existe déjà ; les nouveaux suivent le format de la carte d'étudiant
+  // (« 24LC05 », voir dossier/matricule.ts), avec un compteur par préfixe comme l'application.
+  let sequence = 2; // sert seulement à rendre les numéros de téléphone uniques
+  const classesDemo = new Map([l3gl, m1gl, l2rt].map((c) => [c.id, c]));
+  const compteurs = new Map<string, number>();
   const nouveauxEtudiants: EtudiantEntity[] = [];
   const parents: ParentEntity[] = [];
   const inscriptions: InscriptionEntity[] = [];
   const parentesEtudiant: [string, string][] = []; // [etudiantId, parentId]
 
   const etudiant = (nom: string, prenom: string, classeId: string, parentInfo: [string, string, string], statutCompte: EtudiantEntity["statutCompte"] = "actif") => {
-    const matricule = `${prefixeMatricule}${String(sequence++).padStart(4, "0")}`;
+    const prefixe = prefixeMatricule(annee, classesDemo.get(classeId)!);
+    compteurs.set(prefixe, (compteurs.get(prefixe) ?? 0) + 1);
+    const matricule = formaterMatricule(prefixe, compteurs.get(prefixe)!);
+    sequence++;
     const contact = `+24206555${String(sequence).padStart(4, "0")}`;
     const e = {
       id: genererId("usr"),
@@ -337,7 +344,9 @@ async function main() {
 
   await etudiantRepo.insert(nouveauxEtudiants);
   await parentRepo.insert(parents);
-  await dataSource.query(`INSERT INTO sequences (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = GREATEST(sequences.value, EXCLUDED.value)`, [`etudiant_matricule_${prefixeMatricule}`, sequence - 1]);
+  for (const [prefixe, valeur] of compteurs) {
+    await dataSource.query(`INSERT INTO sequences (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = GREATEST(sequences.value, EXCLUDED.value)`, [`etudiant_matricule_${prefixe}`, valeur]);
+  }
   for (const [etudiantId, parentId] of parentesEtudiant) {
     await dataSource.createQueryBuilder().relation(EtudiantEntity, "parents").of(etudiantId).add(parentId);
   }

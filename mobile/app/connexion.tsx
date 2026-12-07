@@ -101,9 +101,10 @@ export default function ConnexionScreen() {
         </Apparition>
 
         <Apparition delai={8 * PAS_CASCADE} style={styles.activation}>
-          <Text style={styles.activationTitre}>Nouvel étudiant ?</Text>
-          <Text style={styles.activationTexte}>Activez votre compte avec le matricule reçu à l&apos;inscription et votre numéro de téléphone.</Text>
-          <Button label="Activer mon compte" variant="outline" icon="sparkles-outline" onPress={() => router.push("/activation")} style={{ marginTop: 12 }} />
+          <Text style={styles.activationTexte}>Première connexion ?</Text>
+          <Pressable onPress={() => router.push("/activation")} hitSlop={8}>
+            <Text style={styles.lienTexte}>Activer mon compte</Text>
+          </Pressable>
         </Apparition>
       </Ecran>
     </KeyboardAvoidingView>
@@ -120,7 +121,7 @@ const styles = StyleSheet.create({
   sous: { fontFamily: fontFamily.body, fontSize: 14.5, color: colors.inkSecondary, marginTop: 4 },
   lien: { alignSelf: "center", paddingVertical: 16 },
   lienTexte: { fontFamily: fontFamily.bodySemiBold, fontSize: 14.5, color: colors.primary },
-  activation: { marginTop: 8, padding: 16, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderLight },
-  activationTitre: { fontFamily: fontFamily.bodyBold, fontSize: 16, color: colors.ink },
-  activationTexte: { fontFamily: fontFamily.body, fontSize: 13.5, color: colors.inkSecondary, marginTop: 4, lineHeight: 19 },
+  // Simple ligne sous un filet : pas de carte ni d'icône décorative.
+  activation: { marginTop: 8, paddingTop: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderLight, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
+  activationTexte: { fontFamily: fontFamily.body, fontSize: 14, color: colors.inkSecondary },
 });

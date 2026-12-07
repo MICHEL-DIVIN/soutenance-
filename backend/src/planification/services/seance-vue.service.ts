@@ -5,7 +5,7 @@ import { SeanceEntity } from "../entities/seance.entity.js";
 import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../../suivi/entities/fiche-de-cours.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
-import { finDeSeance, nomComplet } from "../regles.js";
+import { estNonAssuree, finDeSeance, nomComplet } from "../regles.js";
 
 /** Relations qu'un `SeanceEntity` doit porter avant d'être passé à `construire`/`une` - sans elles, la vue
  * serait incomplète silencieusement plutôt que de planter, d'où cette constante partagée par les appelants. */
@@ -72,6 +72,7 @@ export class SeanceVueService {
         heureDebut: seance.heureDebut,
         heureFin: seance.heureFin,
         statut: seance.statut,
+        nonAssuree: estNonAssuree(seance),
         ue: { id: edt.ue.id, code: edt.ue.code, nom: edt.ue.nom },
         classe: { id: edt.classe.id, nom: edt.classe.nom },
         salle: { id: salle.id, nom: salle.nom, exceptionnelle: seance.salleId !== null },

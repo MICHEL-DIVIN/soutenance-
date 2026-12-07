@@ -1,5 +1,6 @@
 import { erreurFormatTelephone, normaliserTelephone } from "../../auth/securite.js";
 import { normaliserLibelle } from "../../common/util/texte.js";
+import { lireMatricule } from "../matricule.js";
 import type { LienFiliation } from "../entities/enums.js";
 
 /**
@@ -35,6 +36,8 @@ export type SaisieInscription = {
   /** AAAA-MM-JJ ; `null` : date du jour à l'import. */
   dateInscription: string | null;
   parent: ParentImporte | null;
+  /** Matricule déjà imprimé sur la carte (« 24LC05 ») : repris tel quel ; `null` → l'application en attribue un. */
+  matricule: string | null;
 };
 
 /** `ligne` : numéro de ligne tel qu'Excel l'affiche. `erreurs` rejettent la ligne ; `avertissements` non. */
@@ -63,13 +66,15 @@ const COLONNES = {
   parentPrenom: ["parent_prenom", "prenom_parent", "prenom_du_parent", "prenom_du_tuteur"],
   parentTelephone: ["parent_telephone", "telephone_parent", "tel_parent", "contact_parent", "telephone_du_parent", "telephone_du_tuteur"],
   parentLien: ["parent_lien", "lien", "lien_parent", "lien_filiation", "lien_de_parente"],
+  matricule: ["matricule", "matricules", "n_matricule", "no_matricule", "num_matricule", "numero_matricule", "numero_de_matricule"],
 } as const;
 
 export type Colonne = keyof typeof COLONNES;
 export const COLONNES_OBLIGATOIRES: Colonne[] = ["nom", "prenom", "dateNaissance", "classe"];
 
 /** En-tête du modèle remis à la secrétaire (page d'import du site). */
-export const ENTETE_MODELE = "nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien";
+/** `matricule` est facultatif : à remplir pour un étudiant qui a déjà sa carte (« 24LC05 »), à laisser vide sinon. */
+export const ENTETE_MODELE = "nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien;matricule";
 
 /** Excel enregistre le CSV en Windows-1252 sauf si l'on choisit « CSV UTF-8 » : on essaie UTF-8 strict, et l'on se
  * replie sur Windows-1252 au premier octet invalide (sinon « Élodie » devient « �lodie »). */
@@ -193,8 +198,8 @@ export function lireTelephone(brut: string, quoi: string): { numero: string | nu
   }
   const n = normaliserTelephone(t);
   if (!erreurFormatTelephone(n)) return { numero: n, avertissement: null };
-  if (/^[4-6]\d{7}$/.test(n)) return { numero: `0${n}`, avertissement: `${quoi} « ${t} » : 0 initial effacé par Excel, rétabli (0${n}).` };
-  return { numero: null, avertissement: `${quoi} « ${t} » illisible : à compléter.` };
+  if (/^[456]\d{7}$/.test(n)) return { numero: normaliserTelephone(`0${n}`), avertissement: `${quoi} « ${t} » : 0 initial effacé par Excel, rétabli (0${n}).` };
+  return { numero: null, avertissement: `${quoi} « ${t} » illisible ou non congolais (9 chiffres, ex. 06 123 45 67) : à compléter.` };
 }
 
 function positions(entete: string[]): Record<Colonne, number> {
@@ -263,6 +268,11 @@ export function analyserListe(texte: string, aujourdhui: string): ResultatLectur
     const tel = lireTelephone(brut.telephone, "Téléphone");
     if (tel.avertissement) avertissements.push(tel.avertissement);
 
+    // Un matricule illisible rejette la ligne : en attribuer un autre en silence donnerait à l'étudiant un
+    // identifiant différent de celui de sa carte.
+    const matricule = brut.matricule ? lireMatricule(brut.matricule) : null;
+    if (brut.matricule && !matricule) erreurs.push(`Matricule « ${brut.matricule} » illisible : format de la carte d'étudiant attendu, ex. 24LC05.`);
+
     // Un parent inexploitable est écarté, l'étudiant reste inscrit : le parent s'ajoute ensuite dans le dossier.
     let parent: ParentImporte | null = null;
     if (brut.parentNom || brut.parentPrenom || brut.parentTelephone) {
@@ -278,7 +288,7 @@ export function analyserListe(texte: string, aujourdhui: string): ResultatLectur
 
     const saisie: SaisieInscription | null = erreurs.length
       ? null
-      : { nom: brut.nom, prenom: brut.prenom, dateNaissance: dateNaissance!, classe: brut.classe, telephone: tel.numero, dateInscription, parent };
+      : { nom: brut.nom, prenom: brut.prenom, dateNaissance: dateNaissance!, classe: brut.classe, telephone: tel.numero, dateInscription, parent, matricule };
     return { ligne: numero, brut, saisie, erreurs, avertissements };
   });
   return { erreurFichier: null, lignes, ligneEntete, formatDates };

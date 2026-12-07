@@ -5,10 +5,11 @@ import Link from "next/link";
 import { CalendarCheck, FileClock, Percent, SlidersHorizontal, UserX, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
-import { Alerte, BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
+import { BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { Select } from "@/components/ui/Select";
 import { CalendrierWidget } from "@/components/dashboard/CalendrierWidget";
 import { useDonnees, useReferentiel } from "@/lib/client/api";
+import { periodeParDefaut } from "@/lib/client/periodes";
 import type { TableauDeBord } from "@/lib/api-types";
 import { ajouterJours, formatDateCourte } from "@/lib/dates";
 import { FiltresPeriode } from "./FiltresPeriode";
@@ -17,6 +18,7 @@ import { ActionBandeau, BandeauAccueil, PastilleBandeau } from "@/components/das
 import { JaugeTaux } from "@/components/dashboard/JaugeTaux";
 import { CarteAdoption } from "@/components/dashboard/CarteAdoption";
 import { FenetreExport, type EtatExport } from "./FenetreExport";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 /** Exports du tableau de bord : la synthèse (ou une seule de ses parties), ou le détail des présences. */
 const ETATS_EXPORT_TABLEAU: EtatExport[] = [
@@ -94,11 +96,11 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
   const [classeId, setClasseId] = useState("");
   const [ueId, setUeId] = useState("");
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
-  const semestre = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId);
-  const du = periode?.du ?? semestre?.dateDebut ?? "";
-  const au = periode?.au ?? referentiel?.aujourdhui ?? "";
+  const defaut = referentiel ? periodeParDefaut(referentiel) : null;
+  const du = periode?.du ?? defaut?.du ?? "";
+  const au = periode?.au ?? defaut?.au ?? "";
   const query = new URLSearchParams({ du, au, ...(classeId && { classeId }), ...(ueId && { ueId }) });
-  const { donnees: t, erreur } = useDonnees<TableauDeBord>(referentiel ? `tableau-de-bord?${query}` : null);
+  const { donnees: t, erreur, nature, recharger } = useDonnees<TableauDeBord>(referentiel ? `tableau-de-bord?${query}` : null);
   const classeChoisie = referentiel?.classes.find((c) => c.id === classeId);
   const ueChoisie = referentiel?.ues.find((u) => u.id === ueId);
   const nombreFiltresActifs = Number(Boolean(classeId)) + Number(Boolean(ueId)) + Number(Boolean(periode));
@@ -196,7 +198,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
       />
 
 
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={t !== null} onReessayer={recharger} />
       {!t && !erreur && <Chargement />}
       {t && t.seancesEffectuees === 0 && <EtatVide titre="Aucune séance effectuée sur ce périmètre" />}
       {t && t.seancesEffectuees > 0 && (

@@ -50,7 +50,8 @@ export type Departement = { id: string; nom: string; code: string };
 export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2" | "D1" | "D2" | "D3";
 export const NIVEAUX: Niveau[] = ["L1", "L2", "L3", "M1", "M2", "D1", "D2", "D3"];
 
-export type Classe = { id: string; nom: string; filiere: string; niveau: Niveau; departementId: string };
+/** `codeMatricule` : code de la filière dans le matricule des nouveaux inscrits (« 24LC05 » : LC, « 25RT45 » : RT). */
+export type Classe = { id: string; nom: string; filiere: string; niveau: Niveau; departementId: string; codeMatricule?: string | null };
 
 export type UE = {
   id: string;
@@ -132,6 +133,9 @@ export type EmploiDuTemps = {
   classeId: string;
   salleId: string;
   semestreId: string;
+  /** Bornes posées lors d'un changement d'enseignant en cours de semestre (sinon tout le semestre). */
+  valableDu?: string | null;
+  valableAu?: string | null;
 };
 
 export type StatutSeance = "prevue" | "en_cours" | "effectuee" | "annulee" | "reportee";

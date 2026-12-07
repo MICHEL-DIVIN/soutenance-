@@ -10,7 +10,6 @@ import { anchorOf, PopupSheet, SheetOption, type Anchor } from "@/components/Pop
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Segments } from "@/components/Segments";
 import { SqueletteLignes } from "@/components/Squelette";
-import { Bandeau } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { useRafraichissementManuel } from "@/lib/rafraichissement";
 import { ajouterJours, dateISO } from "@/lib/dates";
@@ -18,6 +17,7 @@ import type { CahierEntree } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 type Vue = "liste" | "livre";
 
@@ -28,7 +28,7 @@ export default function CahierDeTexteScreen() {
   const [ueCode, setUeCode] = useState("");
   const [vue, setVue] = useState<Vue>("liste");
   const jours = periode === "30j" ? 30 : periode === "7j" ? 7 : 0;
-  const { donnees, erreur, recharger } = useApi<CahierEntree[]>(jours ? `cahier-de-texte?du=${ajouterJours(dateISO(), -jours)}` : "cahier-de-texte");
+  const { donnees, erreur, nature, recharger } = useApi<CahierEntree[]>(jours ? `cahier-de-texte?du=${ajouterJours(dateISO(), -jours)}` : "cahier-de-texte");
 
   const manuel = useRafraichissementManuel(recharger);
 
@@ -68,7 +68,7 @@ export default function CahierDeTexteScreen() {
           </View>
         </View>
 
-        {erreur && <Bandeau texte={erreur} />}
+        <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!donnees} onReessayer={recharger} />
         {!donnees && !erreur && <SqueletteLignes lignes={3} />}
         {donnees && entrees.length === 0 && (
           <EmptyState icon="book-outline" title="Aucune séance documentée" text={periode !== "tout" || ueCode ? "Essayez une période plus large ou une autre UE." : undefined} />

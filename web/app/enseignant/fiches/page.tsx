@@ -14,11 +14,12 @@ import type { FicheVue } from "@/lib/api-types";
 import type { StatutSignature } from "@/lib/domain";
 import { formatDateLongue } from "@/lib/dates";
 import { erreurSignature } from "@/lib/signature";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 export default function PageFichesASigner() {
   const notifier = useToast();
   const [onglet, setOnglet] = useState<StatutSignature>("en_attente");
-  const { donnees: toutes, erreur, recharger } = useDonnees<FicheVue[]>("fiches?statut=toutes");
+  const { donnees: toutes, erreur, nature, recharger } = useDonnees<FicheVue[]>("fiches?statut=toutes");
   // Un enseignant signe les fiches de plusieurs UE et classes : les mêmes filtres que sur toutes ses pages.
   const filtres = useFiltresEnseignement();
   const donnees = toutes?.filter((f) => (!filtres.ueId || f.seance.ue.id === filtres.ueId) && (!filtres.classeId || f.seance.classe.id === filtres.classeId)) ?? null;
@@ -78,7 +79,7 @@ export default function PageFichesASigner() {
       <div className="mb-5 flex flex-wrap gap-2">
         <FiltresEnseignement filtres={filtres} />
       </div>
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={toutes !== null} onReessayer={recharger} accueil="/enseignant" />
       {!donnees && <Chargement />}
       {donnees && liste.length === 0 && (
         <EtatVide

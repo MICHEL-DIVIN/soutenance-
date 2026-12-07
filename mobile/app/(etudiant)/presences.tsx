@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Segments } from "@/components/Segments";
 import { rateTone } from "@/components/SubjectGrid";
 import { SqueletteLignes } from "@/components/Squelette";
-import { Bandeau, PastilleJustificatif, PastillePresence, Titre } from "@/components/Ui";
+import { PastilleJustificatif, PastillePresence, Titre } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { animerDepliage } from "@/lib/depliage";
 import { useRafraichissementManuel } from "@/lib/rafraichissement";
@@ -20,6 +20,7 @@ import type { PresenceEtudiantVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 type Filtre = "toutes" | "absences" | "a_justifier";
 const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse");
@@ -33,7 +34,7 @@ const MESSAGES_VIDES: Record<Filtre, { titre: string; texte: string }> = {
 
 /** CU3 - Consulter ses présences ; point d'extension vers CU4 sur une absence non justifiée. */
 export default function PresencesScreen() {
-  const { donnees: toutes, erreur, recharger } = useApi<PresenceEtudiantVue[]>("presences/moi");
+  const { donnees: toutes, erreur, nature, recharger } = useApi<PresenceEtudiantVue[]>("presences/moi");
   const manuel = useRafraichissementManuel(recharger);
   const [filtre, setFiltre] = useState<Filtre>("toutes");
   // Matière choisie depuis l'accueil (« Mes matières ») ou ici même : l'écran ne montre alors que ses séances, synthèse comprise.
@@ -141,7 +142,7 @@ export default function PresencesScreen() {
         selected={filtre}
         onSelect={setFiltre}
       />
-      {erreur && <Bandeau texte={erreur} />}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!toutes} onReessayer={recharger} />
     </View>
   );
 

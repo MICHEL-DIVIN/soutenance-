@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, Pencil, RotateCcw, Smartphone, UserPlus } from "lucide-react";
+import { ArrowRightLeft, Ban, Pencil, RotateCcw, Smartphone, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { StatutSms } from "@/components/auth/StatutSms";
@@ -13,12 +13,20 @@ import type { ChargeEnseignant, CompteEnseignantVue, EnseignantRef, ReponseSms }
 import { JOURS } from "@/lib/domain";
 import { minutes } from "@/lib/dates";
 import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
+import { MESSAGE_FORMAT_TELEPHONE, MOTIF_TELEPHONE } from "@/lib/telephone";
+import { FenetreRetrait, FenetreTransfert } from "@/components/enseignants/FenetresAffectation";
 
-type ActionCompte = { enseignant: EnseignantRef; type: "suspension" | "reactivation" | "reinitialisation-appareil" };
+type ActionCompte = { enseignant: EnseignantRef; type: "suspension" | "reactivation" | "reinitialisation-appareil" | "suppression" };
 
 const TEXTES_ACTION: Record<ActionCompte["type"], { titre: string; texte: string; bouton: string; succes: string }> = {
   suspension: { titre: "Suspendre le compte ?", texte: "L'enseignant ne pourra plus se connecter. Ses fiches de cours déjà signées restent intactes.", bouton: "Suspendre", succes: "Compte suspendu." },
   reactivation: { titre: "Réactiver le compte ?", texte: "L'enseignant pourra de nouveau se connecter.", bouton: "Réactiver", succes: "Compte réactivé." },
+  suppression: {
+    titre: "Supprimer définitivement le compte ?",
+    texte: "Réservé à un compte créé par erreur ou en double, sans aucun cours. Un enseignant qui a déjà enseigné se retire (son historique reste) : utilisez « Retirer ».",
+    bouton: "Supprimer",
+    succes: "Compte supprimé.",
+  },
   "reinitialisation-appareil": {
     titre: "Réinitialiser l'appareil ?",
     texte: "À utiliser en cas de changement de téléphone. La prochaine connexion associera le nouvel appareil.",
@@ -79,6 +87,8 @@ export default function PageEnseignants() {
   const [chargementEditionId, setChargementEditionId] = useState<string | null>(null);
   const [enregistrementEdition, setEnregistrementEdition] = useState(false);
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
+  const [transfert, setTransfert] = useState<ChargeEnseignant | null>(null);
+  const [retrait, setRetrait] = useState<ChargeEnseignant | null>(null);
   const semestreId = semestreChoisi || referentiel?.semestreCourantId || "";
   const { donnees: charges, recharger } = useDonnees<ChargeEnseignant[]>(semestreId ? `enseignants/charge?semestreId=${semestreId}${departementId ? `&departementId=${departementId}` : ""}` : null);
 
@@ -111,9 +121,11 @@ export default function PageEnseignants() {
     if (!actionCompte) return;
     setEnCoursAction(true);
     try {
-      await api(`enseignants/${actionCompte.enseignant.id}/${actionCompte.type}`, { methode: "POST" });
+      if (actionCompte.type === "suppression") await api(`enseignants/${actionCompte.enseignant.id}`, { methode: "DELETE" });
+      else await api(`enseignants/${actionCompte.enseignant.id}/${actionCompte.type}`, { methode: "POST" });
       notifier(TEXTES_ACTION[actionCompte.type].succes);
       setActionCompte(null);
+      if (actionCompte.type === "suppression") rafraichir();
       await recharger();
     } catch (e) {
       notifier(messageErreur(e), "danger");
@@ -228,6 +240,21 @@ export default function PageEnseignants() {
                 <Bouton taille="sm" variante="fantome" icone={<Smartphone size={13} />} onClick={() => setActionCompte({ enseignant: c.enseignant, type: "reinitialisation-appareil" })}>
                   Réinitialiser l&apos;appareil
                 </Bouton>
+                {c.enseignant.statutCompte === "actif" && (
+                  <Bouton taille="sm" variante="secondaire" icone={<ArrowRightLeft size={13} />} onClick={() => setTransfert(c)}>
+                    Changer d&apos;enseignant
+                  </Bouton>
+                )}
+                {c.enseignant.statutCompte === "actif" && (
+                  <Bouton taille="sm" variante="secondaire" icone={<UserMinus size={13} />} onClick={() => setRetrait(c)}>
+                    Retirer
+                  </Bouton>
+                )}
+                {c.ues.length === 0 && c.creneaux.length === 0 && (
+                  <Bouton taille="sm" variante="fantome" icone={<Trash2 size={13} />} onClick={() => setActionCompte({ enseignant: c.enseignant, type: "suppression" })}>
+                    Supprimer
+                  </Bouton>
+                )}
               </div>
             </Card>
           ))}
@@ -263,7 +290,7 @@ export default function PageEnseignants() {
                 <input className={inputClasses} value={form.specialite} onChange={(e) => setForm({ ...form, specialite: e.target.value })} />
               </FormField>
               <FormField label="Téléphone">
-                <input className={inputClasses} value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder="+242 06 …" inputMode="tel" />
+                <input className={inputClasses} value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
               </FormField>
             </div>
             <ModalFooter>
@@ -289,11 +316,42 @@ export default function PageEnseignants() {
           <Bouton variante="secondaire" onClick={() => setActionCompte(null)}>
             Annuler
           </Bouton>
-          <Bouton variante={actionCompte?.type === "suspension" ? "danger" : "primaire"} chargement={enCoursAction} onClick={confirmerAction}>
+          <Bouton variante={actionCompte?.type === "suspension" || actionCompte?.type === "suppression" ? "danger" : "primaire"} chargement={enCoursAction} onClick={confirmerAction}>
             {actionCompte ? TEXTES_ACTION[actionCompte.type].bouton : ""}
           </Bouton>
         </ModalFooter>
       </Modal>
+
+      {charges && (
+        <>
+          <FenetreTransfert
+            key={`transfert-${transfert?.enseignant.id ?? ""}`}
+            partant={transfert}
+            charges={charges}
+            referentiel={referentiel}
+            onFermer={() => setTransfert(null)}
+            onFait={async (message) => {
+              notifier(message);
+              setTransfert(null);
+              rafraichir();
+              await recharger();
+            }}
+          />
+          <FenetreRetrait
+            key={`retrait-${retrait?.enseignant.id ?? ""}`}
+            partant={retrait}
+            charges={charges}
+            referentiel={referentiel}
+            onFermer={() => setRetrait(null)}
+            onFait={async (message) => {
+              notifier(message);
+              setRetrait(null);
+              rafraichir();
+              await recharger();
+            }}
+          />
+        </>
+      )}
 
       <Modal open={enEdition !== null} onClose={() => setEnEdition(null)} title="Modifier l'enseignant" description="Corrige une coquille sur l'identité ou le contact - sans effet sur les UE ou créneaux déjà affectés.">
         {enEdition && (
@@ -314,7 +372,7 @@ export default function PageEnseignants() {
                 <input className={inputClasses} value={enEdition.specialite} onChange={(e) => setEnEdition({ ...enEdition, specialite: e.target.value })} />
               </FormField>
               <FormField label="Téléphone">
-                <input className={inputClasses} value={enEdition.contact} onChange={(e) => setEnEdition({ ...enEdition, contact: e.target.value })} placeholder="+242 06 …" inputMode="tel" />
+                <input className={inputClasses} value={enEdition.contact} onChange={(e) => setEnEdition({ ...enEdition, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
               </FormField>
               <FormField label="Rôle administratif cumulé">
                 <Select

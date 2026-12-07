@@ -79,7 +79,7 @@ describe("Étudiants - dossier (e2e)", () => {
     const classe = await request(app.getHttpServer())
       .post("/classes")
       .set("Cookie", cookieDirection)
-      .send({ nom: "L1 Test", filiere: "GL", niveau: "L1", departementId })
+      .send({ codeMatricule: "LC", nom: "L1 Test", filiere: "GL", niveau: "L1", departementId })
       .expect(201);
     classeId = classe.body.id;
     const annee = await request(app.getHttpServer())
@@ -126,7 +126,7 @@ describe("Étudiants - dossier (e2e)", () => {
       })
       .expect(201);
 
-    expect(r.body.etudiant.matricule).toMatch(/^CIRAS-/);
+    expect(r.body.etudiant.matricule).toMatch(/^\d{2}[A-Z]{2}\d{2,}$/);
     expect(r.body.etudiant.statutCompte).toBe("en_attente_activation");
     expect(r.body.etudiant.inscription.classe).toBe("L1 Test");
     expect(r.body.etudiant.parents).toHaveLength(1);

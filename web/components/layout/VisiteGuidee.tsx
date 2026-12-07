@@ -22,7 +22,7 @@ const AIDE_PAGE: Record<string, string> = {
   "/etudiant/presences": "Votre historique de présence, séance par séance. Touchez une absence non justifiée pour envoyer un justificatif.",
   "/etudiant/cahier-de-texte": "Ce qui a vraiment été fait en cours, séance par séance, tel que validé par vos enseignants.",
   "/etudiant/fiches-de-cours": "En tant que délégué, vous décrivez ici ce qui a été traité à chaque séance. L'enseignant relit puis signe votre fiche.",
-  "/enseignant/seances": "Vos séances, comme titulaire ou remplaçant. Démarrez une séance pour afficher le QR code de présence, puis clôturez-la.",
+  "/enseignant/seances": "Vos classes : choisissez-en une pour lancer l'appel du jour (QR code de présence) et suivre son assiduité et sa progression.",
   "/enseignant/emploi-du-temps": "Vos créneaux de la semaine, classe par classe.",
   "/enseignant/fiches": "Les fiches de cours rédigées par les délégués. Vous les signez, ou les contestez si le contenu est inexact.",
   "/enseignant/progression": "Pour chaque UE que vous assurez : les chapitres prévus comparés aux chapitres réellement traités.",

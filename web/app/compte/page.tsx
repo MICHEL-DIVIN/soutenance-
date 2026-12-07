@@ -10,6 +10,7 @@ import { FormField, inputClasses } from "@/components/ui/Modal";
 import { api, messageErreur, useDonnees } from "@/lib/client/api";
 import type { ReponseSms } from "@/lib/api-types";
 import { ROLE_LIBELLE, type ProfilSession, type Role } from "@/lib/domain";
+import { MESSAGE_FORMAT_TELEPHONE, MOTIF_TELEPHONE } from "@/lib/telephone";
 
 function LigneIdentite({ libelle, valeur }: { libelle: string; valeur: string | null }) {
   return (
@@ -73,7 +74,7 @@ function ChangementTelephone({ actuel, onChange }: { actuel: string; onChange: (
       {etape === "saisie" ? (
         <form onSubmit={demander} className="flex flex-col gap-4">
           <FormField label="Nouveau numéro">
-            <input className={inputClasses} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="+242 06 …" inputMode="tel" required />
+            <input className={inputClasses} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} required />
           </FormField>
           <Bouton type="submit" variante="secondaire" chargement={enCours}>
             Recevoir un code de vérification

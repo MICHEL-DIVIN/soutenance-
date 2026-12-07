@@ -2,11 +2,10 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { GrilleHoraire, type BlocHoraire, type ColonneHoraire } from "@/components/ui/GrilleHoraire";
-import { TONE_COLORS } from "@/components/ui/ToneBadge";
 import type { SeanceVue } from "@/lib/api-types";
 import { JOURS, LIBELLE_STATUT_SEANCE } from "@/lib/domain";
 import { ajouterJours, dateISO, formatDateCourte, heureHM, lundiDe, parseDate } from "@/lib/dates";
-import { attribuerTeintes } from "@/lib/teintes";
+import { attribuerTeintes, styleBlocTeinte } from "@/lib/teintes";
 
 export function NavigationSemaine({ lundi, onChange }: { lundi: string; onChange: (lundi: string) => void }) {
   const samedi = ajouterJours(lundi, 5);
@@ -28,14 +27,13 @@ export function NavigationSemaine({ lundi, onChange }: { lundi: string; onChange
   );
 }
 
-/** Prévue/en cours/effectuée : un simple trait de couleur à gauche identifie la matière (teinte stable sur le
- * code UE, voir `attribuerTeintes`) - fond neutre, pas un aplat pastel par matière (jugé trop voyant/« IA » à
- * l'essai) : la couleur reste un repère, jamais la couleur dominante du bloc. Annulée/reportée restent
- * l'exception, fond teinté compris : un changement par rapport au plan normal doit se voir avant tout.
- * `line-through` réservé à `annulee`. */
+/** Prévue/en cours/effectuée : chaque matière a son bloc à peine teinté, bordure fine de la même teinte tout autour
+ * (teinte stable sur le code UE, voir `attribuerTeintes` et `styleBlocTeinte`). Pas de trait coloré sur le bord
+ * gauche, jugé trop « IA » à l'essai. Annulée/reportée restent l'exception, en rouge ou orange : un changement par
+ * rapport au plan normal doit se voir avant tout. `line-through` réservé à `annulee`. */
 const STYLE_STATUT_ANOMALIE: Partial<Record<SeanceVue["statut"], string>> = {
-  annulee: "border border-l-[3px] border-danger/25 border-l-danger bg-danger-soft/70 line-through decoration-danger/50",
-  reportee: "border border-l-[3px] border-warning/30 border-l-warning bg-warning-soft/80",
+  annulee: "border border-danger/30 bg-danger-soft/70 line-through decoration-danger/50",
+  reportee: "border border-warning/40 bg-warning-soft/80",
 };
 
 export function GrilleEmploiDuTemps({
@@ -59,15 +57,15 @@ export function GrilleEmploiDuTemps({
   const teintesParUe = attribuerTeintes(seances.map((s) => s.ue.code));
   const blocs: BlocHoraire[] = seances.map((s) => {
     const anomalie = STYLE_STATUT_ANOMALIE[s.statut];
-    const teinte = TONE_COLORS[teintesParUe.get(s.ue.code)!];
+    const teinte = teintesParUe.get(s.ue.code)!;
     return {
       id: s.id,
       colonne: s.date,
       heureDebut: s.heureDebut,
       heureFin: s.heureFin,
       titre: `${s.ue.nom} · ${LIBELLE_STATUT_SEANCE[s.statut]}`,
-      className: anomalie ?? "border border-l-[3px] border-border bg-surface",
-      style: anomalie ? undefined : { borderLeftColor: teinte.fg },
+      className: anomalie ?? "border",
+      style: anomalie ? undefined : styleBlocTeinte(teinte),
       onClick: onSelection ? () => onSelection(s) : undefined,
       contenu: (
         <>

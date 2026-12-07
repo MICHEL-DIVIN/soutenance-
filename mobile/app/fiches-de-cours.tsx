@@ -4,20 +4,21 @@ import { Redirect, router } from "expo-router";
 import { Chips } from "@/components/Chips";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { Bandeau, Carte, Chargement, Ecran, PastilleSignature } from "@/components/Ui";
+import { Carte, Chargement, Ecran, PastilleSignature } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { formatJour } from "@/lib/dates";
 import { useSession } from "@/lib/session";
 import type { SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 type Onglet = "a_rediger" | "conteste" | "en_attente" | "signe";
 
 /** CU5 - Séances effectuées de la classe, à documenter par le délégué. */
 export default function FichesDeCoursScreen() {
   const { profil } = useSession();
-  const { donnees, erreur, recharger } = useApi<SeanceVue[]>(profil?.estDelegue ? "delegue/seances" : null);
+  const { donnees, erreur, nature, recharger } = useApi<SeanceVue[]>(profil?.estDelegue ? "delegue/seances" : null);
   const [onglet, setOnglet] = useState<Onglet>("a_rediger");
   if (profil && !profil.estDelegue) return <Redirect href="/" />;
 
@@ -40,7 +41,7 @@ export default function FichesDeCoursScreen() {
           onSelect={setOnglet}
         />
       </View>
-      {erreur && <Bandeau texte={erreur} />}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!donnees} onReessayer={recharger} />
       {!donnees && !erreur && <Chargement />}
       {donnees && liste.length === 0 && <EmptyState icon="create-outline" title="Rien dans cette catégorie" />}
       <View style={{ gap: 10 }}>

@@ -14,6 +14,7 @@ import { useEnLigne } from "@/lib/client/reseau";
 import { peutDemarrer, saisieOuverte } from "@/lib/client/seances";
 import type { FeuilleAppel, LigneAppel, QRCourant, SeanceVue } from "@/lib/api-types";
 import { formatDateLongue, formatHeure, formatHorodatage } from "@/lib/dates";
+import { EcranErreur } from "@/components/ui/EcranErreur";
 
 /**
  * Écran allumé tant que le QR est affiché : une tablette ou un ordinateur posé dans la salle se met sinon en
@@ -82,7 +83,7 @@ function ModeTablette({ qr, seance, onFermer }: { qr: QRCourant | null; seance: 
 export default function PageSeance() {
   const { id } = useParams<{ id: string }>();
   const notifier = useToast();
-  const { donnees: appel, erreur, recharger: rechargerAppel } = useDonnees<FeuilleAppel>(`seances/${id}/appel`);
+  const { donnees: appel, erreur, nature, recharger: rechargerAppel } = useDonnees<FeuilleAppel>(`seances/${id}/appel`);
   const seance = appel?.seance;
   const enCours = seance?.statut === "en_cours";
   const { donnees: qr, recharger: rechargerQR } = useDonnees<QRCourant>(enCours ? `seances/${id}/qr` : null, 2_000);
@@ -105,7 +106,7 @@ export default function PageSeance() {
     return () => clearInterval(intervalle);
   }, [enCours, seance?.statut, rechargerAppel]);
 
-  if (erreur) return <Alerte>{erreur}</Alerte>;
+  if (erreur && !appel) return <EcranErreur nature={nature ?? "inattendue"} message={erreur} onReessayer={rechargerAppel} accueil="/enseignant" titre={nature === "introuvable" ? "Séance introuvable" : undefined} />;
   if (!appel || !seance) return <Chargement />;
 
   const executer = async (cle: string, chemin: string, corps?: unknown, succes?: (r: unknown) => string) => {
@@ -156,7 +157,7 @@ export default function PageSeance() {
         description={`${formatDateLongue(seance.date)}, ${seance.heureDebut}–${seance.heureFin}`}
         actions={
           <>
-            {seance.statut === "prevue" && (
+            {seance.statut === "prevue" && !seance.nonAssuree && (
               <Bouton icone={<Play size={15} />} disabled={!peutDemarrer(seance)} chargement={action === "demarrer"} onClick={() => executer("demarrer", `seances/${id}/demarrage`, undefined, () => "Séance démarrée : le QR est actif.")}>
                 Démarrer la séance
               </Bouton>
@@ -185,7 +186,7 @@ export default function PageSeance() {
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-muted">
-        <BadgeSeance statut={seance.statut} />
+        <BadgeSeance statut={seance.statut} nonAssuree={seance.nonAssuree} />
         <span className="inline-flex items-center gap-1.5">
           <Users size={14} /> {seance.classe.nom}
         </span>
@@ -196,10 +197,17 @@ export default function PageSeance() {
         {seance.horodatageCloture && <span>Clôturée le {formatHorodatage(seance.horodatageCloture)}</span>}
       </div>
 
-      {seance.statut === "prevue" && !peutDemarrer(seance) && (
+      {seance.nonAssuree ? (
         <div className="mb-5">
-          <Alerte ton="info">Le démarrage est possible le jour même, à partir de 30 minutes avant l&apos;heure de début.</Alerte>
+          <Alerte>Séance non assurée : elle n&apos;a pas été démarrée avant son heure de fin. La direction en est informée et peut programmer un rattrapage.</Alerte>
         </div>
+      ) : (
+        seance.statut === "prevue" &&
+        !peutDemarrer(seance) && (
+          <div className="mb-5">
+            <Alerte ton="info">Le démarrage est possible le jour même, à partir de 30 minutes avant l&apos;heure de début.</Alerte>
+          </div>
+        )
       )}
       {!enLigne && enCours && (
         <div className="mb-5">

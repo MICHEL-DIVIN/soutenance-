@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, FileCheck2, FilterX, Images, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { Alerte, BadgeJustificatif, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
+import { BadgeJustificatif, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
 import { VisionneuseJustificatif } from "@/components/justificatifs/VisionneuseJustificatif";
 import { FenetreRefus } from "@/components/justificatifs/FenetreRefus";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
@@ -16,6 +16,7 @@ import { inputClasses } from "@/components/ui/Modal";
 import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ChampRecherche } from "@/components/ui/ChampRecherche";
 import { AUCUNE_CLASSE, ChampsFiltreClasses, classesFiltrees, correspond, type FiltreClasses } from "@/components/ui/FiltreClasses";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 type Filtres = { q: string; classe: FiltreClasses; du: string; au: string; piece: string };
 const AUCUN_FILTRE: Filtres = { q: "", classe: AUCUNE_CLASSE, du: "", au: "", piece: "" };
@@ -24,7 +25,7 @@ const CHAMP_DATE = `${inputClasses} w-full rounded-full bg-surface py-2`;
 export default function PageJustificatifs() {
   const notifier = useToast();
   const [onglet, setOnglet] = useState<StatutJustificatif>("en_attente");
-  const { donnees, erreur, recharger } = useDonnees<JustificatifVue[]>("justificatifs?statut=tous");
+  const { donnees, erreur, nature, recharger } = useDonnees<JustificatifVue[]>("justificatifs?statut=tous");
   const [apercu, setApercu] = useState<JustificatifVue | null>(null);
   const [action, setAction] = useState<string | null>(null);
   // Refus en cours de rédaction : le motif est obligatoire, l'étudiant le lira.
@@ -131,7 +132,7 @@ export default function PageJustificatifs() {
           ]}
         />
       </div>
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={donnees !== null} onReessayer={recharger} accueil="/scolarite" />
       {!donnees && !erreur && <Chargement />}
       {donnees && liste.length === 0 && <EtatVide icone={<FileCheck2 size={20} />} titre={onglet === "en_attente" ? "Aucun justificatif à traiter" : "Aucun justificatif"} />}
       <div className="grid gap-4 xl:grid-cols-2">

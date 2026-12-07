@@ -1,3 +1,4 @@
+import { estTelephoneValide, MESSAGE_FORMAT_TELEPHONE } from "@/lib/telephone";
 import type { AssiduiteEtudiant, DossierEtudiant, EtudiantVue, MandatVue } from "@/lib/api-types";
 import type { Inscription, RoleBureau, StatutInscription } from "@/lib/domain";
 import {
@@ -65,12 +66,12 @@ async function inscrireNouvelEtudiant(ctx: Contexte) {
   const dateNaissance = texte(ctx, "dateNaissance");
   verifierDate(dateNaissance, "dateNaissance");
   const contact = normaliserTelephone(texte(ctx, "contact"));
-  if (!/^\+?\d{9,15}$/.test(contact)) throw invalide("Numéro de téléphone invalide.");
+  if (!estTelephoneValide(contact)) throw invalide(MESSAGE_FORMAT_TELEPHONE);
   const classeId = texte(ctx, "classeId");
   const dateInscription = texte(ctx, "dateInscription");
   verifierDate(dateInscription, "dateInscription");
   const parents = parentsSaisis(ctx);
-  if (parents.some((p) => !p.nom || !p.prenom || !/^\+?\d{9,15}$/.test(p.contact) || !p.lienFiliation)) {
+  if (parents.some((p) => !p.nom || !p.prenom || !estTelephoneValide(p.contact) || !p.lienFiliation)) {
     throw invalide("Chaque parent doit avoir un nom, un prénom, un lien de filiation et un téléphone valide.");
   }
 
@@ -196,7 +197,7 @@ function modifierInscription(ctx: Contexte) {
 function ajouterParent(ctx: Contexte) {
   exigerRole(ctx, "scolarite");
   const [parent] = parentsSaisis(ctx.corps.parents ? ctx : { ...ctx, corps: { parents: [ctx.corps] } });
-  if (!parent || !parent.nom || !parent.prenom || !parent.lienFiliation || !/^\+?\d{9,15}$/.test(parent.contact)) {
+  if (!parent || !parent.nom || !parent.prenom || !parent.lienFiliation || !estTelephoneValide(parent.contact)) {
     throw invalide("Nom, prénom, lien de filiation et téléphone valide sont requis.");
   }
   return ecrire((base) => {

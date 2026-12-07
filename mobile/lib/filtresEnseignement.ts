@@ -16,10 +16,10 @@ export type FiltresEnseignement = ReturnType<typeof useFiltresEnseignement>;
  * `ueObligatoire` : l'écran ne sait montrer qu'une UE à la fois (la progression) - pas de choix « Toutes les UE »,
  * la première UE est prise d'office.
  */
-export function useFiltresEnseignement({ ueObligatoire = false, ueInitiale = "" }: { ueObligatoire?: boolean; ueInitiale?: string } = {}) {
+export function useFiltresEnseignement({ ueObligatoire = false, ueInitiale = "", classeInitiale = "" }: { ueObligatoire?: boolean; ueInitiale?: string; classeInitiale?: string } = {}) {
   const { donnees: ues } = useApi<MesUE>("enseignant/ues");
   const [ueChoisie, setUeChoisie] = useState(ueInitiale);
-  const [classeChoisie, setClasseChoisie] = useState("");
+  const [classeChoisie, setClasseChoisie] = useState(classeInitiale);
   const liste = ues ?? [];
 
   const ueId = liste.some((m) => m.ue.id === ueChoisie) ? ueChoisie : ueObligatoire ? (liste[0]?.ue.id ?? "") : "";

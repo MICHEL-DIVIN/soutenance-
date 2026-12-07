@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Segments } from "@/components/Segments";
 import { StatusPill } from "@/components/StatusPill";
-import { Bandeau, Chargement, PastilleSeance } from "@/components/Ui";
+import { Chargement, PastilleSeance } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { ajouterJours, dateISO, formatCourt, formatJour, libelleRelatif, lundiDe, parseDate } from "@/lib/dates";
 import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
@@ -20,6 +20,7 @@ import type { PresenceEtudiantVue, Referentiel, SeanceVue } from "@/lib/types";
 import { colors, tints } from "@/theme/colors";
 import { radius, SCREEN_PADDING, shadowCard } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 /** Lundi de la semaine à afficher : le week-end, on montre la semaine suivante. */
 function semaineInitiale(aujourdhui: string) {
@@ -45,7 +46,7 @@ export default function EmploiDuTempsEtudiant() {
 
   const jours = [0, 1, 2, 3, 4].map((i) => ajouterJours(semaineDebut, i));
   const dateSelectionnee = jours[jourIndex];
-  const { donnees: seances, erreur } = useApi<SeanceVue[]>(`seances?du=${jours[0]}&au=${jours[4]}`, 20_000);
+  const { donnees: seances, erreur, nature, recharger } = useApi<SeanceVue[]>(`seances?du=${jours[0]}&au=${jours[4]}`, 20_000);
   const { donnees: presences } = useApi<PresenceEtudiantVue[]>("presences/moi");
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
 
@@ -69,7 +70,7 @@ export default function EmploiDuTempsEtudiant() {
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         <ScreenHeader title="Emploi du temps" subtitle={`${classe} · ${semestre ?? "…"} · ${totalSemaine} séance${totalSemaine > 1 ? "s" : ""} / semaine`} />
 
-        {erreur && <Bandeau texte={erreur} />}
+        <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!seances} onReessayer={recharger} />
 
         <View style={styles.mode}>
           <Segments options={OPTIONS_MODE} selected={mode} onSelect={setMode} />
@@ -141,7 +142,7 @@ export default function EmploiDuTempsEtudiant() {
                         <View style={[styles.card, shadowCard, ongoing && styles.cardOngoing, annulee && styles.cardAnnulee]}>
                           <View style={styles.cardTop}>
                             <View style={[styles.subjectIcon, { backgroundColor: tint.bg }]}>
-                              <Ionicons name={iconeUE(seance.ue.code)} size={20} color={tint.fg} />
+                              <Ionicons name={iconeUE(seance.ue.code, seance.ue.nom)} size={20} color={tint.fg} />
                             </View>
                             <View style={{ flex: 1 }} />
                             {ongoing && !scanned ? (

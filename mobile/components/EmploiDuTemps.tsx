@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { FiltresEnseignement } from "@/components/FiltresEnseignement";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Segments } from "@/components/Segments";
-import { Bandeau, Chargement, PastilleSeance } from "@/components/Ui";
+import { Chargement, PastilleSeance } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { useFiltresEnseignement } from "@/lib/filtresEnseignement";
 import { ajouterJours, dateISO, formatCourt, formatJour, libelleRelatif, lundiDe, parseDate } from "@/lib/dates";
@@ -22,6 +22,7 @@ import type { Referentiel, SeanceVue } from "@/lib/types";
 import { colors, tints } from "@/theme/colors";
 import { radius, SCREEN_PADDING, shadowCard } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 /** Le week-end, on montre la semaine suivante (comme l'emploi du temps de l'étudiant). */
 function semaineInitiale(aujourdhui: string) {
@@ -46,7 +47,7 @@ export function EmploiDuTemps() {
 
   const filtres = useFiltresEnseignement();
   const critere = `${filtres.ueId ? `&ueId=${filtres.ueId}` : ""}${filtres.classeId ? `&classeId=${filtres.classeId}` : ""}`;
-  const { donnees: seances, erreur } = useApi<SeanceVue[]>(`seances?du=${semaineDebut}&au=${ajouterJours(semaineDebut, 5)}${critere}`, 20_000);
+  const { donnees: seances, erreur, nature, recharger } = useApi<SeanceVue[]>(`seances?du=${semaineDebut}&au=${ajouterJours(semaineDebut, 5)}${critere}`, 20_000);
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
 
   if (!profil) return null;
@@ -73,7 +74,7 @@ export function EmploiDuTemps() {
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         <ScreenHeader title="Emploi du temps" subtitle={`${semestre ? `${semestre} · ` : ""}${totalSemaine} séance${totalSemaine > 1 ? "s" : ""} / semaine`} />
 
-        {erreur && <Bandeau texte={erreur} />}
+        <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!seances} onReessayer={recharger} />
 
         <View style={styles.mode}>
           <Segments options={OPTIONS_MODE} selected={mode} onSelect={setMode} />
@@ -153,7 +154,7 @@ export function EmploiDuTemps() {
                         >
                           <View style={styles.cardTop}>
                             <View style={[styles.subjectIcon, { backgroundColor: tint.bg }]}>
-                              <Ionicons name={iconeUE(s.ue.code)} size={20} color={tint.fg} />
+                              <Ionicons name={iconeUE(s.ue.code, s.ue.nom)} size={20} color={tint.fg} />
                             </View>
                             <View style={{ flex: 1 }} />
                             {enCours ? (
@@ -162,7 +163,7 @@ export function EmploiDuTemps() {
                                 <Text style={styles.liveText}>En cours</Text>
                               </View>
                             ) : s.statut !== "prevue" ? (
-                              <PastilleSeance statut={s.statut} />
+                              <PastilleSeance statut={s.statut} nonAssuree={s.nonAssuree} />
                             ) : null}
                           </View>
                           <Text style={[styles.cardTitle, s.statut === "annulee" && { textDecorationLine: "line-through" }]}>{s.ue.nom}</Text>

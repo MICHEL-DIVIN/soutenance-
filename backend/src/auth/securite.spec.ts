@@ -84,3 +84,29 @@ describe("téléphone", () => {
     expect(erreurFormatTelephone("+2420")).not.toBeNull();
   });
 });
+
+describe("téléphone congolais (+242, 9 chiffres)", () => {
+  it.each(["06 123 45 67", "061234567", "+242 06 123 45 67", "00242 06 123 45 67", "242061234567"])("ramène « %s » à la forme +242061234567", (saisie) => {
+    expect(normaliserTelephone(saisie)).toBe("+242061234567");
+    expect(erreurFormatTelephone(saisie)).toBeNull();
+  });
+
+  it.each(["04 123 45 67", "05 123 45 67", "06 123 45 67"])("accepte les préfixes congolais : %s", (saisie) => {
+    expect(erreurFormatTelephone(saisie)).toBeNull();
+  });
+
+  it.each([
+    ["8 chiffres", "06123456"],
+    ["10 chiffres", "0612345678"],
+    ["préfixe inconnu", "071234567"],
+    ["préfixe 01", "012345678"],
+    ["préfixe 02", "021234567"],
+    ["fixe en 22", "222123456"],
+    ["9 chiffres sans 0", "612345678"],
+    ["+242 avec 8 chiffres", "+24206123456"],
+    ["indicatif étranger", "+33612345678"],
+    ["chiffres au hasard", "123456789012"],
+  ])("refuse un numéro mal formé (%s)", (_cas, saisie) => {
+    expect(erreurFormatTelephone(saisie)).toMatch(/congolais/);
+  });
+});

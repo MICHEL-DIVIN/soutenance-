@@ -16,6 +16,7 @@ import type { ChapitreProgression, ProgressionUE, StatutProgression } from "@/li
 import { colors } from "@/theme/colors";
 import { cardRaised } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 const STATUT: Record<StatutProgression, { icone: "checkmark" | "play" | "ellipse-outline"; couleur: string; libelle: string; ton: "success" | "primary" | "neutre" }> = {
   termine: { icone: "checkmark", couleur: colors.success, libelle: "Terminé", ton: "success" },
@@ -131,13 +132,13 @@ function ChapitreLigne({ c, numero, dernier }: { c: ChapitreProgression; numero:
 
 /** CU8 - Progression des chapitres d'une UE assurée, dérivée des fiches signées ; exportable en CSV (CU29). */
 export default function ProgressionScreen() {
-  const { ueId: ueDemandee } = useLocalSearchParams<{ ueId?: string }>();
+  const { ueId: ueDemandee, classeId: classeDemandee } = useLocalSearchParams<{ ueId?: string; classeId?: string }>();
   // Le programme se lit UE par UE : l'UE est toujours choisie (la première par défaut), la classe est facultative.
-  const filtres = useFiltresEnseignement({ ueObligatoire: true, ueInitiale: ueDemandee ?? "" });
+  const filtres = useFiltresEnseignement({ ueObligatoire: true, ueInitiale: ueDemandee ?? "", classeInitiale: classeDemandee ?? "" });
   const { ueId, classeId: classeValide, ues } = filtres;
   const [filtre, setFiltre] = useState<Filtre>("tous");
   const [erreurExport, setErreurExport] = useState<string | null>(null);
-  const { donnees: p, erreur } = useApi<ProgressionUE>(ueId ? `progression?ueId=${ueId}${classeValide ? `&classeId=${classeValide}` : ""}` : null);
+  const { donnees: p, erreur, nature, recharger } = useApi<ProgressionUE>(ueId ? `progression?ueId=${ueId}${classeValide ? `&classeId=${classeValide}` : ""}` : null);
 
   const compte = useMemo(() => {
     const f = feuilles(p?.chapitres ?? []);
@@ -154,7 +155,7 @@ export default function ProgressionScreen() {
         right={p ? <BoutonExport parametres={{ etat: "progression", ueId, classeId: classeValide }} onErreur={setErreurExport} /> : undefined}
       />
       {ues && ues.length === 0 && <EmptyState icon="book-outline" title="Aucune UE assurée" />}
-      {erreur && <Bandeau texte={erreur} />}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!p} onReessayer={recharger} />
       {erreurExport && <Bandeau texte={erreurExport} ton="warning" />}
       {!!ueId && !p && !erreur && <Chargement />}
       {p && (

@@ -61,6 +61,15 @@ export function finDeSeance(seance: { date: string; heureFin: string }): Date {
   return combinerDateHeure(seance.date, seance.heureFin);
 }
 
+/**
+ * Séance non assurée : toujours « prévue » alors que son heure de fin est passée. Personne ne l'a démarrée (le
+ * démarrage n'est plus possible après la fin), ni annulée, ni reportée : l'enseignant n'a pas fait cours. État
+ * calculé, jamais stocké - il apparaît tout seul à l'heure de fin, sans tâche planifiée ni migration.
+ */
+export function estNonAssuree(seance: { statut: string; date: string; heureFin: string }, maintenant: Date = new Date()): boolean {
+  return seance.statut === "prevue" && finDeSeance(seance).getTime() <= maintenant.getTime();
+}
+
 export function nomComplet(u: { nom: string; prenom: string }): string {
   return `${u.prenom} ${u.nom}`;
 }
@@ -107,4 +116,17 @@ export function numeroSemestreLmd(niveau: Niveau, ordre: 1 | 2): number | null {
 export function pariteSemestreLmd(niveau: Niveau, ordre: 1 | 2): PariteSemestre | null {
   const n = numeroSemestreLmd(niveau, ordre);
   return n === null ? null : n % 2 === 1 ? "impairs" : "pairs";
+}
+
+/** Bornes de validité facultatives d'un créneau dans son semestre (`null` : sans limite de ce côté). */
+export type Validite = { valableDu?: string | null; valableAu?: string | null };
+
+/** Le créneau produit-il des séances à cette date ? */
+export function dansValidite(v: Validite, date: string): boolean {
+  return (!v.valableDu || v.valableDu <= date) && (!v.valableAu || date <= v.valableAu);
+}
+
+/** Deux créneaux du même semestre ne se gênent que si leurs périodes de validité se recouvrent. */
+export function validitesSeRecouvrent(a: Validite, b: Validite): boolean {
+  return (!a.valableAu || !b.valableDu || b.valableDu <= a.valableAu) && (!b.valableAu || !a.valableDu || a.valableDu <= b.valableAu);
 }

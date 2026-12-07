@@ -29,4 +29,14 @@ export class SequenceService {
     );
     return lignes[0].value;
   }
+
+  /** Porte le compteur à `valeur` au moins (jamais en arrière) : un numéro repris d'ailleurs - matricule d'une
+   * carte déjà imprimée - ne sera jamais redonné par `prochaineValeur`. Même transaction que l'appelant. */
+  async releverAuMoins(manager: EntityManager, cle: string, valeur: number): Promise<void> {
+    await manager.query(
+      `INSERT INTO sequences (key, value) VALUES ($1, $2)
+       ON CONFLICT (key) DO UPDATE SET value = GREATEST(sequences.value, EXCLUDED.value)`,
+      [cle, valeur],
+    );
+  }
 }

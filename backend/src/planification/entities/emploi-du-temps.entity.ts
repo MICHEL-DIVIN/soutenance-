@@ -11,6 +11,7 @@ import { JOURS, STATUT_EMPLOI_DU_TEMPS, type Jour, type StatutEmploiDuTemps } fr
 @Entity({ name: "emplois_du_temps" })
 @Index(["semestreId", "jour"])
 @Check("CHK_creneaux_heures", `"heureFin" > "heureDebut"`)
+@Check("CHK_creneaux_validite", `"valableDu" IS NULL OR "valableAu" IS NULL OR "valableAu" >= "valableDu"`)
 export class EmploiDuTempsEntity {
   @PrimaryColumn("text")
   id!: string;
@@ -61,4 +62,12 @@ export class EmploiDuTempsEntity {
   @ManyToOne(() => SemestreEntity, { onDelete: "CASCADE", nullable: false })
   @JoinColumn({ name: "semestreId" })
   semestre!: SemestreEntity;
+
+  /** Bornes facultatives dans le semestre : posées quand un enseignant en remplace un autre (voir
+   * `AffectationsService.transferer`). Sans elles, le créneau couvre tout le semestre. */
+  @Column("date", { nullable: true })
+  valableDu!: string | null;
+
+  @Column("date", { nullable: true })
+  valableAu!: string | null;
 }

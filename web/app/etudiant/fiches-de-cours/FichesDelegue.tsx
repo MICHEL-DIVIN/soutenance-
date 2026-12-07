@@ -9,6 +9,7 @@ import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api
 import type { FicheVue, SeanceVue } from "@/lib/api-types";
 import type { Chapitre } from "@/lib/domain";
 import { formatDateLongue } from "@/lib/dates";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 type Onglet = "a_rediger" | "conteste" | "en_attente" | "signe";
 
@@ -78,7 +79,6 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
     <Modal
       open={seance !== null}
       onClose={onFermer}
-      width="max-w-2xl"
       title={existante ? "Corriger la fiche de cours" : "Rédiger la fiche de cours"}
       description={seance ? `${seance.ue.nom} · ${formatDateLongue(seance.date)}, ${seance.heureDebut}–${seance.heureFin}` : undefined}
     >
@@ -114,7 +114,7 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
 
 /** CU5 - Rédiger et soumettre une fiche de cours (délégué, sans pouvoir sur les présences). */
 export function FichesDelegue() {
-  const { donnees, erreur, recharger } = useDonnees<SeanceVue[]>("delegue/seances");
+  const { donnees, erreur, nature, recharger } = useDonnees<SeanceVue[]>("delegue/seances");
   const [onglet, setOnglet] = useState<Onglet>("a_rediger");
   const [selection, setSelection] = useState<SeanceVue | null>(null);
 
@@ -145,7 +145,7 @@ export function FichesDelegue() {
           ]}
         />
       </div>
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={donnees !== null} onReessayer={recharger} accueil="/etudiant" />
       {!donnees && !erreur && <Chargement />}
       {donnees && liste.length === 0 && <EtatVide icone={<FilePenLine size={20} />} titre="Rien dans cette catégorie" texte="Seules les séances effectuées peuvent être documentées." />}
       <div className="grid gap-3 lg:grid-cols-2">

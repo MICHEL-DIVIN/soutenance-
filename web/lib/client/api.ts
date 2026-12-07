@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Referentiel } from "@/lib/api-types";
+import { natureDepuisStatut, type NatureErreur } from "@/lib/erreurs";
 
 export class ErreurClient extends Error {
   constructor(
@@ -96,10 +97,16 @@ export function messageErreur(erreur: unknown): string {
   return erreur instanceof ErreurClient ? erreur.message : "Une erreur est survenue.";
 }
 
+/** Nature de l'erreur (réseau, session, 404…) : elle choisit l'écran d'erreur à montrer (voir `lib/erreurs.ts`). */
+export function natureErreur(erreur: unknown): NatureErreur {
+  return erreur instanceof ErreurClient ? natureDepuisStatut(erreur.statut, erreur.code) : "inattendue";
+}
+
 /** Chargement d'une ressource de l'API, rechargeable après une action. */
 export function useDonnees<T>(chemin: string | null, intervalleMs?: number) {
   const [donnees, setDonnees] = useState<T | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [nature, setNature] = useState<NatureErreur | null>(null);
   const [chargement, setChargement] = useState(chemin !== null);
   const requete = useRef(0);
 
@@ -111,9 +118,13 @@ export function useDonnees<T>(chemin: string | null, intervalleMs?: number) {
       if (numero === requete.current) {
         setDonnees(resultat);
         setErreur(null);
+        setNature(null);
       }
     } catch (e) {
-      if (numero === requete.current) setErreur(messageErreur(e));
+      if (numero === requete.current) {
+        setErreur(messageErreur(e));
+        setNature(natureErreur(e));
+      }
     } finally {
       if (numero === requete.current) setChargement(false);
     }
@@ -129,7 +140,7 @@ export function useDonnees<T>(chemin: string | null, intervalleMs?: number) {
     return () => clearInterval(id);
   }, [chemin, intervalleMs, recharger]);
 
-  return { donnees, erreur, chargement, recharger, setDonnees };
+  return { donnees, erreur, nature, chargement, recharger, setDonnees };
 }
 
 let referentielEnCache: Promise<Referentiel> | null = null;

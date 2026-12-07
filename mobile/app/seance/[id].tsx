@@ -13,6 +13,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { TuilesChiffres } from "@/components/TuilesChiffres";
 import { Bandeau, Carte, Chargement, Ecran, Pastille, PastilleJustificatif, PastillePresence, PastilleSeance, PastilleSignature } from "@/components/Ui";
 import { api, messageErreur, useApi } from "@/lib/api";
+import { EtatErreur } from "@/components/EtatErreur";
 import { dateHeure, formatJour, peutDemarrer } from "@/lib/dates";
 import { qrLocal } from "@/lib/qrHorsLigne";
 import { lireSecretSeance, memoriserSecretSeance, oublierSecretSeance } from "@/lib/qrCache";
@@ -81,7 +82,7 @@ export default function SeanceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width } = useWindowDimensions();
   const [enCours, setEnCours] = useState(false);
-  const { donnees: appel, erreur, recharger } = useApi<FeuilleAppel>(`seances/${id}/appel`, enCours ? 4_000 : undefined);
+  const { donnees: appel, erreur, nature, recharger } = useApi<FeuilleAppel>(`seances/${id}/appel`, enCours ? 4_000 : undefined);
   const seance = appel?.seance;
   const { donnees: qr, recharger: rechargerQR } = useApi<QRCourant>(enCours ? `seances/${id}/qr` : null, 2_000);
 
@@ -130,7 +131,13 @@ export default function SeanceScreen() {
     setEnCours(seance?.statut === "en_cours");
   }, [seance?.statut]);
 
-  if (erreur && !appel) return <Ecran><ScreenHeader back title="Séance" /><Bandeau texte={erreur} /></Ecran>;
+  if (erreur && !appel)
+    return (
+      <Ecran onRefresh={recharger}>
+        <ScreenHeader back title="Séance" />
+        <EtatErreur nature={nature ?? "inattendue"} message={erreur} onReessayer={recharger} titre={nature === "introuvable" ? "Séance introuvable" : undefined} />
+      </Ecran>
+    );
   if (!appel || !seance) return <Ecran><Chargement /></Ecran>;
 
   const executer = async (cle: string, chemin: string, corps?: unknown, succes?: (r: never) => string) => {
@@ -200,17 +207,18 @@ export default function SeanceScreen() {
       <ScreenHeader back title={seance.ue.nom} subtitle={`${formatJour(seance.date)} · ${seance.heureDebut}–${seance.heureFin}`} />
       <View style={styles.resume}>
         <View style={[styles.resumeIcone, { backgroundColor: tint.bg }]}>
-          <Ionicons name={iconeUE(seance.ue.code)} size={20} color={tint.fg} />
+          <Ionicons name={iconeUE(seance.ue.code, seance.ue.nom)} size={20} color={tint.fg} />
         </View>
         <Text style={styles.resumeTexte} numberOfLines={1}>
           {seance.classe.nom} · {seance.salle.nom}
         </Text>
-        <PastilleSeance statut={seance.statut} />
+        <PastilleSeance statut={seance.statut} nonAssuree={seance.nonAssuree} />
       </View>
       {message && <Bandeau texte={message.texte} ton={message.ton} />}
       {seance.clotureAutomatique && <Bandeau ton="warning" texte="Séance clôturée automatiquement à l'heure de fin : vous pouvez requalifier les absences pendant 24 h." />}
 
-      {seance.statut === "prevue" && (
+      {seance.nonAssuree && <Bandeau texte="Séance non assurée : elle n'a pas été démarrée avant son heure de fin. La direction en est informée et peut programmer un rattrapage." />}
+      {seance.statut === "prevue" && !seance.nonAssuree && (
         <Carte style={{ marginBottom: 18 }}>
           <Text style={styles.info}>Démarrer la séance ouvre le pointage : le QR apparaît et se renouvelle toutes les 30 secondes. L&apos;heure de démarrage vaut preuve de votre présence.</Text>
           <Button label="Démarrer la séance" icon="play" disabled={!peutDemarrer(seance)} loading={action === "demarrer"} onPress={() => executer("demarrer", `seances/${id}/demarrage`, undefined, () => "Séance démarrée.")} style={{ marginTop: 12 }} />
