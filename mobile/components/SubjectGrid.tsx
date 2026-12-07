@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { iconeUE, teinteUE } from "@/lib/subjectVisuals";
-import { colors, tints } from "@/theme/colors";
+import { iconeUE } from "@/lib/subjectVisuals";
+import { colors } from "@/theme/colors";
 import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
@@ -15,13 +15,12 @@ export function rateTone(rate: number | null) {
   return { bg: colors.warningSoft, fg: colors.warningInk, bar: colors.warning };
 }
 
-// Grille "Mes matières" : 3 colonnes, cercle pastel + icône, libellé dessous,
-// plus le taux d'assiduité réel de la période en pastille.
+// Grille "Mes matières" : 3 colonnes de cartes blanches, disque vert (le même pour toutes les matières) + icône,
+// code de l'UE dessous et jauge de présence ; le taux réel de la période est en pastille.
 export function SubjectGrid({ items, onPress }: { items: UERate[]; onPress: (ue: { code: string; nom: string }) => void }) {
   return (
     <View style={styles.grid}>
       {items.map(({ ue, rate }) => {
-        const tint = tints[teinteUE(ue.code)];
         const tone = rateTone(rate);
         return (
           <Pressable
@@ -32,8 +31,8 @@ export function SubjectGrid({ items, onPress }: { items: UERate[]; onPress: (ue:
             style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
           >
             <View style={styles.iconArea}>
-              <View style={[styles.circle, { backgroundColor: tint.bg }]}>
-                <Ionicons name={iconeUE(ue.code)} size={24} color={tint.fg} />
+              <View style={styles.circle}>
+                <Ionicons name={iconeUE(ue.code)} size={24} color={colors.primary} />
               </View>
               <View style={[styles.rate, { backgroundColor: tone.bg }]}>
                 <Text style={[styles.rateText, { color: tone.fg }]}>{rate === null ? "-" : `${rate}%`}</Text>
@@ -44,6 +43,9 @@ export function SubjectGrid({ items, onPress }: { items: UERate[]; onPress: (ue:
             <Text style={styles.label} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} textBreakStrategy="simple">
               {ue.code}
             </Text>
+            <View style={styles.jauge}>
+              <View style={[styles.jaugeRemplie, { width: `${rate ?? 0}%` }]} />
+            </View>
           </Pressable>
         );
       })}
@@ -73,7 +75,7 @@ const styles = StyleSheet.create({
   },
   pressed: { borderColor: colors.primary, opacity: 0.92, transform: [{ scale: 0.98 }] },
   iconArea: { width: 96, alignItems: "center" },
-  circle: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
+  circle: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: colors.primarySoft },
   rate: {
     position: "absolute",
     top: -8,
@@ -94,4 +96,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     alignSelf: "stretch",
   },
+  // Jauge de présence : piste grise, remplissage vert ; vide quand il n'y a pas encore de séance.
+  jauge: { width: "62%", height: 4, borderRadius: 2, backgroundColor: colors.surfaceMuted, marginTop: 8, overflow: "hidden" },
+  jaugeRemplie: { height: 4, borderRadius: 2, backgroundColor: colors.primary },
 });

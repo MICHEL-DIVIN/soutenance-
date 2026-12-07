@@ -13,6 +13,7 @@ import type { Notification, PresenceEtudiantVue, Referentiel } from "@/lib/types
 import type { IoniconName } from "@/lib/icons";
 import { StudentIDCard } from "@/components/StudentIDCard";
 import { InfoModal } from "@/components/InfoModal";
+import { anchorOf, SheetRow, type Anchor } from "@/components/PopupSheet";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GroupCard, GroupTitle, InfoRow, MenuRow, Stat } from "@/components/ProfilParts";
 import { LibelleVersion } from "@/components/LibelleVersion";
@@ -20,20 +21,14 @@ import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-const HELP_TEXT =
-  "Pour toute question sur votre emploi du temps, vos absences ou l'utilisation de l'application, contactez le secrétariat de la Scolarité de votre établissement. eduKa Étudiant est un outil de consultation : les décisions (validation d'une absence, changement d'emploi du temps) restent prises par l'administration.";
-const PRIVACY_TEXT =
-  "eduKa Étudiant se connecte à la plateforme CIRAS de votre établissement : votre emploi du temps, vos présences et vos justificatifs sont enregistrés sur le serveur de l'établissement, pas seulement sur ce téléphone. Seule votre photo de profil reste locale à cet appareil.";
-const ABOUT_TEXT =
-  "eduKa Étudiant.\n\nApplication qui donne à chaque étudiant un accès direct à son emploi du temps, à son assiduité par matière, à ses justifications d'absence et à la validation de sa présence par QR code.";
-
-type ModalKey = "aide" | "confidentialite" | "apropos" | "photo" | null;
+type ModalKey = "photo" | null;
 
 /** Écran Profil d'origine : carte étudiant, stats, informations, raccourcis, assistance - sur les vraies données. */
 export default function ProfilEtudiant() {
   const { profil } = useSession();
   const { uri: photoUri, save: saveAvatar } = useAvatar(profil?.matricule ?? null);
   const [modal, setModal] = useState<ModalKey>(null);
+  const [ancre, setAncre] = useState<Anchor | undefined>();
 
   const { donnees: presences } = useApi<PresenceEtudiantVue[]>("presences/moi");
   const { donnees: notifications } = useApi<Notification[]>("notifications");
@@ -82,7 +77,10 @@ export default function ProfilEtudiant() {
           classe={classe}
           photoUri={photoUri}
           academicYear={anneeAcademique}
-          onEditPhoto={() => setModal("photo")}
+          onEditPhoto={(e) => {
+            setAncre(anchorOf(e));
+            setModal("photo");
+          }}
         />
 
         <View style={styles.stats}>
@@ -119,9 +117,9 @@ export default function ProfilEtudiant() {
 
         <GroupTitle>Assistance</GroupTitle>
         <GroupCard>
-          <MenuRow icon="help-circle-outline" label="Aide & support" onPress={() => setModal("aide")} />
-          <MenuRow icon="shield-checkmark-outline" label="Confidentialité" onPress={() => setModal("confidentialite")} />
-          <MenuRow icon="information-circle-outline" label="À propos" onPress={() => setModal("apropos")} last />
+          <MenuRow icon="help-circle-outline" label="Aide & support" onPress={() => router.push("/aide")} />
+          <MenuRow icon="shield-checkmark-outline" label="Confidentialité" onPress={() => router.push("/confidentialite")} />
+          <MenuRow icon="information-circle-outline" label="À propos" onPress={() => router.push("/a-propos")} last />
         </GroupCard>
 
         <Pressable onPress={deconnecter} style={({ pressed }) => [styles.logout, pressed && { opacity: 0.7 }]}>
@@ -131,20 +129,9 @@ export default function ProfilEtudiant() {
         <LibelleVersion libelle="eduKa Étudiant" style={styles.version} />
       </ScrollView>
 
-      <InfoModal visible={modal === "photo"} title="Photo de profil" onClose={() => setModal(null)}>
-        <View style={styles.pickList}>
-          <MenuRow icon="camera-outline" label="Prendre une photo" onPress={() => choisir("camera")} />
-          <MenuRow icon="images-outline" label="Choisir dans la galerie" onPress={() => choisir("gallery")} last />
-        </View>
-      </InfoModal>
-      <InfoModal visible={modal === "aide"} title="Aide & support" onClose={() => setModal(null)}>
-        {HELP_TEXT}
-      </InfoModal>
-      <InfoModal visible={modal === "confidentialite"} title="Confidentialité" onClose={() => setModal(null)}>
-        {PRIVACY_TEXT}
-      </InfoModal>
-      <InfoModal visible={modal === "apropos"} title="À propos" onClose={() => setModal(null)}>
-        {ABOUT_TEXT}
+      <InfoModal visible={modal === "photo"} title="Photo de profil" anchor={ancre} onClose={() => setModal(null)}>
+        <SheetRow icon="camera-outline" label="Prendre une photo" onPress={() => choisir("camera")} />
+        <SheetRow icon="images-outline" label="Choisir dans la galerie" onPress={() => choisir("gallery")} />
       </InfoModal>
     </SafeAreaView>
   );
@@ -157,5 +144,4 @@ const styles = StyleSheet.create({
   logout: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 26, paddingVertical: 12 },
   logoutText: { fontFamily: fontFamily.bodySemiBold, fontSize: 14.5, color: colors.danger },
   version: { textAlign: "center", marginTop: 6, fontFamily: fontFamily.body, fontSize: 12, color: colors.inkMuted },
-  pickList: { marginTop: 4 },
 });

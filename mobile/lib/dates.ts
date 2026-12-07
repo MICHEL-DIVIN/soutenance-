@@ -5,6 +5,12 @@ export function dateISO(d: Date = new Date()) {
 }
 
 export function parseDate(iso: string) {
+  // L'API renvoie parfois un horodatage complet (« 2026-03-12T10:15:00.000Z » : date de signature, de saisie) plutôt qu'un
+  // jour « 2026-03-12 ». On le ramène au jour local, sans quoi le découpage sur les tirets donnait « NaN undefined ».
+  if (iso.includes("T")) {
+    const t = new Date(iso);
+    return new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  }
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
 }

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { NativeScrollEvent, NativeSyntheticEvent, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
+import { Apparition, PAS_CASCADE } from "@/components/Animations";
 import { EmptyState } from "@/components/EmptyState";
 import { HeroCarousel, HERO_ACCENTS, HERO_GRADIENTS, type HeroSlide } from "@/components/HeroCarousel";
 import { AssiduiteCoursCard, FichesASignerCard } from "@/components/HomeCardsEnseignant";
@@ -10,6 +11,7 @@ import { GroupCard, MenuRow } from "@/components/ProfilParts";
 import { SeanceLigne } from "@/components/SeanceLigne";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SubjectGrid, type UERate } from "@/components/SubjectGrid";
+import { SqueletteGrille, SqueletteLignes } from "@/components/Squelette";
 import { Bandeau } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { useAvatar } from "@/lib/avatar";
@@ -39,7 +41,7 @@ export default function AccueilEnseignant() {
   const { donnees: seancesDuJour, erreur, recharger: rechargerJour } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 20_000);
   const { donnees: fiches, recharger: rechargerFiches } = useApi<FicheVue[]>("fiches?statut=toutes");
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
-  const { donnees: ues } = useApi<MesUE>("enseignant/ues");
+  const { donnees: ues, erreur: erreurUes } = useApi<MesUE>("enseignant/ues");
   const { donnees: notifications } = useApi<Notification[]>("notifications");
 
   // Un enseignant peut assurer des UE de licence ET de master, deux calendriers distincts (voir lib/lmd.ts) :
@@ -74,6 +76,7 @@ export default function AccueilEnseignant() {
     });
   }, [miennes, ues]);
 
+  const nonLues = (notifications ?? []).filter((n) => !n.lue).length;
   const aSigner = (fiches ?? []).filter((f) => f.statutSignature === "en_attente");
   const maintenant = new Date();
   const duJour = [...(seancesDuJour ?? [])].sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
@@ -100,6 +103,7 @@ export default function AccueilEnseignant() {
       kicker: ongoing ? `En cours · ${cible.heureDebut}–${cible.heureFin} · ${cible.salle.nom}` : `Aujourd'hui · ${cible.heureDebut} · ${cible.salle.nom}`,
       title: cible.ue.nom,
       subtitle: cible.classe.nom,
+      live: ongoing,
       ctaLabel: ongoing ? "QR et appel" : demarrable ? "Lancer l'appel" : "Emploi du temps",
       onPress: ongoing || demarrable ? () => router.push(`/seance/${cible.id}`) : () => router.push("/(enseignant)/emploi-du-temps"),
       image: IMG_AGENDA,
@@ -153,7 +157,7 @@ export default function AccueilEnseignant() {
         prenom={profil.prenom}
         classe="Enseignant"
         photoUri={photoUri}
-        unreadCount={(notifications ?? []).filter((n) => !n.lue).length}
+        unreadCount={nonLues}
         scrolled={scrolled}
         onPressAvatar={() => router.push("/(enseignant)/profil")}
         onPressNotif={() => router.push("/notifications")}
@@ -171,13 +175,17 @@ export default function AccueilEnseignant() {
       >
         {erreur && <Bandeau texte={erreur} />}
         {erreurDemarrage && <Bandeau texte={erreurDemarrage} />}
-        <View style={styles.hero}>
-          <HeroCarousel slides={heroSlides} />
-        </View>
+        <Apparition>
+          <View style={styles.hero}>
+            <HeroCarousel slides={heroSlides} />
+          </View>
+        </Apparition>
 
-        <View style={styles.section}>
+        <Apparition delai={PAS_CASCADE * 2} style={styles.section}>
           <SectionHeader title={`Séances du jour · ${formatCourt(aujourdhui)}`} onAction={() => router.push("/(enseignant)/seances")} />
-          {duJour.length === 0 ? (
+          {seancesDuJour === null && !erreur ? (
+            <SqueletteLignes lignes={2} />
+          ) : duJour.length === 0 ? (
             <EmptyState icon="cafe-outline" title="Journée libre" text="Aucune séance prévue aujourd'hui." />
           ) : (
             <View style={{ gap: 12 }}>
@@ -186,11 +194,13 @@ export default function AccueilEnseignant() {
               ))}
             </View>
           )}
-        </View>
+        </Apparition>
 
-        <View style={styles.section}>
-          <SectionHeader title="Mes UE" />
-          {tauxParUE.length === 0 ? (
+        <Apparition delai={PAS_CASCADE * 3} style={styles.section}>
+          <SectionHeader title="Mes UE" onAction={tauxParUE.length > 0 ? () => router.push("/assiduite") : undefined} />
+          {ues === null && !erreurUes ? (
+            <SqueletteGrille cellules={3} />
+          ) : tauxParUE.length === 0 ? (
             <EmptyState icon="book-outline" title="Aucune UE assurée" />
           ) : (
             <SubjectGrid
@@ -198,16 +208,16 @@ export default function AccueilEnseignant() {
               onPress={(ue) => router.push({ pathname: "/assiduite", params: { ueId: ueParCode.get(ue.code) ?? "" } })}
             />
           )}
-        </View>
+        </Apparition>
 
-        <View style={styles.section}>
+        <Apparition delai={PAS_CASCADE * 4} style={styles.section}>
           <SectionHeader title="Mon suivi" />
           <GroupCard>
             <MenuRow icon="trending-up-outline" label="Progression des programmes" onPress={() => router.push("/progression")} />
             <MenuRow icon="clipboard-outline" label="Assiduité de mes cours" onPress={() => router.push("/assiduite")} />
             <MenuRow icon="create-outline" label="Fiches de cours" badge={aSigner.length > 0 ? String(aSigner.length) : undefined} onPress={() => router.push("/(enseignant)/fiches")} last />
           </GroupCard>
-        </View>
+        </Apparition>
       </ScrollView>
     </SafeAreaView>
   );

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { InfoModal } from "@/components/InfoModal";
-import { MenuRow } from "@/components/ProfilParts";
+import { anchorOf, SheetRow, type Anchor } from "@/components/PopupSheet";
 import { exporterEtat, messageErreur, type FormatExport } from "@/lib/api";
 import { colors } from "@/theme/colors";
 
@@ -13,6 +13,7 @@ import { colors } from "@/theme/colors";
 export function BoutonExport({ parametres, onErreur, desactive = false }: { parametres: Record<string, string | null | undefined>; onErreur: (message: string | null) => void; desactive?: boolean }) {
   const [enCours, setEnCours] = useState(false);
   const [choix, setChoix] = useState(false);
+  const [ancre, setAncre] = useState<Anchor | undefined>();
 
   const exporter = async (format: FormatExport) => {
     setChoix(false);
@@ -30,7 +31,10 @@ export function BoutonExport({ parametres, onErreur, desactive = false }: { para
   return (
     <>
       <Pressable
-        onPress={() => setChoix(true)}
+        onPress={(e) => {
+          setAncre(anchorOf(e));
+          setChoix(true);
+        }}
         disabled={enCours || desactive}
         hitSlop={8}
         accessibilityRole="button"
@@ -39,9 +43,9 @@ export function BoutonExport({ parametres, onErreur, desactive = false }: { para
       >
         {enCours ? <ActivityIndicator size="small" color={colors.white} /> : <Ionicons name="share-outline" size={20} color={colors.white} />}
       </Pressable>
-      <InfoModal visible={choix} title="Exporter cet état" onClose={() => setChoix(false)}>
-        <MenuRow icon="document-text-outline" label="PDF - pour l'impression" onPress={() => exporter("pdf")} />
-        <MenuRow icon="grid-outline" label="CSV - pour un tableur" onPress={() => exporter("csv")} last />
+      <InfoModal visible={choix} title="Exporter cet état" anchor={ancre} onClose={() => setChoix(false)}>
+        <SheetRow icon="document-text-outline" label="PDF" hint="Pour l'impression" onPress={() => exporter("pdf")} />
+        <SheetRow icon="grid-outline" label="CSV" hint="Pour un tableur" onPress={() => exporter("csv")} />
       </InfoModal>
     </>
   );

@@ -62,7 +62,8 @@ export function MenuRow({ icon, label, onPress, badge, last }: { icon: IoniconNa
 }
 
 const styles = StyleSheet.create({
-  stat: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg, padding: 12, gap: 4 },
+  // Fine bordure : détache les trois cartes du fond sans alourdir l'ombre.
+  stat: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.lg, padding: 12, gap: 4, borderWidth: 1, borderColor: colors.border },
   statValue: { fontFamily: fontFamily.bodyBold, fontSize: 20, color: colors.ink, marginTop: 2 },
   statLabel: { fontFamily: fontFamily.body, fontSize: 11.5, color: colors.inkMuted },
   groupTitle: {

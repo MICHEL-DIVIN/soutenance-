@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { definirPortee, viderCache } from "./cache";
 import type { ProfilSession } from "./types";
 
 const CLE_SESSION = "ciras:session";
@@ -20,6 +21,8 @@ AsyncStorage.getItem(CLE_SESSION)
   .then((brut) => {
     const stocke = brut ? (JSON.parse(brut) as { token: string; profil: ProfilSession }) : null;
     etat = { token: stocke?.token ?? null, profil: stocke?.profil ?? null, hydrate: true };
+    // Session restaurée au démarrage : les données sauvegardées de ce compte reviennent avant le premier appel réseau.
+    definirPortee(etat.profil?.id ?? null);
     emettre();
   })
   .catch(() => {
@@ -32,6 +35,8 @@ export function tokenCourant() {
 }
 
 export function ouvrirSession(token: string, profil: ProfilSession) {
+  // Rattache le cache au compte (sans effet si c'est le même ; vide la mémoire si on change de compte).
+  definirPortee(profil.id);
   etat = { token, profil, hydrate: true };
   emettre();
   AsyncStorage.setItem(CLE_SESSION, JSON.stringify({ token, profil })).catch(() => {});
@@ -43,6 +48,8 @@ export function mettreAJourProfil(profil: ProfilSession) {
 }
 
 export function fermerSession() {
+  // Les données du compte quittent la mémoire ET le téléphone : rien ne doit rester pour le suivant.
+  viderCache();
   etat = { token: null, profil: null, hydrate: true };
   emettre();
   AsyncStorage.removeItem(CLE_SESSION).catch(() => {});

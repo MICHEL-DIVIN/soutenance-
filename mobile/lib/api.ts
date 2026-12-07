@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Share } from "react-native";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { AppState, Share } from "react-native";
 import * as Print from "expo-print";
 import { useFocusEffect } from "expo-router";
+import { abonner, charger, definirDonnees, lire, marquerObsolete, fraicheurDe, type EntreeCache } from "./cache";
 import { API_URL } from "./config";
 import { formatJour, dateISO } from "./dates";
 import { analyserCsv, TITRE_ETAT, versHtml } from "./export";
@@ -24,37 +25,65 @@ export class ErreurApi extends Error {
 
 type Options = { methode?: "GET" | "POST" | "PATCH" | "DELETE"; corps?: unknown; formulaire?: FormData };
 
+/** Délai maximal d'une requête : sans lui, un serveur qui ne répond pas laisse l'écran en chargement indéfiniment. */
+const DELAI_REQUETE_MS = 25_000;
+/** L'envoi d'un fichier (justificatif) sur une connexion mobile lente peut légitimement être plus long. */
+const DELAI_ENVOI_MS = 90_000;
+/** Écritures qui ne changent rien à ce que les écrans affichent : elles ne doivent pas invalider le cache. */
+const SANS_EFFET_SUR_LE_CACHE = /^(?:notifications\/push-token|auth\/)/;
+
 export async function api<T>(chemin: string, { methode = "GET", corps, formulaire }: Options = {}): Promise<T> {
   const token = tokenCourant();
   const entetes: Record<string, string> = { Accept: "application/json" };
   if (token) entetes.Authorization = `Bearer ${token}`;
   if (corps !== undefined) entetes["Content-Type"] = "application/json";
 
-  let reponse: Response;
-  try {
-    reponse = await fetch(`${API_URL}/${chemin.replace(/^\//, "")}`, {
-      method: methode,
-      headers: entetes,
-      body: formulaire ?? (corps !== undefined ? JSON.stringify(corps) : undefined),
-    });
-    signalerResultatReseau(true); // une réponse HTTP, même en erreur, prouve que le réseau fonctionne
-  } catch (erreur) {
+  const annulation = new AbortController();
+  const minuteur = setTimeout(() => annulation.abort(), formulaire ? DELAI_ENVOI_MS : DELAI_REQUETE_MS);
+  const echecReseau = (erreur: unknown) => {
     signalerResultatReseau(false);
     // L'utilisateur ne voit que « Connexion impossible » ; en développement, la vraie cause va dans le terminal
     // d'Expo (c'est ainsi qu'un formulaire mal formé, rejeté par expo/fetch avant tout envoi, a pu être trouvé).
     if (__DEV__) console.warn(`[api] ${methode} ${chemin} : échec avant toute réponse du serveur`, erreur);
-    throw new ErreurApi(MESSAGE_RESEAU, 0, "RESEAU");
-  }
+    return new ErreurApi(MESSAGE_RESEAU, 0, "RESEAU");
+  };
 
-  const donnees = (reponse.headers.get("content-type") ?? "").includes("application/json") ? await reponse.json() : null;
-  if (!reponse.ok) {
-    const code = donnees?.code as string | undefined;
-    if (reponse.status === 401 && code === "NON_AUTHENTIFIE" && token) fermerSession();
-    // Pas de corps JSON : ce n'est pas notre API qui répond (hébergeur en cours de démarrage, passerelle, panne).
-    const indisponible = donnees === null && [502, 503, 504].includes(reponse.status);
-    throw new ErreurApi(donnees?.erreur ?? (indisponible ? MESSAGE_INDISPONIBLE : "Une erreur est survenue."), reponse.status, code);
+  try {
+    let reponse: Response;
+    try {
+      reponse = await fetch(`${API_URL}/${chemin.replace(/^\//, "")}`, {
+        method: methode,
+        headers: entetes,
+        body: formulaire ?? (corps !== undefined ? JSON.stringify(corps) : undefined),
+        signal: annulation.signal,
+      });
+      signalerResultatReseau(true); // une réponse HTTP, même en erreur, prouve que le réseau fonctionne
+    } catch (erreur) {
+      throw echecReseau(erreur);
+    }
+
+    let donnees: { code?: string; erreur?: string } | null = null;
+    if ((reponse.headers.get("content-type") ?? "").includes("application/json")) {
+      try {
+        donnees = await reponse.json();
+      } catch (erreur) {
+        throw echecReseau(erreur); // coupure ou délai pendant la lecture du corps
+      }
+    }
+    if (!reponse.ok) {
+      const code = donnees?.code as string | undefined;
+      if (reponse.status === 401 && code === "NON_AUTHENTIFIE" && token) fermerSession();
+      // Pas de corps JSON : ce n'est pas notre API qui répond (hébergeur en cours de démarrage, passerelle, panne).
+      const indisponible = donnees === null && [502, 503, 504].includes(reponse.status);
+      throw new ErreurApi(donnees?.erreur ?? (indisponible ? MESSAGE_INDISPONIBLE : "Une erreur est survenue."), reponse.status, code);
+    }
+
+    // Une écriture réussie rend le cache douteux. Marquer lues les notifications ne touche que les notifications.
+    if (methode !== "GET" && !SANS_EFFET_SUR_LE_CACHE.test(chemin)) marquerObsolete(chemin === "notifications/lues" ? ["notifications"] : undefined);
+    return donnees as T;
+  } finally {
+    clearTimeout(minuteur);
   }
-  return donnees as T;
 }
 
 /** Seuls nos propres messages sont montrés : une erreur inattendue (JavaScript, module natif…) reste générique. */
@@ -90,42 +119,63 @@ export async function exporterEtat(parametres: Record<string, string | null | un
   await Print.printAsync({ html: versHtml(TITRE_ETAT[parametres.etat ?? ""] ?? "État CIRAS", analyserCsv(csv), edition) });
 }
 
-/** Ressource de l'API rechargée à chaque retour sur l'écran, et périodiquement si demandé. */
+/**
+ * Ressource de l'API lue depuis le cache (`lib/cache.ts`).
+ *
+ *  - Une donnée déjà connue s'affiche immédiatement ; si elle est trop vieille pour sa ressource (voir
+ *    `fraicheurDe`), elle est rafraîchie en arrière-plan au retour sur l'écran, sans repasser par un squelette.
+ *  - Avec `intervalleMs`, la ressource est redemandée à cette cadence tant que l'écran est affiché ET que
+ *    l'application est au premier plan, et revalidée à chaque ouverture.
+ *  - `recharger()` force une requête (pull-to-refresh, après une action) ; les écrans qui lisent la même ressource
+ *    la reçoivent en même temps, sans requête supplémentaire.
+ *  - `chemin = null` désactive la ressource (`donnees` vaut alors `null`).
+ */
 export function useApi<T>(chemin: string | null, intervalleMs?: number) {
-  const [donnees, setDonnees] = useState<T | null>(null);
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [chargement, setChargement] = useState(false);
-  const numero = useRef(0);
+  const cle = chemin ?? "";
+  const abonnement = useCallback((rappel: () => void) => abonner(cle, rappel), [cle]);
+  const entree = useSyncExternalStore(abonnement, () => lire<T>(cle)) as EntreeCache<T>;
+  const affiche = useRef(false); // l'écran est-il celui qui a le focus ?
 
+  const requete = useCallback(() => api<T>(chemin as string), [chemin]);
   const recharger = useCallback(async () => {
-    if (!chemin) return;
-    const n = ++numero.current;
-    setChargement(true);
-    try {
-      const r = await api<T>(chemin);
-      if (n === numero.current) {
-        setDonnees(r);
-        setErreur(null);
-      }
-    } catch (e) {
-      if (n === numero.current) setErreur(messageErreur(e));
-    } finally {
-      if (n === numero.current) setChargement(false);
-    }
-  }, [chemin]);
+    if (chemin) await charger(chemin, requete, messageErreur, { force: true });
+  }, [chemin, requete]);
 
   useFocusEffect(
     useCallback(() => {
-      void recharger();
-      if (!intervalleMs) return;
-      const id = setInterval(() => void recharger(), intervalleMs);
-      return () => clearInterval(id);
-    }, [recharger, intervalleMs])
+      if (!chemin) return;
+      affiche.current = true;
+      // Avec un sondage, la donnée en cache sert d'affichage initial mais est toujours revalidée à l'ouverture.
+      void charger(chemin, requete, messageErreur, { fraicheur: intervalleMs ? 0 : fraicheurDe(chemin) });
+      const id = intervalleMs
+        ? setInterval(() => {
+            if (AppState.currentState === "active") void charger(chemin, requete, messageErreur, { force: true });
+          }, intervalleMs)
+        : null;
+      return () => {
+        affiche.current = false;
+        if (id) clearInterval(id);
+      };
+    }, [chemin, requete, intervalleMs])
   );
 
+  // Retour de l'application au premier plan : l'écran visible se met à jour si sa donnée a vieilli en arrière-plan.
   useEffect(() => {
-    if (!chemin) setDonnees(null);
-  }, [chemin]);
+    if (!chemin) return;
+    const abo = AppState.addEventListener("change", (etat) => {
+      if (etat === "active" && affiche.current) void charger(chemin, requete, messageErreur, { fraicheur: intervalleMs ? 0 : fraicheurDe(chemin) });
+    });
+    return () => abo.remove();
+  }, [chemin, requete, intervalleMs]);
 
-  return { donnees, erreur, chargement, recharger, setDonnees };
+  const setDonnees = useCallback(
+    (valeur: T | null | ((avant: T | null) => T | null)) => {
+      if (!chemin) return;
+      const avant = lire<T>(chemin).donnees;
+      definirDonnees(chemin, typeof valeur === "function" ? (valeur as (a: T | null) => T | null)(avant) : valeur);
+    },
+    [chemin]
+  );
+
+  return { donnees: entree.donnees, erreur: entree.erreur, chargement: entree.chargement, recharger, setDonnees };
 }

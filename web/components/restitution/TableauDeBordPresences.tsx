@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/Select";
 import { CalendrierWidget } from "@/components/dashboard/CalendrierWidget";
 import { useDonnees, useReferentiel } from "@/lib/client/api";
 import type { TableauDeBord } from "@/lib/api-types";
-import { formatDateCourte } from "@/lib/dates";
+import { ajouterJours, formatDateCourte } from "@/lib/dates";
 import { FiltresPeriode } from "./FiltresPeriode";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ActionBandeau, BandeauAccueil, PastilleBandeau } from "@/components/dashboard/BandeauAccueil";
@@ -40,7 +40,7 @@ function Legende() {
 }
 
 /** Histogramme du taux de présence par semaine, avec un axe gradué de 0 à 100 % et des lignes de repère. */
-function GraphiqueTendance({ tendance }: { tendance: TableauDeBord["tendance"] }) {
+function GraphiqueTendance({ tendance, choisie, onChoisir }: { tendance: TableauDeBord["tendance"]; choisie: string | null; onChoisir: (semaine: string | null) => void }) {
   const graduations = [100, 75, 50, 25, 0];
   // Sur un téléphone, une douzaine de semaines ne tient pas : le graphique défile horizontalement dans sa carte
   // au lieu d'élargir la page.
@@ -57,11 +57,17 @@ function GraphiqueTendance({ tendance }: { tendance: TableauDeBord["tendance"] }
           </div>
           <div className="relative flex h-48 items-end gap-2 sm:gap-3">
             {tendance.map((s, i) => (
-              <div key={s.semaine} className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+              <button
+                type="button"
+                key={s.semaine}
+                aria-pressed={choisie === s.semaine}
+                aria-label={`Semaine du ${formatDateCourte(s.semaine)} : ${s.taux} %`}
+                onClick={() => onChoisir(choisie === s.semaine ? null : s.semaine)}
+                className={`group flex h-full flex-1 cursor-pointer flex-col items-center justify-end gap-1.5 rounded-t-xl transition-opacity duration-200 ${choisie && choisie !== s.semaine ? "opacity-40 hover:opacity-70" : ""}`}
+              >
                 <div className="relative flex h-[172px] w-full max-w-10 items-end">
                   <div
-                    aria-label={`Semaine du ${formatDateCourte(s.semaine)} : ${s.taux} %`}
-                    className="barre-pousse relative w-full rounded-t-xl transition-[filter,transform] duration-200 group-hover:brightness-95"
+                    className={`barre-pousse relative w-full rounded-t-xl transition-[filter,transform] duration-200 group-hover:brightness-95 ${choisie === s.semaine ? "ring-2 ring-ink/30 ring-offset-2" : ""}`}
                     style={{ height: `${s.taux}%`, background: degradeTaux(s.taux), animationDelay: `${i * 70}ms` }}
                   >
                     {/* Bulle de valeur au survol */}
@@ -70,8 +76,8 @@ function GraphiqueTendance({ tendance }: { tendance: TableauDeBord["tendance"] }
                     </span>
                   </div>
                 </div>
-                <span className="tabular whitespace-nowrap text-[10px] text-ink-muted">{formatDateCourte(s.semaine)}</span>
-              </div>
+                <span className={`tabular whitespace-nowrap text-[10px] ${choisie === s.semaine ? "font-semibold text-ink" : "text-ink-muted"}`}>{formatDateCourte(s.semaine)}</span>
+              </button>
             ))}
           </div>
         </div>
@@ -96,6 +102,25 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
   const classeChoisie = referentiel?.classes.find((c) => c.id === classeId);
   const ueChoisie = referentiel?.ues.find((u) => u.id === ueId);
   const nombreFiltresActifs = Number(Boolean(classeId)) + Number(Boolean(ueId)) + Number(Boolean(periode));
+  // Zoom sur une semaine du graphique : lié aux filtres du moment, il s'annule dès qu'ils changent.
+  const [zoom, setZoom] = useState<{ semaine: string; cle: string } | null>(null);
+  const cle = query.toString();
+  const semaine = zoom?.cle === cle ? zoom.semaine : null;
+  const finSemaine = semaine ? ajouterJours(semaine, 6) : "";
+  // Bornée à la période : la première et la dernière semaine peuvent être partielles.
+  const duSemaine = semaine && semaine > du ? semaine : du;
+  const auSemaine = finSemaine && finSemaine < au ? finSemaine : au;
+  const querySemaine = new URLSearchParams({ ...Object.fromEntries(query), du: duSemaine, au: auSemaine });
+  const { donnees: ts, chargement: chargementSemaine, erreur: erreurSemaine } = useDonnees<TableauDeBord>(semaine ? `tableau-de-bord?${querySemaine}` : null);
+  // Données de la semaine seulement une fois arrivées pour CETTE semaine (useDonnees garde l'ancienne réponse
+  // pendant un rechargement) ; d'ici là, on continue d'afficher la période.
+  const semaineChargee = Boolean(semaine) && !chargementSemaine && !erreurSemaine && ts?.perimetre.du === duSemaine && ts.perimetre.au === auSemaine;
+  // Pendant un chargement (ou après un échec), on garde les dernières données affichées - semaine précédente
+  // ou période - pour ne pas repasser par la période entre deux semaines (et rejouer l'animation deux fois).
+  const cible = semaine ? (semaineChargee ? ts : null) : t;
+  const [affichee, setAffichee] = useState(cible);
+  if (cible && cible !== affichee) setAffichee(cible);
+  const vue = affichee ?? t;
 
   useEffect(() => {
     if (!filtresOuverts) return;
@@ -176,14 +201,25 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
       {t && t.seancesEffectuees === 0 && <EtatVide titre="Aucune séance effectuée sur ce périmètre" />}
       {t && t.seancesEffectuees > 0 && (
         <div className="flex flex-col gap-6">
+          {semaine && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent-soft/50 px-4 py-2.5 text-sm text-accent">
+              <span>Détail de la semaine du <strong>{formatDateCourte(duSemaine)}</strong> au <strong>{formatDateCourte(auSemaine)}</strong>{erreurSemaine ? <strong className="text-danger"> Impossible de charger cette semaine.</strong> : !semaineChargee && " (chargement…)"}</span>
+              <button type="button" onClick={() => setZoom(null)} className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-surface px-3 py-1 text-xs font-medium hover:bg-paper">
+                <X size={14} />Toute la période
+              </button>
+            </div>
+          )}
+          {/* La key change seulement quand de nouvelles données sont affichées : le bloc se remonte alors et rejoue
+              ses animations d'entrée, sans disparaître pendant le chargement. */}
+          <div key={vue ? `${vue.perimetre.du}_${vue.perimetre.au}` : "periode"} className="flex flex-col gap-6">
           {/* Tuiles stat + mini-calendrier alignés sur une même rangée, comme le reste de l'app le fait déjà
               pour les tuiles entre elles (stagger-in) - le calendrier est un widget de coin, pas une section. */}
-          <div className="stagger-in grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <StatCard variant="tile" tone="green" label="Taux de présence" value={String(t.taux)} suffix="%" icon={Percent} footLabel="Séances effectuées" footValue={String(t.seancesEffectuees)} />
-            <StatCard variant="tile" tone="orange" label="Absences non justifiées" value={String(t.absencesNonJustifiees)} icon={UserX} footLabel="Absences au total" footValue={String(t.absences)} />
-            <StatCard variant="tile" tone="purple" label="Justificatifs en attente" value={String(t.justificatifsEnAttente)} icon={FileClock} footLabel="À traiter par la Scolarité" />
-            <StatCard variant="tile" tone="blue" label="Présences enregistrées" value={String(t.presences)} icon={CalendarCheck} footLabel="Période" footValue={`${formatDateCourte(t.perimetre.du)} → ${formatDateCourte(t.perimetre.au)}`} />
-          </div>
+          {vue && <div className="stagger-in grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <StatCard variant="tile" tone="green" label="Taux de présence" value={String(vue.taux)} suffix="%" icon={Percent} footLabel="Séances effectuées" footValue={String(vue.seancesEffectuees)} />
+            <StatCard variant="tile" tone="orange" label="Absences non justifiées" value={String(vue.absencesNonJustifiees)} icon={UserX} footLabel="Absences au total" footValue={String(vue.absences)} />
+            <StatCard variant="tile" tone="purple" label="Justificatifs en attente" value={String(vue.justificatifsEnAttente)} icon={FileClock} footLabel="À traiter par la Scolarité" />
+            <StatCard variant="tile" tone="blue" label="Présences enregistrées" value={String(vue.presences)} icon={CalendarCheck} footLabel="Période" footValue={`${formatDateCourte(vue.perimetre.du)} → ${formatDateCourte(vue.perimetre.au)}`} />
+          </div>}
 
           <div className="grid gap-6 xl:grid-cols-3">
             <Card className="min-w-0 xl:col-span-2">
@@ -191,21 +227,21 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
                 <h2>Tendance hebdomadaire</h2>
                 <Legende />
               </div>
-              <GraphiqueTendance tendance={t.tendance} />
+              <GraphiqueTendance tendance={t.tendance} choisie={semaine} onChoisir={(s) => setZoom(s ? { semaine: s, cle } : null)} />
             </Card>
-            <Card className="flex flex-col items-center">
+            {vue && <Card className="flex flex-col items-center">
               <h2 className="self-start">Assiduité de la période</h2>
               <div className="flex flex-1 items-center">
-                <JaugeTaux valeur={t.taux} libelle={`${t.presences} présences sur ${t.presences + t.absences} pointages`} />
+                <JaugeTaux valeur={vue.taux} libelle={`${vue.presences} présences sur ${vue.presences + vue.absences} pointages`} />
               </div>
-            </Card>
+            </Card>}
           </div>
 
-          <div className="grid items-start gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+          {vue && <div className="grid items-start gap-6 lg:grid-cols-2 2xl:grid-cols-3">
             <Card>
               <h2 className="mb-4 text-base font-semibold text-ink">Par classe</h2>
               <ul className="flex flex-col gap-4">
-                {t.parClasse.map((c, i) => (
+                {vue.parClasse.map((c, i) => (
                   <li key={c.id}>
                     <div className="mb-1.5 flex justify-between text-sm">
                       <span className="font-medium text-ink">{c.nom}</span>
@@ -221,7 +257,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
             <Card>
               <h2 className="mb-4 text-base font-semibold text-ink">Par UE</h2>
               <ul className="flex flex-col gap-4">
-                {t.parUE.map((u, i) => (
+                {vue.parUE.map((u, i) => (
                   <li key={u.id}>
                     <div className="mb-1.5 flex justify-between gap-2 text-sm">
                       <span className="truncate font-medium text-ink">
@@ -236,11 +272,11 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
             </Card>
             <Card>
               <h2 className="mb-4 text-base font-semibold text-ink">Absences non justifiées les plus nombreuses</h2>
-              {t.topAbsences.length === 0 ? (
+              {vue.topAbsences.length === 0 ? (
                 <p className="text-sm text-ink-muted">Aucune absence non justifiée.</p>
               ) : (
                 <ol className="flex flex-col divide-y divide-line">
-                  {t.topAbsences.map((a, i) => (
+                  {vue.topAbsences.map((a, i) => (
                     <li key={a.etudiantId} className="flex items-center gap-3 py-2.5 text-sm">
                       <span className="tabular w-5 text-ink-muted">{i + 1}</span>
                       <div className="min-w-0 flex-1">
@@ -259,6 +295,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
                 </ol>
               )}
             </Card>
+          </div>}
           </div>
         </div>
       )}

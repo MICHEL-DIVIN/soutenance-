@@ -6,15 +6,16 @@ import type { FiltresEnseignement as Etat } from "@/lib/filtresEnseignement";
  * Les filtres de l'enseignant sous leur forme unique : une barre de pastilles « UE » et « Classe », à poser sous les
  * cartes de synthèse de l'écran. Ils restent affichés même avec un seul choix - on y lit alors le contexte (quelle UE,
  * quelle classe) au lieu de se demander si un filtre existe. `avant` ajoute d'autres champs propres à l'écran (la
- * période de l'assiduité) en tête de la même barre.
+ * période de l'assiduité) en tête de la même barre. `remplir` : UE et classe se partagent toute la largeur, à tailles égales.
  */
-export function FiltresEnseignement({ filtres: f, avant = [] }: { filtres: Etat; avant?: ChampFiltre[] }) {
+export function FiltresEnseignement({ filtres: f, avant = [], remplir = false }: { filtres: Etat; avant?: ChampFiltre[]; remplir?: boolean }) {
   if (!f.ues || f.ues.length === 0) return null;
   // Une UE obligatoire n'a pas de « toutes » : le point de départ est la première.
   const ueParDefaut = f.ueObligatoire ? (f.optionsUE[0]?.ue.id ?? "") : "";
   return (
-    <View style={styles.bloc}>
+    <View style={remplir ? styles.blocRempli : styles.bloc}>
       <BarreFiltres
+        remplir={remplir}
         champs={[
           ...avant,
           {
@@ -43,4 +44,5 @@ export function FiltresEnseignement({ filtres: f, avant = [] }: { filtres: Etat;
 
 const styles = StyleSheet.create({
   bloc: { marginVertical: 14 },
+  blocRempli: { marginBottom: 20 },
 });

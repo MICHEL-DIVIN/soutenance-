@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { NativeScrollEvent, NativeSyntheticEvent, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { Apparition, PAS_CASCADE } from "@/components/Animations";
+import { ProgrammeDuJour } from "@/components/ProgrammeDuJour";
 import { HeroCarousel, HERO_ACCENTS, HERO_GRADIENTS, type HeroSlide } from "@/components/HeroCarousel";
 import { AttendanceRailCard, JustifyFrameCard, type RailStatus } from "@/components/HomeCards";
 import { HomeHeader } from "@/components/HomeHeader";
@@ -10,8 +13,10 @@ import { SubjectGrid, type UERate } from "@/components/SubjectGrid";
 import { EmptyState } from "@/components/EmptyState";
 import { SearchBar } from "@/components/SearchBar";
 import { SectionHeader } from "@/components/SectionHeader";
-import { Bandeau } from "@/components/Ui";
+import { SqueletteGrille, SqueletteLignes } from "@/components/Squelette";
+import { Bandeau, Carte } from "@/components/Ui";
 import { useApi } from "@/lib/api";
+import { useAvatar } from "@/lib/avatar";
 import { dateHeure, dateISO, formatCourt, libelleRelatif, nomJour } from "@/lib/dates";
 import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
 import { useSession } from "@/lib/session";
@@ -35,6 +40,8 @@ function normaliser(s: string) {
 
 export default function AccueilEtudiant() {
   const { profil } = useSession();
+  // La photo choisie dans Profil (locale à l'appareil) s'affiche aussi dans l'en-tête de l'accueil.
+  const { uri: photoUri } = useAvatar(profil?.matricule ?? null);
   const aujourdhui = dateISO();
   const [scrolled, setScrolled] = useState(false);
   const [rafraichissement, setRafraichissement] = useState(false);
@@ -42,10 +49,13 @@ export default function AccueilEtudiant() {
   const [heroIndex, setHeroIndex] = useState(0);
 
   const { donnees: seances, erreur, recharger: rechargerSeances } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 20_000);
-  const { donnees: presences, recharger: rechargerPresences } = useApi<PresenceEtudiantVue[]>("presences/moi");
+  const { donnees: presences, erreur: erreurPresences, recharger: rechargerPresences } = useApi<PresenceEtudiantVue[]>("presences/moi");
   const { donnees: notifications } = useApi<Notification[]>("notifications");
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
   const { donnees: aRediger } = useApi<SeanceVue[]>(profil?.estDelegue ? "delegue/seances" : null);
+
+  // Tant que les présences n'ont pas répondu (et sans erreur), on affiche des emplacements, pas « Aucune séance ».
+  const chargementPresences = presences === null && !erreurPresences;
 
   const classeInfo = referentiel?.classes.find((c) => c.id === profil?.classeId);
   const classe = classeInfo?.nom;
@@ -77,6 +87,7 @@ export default function AccueilEtudiant() {
   const presents = presencesPeriode.filter((p) => p.statut === "present").length;
   const taux = total ? Math.round((presents / total) * 100) : null;
   const recentStatuses = presencesPeriode.slice(0, 8).reverse().map((p) => RAIL_MAP[p.statut]);
+  const nonLues = (notifications ?? []).filter((n) => !n.lue).length;
   const aJustifierListe = (presences ?? []).filter(justifiable);
   const fichesAFaire = (aRediger ?? []).filter((s) => !s.fiche || s.fiche.statut === "conteste").length;
 
@@ -113,6 +124,7 @@ export default function AccueilEtudiant() {
       kicker: ongoing ? `Séance en cours · ${cible.heureDebut}–${cible.heureFin}` : `Aujourd'hui · ${cible.heureDebut}`,
       title: cible.ue.nom,
       subtitle: `${cible.salle.nom} - ${cible.enseignant.nom}`,
+      live: ongoing,
       ctaLabel: ongoing ? (dejaScanne ? "Présence envoyée" : "Scanner mon code") : "Emploi du temps",
       ctaIcon: ongoing && dejaScanne ? "checkmark-circle" : undefined,
       onPress: ongoing ? () => router.push(dejaScanne ? "/(etudiant)/presences" : "/(etudiant)/scanner") : () => router.push("/(etudiant)/emploi-du-temps"),
@@ -160,7 +172,8 @@ export default function AccueilEtudiant() {
         nom={profil.nom}
         prenom={profil.prenom}
         classe={classe}
-        unreadCount={(notifications ?? []).filter((n) => !n.lue).length}
+        photoUri={photoUri}
+        unreadCount={nonLues}
         scrolled={scrolled}
         onPressAvatar={() => router.push("/(etudiant)/profil")}
         onPressNotif={() => router.push("/notifications")}
@@ -176,14 +189,16 @@ export default function AccueilEtudiant() {
         }}
         refreshControl={<RefreshControl refreshing={rafraichissement} onRefresh={rafraichir} tintColor={colors.primary} />}
       >
-        {erreur && <Bandeau texte={erreur} />}
-        <View style={styles.hero}>
-          <HeroCarousel slides={heroSlides} onActiveChange={setHeroIndex} />
-        </View>
+        {(erreur ?? erreurPresences) && <Bandeau texte={(erreur ?? erreurPresences)!} />}
+        <Apparition>
+          <View style={styles.hero}>
+            <HeroCarousel slides={heroSlides} onActiveChange={setHeroIndex} />
+          </View>
+        </Apparition>
 
-        <View style={styles.search}>
+        <Apparition delai={PAS_CASCADE * 2} style={styles.section}>
           <SearchBar value={query} onChangeText={setQuery} accent={heroIndex === 1 ? colors.success : colors.primary} />
-        </View>
+        </Apparition>
 
         {searching ? (
           <View style={styles.section}>
@@ -201,33 +216,56 @@ export default function AccueilEtudiant() {
           </View>
         ) : (
           <>
-            <View style={styles.section}>
-              <SectionHeader title="Mes matières" />
-              {subjectRates.length === 0 ? (
+            {(seances === null ? !erreur : seances.length > 0) && (
+              <Apparition delai={PAS_CASCADE * 3} style={styles.section}>
+                <SectionHeader title="Aujourd'hui" actionLabel="Emploi du temps" onAction={() => router.push("/(etudiant)/emploi-du-temps")} />
+                {seances === null ? <SqueletteLignes lignes={2} /> : <ProgrammeDuJour seances={seances} />}
+              </Apparition>
+            )}
+
+            <Apparition delai={PAS_CASCADE * 4} style={styles.section}>
+              <SectionHeader title="Mes matières" onAction={subjectRates.length > 0 ? () => router.push("/(etudiant)/presences") : undefined} />
+              {chargementPresences ? (
+                <SqueletteGrille />
+              ) : subjectRates.length === 0 ? (
                 <EmptyState icon="book-outline" title="Aucune séance sur ce semestre" />
               ) : (
                 <SubjectGrid items={subjectRates} onPress={(ue) => router.push({ pathname: "/(etudiant)/presences", params: { ue: ue.code } })} />
               )}
-            </View>
+            </Apparition>
 
-            <View style={styles.section}>
+            <Apparition delai={PAS_CASCADE * 5} style={styles.section}>
               <SectionHeader title="Dernières séances" onAction={recentes.length > 0 ? () => router.push("/(etudiant)/presences") : undefined} />
-              {recentes.length === 0 ? (
+              {chargementPresences ? (
+                <SqueletteLignes />
+              ) : recentes.length === 0 ? (
                 <EmptyState icon="time-outline" title="Aucune séance passée sur cette période" text="Vos présences apparaîtront ici au fil des séances." />
               ) : (
                 <AttendanceList entries={recentes} aujourdhui={aujourdhui} onPressEntry={() => router.push("/(etudiant)/presences")} />
               )}
-            </View>
+            </Apparition>
           </>
         )}
 
         {profil.estDelegue && (
-          <View style={styles.section}>
+          <Apparition delai={PAS_CASCADE * 6} style={styles.section}>
             <SectionHeader title="Délégué de classe" />
-            <Text style={styles.delegueTexte}>
-              {fichesAFaire > 0 ? `${fichesAFaire} fiche(s) de cours à rédiger ou corriger.` : "Aucune fiche en attente."}
-            </Text>
-          </View>
+            <Carte onPress={() => router.push("/fiches-de-cours")} style={styles.delegue}>
+              <View style={[styles.delegueIcone, fichesAFaire > 0 && { backgroundColor: colors.warningSoft }]}>
+                <Ionicons name="create-outline" size={22} color={fichesAFaire > 0 ? colors.warningInk : colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.delegueTitre}>Fiches de cours</Text>
+                <Text style={styles.delegueTexte}>{fichesAFaire > 0 ? `${fichesAFaire} fiche${fichesAFaire > 1 ? "s" : ""} à rédiger ou corriger` : "Aucune fiche en attente"}</Text>
+              </View>
+              {fichesAFaire > 0 && (
+                <View style={styles.delegueBadge}>
+                  <Text style={styles.delegueBadgeTexte}>{fichesAFaire}</Text>
+                </View>
+              )}
+              <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
+            </Carte>
+          </Apparition>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -238,8 +276,12 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.paper },
   container: { paddingHorizontal: SCREEN_PADDING, paddingTop: 4, paddingBottom: 96 },
   hero: { marginTop: 8 },
-  search: { marginTop: 16 },
   section: { marginTop: 24 },
   resultCount: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkMuted, marginBottom: 10 },
-  delegueTexte: { fontFamily: fontFamily.body, fontSize: 14, color: colors.inkSecondary, lineHeight: 20 },
+  delegue: { flexDirection: "row", alignItems: "center", gap: 14 },
+  delegueIcone: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" },
+  delegueTitre: { fontFamily: fontFamily.bodySemiBold, fontSize: 15.5, color: colors.ink },
+  delegueTexte: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkMuted, marginTop: 2 },
+  delegueBadge: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 7, backgroundColor: colors.warning, alignItems: "center", justifyContent: "center" },
+  delegueBadgeTexte: { fontFamily: fontFamily.bodyBold, fontSize: 12, color: colors.white },
 });

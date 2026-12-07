@@ -283,7 +283,7 @@ export default function SeanceScreen() {
         <Text style={styles.sectionNb}>{appel.lignes.length} étudiants</Text>
       </View>
       <View style={{ marginBottom: 12 }}>
-        <Chips
+        <Chips pilule
           options={[
             { value: "tous", label: `Tous (${appel.lignes.length})` },
             { value: "non_pointes", label: `Non pointés (${nonPointes})` },

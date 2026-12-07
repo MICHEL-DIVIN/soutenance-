@@ -50,6 +50,8 @@ export function HomeHeader({
 }) {
   const now = new Date();
   const dateLabel = `${WEEKDAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
+  // Salutation selon l'heure : « Bonsoir » à partir de 18 h.
+  const salutation = now.getHours() >= 18 ? "Bonsoir" : "Bonjour";
   const { scale, play } = useCapsuleStretch(onPressNotif);
 
   return (
@@ -63,7 +65,7 @@ export function HomeHeader({
           </Text>
         </View>
         <Text style={styles.hello} numberOfLines={1}>
-          Bonjour <Text style={styles.name}>{prenom}</Text>
+          {salutation} <Text style={styles.name}>{prenom}</Text>
         </Text>
       </View>
 

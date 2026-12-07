@@ -25,7 +25,7 @@ export default function LayoutEtudiant() {
   if (profil.role !== "etudiant") return <Redirect href="/" />;
   return (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    <Tabs tabBar={(props: any) => <TabBarEtudiant {...props} />} screenOptions={{ headerShown: false }}>
+    <Tabs tabBar={(props: any) => <TabBarEtudiant {...props} />} screenOptions={{ headerShown: false, animation: "none" }}>
       <Tabs.Screen name="accueil" options={{ title: "Accueil" }} />
       <Tabs.Screen name="emploi-du-temps" options={{ title: "Emploi du temps" }} />
       <Tabs.Screen name="scanner" options={{ title: "Scanner QR" }} />

@@ -5,6 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { InfoModal } from "@/components/InfoModal";
+import { anchorOf, SheetRow, type Anchor } from "@/components/PopupSheet";
 import { GroupCard, GroupTitle, InfoRow, MenuRow, Stat } from "@/components/ProfilParts";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { StudentIDCard } from "@/components/StudentIDCard";
@@ -20,20 +21,14 @@ import { colors } from "@/theme/colors";
 import { SCREEN_PADDING } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-const HELP_TEXT =
-  "Pour toute question sur votre emploi du temps, vos affectations ou l'utilisation de l'application, contactez la Direction des études. eduKa Enseignant sert à animer vos séances (appel par QR code, saisie manuelle de secours), à signer les fiches de cours et à suivre l'assiduité et la progression de vos UE : l'organisation de l'enseignement (créneaux, salles, remplacements) reste décidée par la Direction.";
-const PRIVACY_TEXT =
-  "eduKa Enseignant se connecte à la plateforme CIRAS de votre établissement : vos séances, les présences saisies et vos signatures sont enregistrées sur le serveur de l'établissement, pas sur ce téléphone. Vous n'accédez qu'aux séances dont vous êtes titulaire ou remplaçant désigné. Seule votre photo de profil reste locale à cet appareil.";
-const ABOUT_TEXT =
-  "eduKa Enseignant.\n\nApplication qui donne à chaque enseignant un accès direct à ses séances, au pointage par QR code dynamique, à la signature des fiches de cours et au suivi de l'assiduité et de la progression de ses UE.";
-
-type ModalKey = "aide" | "confidentialite" | "apropos" | "photo" | null;
+type ModalKey = "photo" | null;
 
 /** Profil enseignant : carte d'identité, chiffres du semestre, raccourcis vers ses espaces (CU7, CU8, CU20, CU27) et son compte (CU25, CU34). */
 export default function ProfilEnseignant() {
   const { profil } = useSession();
   const { uri: photoUri, save: saveAvatar } = useAvatar(profil?.matricule ?? null);
   const [modal, setModal] = useState<ModalKey>(null);
+  const [ancre, setAncre] = useState<Anchor | undefined>();
 
   const { donnees: ues } = useApi<MesUE>("enseignant/ues");
   const { donnees: fiches } = useApi<FicheVue[]>("fiches?statut=toutes");
@@ -80,7 +75,10 @@ export default function ProfilEnseignant() {
           academicYear={anneeAcademique}
           libelleCarte="CARTE ENSEIGNANT"
           icone="easel"
-          onEditPhoto={() => setModal("photo")}
+          onEditPhoto={(e) => {
+            setAncre(anchorOf(e));
+            setModal("photo");
+          }}
         />
 
         <View style={styles.stats}>
@@ -118,9 +116,9 @@ export default function ProfilEnseignant() {
 
         <GroupTitle>Assistance</GroupTitle>
         <GroupCard>
-          <MenuRow icon="help-circle-outline" label="Aide & support" onPress={() => setModal("aide")} />
-          <MenuRow icon="shield-checkmark-outline" label="Confidentialité" onPress={() => setModal("confidentialite")} />
-          <MenuRow icon="information-circle-outline" label="À propos" onPress={() => setModal("apropos")} last />
+          <MenuRow icon="help-circle-outline" label="Aide & support" onPress={() => router.push("/aide")} />
+          <MenuRow icon="shield-checkmark-outline" label="Confidentialité" onPress={() => router.push("/confidentialite")} />
+          <MenuRow icon="information-circle-outline" label="À propos" onPress={() => router.push("/a-propos")} last />
         </GroupCard>
 
         <Pressable onPress={deconnecter} style={({ pressed }) => [styles.logout, pressed && { opacity: 0.7 }]}>
@@ -130,20 +128,9 @@ export default function ProfilEnseignant() {
         <LibelleVersion libelle="eduKa Enseignant" style={styles.version} />
       </ScrollView>
 
-      <InfoModal visible={modal === "photo"} title="Photo de profil" onClose={() => setModal(null)}>
-        <View style={styles.pickList}>
-          <MenuRow icon="camera-outline" label="Prendre une photo" onPress={() => choisir("camera")} />
-          <MenuRow icon="images-outline" label="Choisir dans la galerie" onPress={() => choisir("gallery")} last />
-        </View>
-      </InfoModal>
-      <InfoModal visible={modal === "aide"} title="Aide & support" onClose={() => setModal(null)}>
-        {HELP_TEXT}
-      </InfoModal>
-      <InfoModal visible={modal === "confidentialite"} title="Confidentialité" onClose={() => setModal(null)}>
-        {PRIVACY_TEXT}
-      </InfoModal>
-      <InfoModal visible={modal === "apropos"} title="À propos" onClose={() => setModal(null)}>
-        {ABOUT_TEXT}
+      <InfoModal visible={modal === "photo"} title="Photo de profil" anchor={ancre} onClose={() => setModal(null)}>
+        <SheetRow icon="camera-outline" label="Prendre une photo" onPress={() => choisir("camera")} />
+        <SheetRow icon="images-outline" label="Choisir dans la galerie" onPress={() => choisir("gallery")} />
       </InfoModal>
     </SafeAreaView>
   );
@@ -156,5 +143,4 @@ const styles = StyleSheet.create({
   logout: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 26, paddingVertical: 12 },
   logoutText: { fontFamily: fontFamily.bodySemiBold, fontSize: 14.5, color: colors.danger },
   version: { textAlign: "center", marginTop: 6, fontFamily: fontFamily.body, fontSize: 12, color: colors.inkMuted },
-  pickList: { marginTop: 4 },
 });

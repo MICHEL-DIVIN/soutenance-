@@ -24,7 +24,7 @@ export default function LayoutEnseignant() {
   if (profil.role !== "enseignant") return <Redirect href="/" />;
   return (
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    <Tabs tabBar={(props: any) => <TabBarEnseignant {...props} />} screenOptions={{ headerShown: false }}>
+    <Tabs tabBar={(props: any) => <TabBarEnseignant {...props} />} screenOptions={{ headerShown: false, animation: "none" }}>
       <Tabs.Screen name="accueil" options={{ title: "Accueil" }} />
       <Tabs.Screen name="emploi-du-temps" options={{ title: "Emploi du temps" }} />
       <Tabs.Screen name="appel" options={{ title: "Appel" }} />

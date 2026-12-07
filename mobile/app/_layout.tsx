@@ -14,6 +14,7 @@ import {
 import { demarrerSynchronisation } from "@/lib/synchronisation";
 import { enregistrerPush, ecouterNotificationsTouchees } from "@/lib/push";
 import { ecranMobile } from "@/lib/liens";
+import { precharger } from "@/lib/prechargement";
 import { useSession } from "@/lib/session";
 import { IntroAnimee } from "@/components/Animations";
 import { EcranErreur } from "@/components/EcranErreur";
@@ -47,6 +48,20 @@ function NotificationsPush() {
       if (ecran) setTimeout(() => router.push(ecran), 0); // laisse la navigation se monter au démarrage à froid
     });
   }, [pret]);
+
+  return null;
+}
+
+/** Lance les requêtes du premier écran dès qu'une session utilisable est ouverte (voir `lib/prechargement.ts`). */
+function Prechargement() {
+  const { token, profil } = useSession();
+  const pret = Boolean(token && profil && !profil.motDePasseAChanger);
+
+  useEffect(() => {
+    if (pret && profil) precharger(profil);
+    // Une seule fois par session : `profil` change à chaque mise à jour du compte, pas le jeton.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pret, token]);
 
   return null;
 }
@@ -87,8 +102,10 @@ export default function RootLayout() {
     <>
       <StatusBar style="dark" />
       <NotificationsPush />
+      <Prechargement />
       <SuiviPlantages />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }} />
+      {/* « fade » : les pages apparaissent en fondu au lieu de glisser latéralement - rien ne bouge pendant la navigation. */}
+      <Stack screenOptions={{ headerShown: false, animation: "fade", animationDuration: 180, contentStyle: { backgroundColor: colors.paper } }} />
       <IntroAnimee pret={() => SplashScreen.hideAsync().catch(() => {})} />
     </>
   );

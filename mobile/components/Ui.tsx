@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import type { IoniconName } from "@/lib/icons";
+import { useRafraichissementManuel } from "@/lib/rafraichissement";
 import type { EtatSms, StatutJustificatif, StatutPresence, StatutSeance, StatutSignature } from "@/lib/types";
 import { LIBELLE_JUSTIFICATIF, LIBELLE_PRESENCE, LIBELLE_SIGNATURE, LIBELLE_STATUT_SEANCE } from "@/lib/types";
 import { colors } from "@/theme/colors";
@@ -12,21 +13,21 @@ import { fontFamily } from "@/theme/typography";
 export function Ecran({
   children,
   onRefresh,
-  refreshing = false,
   bas = 96,
 }: {
   children: ReactNode;
-  onRefresh?: () => void;
-  refreshing?: boolean;
+  /** Active le « tirer pour rafraîchir ». Le spinner suit le seul geste de l'utilisateur, jamais les chargements silencieux. */
+  onRefresh?: () => unknown;
   bas?: number;
 }) {
+  const manuel = useRafraichissementManuel(onRefresh);
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScrollView
         contentContainerStyle={[styles.contenu, { paddingBottom: bas }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} /> : undefined}
+        refreshControl={onRefresh ? <RefreshControl refreshing={manuel.refreshing} onRefresh={manuel.onRefresh} tintColor={colors.primary} /> : undefined}
       >
         {children}
       </ScrollView>
