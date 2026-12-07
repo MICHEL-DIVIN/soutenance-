@@ -19,6 +19,10 @@ export class ClasseEntity {
   @Column({ type: "enum", enum: NIVEAUX, enumName: "niveau" })
   niveau!: Niveau;
 
+  /** Code de la filière dans le matricule (« 24LC05 » : LC, « 25RT45 » : RT) - voir `dossier/matricule.ts`. */
+  @Column("text", { nullable: true })
+  codeMatricule!: string | null;
+
   @Index()
   @Column("text")
   departementId!: string;

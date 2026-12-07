@@ -121,7 +121,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `E2ESV-${Date.now()}` }).expect(201);
     departementId = dep.body.id;
 
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
     classeId = classe.body.id;
 
     const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESSV-${Date.now()}`, volumeHoraire: 40, departementId }).expect(201);

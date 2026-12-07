@@ -105,7 +105,7 @@ describe("Structure académique (e2e)", () => {
     const classe = await request(app.getHttpServer())
       .post("/classes")
       .set("Cookie", cookie)
-      .send({ nom: "L3 GL", filiere: "Génie Logiciel", niveau: "L3", departementId })
+      .send({ codeMatricule: "LC", nom: "L3 GL", filiere: "Génie Logiciel", niveau: "L3", departementId })
       .expect(201);
 
     // Contrainte FK : le département est encore référencé par une classe.

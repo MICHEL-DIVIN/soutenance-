@@ -6,6 +6,7 @@ import { abonner, charger, definirDonnees, lire, marquerObsolete, fraicheurDe, t
 import { API_URL } from "./config";
 import { formatJour, dateISO } from "./dates";
 import { analyserCsv, TITRE_ETAT, versHtml } from "./export";
+import { natureDepuisStatut, type NatureErreur } from "./erreurs";
 import { signalerResultatReseau } from "./reseau";
 import { fermerSession, tokenCourant } from "./session";
 
@@ -88,6 +89,9 @@ export async function api<T>(chemin: string, { methode = "GET", corps, formulair
 
 /** Seuls nos propres messages sont montrés : une erreur inattendue (JavaScript, module natif…) reste générique. */
 export const messageErreur = (e: unknown) => (e instanceof ErreurApi ? e.message : "Une erreur est survenue.");
+
+/** Nature de l'erreur (réseau, session, 404…) : elle choisit l'écran d'erreur à montrer (voir `lib/erreurs.ts`). */
+export const natureErreur = (e: unknown): NatureErreur => (e instanceof ErreurApi ? natureDepuisStatut(e.statut, e.code) : "inattendue");
 
 export type FormatExport = "csv" | "pdf";
 
@@ -177,5 +181,6 @@ export function useApi<T>(chemin: string | null, intervalleMs?: number) {
     [chemin]
   );
 
-  return { donnees: entree.donnees, erreur: entree.erreur, chargement: entree.chargement, recharger, setDonnees };
+  const nature = entree.erreur ? natureErreur(entree.cause) : null;
+  return { donnees: entree.donnees, erreur: entree.erreur, nature, chargement: entree.chargement, recharger, setDonnees };
 }

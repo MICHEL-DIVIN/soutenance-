@@ -63,7 +63,7 @@ export function SqueletteLignes({ lignes = 3 }: { lignes?: number }) {
 const styles = StyleSheet.create({
   bloc: { backgroundColor: colors.surfaceMuted, borderRadius: 6 },
   grille: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
-  cellule: { ...cardRaised, width: "31.5%", minHeight: 128, backgroundColor: colors.surface, borderRadius: 16, paddingTop: 14, alignItems: "center" },
+  cellule: { ...cardRaised, width: "31.5%", minHeight: 148, backgroundColor: colors.surface, borderRadius: 16, paddingTop: 14, alignItems: "center" },
   cercle: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surfaceMuted },
   trait: { width: "55%", height: 12, borderRadius: 6, backgroundColor: colors.surfaceMuted, marginTop: 14 },
   ligne: { ...cardRaised, flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.surface, borderRadius: 18, padding: 16 },

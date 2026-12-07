@@ -17,6 +17,8 @@ import { LIBELLE_INSCRIPTION, type StatutInscription } from "@/lib/domain";
 import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ChampRecherche } from "@/components/ui/ChampRecherche";
 import { AUCUNE_CLASSE, ChampsFiltreClasses, classesFiltrees, correspond, type FiltreClasses } from "@/components/ui/FiltreClasses";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
+import { MESSAGE_FORMAT_TELEPHONE, MOTIF_TELEPHONE } from "@/lib/telephone";
 
 type ParentSaisi = { nom: string; prenom: string; contact: string; lienFiliation: string };
 const PARENT_VIDE: ParentSaisi = { nom: "", prenom: "", contact: "", lienFiliation: "Mère" };
@@ -67,7 +69,6 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
     <Modal
       open={ouvert}
       onClose={fermer}
-      width="max-w-2xl"
       title="Inscrire un étudiant"
       description="Pour une inscription tardive ou isolée - la liste de la secrétaire s'importe en une fois. Un matricule unique est attribué et le compte est ouvert en attente d'activation."
     >
@@ -95,7 +96,7 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
               <input type="date" className={inputClasses} {...champ("dateNaissance")} />
             </FormField>
             <FormField label="Téléphone de l'étudiant (facultatif)">
-              <input className={inputClasses} placeholder="+242 06 …" inputMode="tel" {...champ("contact")} />
+              <input className={inputClasses} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} {...champ("contact")} />
             </FormField>
             <FormField label={`Classe (${referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId)?.libelle ?? "année en cours"})`}>
               <Select value={form.classeId} onChange={(v) => setForm({ ...form, classeId: v })} options={(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))} />
@@ -149,7 +150,7 @@ export default function PageInscriptions() {
   const [ouvert, setOuvert] = useState(false);
   const [importOuvert, setImportOuvert] = useState(false);
   // Liste complète chargée une fois, filtrée ici : pas d'appel à l'API à chaque frappe.
-  const { donnees, erreur, recharger } = useDonnees<EtudiantVue[]>("etudiants");
+  const { donnees, erreur, nature, recharger } = useDonnees<EtudiantVue[]>("etudiants");
 
   // Resynchronise depuis l'URL quand elle change (navigation via un lien avec classeId) - ajustement pendant
   // le rendu plutôt que dans un effet, pas de rendu supplémentaire en cascade.
@@ -242,7 +243,7 @@ export default function PageInscriptions() {
           </Bouton>
         )}
       </BarreFiltres>
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={donnees !== null} onReessayer={recharger} accueil="/scolarite" />
       {!donnees && !erreur && <Chargement />}
       {donnees && (
         <p className="mb-3 text-sm text-ink-muted">

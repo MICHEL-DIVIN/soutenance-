@@ -17,6 +17,8 @@ export function creneauVue(edt: EmploiDuTempsEntity) {
     classeId: edt.classeId,
     salleId: edt.salleId,
     semestreId: edt.semestreId,
+    valableDu: edt.valableDu ?? null,
+    valableAu: edt.valableAu ?? null,
     ue: { id: edt.ue.id, code: edt.ue.code, nom: edt.ue.nom },
     classe: { id: edt.classe.id, nom: edt.classe.nom },
     salle: { id: edt.salle.id, nom: edt.salle.nom, capacite: edt.salle.capacite },

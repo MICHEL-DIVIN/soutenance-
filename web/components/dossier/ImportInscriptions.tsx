@@ -10,9 +10,9 @@ import type { RapportImport, VerdictImport } from "@/lib/api-types";
 
 /** Même en-tête que `ENTETE_MODELE` côté API (`backend/src/dossier/import/liste-inscriptions.ts`). */
 const MODELE =
-  "nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien\r\n" +
-  "MOUKALA;Grâce;12/03/2005;L1 GL;+242061234567;MOUKALA;Jean;+242051234567;Père\r\n" +
-  "NGOMA;Paul;01/01/2004;L1 GL;;;;;\r\n";
+  "nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien;matricule\r\n" +
+  "MOUKALA;Grâce;12/03/2005;L1 GL;+242061234567;MOUKALA;Jean;+242051234567;Père;24LC05\r\n" +
+  "NGOMA;Paul;01/01/2004;L1 GL;;;;;;\r\n";
 
 const VERDICTS: Record<VerdictImport, { libelle: string; ton: BadgeTone }> = {
   creation: { libelle: "Nouvel étudiant", ton: "success" },
@@ -137,7 +137,8 @@ export function ImportInscriptions({ ouvert, onFermer, onImporte }: { ouvert: bo
         {!rapport && (
           <p className="text-sm text-ink-muted">
             Colonnes obligatoires : nom, prénom, date de naissance, classe (écrite comme dans la structure académique). Facultatives : téléphone de l&apos;étudiant,
-            et nom, prénom, téléphone et lien d&apos;un parent. Un titre au-dessus du tableau et des colonnes en plus (N°, sexe…) sont acceptés. Un étudiant sans
+            et nom, prénom, téléphone et lien d&apos;un parent, et le matricule d&apos;un étudiant qui a déjà sa carte (ex. 24LC05, repris tel quel ; vide,
+            l&apos;application en attribue un). Un titre au-dessus du tableau et des colonnes en plus (N°, sexe…) sont acceptés. Un étudiant sans
             téléphone est inscrit : son matricule lui sera remis en main propre. Conseil : mettez la colonne des téléphones au format Texte dans Excel.
           </p>
         )}

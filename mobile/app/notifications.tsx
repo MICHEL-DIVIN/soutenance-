@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SqueletteLignes } from "@/components/Squelette";
-import { Bandeau, Carte, Ecran } from "@/components/Ui";
+import { Carte, Ecran } from "@/components/Ui";
 import { api, useApi } from "@/lib/api";
 import { ecranMobile } from "@/lib/liens";
 import type { IoniconName } from "@/lib/icons";
@@ -13,6 +13,7 @@ import type { Notification } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 /** « il y a 5 min », « hier », « 12 oct. » - la date d'un avis enregistré. */
 function depuis(iso: string): string {
@@ -54,7 +55,7 @@ function groupe(n: Notification): string {
 const ORDRE_GROUPES = ["À traiter", "Aujourd'hui", "Hier", "Cette semaine", "Plus ancien"];
 
 export default function NotificationsScreen() {
-  const { donnees, erreur, recharger } = useApi<Notification[]>("notifications");
+  const { donnees, erreur, nature, recharger } = useApi<Notification[]>("notifications");
   // Ce qui était non lu à l'ouverture reste mis en évidence pendant la visite, même une fois marqué lu côté serveur.
   const [nouvelles, setNouvelles] = useState<Set<string>>(new Set());
   const dejaVues = useRef(new Set<string>());
@@ -80,7 +81,7 @@ export default function NotificationsScreen() {
   return (
     <Ecran onRefresh={recharger} bas={40}>
       <ScreenHeader back title="Notifications" subtitle={sousTitre} />
-      {erreur && <Bandeau texte={erreur} />}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!donnees} onReessayer={recharger} />
       {!donnees && !erreur && <SqueletteLignes lignes={4} />}
       {donnees && donnees.length === 0 && (
         <EmptyState icon="notifications-off-outline" title="Aucune notification" text="Les séances, fiches et justificatifs qui vous concernent apparaîtront ici." />

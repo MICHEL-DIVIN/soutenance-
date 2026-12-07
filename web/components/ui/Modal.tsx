@@ -10,7 +10,7 @@ export function Modal({
   title,
   description,
   children,
-  width = "max-w-lg",
+  width = "max-w-3xl",
 }: {
   open: boolean;
   onClose: () => void;
@@ -29,13 +29,13 @@ export function Modal({
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-6">
       <div
         className="modal-backdrop-enter absolute inset-0 bg-accent/25 backdrop-blur-[3px]"
         onClick={onClose}
       />
       <div
-        className={`modal-panel-enter scrollbar-hidden relative z-10 w-full ${width} max-h-[85vh] overflow-y-auto rounded-2xl bg-surface p-6 shadow-xl`}
+        className={`modal-panel-enter scrollbar-hidden relative z-10 w-full ${width} max-h-full overflow-x-hidden overflow-y-auto bg-surface p-6 shadow-xl sm:max-h-[90vh] sm:rounded-3xl sm:p-8`}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -79,7 +79,7 @@ export function FormField({
 }
 
 export const inputClasses =
-  "w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent/30";
+  "w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent/30 user-invalid:border-danger user-invalid:focus:ring-danger/30";
 
 export function ModalFooter({ children }: { children: React.ReactNode }) {
   return <div className="mt-6 flex justify-end gap-3 border-t border-line pt-5">{children}</div>;

@@ -76,7 +76,7 @@ export function FenetreExport({
           {libelle}
         </Bouton>
       </span>
-      <Modal open={ouverte} onClose={() => setOuverte(false)} title="Exporter un état" description="Choisissez exactement ce que vous voulez : un cours, une classe, un enseignant, une période." width="max-w-xl">
+      <Modal open={ouverte} onClose={() => setOuverte(false)} title="Exporter un état" description="Choisissez exactement ce que vous voulez : un cours, une classe, un enseignant, une période.">
         <div className="flex flex-col gap-5">
           {etats.length > 1 && (
             <div>

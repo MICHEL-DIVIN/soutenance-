@@ -9,6 +9,7 @@ import { useFiltresEnseignement } from "@/lib/client/filtres-enseignement";
 import { FiltresEnseignement } from "@/components/suivi/FiltresEnseignement";
 import { Alerte, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { GrilleEmploiDuTemps, NavigationSemaine } from "./GrilleEmploiDuTemps";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 /** CU2 - Consulter son emploi du temps : créneaux publiés et séances de la semaine, avec annulations et reports. */
 export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "etudiant" | "enseignant"; onSelection?: (s: SeanceVue) => void }) {
@@ -16,7 +17,7 @@ export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "e
   // Filtres UE / classe : réservés à l'enseignant, qui peut assurer plusieurs UE devant plusieurs classes.
   const filtres = useFiltresEnseignement({ actif: perspective === "enseignant" });
   const critere = `${filtres.ueId ? `&ueId=${filtres.ueId}` : ""}${filtres.classeId ? `&classeId=${filtres.classeId}` : ""}`;
-  const { donnees, erreur } = useDonnees<SeanceVue[]>(`seances?du=${lundi}&au=${ajouterJours(lundi, 6)}${critere}`);
+  const { donnees, erreur, nature, recharger } = useDonnees<SeanceVue[]>(`seances?du=${lundi}&au=${ajouterJours(lundi, 6)}${critere}`);
   const annulees = donnees?.filter((s) => s.statut === "annulee" || s.statut === "reportee") ?? [];
 
   return (
@@ -32,7 +33,7 @@ export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "e
           <FiltresEnseignement filtres={filtres} />
         </div>
       )}
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={donnees !== null} onReessayer={recharger} />
       {annulees.length > 0 && (
         <div className="mb-4">
           <Alerte ton="warning">

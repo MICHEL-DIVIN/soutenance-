@@ -135,7 +135,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `E2EPT-${Date.now()}` }).expect(201);
     departementId = dep.body.id;
 
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
     classeId = classe.body.id;
     const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESPT-${Date.now()}`, volumeHoraire: 40, departementId }).expect(201);
     const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", cookieDirection).send({ nom: "A101PT", capacite: 30, batiment: "A" }).expect(201);

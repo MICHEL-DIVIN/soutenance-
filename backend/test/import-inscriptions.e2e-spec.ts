@@ -77,7 +77,7 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
     const departement = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Import", code: `E2E-IMP-${SUFFIXE}` }).expect(201);
     idsDepartements.push(departement.body.id);
     classeNom = `L1 Import ${SUFFIXE}`;
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ nom: classeNom, filiere: "GL", niveau: "L1", departementId: departement.body.id }).expect(201);
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: classeNom, filiere: "GL", niveau: "L1", departementId: departement.body.id }).expect(201);
     idsClasses.push(classe.body.id);
     const annee = await request(app.getHttpServer())
       .post("/annees")
@@ -159,8 +159,8 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
 
     expect(r.body.totaux).toMatchObject({ creation: 2, rejet: 1 });
     const [a, b] = r.body.lignes;
-    expect(a.matricule).toMatch(/^CIRAS-/);
-    expect(b.matricule).toMatch(/^CIRAS-/);
+    expect(a.matricule).toMatch(/^\d{2}[A-Z]{2}\d{2,}$/);
+    expect(b.matricule).toMatch(/^\d{2}[A-Z]{2}\d{2,}$/);
     expect(a.matricule).not.toBe(b.matricule);
 
     const avec = await etudiantNomme(`IMP${SUFFIXE}A`);

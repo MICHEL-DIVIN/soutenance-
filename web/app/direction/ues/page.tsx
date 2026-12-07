@@ -166,9 +166,6 @@ export default function PageUEs() {
       <Modal open={editionUE !== null} onClose={() => setEditionUE(null)} title={editionUE?.id ? "Modifier l'UE" : "Nouvelle UE"}>
         {editionUE && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Volume horaire (h)">
-              <input type="number" min={1} className={inputClasses} value={editionUE.volumeHoraire} onChange={(e) => setEditionUE({ ...editionUE, volumeHoraire: e.target.value })} />
-            </FormField>
             <div className="sm:col-span-2">
               <FormField label="Intitulé">
                 <input className={inputClasses} value={editionUE.nom} onChange={(e) => setEditionUE({ ...editionUE, nom: e.target.value })} />
@@ -179,6 +176,9 @@ export default function PageUEs() {
             </FormField>
             <FormField label="Enseignant titulaire">
               <Select value={editionUE.titulaireId} onChange={(v) => setEditionUE({ ...editionUE, titulaireId: v })} options={[{ value: "", label: "- Sans titulaire -" }, ...enseignants]} />
+            </FormField>
+            <FormField label="Volume horaire (h)">
+              <input type="number" min={1} className={inputClasses} value={editionUE.volumeHoraire} onChange={(e) => setEditionUE({ ...editionUE, volumeHoraire: e.target.value })} />
             </FormField>
           </div>
         )}

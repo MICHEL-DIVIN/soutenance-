@@ -104,7 +104,7 @@ describe("Notifications push (e2e)", () => {
     }
     const departementId = (await http().post("/departements").set("Cookie", dir).send({ nom: `Push département ${x}` }).expect(201)).body.id;
     ids.departements.push(departementId);
-    const classeId = (await http().post("/classes").set("Cookie", dir).send({ nom: `Push classe ${x}`, filiere: "GL", niveau: "L1", departementId }).expect(201)).body.id;
+    const classeId = (await http().post("/classes").set("Cookie", dir).send({ codeMatricule: "LC", nom: `Push classe ${x}`, filiere: "GL", niveau: "L1", departementId }).expect(201)).body.id;
     ids.classes.push(classeId);
     const salleId = (await http().post("/salles").set("Cookie", dir).send({ nom: `Push salle ${x}`, capacite: 20, batiment: "P" }).expect(201)).body.id;
     const autreSalleId = (await http().post("/salles").set("Cookie", dir).send({ nom: `Push salle bis ${x}`, capacite: 20, batiment: "P" }).expect(201)).body.id;

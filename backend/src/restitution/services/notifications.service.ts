@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { IsNull, Repository } from "typeorm";
+import { Between, IsNull, Repository } from "typeorm";
 import { EmploiDuTempsEntity } from "../../planification/entities/emploi-du-temps.entity.js";
 import { UeEntity } from "../../planification/entities/ue.entity.js";
 import { SeanceEntity } from "../../planification/entities/seance.entity.js";
@@ -8,6 +8,7 @@ import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../../suivi/entities/fiche-de-cours.entity.js";
 import { BureauDeClasseEntity } from "../../dossier/entities/bureau-de-classe.entity.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
+import { combinerDateHeure, estNonAssuree } from "../../planification/regles.js";
 import { ajouterJours, aujourdhui as dateDuJour, dateISO } from "../../common/util/dates.js";
 import { AvisService, empreinte } from "../../push/avis.service.js";
 import type { Role } from "../../auth/roles.js";
@@ -30,6 +31,8 @@ const TON_PAR_TYPE: Record<string, Notification["ton"]> = {
 
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 const aujourdhui = () => dateDuJour();
+/** Délai après l'heure de début au-delà duquel une séance non démarrée est signalée à la direction. */
+const RETARD_DEMARRAGE_SIGNALE_MS = 15 * 60_000;
 
 /** Porte `notifications` de `lib/server/modules/restitution.ts` (CU4, CU28) - fil de notifications, propre à
  * chaque rôle que porte l'utilisateur (cumulables, voir `deriverRoles`). */
@@ -84,6 +87,24 @@ export class NotificationsService {
       if (brouillons) liste.push({ ton: "accent", texte: `${pluriel(brouillons, "créneau")} au brouillon, non publiés.`, lien: "/direction/emploi-du-temps" });
       const sansTitulaire = await this.ues.count({ where: { titulaireId: IsNull() } });
       if (sansTitulaire) liste.push({ ton: "warning", texte: `${pluriel(sansTitulaire, "UE")} sans enseignant titulaire.`, lien: "/direction/ues" });
+
+      // Séances que l'enseignant n'a pas démarrées : en retard aujourd'hui (15 min après l'heure de début), puis
+      // non assurées une fois l'heure de fin passée (7 derniers jours, filtre direct dans la page Séances).
+      const maintenant = new Date();
+      const prevues = await this.seances.find({ where: { statut: "prevue", date: Between(ajouterJours(aujourdhui(), -7), aujourdhui()) }, relations: RELATIONS_SEANCE_VUE });
+      const nonAssurees = prevues.filter((s) => estNonAssuree(s, maintenant)).length;
+      if (nonAssurees) {
+        liste.push({ ton: "danger", texte: `${nonAssurees} séance${nonAssurees > 1 ? "s" : ""} non assurée${nonAssurees > 1 ? "s" : ""} ces 7 derniers jours.`, lien: "/direction/seances?statut=non_assuree" });
+      }
+      for (const s of prevues) {
+        if (estNonAssuree(s, maintenant) || maintenant.getTime() < combinerDateHeure(s.date, s.heureDebut).getTime() + RETARD_DEMARRAGE_SIGNALE_MS) continue;
+        const enseignant = s.remplacant ?? s.emploiDuTemps.enseignant;
+        liste.push({
+          ton: "warning",
+          texte: `${s.emploiDuTemps.ue.nom} (${s.emploiDuTemps.classe.nom}) de ${s.heureDebut} pas encore démarrée par ${enseignant.prenom} ${enseignant.nom}.`,
+          lien: "/direction/seances",
+        });
+      }
     }
 
     if (roles.includes("enseignant")) {

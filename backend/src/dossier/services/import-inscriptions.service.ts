@@ -13,6 +13,7 @@ import { IntrouvableException, InvalideException } from "../../common/exceptions
 import { EtudiantsService } from "./etudiants.service.js";
 import { analyserListe, cleIdentite, decoderFichier, normaliserLibelle, type SaisieInscription } from "../import/liste-inscriptions.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
+import { erreurPrefixeMatricule } from "../matricule.js";
 
 export type Verdict = "creation" | "reinscription" | "deja_inscrit" | "doublon" | "rejet";
 
@@ -73,7 +74,7 @@ export class ImportInscriptionsService {
       manager.getRepository(ClasseEntity).find(),
       manager.getRepository(EtudiantEntity).find(),
       manager.getRepository(InscriptionEntity).find({ where: { anneeId: annee.id }, relations: { classe: true } }),
-      manager.getRepository(UtilisateurEntity).find({ select: { id: true, contact: true } }),
+      manager.getRepository(UtilisateurEntity).find({ select: { id: true, contact: true, identifiant: true } }),
     ]);
     // Rien n'oblige deux départements à nommer leurs classes différemment : un nom porté deux fois est ambigu.
     const classesParNom = new Map<string, ClasseEntity[]>();
@@ -82,6 +83,9 @@ export class ImportInscriptionsService {
     const etudiantParCle = new Map(etudiants.map((e) => [cleIdentite(e.nom, e.prenom, e.dateNaissance), e]));
     const inscriptionParEtudiant = new Map(inscriptions.map((i) => [i.etudiantId, i]));
     const titulaireParNumero = new Map(comptes.filter((c) => c.contact).map((c) => [c.contact!, c.id]));
+    // Le matricule sert d'identifiant de connexion : un matricule de carte déjà porté par un compte est refusé.
+    const compteParIdentifiant = new Map(comptes.map((c) => [c.identifiant.toUpperCase(), c.id]));
+    const ligneParMatricule = new Map<string, number>();
     const ligneParCle = new Map<string, number>();
     const ligneParNumero = new Map<string, number>();
 
@@ -114,6 +118,11 @@ export class ImportInscriptionsService {
         if (titulaire && titulaire !== existant?.id) plan.motifs.push("Ce téléphone appartient déjà à un autre compte.");
         else if (ligneParNumero.has(s.telephone)) plan.motifs.push(`Même téléphone qu'à la ligne ${ligneParNumero.get(s.telephone)} : un numéro ne peut servir qu'à un étudiant.`);
       }
+      if (s.matricule && !existant) {
+        const titulaire = compteParIdentifiant.get(s.matricule);
+        if (titulaire) plan.motifs.push(`Matricule ${s.matricule} déjà attribué à un autre compte.`);
+        else if (ligneParMatricule.has(s.matricule)) plan.motifs.push(`Même matricule qu'à la ligne ${ligneParMatricule.get(s.matricule)} : un matricule n'appartient qu'à un étudiant.`);
+      }
       if (plan.motifs.length) return plan;
 
       if (ligneParCle.has(cle)) {
@@ -128,6 +137,9 @@ export class ImportInscriptionsService {
 
       if (existant) {
         plan.matricule = existant.matricule;
+        if (s.matricule && s.matricule !== existant.matricule) {
+          plan.avertissements.push(`Matricule du fichier (${s.matricule}) différent de celui du dossier : l'étudiant garde ${existant.matricule}, son identifiant de connexion.`);
+        }
         const deja = inscriptionParEtudiant.get(existant.id);
         if (deja) {
           plan.verdict = "deja_inscrit";
@@ -140,7 +152,21 @@ export class ImportInscriptionsService {
         return plan;
       }
 
+      // Un nouvel étudiant sans carte reçoit un matricule « 24LC05 » : sa classe doit porter son code de matricule.
+      const erreurCode = s.matricule ? null : erreurPrefixeMatricule(classe!);
+      if (erreurCode) {
+        plan.motifs.push(erreurCode);
+        return plan;
+      }
       plan.verdict = "creation";
+      if (s.matricule) {
+        ligneParMatricule.set(s.matricule, l.ligne);
+        plan.matricule = s.matricule;
+        const codeFichier = s.matricule.slice(2, 4);
+        if (classe!.codeMatricule && codeFichier !== classe!.codeMatricule) {
+          plan.avertissements.push(`Matricule de carte repris (${s.matricule}) : son code ${codeFichier} diffère de celui de la classe (${classe!.codeMatricule}), vérifiez la classe.`);
+        }
+      }
       if (!s.telephone) plan.avertissements.push("Sans téléphone : matricule à remettre en main propre, numéro à compléter dans le dossier.");
       if (s.parent && s.telephone && s.parent.contact === s.telephone) plan.avertissements.push("L'étudiant et son parent ont le même numéro.");
       return plan;
@@ -184,6 +210,7 @@ export class ImportInscriptionsService {
             classeId: p.classeId!,
             dateInscription,
             parents: s.parent ? [s.parent] : [],
+            matricule: s.matricule,
           });
           p.matricule = etudiant.matricule;
           if (s.telephone) aPrevenir.push({ etudiant, contact: s.telephone });

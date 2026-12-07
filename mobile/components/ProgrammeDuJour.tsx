@@ -37,7 +37,7 @@ export function ProgrammeDuJour({ seances }: { seances: SeanceVue[] }) {
                 <Text style={styles.heures}>
                   {s.heureDebut} - {s.heureFin}
                 </Text>
-                <PastilleSeance statut={s.statut} />
+                <PastilleSeance statut={s.statut} nonAssuree={s.nonAssuree} />
               </View>
               <Text style={[styles.ue, s.statut === "annulee" && { textDecorationLine: "line-through" }]} numberOfLines={1}>
                 {s.ue.nom}

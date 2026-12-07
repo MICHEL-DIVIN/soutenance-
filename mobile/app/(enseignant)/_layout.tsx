@@ -12,7 +12,7 @@ const TabBarEnseignant = creerTabBar({
   icones: {
     accueil: { active: "home", inactive: "home-outline" },
     "emploi-du-temps": { active: "calendar", inactive: "calendar-outline" },
-    seances: { active: "albums", inactive: "albums-outline" },
+    seances: { active: "people", inactive: "people-outline" },
     profil: { active: "person", inactive: "person-outline" },
   },
 });
@@ -28,7 +28,7 @@ export default function LayoutEnseignant() {
       <Tabs.Screen name="accueil" options={{ title: "Accueil" }} />
       <Tabs.Screen name="emploi-du-temps" options={{ title: "Emploi du temps" }} />
       <Tabs.Screen name="appel" options={{ title: "Appel" }} />
-      <Tabs.Screen name="seances" options={{ title: "Séances" }} />
+      <Tabs.Screen name="seances" options={{ title: "Classes" }} />
       <Tabs.Screen name="fiches" options={{ title: "Fiches" }} />
       <Tabs.Screen name="profil" options={{ title: "Profil" }} />
     </Tabs>

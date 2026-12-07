@@ -47,6 +47,8 @@ export type SeanceVue = {
   heureDebut: string;
   heureFin: string;
   statut: StatutSeance;
+  /** Toujours « prévue » après son heure de fin : personne ne l'a démarrée, l'enseignant n'a pas fait cours. */
+  nonAssuree?: boolean;
   ue: { id: string; code: string; nom: string };
   classe: { id: string; nom: string };
   salle: { id: string; nom: string; exceptionnelle: boolean };

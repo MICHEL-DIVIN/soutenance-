@@ -8,7 +8,7 @@ import { navigationPour, type NavItem } from "@/lib/nav-config";
 import { useSidebar } from "./SidebarContext";
 import { ScanMotif } from "@/components/ui/ScanMotif";
 import { Avatar } from "@/components/ui/Avatar";
-import { deconnecter } from "./deconnexion";
+import { useDeconnexion } from "./deconnexion";
 
 /** Lien de navigation sur fond vert plein : blanc atténué au repos, pastille blanche à texte vert quand la page est
  * ouverte - l'élément actif se lit d'un coup d'œil, même barre repliée. */
@@ -42,6 +42,7 @@ export function Sidebar({ role, profil }: { role: Role; profil: ProfilSession })
 
   const pied = `flex w-full items-center gap-3 rounded-2xl py-2.5 text-sm font-medium text-white/90 hover:bg-white/15 hover:text-white ${collapsed ? "justify-center px-2" : "px-3.5"}`;
 
+  const { demanderDeconnexion, confirmation } = useDeconnexion();
   return (
     <aside
       onMouseEnter={() => !isExpanded && setIsHovered(true)}
@@ -99,7 +100,7 @@ export function Sidebar({ role, profil }: { role: Role; profil: ProfilSession })
             </span>
           )}
         </Link>
-        <button type="button" onClick={deconnecter} className={pied}>
+        <button type="button" onClick={demanderDeconnexion} className={pied}>
           <LogOut size={19} strokeWidth={1.8} className="shrink-0" />
           {!collapsed && <span>Déconnexion</span>}
         </button>
@@ -108,6 +109,7 @@ export function Sidebar({ role, profil }: { role: Role; profil: ProfilSession })
           {!collapsed && <span>Réduire</span>}
         </button>
       </div>
+      {confirmation}
     </aside>
   );
 }

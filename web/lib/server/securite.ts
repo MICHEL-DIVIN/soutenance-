@@ -40,6 +40,5 @@ export function erreurRobustesse(motDePasse: string): string | null {
   return null;
 }
 
-export function normaliserTelephone(contact: string): string {
-  return contact.replace(/[^\d+]/g, "");
-}
+// Forme canonique « +242XXXXXXXXX » : la règle congolaise vit dans `lib/telephone.ts`, partagée avec les formulaires.
+export { normaliserTelephone } from "../telephone";

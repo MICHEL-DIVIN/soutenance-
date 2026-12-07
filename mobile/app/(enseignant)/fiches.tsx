@@ -23,6 +23,7 @@ import type { FicheVue, StatutSignature } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 const VIDE: Record<StatutSignature, { titre: string; texte: string }> = {
   en_attente: { titre: "Aucune fiche à signer", texte: "Les fiches rédigées par les délégués apparaissent ici." },
@@ -54,7 +55,7 @@ function FicheCarte({ f, enCours, onSigner, onContester }: { f: FicheVue; enCour
       {/* En-tête : disque vert uniforme (comme « Mes matières »), matière, puis date, heure et classe en une ligne d'icônes. */}
       <View style={styles.entete}>
         <View style={styles.icone}>
-          <Ionicons name={iconeUE(f.seance.ue.code)} size={20} color={colors.primary} />
+          <Ionicons name={iconeUE(f.seance.ue.code, f.seance.ue.nom)} size={20} color={colors.primary} />
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={styles.ue} numberOfLines={2}>
@@ -138,7 +139,7 @@ function FicheCarte({ f, enCours, onSigner, onContester }: { f: FicheVue; enCour
 
 /** CU7 - Signer ou contester les fiches de cours rédigées par les délégués. */
 export default function FichesScreen() {
-  const { donnees, erreur, recharger } = useApi<FicheVue[]>("fiches?statut=toutes");
+  const { donnees, erreur, nature, recharger } = useApi<FicheVue[]>("fiches?statut=toutes");
   const [onglet, setOnglet] = useState<StatutSignature>("en_attente");
   // Un enseignant signe les fiches de plusieurs UE et classes : les mêmes filtres que partout ailleurs.
   const filtres = useFiltresEnseignement();
@@ -220,7 +221,7 @@ export default function FichesScreen() {
       {/* UE et classe : deux champs de même largeur sur toute la rangée. */}
       <FiltresEnseignement filtres={filtres} remplir />
       {message && <Bandeau texte={message.texte} ton={message.ton} />}
-      {erreur && <Bandeau texte={erreur} />}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!donnees} onReessayer={recharger} />
       {!donnees && !erreur && <Chargement />}
       {donnees && liste.length === 0 && <EmptyState icon="create-outline" title={VIDE[onglet].titre} text={VIDE[onglet].texte} />}
       <View style={{ gap: 12 }}>

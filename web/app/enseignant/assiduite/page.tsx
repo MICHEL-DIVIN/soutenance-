@@ -4,15 +4,17 @@ import { useState } from "react";
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { Alerte, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
+import { Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { FenetreExport } from "@/components/restitution/FenetreExport";
 import { FiltresEnseignement } from "@/components/suivi/FiltresEnseignement";
 import { FiltresPeriode } from "@/components/restitution/FiltresPeriode";
 import { useDonnees, useReferentiel } from "@/lib/client/api";
+import { periodeParDefaut } from "@/lib/client/periodes";
 import { useFiltresEnseignement } from "@/lib/client/filtres-enseignement";
 import type { AssiduiteCours } from "@/lib/api-types";
 import { formatDateCourte } from "@/lib/dates";
 import { BarreFiltres } from "@/components/ui/BarreFiltres";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 const CELLULE = {
   present: { texte: "P", classe: "bg-success-soft text-success" },
@@ -25,11 +27,11 @@ export default function PageAssiduiteCours() {
   const filtres = useFiltresEnseignement();
   const { ueId, classeId } = filtres;
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
-  const semestre = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId);
-  const du = periode?.du ?? semestre?.dateDebut ?? "";
-  const au = periode?.au ?? referentiel?.aujourdhui ?? "";
+  const defaut = referentiel ? periodeParDefaut(referentiel) : null;
+  const du = periode?.du ?? defaut?.du ?? "";
+  const au = periode?.au ?? defaut?.au ?? "";
   const query = new URLSearchParams({ du, au, ...(ueId && { ueId }), ...(classeId && { classeId }) });
-  const { donnees, erreur } = useDonnees<AssiduiteCours>(referentiel ? `assiduite-cours?${query}` : null);
+  const { donnees, erreur, nature, recharger } = useDonnees<AssiduiteCours>(referentiel ? `assiduite-cours?${query}` : null);
 
   return (
     <div>
@@ -51,7 +53,7 @@ export default function PageAssiduiteCours() {
         <FiltresEnseignement filtres={filtres} />
         {du && <FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} />}
       </BarreFiltres>
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={donnees !== null} onReessayer={recharger} accueil="/enseignant" />
       {!donnees && !erreur && <Chargement />}
       {donnees && donnees.seances.length === 0 && <EtatVide icone={<ClipboardList size={20} />} titre="Aucune séance effectuée sur ce périmètre" />}
       {donnees && donnees.seances.length > 0 && (

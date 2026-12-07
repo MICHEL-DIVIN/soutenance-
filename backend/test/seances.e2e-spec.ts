@@ -127,7 +127,7 @@ describe("Créneaux & séances (e2e)", () => {
     const classe = await request(app.getHttpServer())
       .post("/classes")
       .set("Cookie", cookieDirection)
-      .send({ nom: "L3 GL", filiere: "GL", niveau: "L3", departementId })
+      .send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId })
       .expect(201);
     classeId = classe.body.id;
 

@@ -7,6 +7,7 @@ import { Input } from "@/components/Input";
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { Bandeau, Ecran } from "@/components/Ui";
 import { api, messageErreur } from "@/lib/api";
+import { erreurTelephone } from "@/lib/telephone";
 
 // Ratio réel du PNG (1536×1024).
 const ILLUSTRATION_RATIO = 1536 / 1024;
@@ -19,6 +20,8 @@ export default function MotDePasseOublieScreen() {
   const [etape, setEtape] = useState<"demande" | "code" | "fini">("demande");
   const [identifiant, setIdentifiant] = useState("");
   const [contact, setContact] = useState("");
+  // Vérifié avant l'envoi : numéro congolais à 9 chiffres (le serveur applique la même règle).
+  const [erreurNumero, setErreurNumero] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [nouveau, setNouveau] = useState("");
   const [info, setInfo] = useState<string | null>(null);
@@ -51,7 +54,19 @@ export default function MotDePasseOublieScreen() {
         {etape === "demande" && (
           <>
             <Input label="Identifiant (matricule)" icon="person-outline" autoCapitalize="characters" value={identifiant} onChangeText={setIdentifiant} />
-            <Input label="Numéro de téléphone du compte" icon="call-outline" keyboardType="phone-pad" value={contact} onChangeText={setContact} />
+            <Input
+                label="Numéro de téléphone du compte"
+                icon="call-outline"
+                keyboardType="phone-pad"
+                placeholder="06 123 45 67"
+                value={contact}
+                onChangeText={(v) => {
+                  setContact(v);
+                  setErreurNumero(null);
+                }}
+                onBlur={() => contact.trim() && setErreurNumero(erreurTelephone(contact))}
+                error={erreurNumero ?? undefined}
+              />
             <Button
               label="Recevoir un code"
               icon="send-outline"
@@ -59,6 +74,8 @@ export default function MotDePasseOublieScreen() {
               disabled={!identifiant || !contact}
               onPress={() =>
                 executer(async () => {
+                    const invalide = erreurTelephone(contact);
+                    if (invalide) return setErreurNumero(invalide);
                   const r = await api<{ message: string }>("auth/mot-de-passe-oublie", { methode: "POST", corps: { identifiant: identifiant.trim(), contact } });
                   setInfo(r.message);
                   setEtape("code");

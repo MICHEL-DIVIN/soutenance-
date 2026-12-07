@@ -25,6 +25,8 @@ export type EntreeCache<T = unknown> = {
   donnees: T | null;
   /** Message de la dernière requête en échec ; effacé dès qu'une requête réussit. */
   erreur: string | null;
+  /** Erreur d'origine (statut HTTP, code) : elle choisit l'écran d'erreur. Jamais sauvegardée sur le téléphone. */
+  cause: unknown;
   /** Une requête est en cours (premier chargement ou rafraîchissement). */
   chargement: boolean;
   /** Horodatage (ms) de la dernière réception ; 0 = jamais reçue ou à rafraîchir. */
@@ -32,7 +34,7 @@ export type EntreeCache<T = unknown> = {
 };
 
 // Objet unique, jamais modifié : `useSyncExternalStore` compare les instantanés par référence.
-const VIDE: EntreeCache = Object.freeze({ donnees: null, erreur: null, chargement: false, maj: 0 });
+const VIDE: EntreeCache = Object.freeze({ donnees: null, erreur: null, cause: null, chargement: false, maj: 0 });
 
 const entrees = new Map<string, EntreeCache>();
 const abonnes = new Map<string, Set<() => void>>();
@@ -69,7 +71,7 @@ function ecrire(cle: string, changement: Partial<EntreeCache>) {
 
 /** Remplace la donnée d'une ressource (mise à jour optimiste d'un écran, sans passer par le réseau). */
 export function definirDonnees<T>(cle: string, donnees: T | null) {
-  ecrire(cle, { donnees, erreur: null, maj: donnees === null ? 0 : Date.now() });
+  ecrire(cle, { donnees, erreur: null, cause: null, maj: donnees === null ? 0 : Date.now() });
   planifierSauvegarde();
 }
 
@@ -124,13 +126,13 @@ export function charger<T>(cle: string, requete: () => Promise<T>, formaterErreu
   const promesse = requete()
     .then((donnees) => {
       if (genese !== generation || numero !== sequences.get(cle)) return;
-      ecrire(cle, { donnees, erreur: null, chargement: false, maj: Date.now() });
+      ecrire(cle, { donnees, erreur: null, cause: null, chargement: false, maj: Date.now() });
       planifierSauvegarde();
     })
     .catch((e: unknown) => {
       if (genese !== generation || numero !== sequences.get(cle)) return;
       // On garde la donnée déjà reçue : mieux vaut un écran un peu ancien qu'un écran vide à cause d'un réseau faible.
-      ecrire(cle, { erreur: formaterErreur(e), chargement: false });
+      ecrire(cle, { erreur: formaterErreur(e), cause: e, chargement: false });
     })
     .finally(() => {
       if (enVol.get(cle) === promesse) enVol.delete(cle);

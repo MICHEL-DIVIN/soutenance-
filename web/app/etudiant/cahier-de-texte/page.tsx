@@ -3,16 +3,17 @@
 import { useState } from "react";
 import { BookOpen, NotebookText } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { Alerte, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
+import { Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { Select } from "@/components/ui/Select";
 import { useDonnees } from "@/lib/client/api";
 import type { CahierEntree } from "@/lib/api-types";
 import { formatDate, formatDateLongue } from "@/lib/dates";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 /** CU30 - Cahier de texte de la classe : seul le contenu signé par l'enseignant est diffusé. */
 export default function PageCahierDeTexte() {
   const [ueId, setUeId] = useState("");
-  const { donnees, erreur } = useDonnees<CahierEntree[]>(`cahier-de-texte${ueId ? `?ueId=${ueId}` : ""}`);
+  const { donnees, erreur, nature, recharger } = useDonnees<CahierEntree[]>(`cahier-de-texte${ueId ? `?ueId=${ueId}` : ""}`);
   const { donnees: toutes } = useDonnees<CahierEntree[]>("cahier-de-texte");
   const uesVues = [...new Map((toutes ?? []).map((e) => [e.seance.ue.id, e.seance.ue])).values()];
 
@@ -26,7 +27,7 @@ export default function PageCahierDeTexte() {
           <Select variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...uesVues.map((u) => ({ value: u.id, label: u.nom }))]} />
         }
       />
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={donnees !== null} onReessayer={recharger} accueil="/etudiant" />
       {!donnees && !erreur && <Chargement />}
       {donnees && donnees.length === 0 && <EtatVide icone={<NotebookText size={20} />} titre="Aucune séance documentée" texte="Les fiches de cours signées par les enseignants apparaîtront ici." />}
       <ol className="relative flex flex-col gap-4 border-l border-line pl-6">

@@ -1,5 +1,6 @@
 // Passerelle SMS : transmet un message à un fournisseur réel (composant « Service de notification », CU16/21/26/34).
-// Module autonome (aucun import) : il ne connaît ni la base ni l'API, seulement le protocole HTTP des fournisseurs.
+// Module autonome : il ne connaît ni la base ni l'API, seulement le protocole HTTP des fournisseurs (et la règle
+// des numéros congolais, module pur).
 //
 // Configuration par variables d'environnement (voir .env.example) :
 //   CIRAS_SMS_FOURNISSEUR  twilio | africastalking
@@ -7,6 +8,7 @@
 //   CIRAS_SMS_SECRET       Auth Token (Twilio) ou clé d'API (Africa's Talking)
 //   CIRAS_SMS_EXPEDITEUR   numéro / identifiant d'expéditeur (obligatoire pour Twilio, facultatif pour Africa's Talking)
 //   CIRAS_SMS_URL          adresse de base du fournisseur, pour un bac à sable ou un serveur de test
+import { normaliserTelephone } from "@/lib/telephone";
 
 export type Fournisseur = "twilio" | "africastalking";
 
@@ -43,7 +45,8 @@ export function numeroAutorise(numero: string, env: Record<string, string | unde
 
 /** Format international E.164 exigé par les fournisseurs (« +242066100001 »), ou null si le numéro n'est pas exploitable. */
 export function versE164(contact: string): string | null {
-  let numero = contact.replace(/[^\d+]/g, "");
+  // Un numéro national congolais (« 061234567 ») reçoit l'indicatif +242 au lieu d'un « + » qui le rendrait faux.
+  let numero = normaliserTelephone(contact);
   if (numero.startsWith("00")) numero = `+${numero.slice(2)}`;
   return /^\+\d{9,15}$/.test(numero) ? numero : null;
 }

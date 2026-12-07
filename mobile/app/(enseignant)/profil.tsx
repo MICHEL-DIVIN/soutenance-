@@ -15,6 +15,7 @@ import { dateISO } from "@/lib/dates";
 import { debutPeriodeTousCycles } from "@/lib/lmd";
 import { fermerSession, useSession } from "@/lib/session";
 import { retirerPush } from "@/lib/push";
+import { confirmerDeconnexion } from "@/lib/confirmerDeconnexion";
 import type { FicheVue, MesUE, Notification, Referentiel, SeanceVue } from "@/lib/types";
 import { LibelleVersion } from "@/components/LibelleVersion";
 import { colors } from "@/theme/colors";
@@ -96,7 +97,7 @@ export default function ProfilEnseignant() {
 
         <GroupTitle>Mon espace</GroupTitle>
         <GroupCard>
-          <MenuRow icon="albums-outline" label="Mes séances" onPress={() => router.push("/(enseignant)/seances")} />
+          <MenuRow icon="people-outline" label="Mes classes" onPress={() => router.push("/(enseignant)/seances")} />
           <MenuRow icon="create-outline" label="Fiches de cours" badge={aSigner > 0 ? String(aSigner) : undefined} onPress={() => router.push("/(enseignant)/fiches")} />
           <MenuRow icon="trending-up-outline" label="Progression des programmes" onPress={() => router.push("/progression")} />
           <MenuRow icon="clipboard-outline" label="Assiduité de mes cours" onPress={() => router.push("/assiduite")} />
@@ -121,7 +122,7 @@ export default function ProfilEnseignant() {
           <MenuRow icon="information-circle-outline" label="À propos" onPress={() => router.push("/a-propos")} last />
         </GroupCard>
 
-        <Pressable onPress={deconnecter} style={({ pressed }) => [styles.logout, pressed && { opacity: 0.7 }]}>
+        <Pressable onPress={() => confirmerDeconnexion(deconnecter)} style={({ pressed }) => [styles.logout, pressed && { opacity: 0.7 }]}>
           <Ionicons name="log-out-outline" size={18} color={colors.danger} />
           <Text style={styles.logoutText}>Se déconnecter</Text>
         </Pressable>

@@ -4,19 +4,20 @@ import { useState } from "react";
 import { History, Users, Vote } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { Alerte, Bouton, Chargement, PageHeader, useToast } from "@/components/ui/Kit";
+import { Bouton, Chargement, PageHeader, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { EtudiantVue, MandatVue } from "@/lib/api-types";
 import { LIBELLE_ROLE_BUREAU, type RoleBureau } from "@/lib/domain";
 import { formatDate } from "@/lib/dates";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 /** CU15 - Gérer le bureau de classe : enregistrer une élection, en conservant l'historique des mandats. */
 export default function PageBureaux() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
-  const { donnees: mandats, erreur, recharger } = useDonnees<MandatVue[]>("bureaux");
+  const { donnees: mandats, erreur, nature, recharger } = useDonnees<MandatVue[]>("bureaux");
   const [classeElection, setClasseElection] = useState<string | null>(null);
   const [etudiantId, setEtudiantId] = useState("");
   const [role, setRole] = useState<RoleBureau>("delegue");
@@ -48,7 +49,7 @@ export default function PageBureaux() {
   return (
     <div>
       <PageHeader titre="Bureaux de classe" cas="CU15" description={`Délégués et sous-délégués élus pour l'année ${annee?.libelle ?? ""}. Le délégué en exercice rédige les fiches de cours de sa classe.`} />
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={mandats !== null} onReessayer={recharger} accueil="/scolarite" />
       {!mandats && !erreur && <Chargement />}
       <div className="grid gap-4 xl:grid-cols-3">
         {(referentiel?.classes ?? []).map((classe) => {

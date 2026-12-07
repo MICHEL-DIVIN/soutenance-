@@ -40,3 +40,9 @@ describe("numeroAutorise", () => {
     expect(numeroAutorise("+33612345678", "+242061234567")).toBe(false);
   });
 });
+
+describe("versE164 et numéros nationaux", () => {
+  it("donne l'indicatif +242 à un numéro national au lieu d'un « + » nu", () => {
+    expect(versE164("06 123 45 67")).toBe("+242061234567");
+  });
+});

@@ -11,3 +11,11 @@ export function attribuerTeintes(cles: readonly string[]): Map<string, TileTone>
   const distinctes = [...new Set(cles)].sort();
   return new Map(distinctes.map((cle, i) => [cle, TONE_ROTATION[i % TONE_ROTATION.length]]));
 }
+
+/**
+ * Bloc d'emploi du temps teinté par matière : fond à peine coloré et bordure fine de la même teinte tout autour
+ * (option C retenue le 7 déc. 2026 - ni trait sur le bord gauche ni aplat pastel soutenu).
+ */
+export function styleBlocTeinte(teinte: TileTone): { backgroundColor: string; borderColor: string } {
+  return { backgroundColor: `var(--tone-${teinte}-wash)`, borderColor: `color-mix(in srgb, var(--tone-${teinte}) 26%, white)` };
+}

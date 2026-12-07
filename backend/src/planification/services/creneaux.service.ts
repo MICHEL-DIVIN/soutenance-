@@ -12,7 +12,7 @@ import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js"
 import { genererId } from "../../common/util/id-generator.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
-import { chevauche, periodeCourante } from "../regles.js";
+import { chevauche, periodeCourante, validitesSeRecouvrent, type Validite } from "../regles.js";
 import type { CreerCreneauDto, ModifierCreneauDto } from "../dto/creneau.dto.js";
 import { creneauVue, RELATIONS_CRENEAU_VUE } from "./creneau-vue.js";
 import type { ContexteAppelant } from "./seances.service.js";
@@ -21,7 +21,7 @@ import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 
 const JOURS_ORDRE = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 
-type ChampsCreneau = { heureDebut: string; heureFin: string; jour: string; semestreId: string; enseignantId: string; salleId: string; classeId: string };
+type ChampsCreneau = { heureDebut: string; heureFin: string; jour: string; semestreId: string; enseignantId: string; salleId: string; classeId: string } & Validite;
 
 /**
  * CU11 : un créneau ne peut chevaucher un autre créneau du MÊME semestre et du MÊME jour partageant
@@ -144,7 +144,7 @@ export class CreneauxService {
       .getMany();
 
     for (const c of candidats) {
-      if (!chevauche(champs, c)) continue;
+      if (!chevauche(champs, c) || !validitesSeRecouvrent(champs, c)) continue;
       if (c.enseignantId === champs.enseignantId) throw new ConflitException("Cet enseignant a déjà un créneau sur ce jour à cette heure.");
       if (c.salleId === champs.salleId) throw new ConflitException("Cette salle est déjà occupée sur ce jour à cette heure.");
       if (c.classeId === champs.classeId) throw new ConflitException("Cette classe a déjà un créneau sur ce jour à cette heure.");

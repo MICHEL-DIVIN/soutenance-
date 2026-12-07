@@ -6,16 +6,18 @@ import { Card } from "@/components/ui/Card";
 import { TraceSignature } from "@/components/ui/BlocSignature";
 import { ArbreProgression, ResumeProgression } from "@/components/suivi/ArbreProgression";
 import { FenetreExport } from "@/components/restitution/FenetreExport";
-import { Alerte, BadgeSignature, BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
+import { BadgeSignature, BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { FiltresPeriode } from "@/components/restitution/FiltresPeriode";
 import { useDonnees, useReferentiel } from "@/lib/client/api";
+import { periodeDe, periodeParDefaut } from "@/lib/client/periodes";
 import type { FicheVue, LigneAvancement, ProgressionUE, SeanceVue } from "@/lib/api-types";
 import { formatDateLongue } from "@/lib/dates";
 import { retardProgramme } from "@/lib/progression";
 import { NIVEAUX } from "@/lib/domain";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 type Detail = { progression: ProgressionUE; seances: { seance: SeanceVue; fiche: FicheVue | null }[] };
 
@@ -31,11 +33,13 @@ export default function PageAvancement() {
   const [niveau, setNiveau] = useState("");
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
   const [ouverte, setOuverte] = useState<LigneAvancement | null>(null);
+  // L'avancement d'un programme se lit sur l'année : l'année en cours par défaut, sinon la période de suivi habituelle.
   const annee = referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId);
-  const du = periode?.du ?? annee?.dateDebut ?? "";
-  const au = periode?.au ?? referentiel?.aujourdhui ?? "";
+  const defaut = referentiel ? (annee ? periodeDe(annee, referentiel.aujourdhui) : periodeParDefaut(referentiel)) : null;
+  const du = periode?.du ?? defaut?.du ?? "";
+  const au = periode?.au ?? defaut?.au ?? "";
   const query = new URLSearchParams({ du, au, ...(departementId && { departementId }), ...(classeId && { classeId }) });
-  const { donnees: lignesServeur, erreur } = useDonnees<LigneAvancement[]>(referentiel ? `avancement?${query}` : null);
+  const { donnees: lignesServeur, erreur, nature, recharger } = useDonnees<LigneAvancement[]>(referentiel ? `avancement?${query}` : null);
   // Le niveau se filtre ici : l'API ne connaît que le département et la classe.
   const niveauDe = new Map((referentiel?.classes ?? []).map((c) => [c.id, c.niveau]));
   const lignes = lignesServeur?.filter((l) => !niveau || niveauDe.get(l.classe.id) === niveau);
@@ -103,7 +107,7 @@ export default function PageAvancement() {
         }
       />
 
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={lignesServeur !== null} onReessayer={recharger} accueil="/direction" />
       {!lignes && !erreur && <Chargement />}
       {lignes && lignes.length === 0 && <EtatVide icone={<BarChart3 size={20} />} titre="Aucune UE planifiée sur ce périmètre" />}
       {lignes && lignes.length > 0 && (

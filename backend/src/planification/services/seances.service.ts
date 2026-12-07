@@ -12,10 +12,10 @@ import { SalleEntity } from "../entities/salle.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
-import { ajouterJours, lundiDe, aujourdhui as dateDuJour } from "../../common/util/dates.js";
+import { ajouterJours, heureHM, lundiDe, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { ConflitException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
-import { chevauche, datesDesSeances, pariteSemestreLmd, periodeCourante } from "../regles.js";
+import { chevauche, dansValidite, datesDesSeances, estNonAssuree, pariteSemestreLmd, periodeCourante } from "../regles.js";
 import { suspendLesCours } from "../entities/enums.js";
 import type { Role } from "../../auth/roles.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "./seance-vue.service.js";
@@ -25,6 +25,9 @@ import { voitToutEtablissement, type Perimetre } from "../perimetre.js";
  * enseignant ne voit que ses propres séances, sauf s'il cumule un rôle administratif ET demande le périmètre
  * `etablissement` (écrans Scolarité/Direction) - voir `voitToutEtablissement`. */
 export type ContexteAppelant = { roles: Role[]; utilisateurId?: string; perimetre?: Perimetre };
+
+/** Une séance non assurée est une trace : ni annulée, ni réaffectée après coup. Seul un rattrapage est possible. */
+const NON_ASSUREE_FIGEE = "Cette séance n'a pas été assurée : elle reste tracée comme telle. Programmez plutôt un rattrapage.";
 
 @Injectable()
 export class SeancesService {
@@ -87,7 +90,12 @@ export class SeancesService {
     if (filtres.enseignantId) qb.andWhere("(edt.enseignantId = :enseignantId OR s.remplacantId = :enseignantId)", { enseignantId: filtres.enseignantId });
     if (filtres.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: filtres.classeId });
     if (filtres.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: filtres.ueId });
-    if (filtres.statut) qb.andWhere("s.statut = :statut", { statut: filtres.statut });
+    if (filtres.statut === "non_assuree" || filtres.statut === "prevue") {
+      // « prevue » ne désigne plus que les séances à venir ; une séance prévue dont l'heure de fin est passée
+      // est « non assurée » (voir `estNonAssuree`). Heures `HH:MM` stockées en texte : comparaison lexicale sûre.
+      const passee = "(s.date < :jour OR (s.date = :jour AND s.heureFin <= :heure))";
+      qb.andWhere("s.statut = 'prevue'").andWhere(filtres.statut === "non_assuree" ? passee : `NOT ${passee}`, { jour: dateDuJour(), heure: heureHM(new Date()) });
+    } else if (filtres.statut) qb.andWhere("s.statut = :statut", { statut: filtres.statut });
 
     return this.seanceVues.construire(await qb.getMany());
   }
@@ -143,7 +151,8 @@ export class SeancesService {
         const suspendueA = (date: string) => evenementsSuspendants.some((e) => e.dateDebut <= date && date <= e.dateFin && (e.semestresConcernes === null || e.semestresConcernes === parite));
 
         const datesExistantes = new Set((await repoSeances.find({ where: { emploiDuTempsId: creneau.id }, select: { date: true } })).map((s) => s.date));
-        const datesPossibles = datesDesSeances(creneau.jour, semestre.dateDebut, semestre.dateFin).filter((d) => !datesExistantes.has(d));
+        // Un créneau borné (changement d'enseignant) ne produit des séances que sur sa période de validité.
+        const datesPossibles = datesDesSeances(creneau.jour, semestre.dateDebut, semestre.dateFin).filter((d) => !datesExistantes.has(d) && dansValidite(creneau, d));
         for (const date of datesPossibles) {
           if (suspendueA(date)) {
             datesSuspendues++;
@@ -169,6 +178,7 @@ export class SeancesService {
   async annuler(id: string): Promise<SeanceEntity> {
     const seance = await this.obtenir(id);
     if (seance.statut !== "prevue") throw new InvalideException("Seule une séance à venir peut être annulée.");
+    if (estNonAssuree(seance)) throw new InvalideException(NON_ASSUREE_FIGEE);
     seance.statut = "annulee";
     const annulee = await this.seances.save(seance);
     void this.avis.seanceAnnulee(seance.id);
@@ -183,6 +193,12 @@ export class SeancesService {
       const original = await repoSeances.findOne({ where: { id }, relations: { emploiDuTemps: true } });
       if (!original) throw new IntrouvableException("Séance introuvable.");
       if (original.statut !== "prevue") throw new InvalideException("Seule une séance à venir peut être reportée.");
+      // Séance non assurée : le report devient un rattrapage. L'original reste « prévue », donc non assurée -
+      // la trace de l'absence de l'enseignant n'est jamais effacée - et un seul rattrapage est permis.
+      const rattrapage = estNonAssuree(original);
+      if (rattrapage && (await repoSeances.exists({ where: { reportDeId: original.id } }))) {
+        throw new ConflitException("Un rattrapage est déjà programmé pour cette séance non assurée.");
+      }
 
       const semestre = await manager.getRepository(SemestreEntity).findOne({ where: { id: original.emploiDuTemps.semestreId } });
       const aujourdhui = dateDuJour();
@@ -214,8 +230,10 @@ export class SeancesService {
       });
       await avecContrainteFk(() => repoSeances.save(nouvelle), "Ce créneau a déjà une séance à cette date.");
 
-      original.statut = "reportee";
-      await repoSeances.save(original);
+      if (!rattrapage) {
+        original.statut = "reportee";
+        await repoSeances.save(original);
+      }
       return nouvelle;
     });
     // Après la validation de la transaction : le service de notification relit les deux séances.
@@ -227,6 +245,7 @@ export class SeancesService {
     const seance = await this.obtenir(id);
     if (!(await this.dataSource.getRepository(SalleEntity).exists({ where: { id: salleId } }))) throw new IntrouvableException("Salle introuvable.");
     if (seance.statut !== "prevue" && seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est plus modifiable.");
+    if (estNonAssuree(seance)) throw new InvalideException(NON_ASSUREE_FIGEE);
 
     const conflit = await this.seances
       .createQueryBuilder("s")
@@ -289,6 +308,7 @@ export class SeancesService {
   async affecterRemplacant(id: string, enseignantId: string | null): Promise<SeanceEntity> {
     const seance = await this.obtenir(id);
     if (seance.statut !== "prevue" && seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est plus modifiable.");
+    if (estNonAssuree(seance)) throw new InvalideException(NON_ASSUREE_FIGEE);
     if (enseignantId === null) {
       seance.remplacantId = null;
       return this.seances.save(seance);

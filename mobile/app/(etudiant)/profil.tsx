@@ -9,6 +9,7 @@ import { useAvatar } from "@/lib/avatar";
 import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
 import { fermerSession, useSession } from "@/lib/session";
 import { retirerPush } from "@/lib/push";
+import { confirmerDeconnexion } from "@/lib/confirmerDeconnexion";
 import type { Notification, PresenceEtudiantVue, Referentiel } from "@/lib/types";
 import type { IoniconName } from "@/lib/icons";
 import { StudentIDCard } from "@/components/StudentIDCard";
@@ -122,7 +123,7 @@ export default function ProfilEtudiant() {
           <MenuRow icon="information-circle-outline" label="À propos" onPress={() => router.push("/a-propos")} last />
         </GroupCard>
 
-        <Pressable onPress={deconnecter} style={({ pressed }) => [styles.logout, pressed && { opacity: 0.7 }]}>
+        <Pressable onPress={() => confirmerDeconnexion(deconnecter)} style={({ pressed }) => [styles.logout, pressed && { opacity: 0.7 }]}>
           <Ionicons name="log-out-outline" size={18} color={colors.danger} />
           <Text style={styles.logoutText}>Se déconnecter</Text>
         </Pressable>

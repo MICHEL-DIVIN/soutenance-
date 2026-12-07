@@ -19,6 +19,7 @@ import type { AssiduiteCours } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { cardRaised } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
+import { ErreurChargement } from "@/components/EtatErreur";
 
 /** Sous ce taux, un étudiant est signalé comme à surveiller (décrochage). */
 const SEUIL_DECROCHAGE = 75;
@@ -161,8 +162,8 @@ function LigneEtudiant({ e, seances }: { e: Etudiant; seances: AssiduiteCours["s
 
 /** CU27 - Assiduité nominative des séances assurées, en lecture seule ; exportable en CSV (CU29). */
 export default function AssiduiteScreen() {
-  const { ueId: ueDemandee } = useLocalSearchParams<{ ueId?: string }>();
-  const filtres = useFiltresEnseignement({ ueInitiale: ueDemandee ?? "" });
+  const { ueId: ueDemandee, classeId: classeDemandee } = useLocalSearchParams<{ ueId?: string; classeId?: string }>();
+  const filtres = useFiltresEnseignement({ ueInitiale: ueDemandee ?? "", classeInitiale: classeDemandee ?? "" });
   const { ueId, classeId } = filtres;
   const [periode, setPeriode] = useState<Periode>("semestre");
   const [vue, setVue] = useState<Vue>("etudiants");
@@ -177,7 +178,7 @@ export default function AssiduiteScreen() {
     .filter(([, v]) => v)
     .map(([k, v]) => `${k}=${v}`)
     .join("&");
-  const { donnees, erreur } = useApi<AssiduiteCours>(`assiduite-cours${requete ? `?${requete}` : ""}`);
+  const { donnees, erreur, nature, recharger } = useApi<AssiduiteCours>(`assiduite-cours${requete ? `?${requete}` : ""}`);
 
   const seances = donnees?.seances ?? [];
   const etudiants = donnees?.etudiants ?? [];
@@ -203,7 +204,7 @@ export default function AssiduiteScreen() {
         subtitle="De mes cours · lecture seule"
         right={seances.length > 0 ? <BoutonExport parametres={parametres} onErreur={setErreurExport} /> : undefined}
       />
-      {erreur && <Bandeau texte={erreur} />}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!donnees} onReessayer={recharger} />
       {erreurExport && <Bandeau texte={erreurExport} ton="warning" />}
 
       {/* La période pilote la carte de synthèse, les filtres et les listes : elle est donc en tête. */}

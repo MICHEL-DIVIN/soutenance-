@@ -250,7 +250,7 @@ export function DetailSeance({
       <View style={{ gap: 10, paddingBottom: 8 }}>
         <View style={styles.detailTete}>
           <Text style={styles.detailCode}>{s.ue.code}</Text>
-          {s.statut !== "prevue" && <PastilleSeance statut={s.statut} />}
+          {(s.statut !== "prevue" || s.nonAssuree) && <PastilleSeance statut={s.statut} nonAssuree={s.nonAssuree} />}
         </View>
         {lignes.map((l) => (
           <View key={l.icone + l.texte} style={styles.detailLigne}>

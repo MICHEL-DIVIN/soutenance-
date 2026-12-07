@@ -10,6 +10,7 @@ import { api, messageErreur, urlApi, useDonnees } from "@/lib/client/api";
 import type { PresenceEtudiantVue } from "@/lib/api-types";
 import { formatDateLongue, formatHeure } from "@/lib/dates";
 import { NB_MAX_PIECES, TAILLE_MAX_PIECE } from "@/lib/justificatifs";
+import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 type Filtre = "toutes" | "absences" | "a_justifier";
 
@@ -114,7 +115,7 @@ function ModalJustification({ presence, onFermer, onSoumis }: { presence: Presen
 
 export default function PageMesPresences() {
   const notifier = useToast();
-  const { donnees, erreur, recharger } = useDonnees<PresenceEtudiantVue[]>("presences/moi");
+  const { donnees, erreur, nature, recharger } = useDonnees<PresenceEtudiantVue[]>("presences/moi");
   const [filtre, setFiltre] = useState<Filtre>("toutes");
   const [aJustifier, setAJustifier] = useState<PresenceEtudiantVue | null>(null);
   const [retraitEnCours, setRetraitEnCours] = useState<string | null>(null);
@@ -176,7 +177,7 @@ export default function PageMesPresences() {
           <Smartphone size={13} /> Le pointage se fait par scan du QR dans l&apos;application mobile.
         </p>
       </div>
-      {erreur && <Alerte>{erreur}</Alerte>}
+      <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={donnees !== null} onReessayer={recharger} accueil="/etudiant" />
       {!donnees && !erreur && <Chargement />}
       {donnees && liste.length === 0 && <EtatVide titre="Aucune séance dans cette catégorie" />}
       {liste.length > 0 && (

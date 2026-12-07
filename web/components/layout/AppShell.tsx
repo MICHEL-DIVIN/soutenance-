@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ProfilSession, Role } from "@/lib/domain";
 import { ToastProvider } from "@/components/ui/Kit";
+import { ConfirmationProvider } from "@/components/ui/Confirmation";
 import { SidebarProvider } from "./SidebarContext";
 import { SessionEspaceProvider } from "./SessionEspace";
 import { AppShellBody } from "./AppShellBody";
@@ -13,11 +14,13 @@ export function AppShell({ role, profil, roles, children }: { role: Role; profil
     <SessionEspaceProvider role={role} profil={profil}>
       <SidebarProvider>
         <ToastProvider>
-          <VisiteGuideeProvider role={role} profil={profil}>
-            <AppShellBody role={role} profil={profil} roles={roles}>
-              {children}
-            </AppShellBody>
-          </VisiteGuideeProvider>
+          <ConfirmationProvider>
+            <VisiteGuideeProvider role={role} profil={profil}>
+              <AppShellBody role={role} profil={profil} roles={roles}>
+                {children}
+              </AppShellBody>
+            </VisiteGuideeProvider>
+          </ConfirmationProvider>
         </ToastProvider>
       </SidebarProvider>
     </SessionEspaceProvider>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chevauche, datesDesSeances, numeroSemestreLmd, pariteSemestreLmd, periodeCourante, periodeCouranteOuProchaine } from "./regles.js";
+import { chevauche, dansValidite, datesDesSeances, estNonAssuree, numeroSemestreLmd, pariteSemestreLmd, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
 
 const annees = [
   { id: "a2024", dateDebut: "2024-09-01", dateFin: "2025-07-31" },
@@ -111,5 +111,46 @@ describe("pariteSemestreLmd", () => {
 
   it("n'assigne jamais de parité au doctorat - jamais concerné par un événement scopé impairs/pairs", () => {
     expect(pariteSemestreLmd("D3", 1)).toBeNull();
+  });
+});
+
+describe("estNonAssuree", () => {
+  const seance = { statut: "prevue", date: "2026-12-07", heureFin: "10:00" };
+  const a = (h: string) => new Date(2026, 11, 7, Number(h.slice(0, 2)), Number(h.slice(3)));
+
+  it("une séance prévue dont l'heure de fin n'est pas atteinte n'est pas encore non assurée", () => {
+    expect(estNonAssuree(seance, a("09:59"))).toBe(false);
+  });
+
+  it("devient non assurée à l'heure de fin si personne ne l'a démarrée", () => {
+    expect(estNonAssuree(seance, a("10:00"))).toBe(true);
+    expect(estNonAssuree(seance, new Date(2026, 11, 9))).toBe(true);
+  });
+
+  it.each(["en_cours", "effectuee", "annulee", "reportee"])("une séance %s n'est jamais non assurée", (statut) => {
+    expect(estNonAssuree({ ...seance, statut }, new Date(2027, 0, 1))).toBe(false);
+  });
+});
+
+describe("validité d'un créneau (changement d'enseignant)", () => {
+  it("sans bornes, un créneau couvre tout son semestre", () => {
+    expect(dansValidite({}, "2026-10-14")).toBe(true);
+    expect(validitesSeRecouvrent({}, { valableDu: "2026-11-01" })).toBe(true);
+  });
+
+  it("le créneau d'origine s'arrête la veille, le nouveau prend le relais le jour même", () => {
+    const ancien = { valableAu: "2026-10-31" };
+    const nouveau = { valableDu: "2026-11-01" };
+    expect(dansValidite(ancien, "2026-10-31")).toBe(true);
+    expect(dansValidite(ancien, "2026-11-01")).toBe(false);
+    expect(dansValidite(nouveau, "2026-10-31")).toBe(false);
+    expect(dansValidite(nouveau, "2026-11-01")).toBe(true);
+    // Même classe, même heure : les deux créneaux ne se gênent pas, leurs périodes se suivent.
+    expect(validitesSeRecouvrent(ancien, nouveau)).toBe(false);
+  });
+
+  it("deux périodes qui se chevauchent d'un jour se gênent", () => {
+    expect(validitesSeRecouvrent({ valableAu: "2026-11-01" }, { valableDu: "2026-11-01" })).toBe(true);
+    expect(validitesSeRecouvrent({ valableDu: "2026-09-01", valableAu: "2026-09-30" }, { valableDu: "2026-10-01", valableAu: "2026-12-31" })).toBe(false);
   });
 });
