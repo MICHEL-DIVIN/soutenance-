@@ -11,8 +11,8 @@ import type { RapportImport, VerdictImport } from "@/lib/api-types";
 /** Même en-tête que `ENTETE_MODELE` côté API (`backend/src/dossier/import/liste-inscriptions.ts`). */
 const MODELE =
   "nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien;matricule\r\n" +
-  "MOUKALA;Grâce;12/03/2005;L1 GL;+242061234567;MOUKALA;Jean;+242051234567;Père;24LC05\r\n" +
-  "NGOMA;Paul;01/01/2004;L1 GL;;;;;;\r\n";
+  "MOUKALA;Grâce;12/03/2005;L3 Génie Logiciel;+242061234567;MOUKALA;Jean;+242051234567;Père;27LC11\r\n" +
+  "NGOMA;Paul;01/01/2004;L2 Réseaux & Télécoms;;;;;;27RT09\r\n";
 
 const VERDICTS: Record<VerdictImport, { libelle: string; ton: BadgeTone }> = {
   creation: { libelle: "Nouvel étudiant", ton: "success" },
