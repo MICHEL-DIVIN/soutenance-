@@ -189,7 +189,7 @@ export default function PageEnseignants() {
         }
       />
       <BarreFiltres>
-        <div className="min-w-[170px]"><LibelleFiltre>Année</LibelleFiltre><Select variant="pill" value={anneeId} onChange={(v) => { setAnneeChoisie(v); setOrdreChoisi(""); }} options={referentiel.annees.map((a) => ({ value: a.id, label: a.libelle + (a.id === referentiel.anneeCouranteId ? " (en cours)" : "") }))} /></div>
+        <div className="min-w-[220px]"><LibelleFiltre>Année</LibelleFiltre><Select variant="pill" value={anneeId} onChange={(v) => { setAnneeChoisie(v); setOrdreChoisi(""); }} options={referentiel.annees.map((a) => ({ value: a.id, label: a.libelle + (a.id === referentiel.anneeCouranteId ? " (en cours)" : "") }))} /></div>
         <div className="min-w-[210px]"><LibelleFiltre>Période</LibelleFiltre><Select variant="pill" value={ordre} onChange={setOrdreChoisi} options={[{ value: "1", label: "1re période · S1 · S3 · S5 · S7 · S9" }, { value: "2", label: "2e période · S2 · S4 · S6 · S8 · S10" }]} /></div>
         <div className="min-w-[190px]"><LibelleFiltre>Département</LibelleFiltre><Select variant="pill" value={departementId} onChange={setDepartementId} options={[{ value: "", label: "Tous les départements" }, ...referentiel.departements.map((d) => ({ value: d.id, label: d.nom }))]} /></div>
       </BarreFiltres>

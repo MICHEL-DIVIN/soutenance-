@@ -177,10 +177,10 @@ export default function PageEmploiDuTempsDirection() {
         }
       />
       <section aria-label="Filtres de l’emploi du temps" className="mb-3 flex flex-wrap items-end gap-3">
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Année</span>
-            <Select className="w-full sm:w-[170px]" variant="pill" value={anneeId} onChange={setAnneeChoisie} options={referentiel.annees.map((a) => ({ value: a.id, label: a.libelle + (a.id === referentiel.anneeCouranteId ? " (en cours)" : "") }))} />
+            <Select className="w-full sm:w-[220px]" variant="pill" value={anneeId} onChange={setAnneeChoisie} options={referentiel.annees.map((a) => ({ value: a.id, label: a.libelle + (a.id === referentiel.anneeCouranteId ? " (en cours)" : "") }))} />
           </div>
           <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Semestre · {cycle === "licence" ? "calendrier licences" : "calendrier masters"}</span>

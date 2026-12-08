@@ -364,29 +364,30 @@ export class PointageService {
   }
 
   // --- CU19/CU28 : clôture (manuelle ou automatique) ---
-  async cloturer(seanceId: string, utilisateurId: string | null): Promise<SeanceEntity> {
+  /** Renvoie le nombre d'absences créées : le web et le mobile l'affichent (« Séance clôturée : 3 absences »). */
+  async cloturer(seanceId: string, utilisateurId: string | null): Promise<{ id: string; statut: SeanceEntity["statut"]; horodatageCloture: Date | null; absencesCreees: number }> {
     const seance = await this.chargerSeance(seanceId);
     if (utilisateurId) this.verifierResponsable(seance, utilisateurId);
     if (seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est pas en cours.");
 
-    await this.materialiserAbsences(seance);
+    const absencesCreees = await this.materialiserAbsences(seance);
 
     seance.statut = "effectuee";
     seance.horodatageCloture = new Date();
     const cloturee = await this.seances.save(seance);
     if (!utilisateurId) void this.avis.clotureAutomatique(seance.id);
-    return cloturee;
+    return { id: cloturee.id, statut: cloturee.statut, horodatageCloture: cloturee.horodatageCloture, absencesCreees };
   }
 
   /** CU16/CU28 : matérialise un `absent` pour chaque inscrit non encore pointé, puis notifie ses parents. */
-  private async materialiserAbsences(seance: SeanceEntity): Promise<void> {
+  private async materialiserAbsences(seance: SeanceEntity): Promise<number> {
     const [inscritsIds, dejaPointes] = await Promise.all([
       this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId),
       this.presences.find({ where: { seanceId: seance.id }, select: { etudiantId: true } }),
     ]);
     const pointesIds = new Set(dejaPointes.map((p) => p.etudiantId));
     const nonPointesIds = inscritsIds.filter((id) => !pointesIds.has(id));
-    if (nonPointesIds.length === 0) return;
+    if (nonPointesIds.length === 0) return 0;
 
     const etudiants = await this.etudiants.find({ where: nonPointesIds.map((id) => ({ id })), relations: { parents: true } });
 
@@ -406,6 +407,7 @@ export class PointageService {
       await this.notifierAbsenceParent(presence, etudiant, seance);
       void this.avis.absenceEnregistree(presence.id);
     }
+    return etudiants.length;
   }
 
   /**
