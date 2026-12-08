@@ -19,8 +19,26 @@ if (api && !/^https?:\/\//.test(api)) {
   throw new Error(`API_URL doit commencer par http:// ou https:// (valeur reçue : ${JSON.stringify(api)}).`);
 }
 
+// En-têtes de sécurité appliqués à toutes les réponses du site. Purement défensifs : aucune dépendance ajoutée,
+// le rendu est inchangé. HSTS n'est émis qu'en production (en local le site est servi en http).
+const enTetesSecurite = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+];
+if (process.env.NODE_ENV === "production") {
+  enTetesSecurite.push({ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" });
+}
+
 const nextConfig: NextConfig = {
+  // Ne pas annoncer la pile technique (`X-Powered-By: Next.js`).
+  poweredByHeader: false,
   allowedDevOrigins: ["192.168.100.60"],
+  async headers() {
+    return [{ source: "/:chemin*", headers: enTetesSecurite }];
+  },
   async rewrites() {
     return api ? [{ source: "/api-ciras/:chemin*", destination: `${api}/:chemin*` }] : [];
   },

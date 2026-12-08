@@ -10,6 +10,8 @@ import { PresenceEntity } from "../entities/presence.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { InscriptionsService } from "../../dossier/services/inscriptions.service.js";
 import { SmsGatewayService } from "../../auth/services/sms/sms-gateway.service.js";
+import { SessionService } from "../../auth/services/session.service.js";
+import type { ClientSession } from "../../auth/entities/enums.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { heureHM } from "../../common/util/dates.js";
 import { DomainException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
@@ -52,7 +54,21 @@ export class PointageService {
     private readonly config: ConfigService<EnvVariables, true>,
     private readonly seanceVues: SeanceVueService,
     private readonly avis: AvisPushService,
+    private readonly sessionsAuth: SessionService,
   ) {}
+
+  /** Marge conservée après la fin d'un cours avant que la session web de la tablette de salle ne tombe. */
+  private static readonly MARGE_FIN_COURS_MS = 15 * 60 * 1000;
+
+  /**
+   * Cale l'expiration de la session WEB courante sur la fin du cours + 15 min. La tablette de salle enchaîne les
+   * enseignants : une fois le cours terminé, la session s'éteint seule et le prof suivant retrouve l'écran de
+   * connexion. Sans effet pour le mobile (téléphone personnel, session longue) ou hors session identifiée.
+   */
+  private async calerSessionSurCours(session: { id?: string; client?: ClientSession } | undefined, finCours: Date): Promise<void> {
+    if (session?.client !== "web" || !session.id) return;
+    await this.sessionsAuth.ajusterExpiration(session.id, new Date(finCours.getTime() + PointageService.MARGE_FIN_COURS_MS));
+  }
 
   private async chargerSeance(id: string): Promise<SeanceEntity> {
     const seance = await this.seances.findOne({ where: { id }, relations: { emploiDuTemps: { semestre: true } } });
@@ -65,7 +81,7 @@ export class PointageService {
   }
 
   // --- CU23 : démarrage ---
-  async demarrer(seanceId: string, utilisateurId: string) {
+  async demarrer(seanceId: string, utilisateurId: string, session?: { id?: string; client?: ClientSession }) {
     const seance = await this.chargerSeance(seanceId);
     this.verifierResponsable(seance, utilisateurId);
     if (seance.statut !== "prevue") throw new InvalideException("Cette séance ne peut pas être démarrée.");
@@ -75,6 +91,7 @@ export class PointageService {
     seance.horodatageDemarrage = new Date();
     seance.secretSeance = genererSecretSeance();
     await this.seances.save(seance);
+    await this.calerSessionSurCours(session, combinerDateHeure(seance.date, seance.heureFin));
     return this.construireReponseQR(seance);
   }
 
@@ -365,7 +382,7 @@ export class PointageService {
 
   // --- CU19/CU28 : clôture (manuelle ou automatique) ---
   /** Renvoie le nombre d'absences créées : le web et le mobile l'affichent (« Séance clôturée : 3 absences »). */
-  async cloturer(seanceId: string, utilisateurId: string | null): Promise<{ id: string; statut: SeanceEntity["statut"]; horodatageCloture: Date | null; absencesCreees: number }> {
+  async cloturer(seanceId: string, utilisateurId: string | null, session?: { id?: string; client?: ClientSession }): Promise<{ id: string; statut: SeanceEntity["statut"]; horodatageCloture: Date | null; absencesCreees: number }> {
     const seance = await this.chargerSeance(seanceId);
     if (utilisateurId) this.verifierResponsable(seance, utilisateurId);
     if (seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est pas en cours.");
@@ -376,6 +393,8 @@ export class PointageService {
     seance.horodatageCloture = new Date();
     const cloturee = await this.seances.save(seance);
     if (!utilisateurId) void this.avis.clotureAutomatique(seance.id);
+    // Cours terminé : la session web de la tablette s'éteint 15 min plus tard, libérant la place au prof suivant.
+    await this.calerSessionSurCours(session, new Date());
     return { id: cloturee.id, statut: cloturee.statut, horodatageCloture: cloturee.horodatageCloture, absencesCreees };
   }
 
