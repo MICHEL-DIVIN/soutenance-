@@ -102,7 +102,7 @@ describe("Affectation des enseignants : changement, retrait, suppression (e2e)",
 
     departementId = (await http().post("/departements").set("Cookie", cookie).send({ nom: "Info", code: `AFF-${Date.now()}` }).expect(201)).body.id;
     const classeId = (await http().post("/classes").set("Cookie", cookie).send({ codeMatricule: "LC", nom: "L2 AFF", filiere: "GL", niveau: "L2", departementId }).expect(201)).body.id;
-    ueId = (await http().post("/ues").set("Cookie", cookie).send({ nom: "Algorithmique", code: `ALG-${Date.now()}`, volumeHoraire: 40, departementId, titulaireId: ancien }).expect(201)).body.id;
+    ueId = (await http().post("/ues").set("Cookie", cookie).send({ nom: "Algorithmique", code: `ALG-${Date.now()}`, volumeHoraire: 40, semestreLmd: 3, departementId, titulaireId: ancien }).expect(201)).body.id;
     const salleId = (await http().post("/salles").set("Cookie", cookie).send({ nom: `S-${Date.now()}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
     anneeId = (await http().post("/annees").set("Cookie", cookie).send({ libelle: `Aff-${Date.now()}`, dateDebut: DEBUT, dateFin: FIN }).expect(201)).body.id;
     semestreId = (await http().post("/semestres").set("Cookie", cookie).send({ anneeId, libelle: "S1-aff", cycle: "licence", ordre: 1, dateDebut: DEBUT, dateFin: FIN }).expect(201)).body.id;

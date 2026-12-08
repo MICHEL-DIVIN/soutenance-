@@ -125,7 +125,7 @@ describe("Structure académique (e2e)", () => {
     const ue = await request(app.getHttpServer())
       .post("/ues")
       .set("Cookie", cookie)
-      .send({ nom: "Réseaux avancés", code: `RES-${Date.now()}`, volumeHoraire: 40, departementId: departement.body.id })
+      .send({ nom: "Réseaux avancés", code: `RES-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId: departement.body.id })
       .expect(201);
     idsUes.push(ue.body.id);
 

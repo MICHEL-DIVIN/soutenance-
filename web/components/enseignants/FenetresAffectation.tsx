@@ -1,5 +1,6 @@
 "use client";
 
+import { nomSemestre } from "@/lib/lmd";
 import { useState } from "react";
 import { ArrowRightLeft, UserMinus } from "lucide-react";
 import { Alerte, Bouton } from "@/components/ui/Kit";
@@ -106,7 +107,7 @@ export function FenetreTransfert({
           <Select
             value={valeurs.semestreId}
             onChange={(v) => setValeurs({ ...valeurs, semestreId: v })}
-            options={[{ value: "", label: "Toute l'année" }, ...semestres.map((s) => ({ value: s.id, label: `${s.libelle} · ${s.cycle === "licence" ? "Licences" : "Masters"}` }))]}
+            options={[{ value: "", label: "Toute l'année" }, ...semestres.map((s) => ({ value: s.id, label: nomSemestre(s) }))]}
           />
         </FormField>
         <FormField label="UE concernée">

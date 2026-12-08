@@ -6,6 +6,7 @@ import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 @Index("UQ_ues_nom", { synchronize: false })
 @Check("CHK_ues_nom", `btrim("nom") <> ''`)
 @Check("CHK_ues_volume", `"volumeHoraire" > 0`)
+@Check("CHK_ues_semestre_lmd", `"semestreLmd" IS NULL OR "semestreLmd" BETWEEN 1 AND 10`)
 export class UeEntity {
   @PrimaryColumn("text")
   id!: string;
@@ -19,6 +20,12 @@ export class UeEntity {
 
   @Column("integer")
   volumeHoraire!: number;
+
+  /** Semestre de la maquette LMD où l'UE est enseignée (S1…S6 licence, S7…S10 master), comme à l'école.
+   * `null` : UE pas encore classée (ou doctorat). Une UE de S5 ne se place que dans une classe de L3 au
+   * 1er semestre du calendrier licence (voir `ueCompatibleAvecClasse`). */
+  @Column("smallint", { nullable: true })
+  semestreLmd!: number | null;
 
   @Index()
   @Column("text")

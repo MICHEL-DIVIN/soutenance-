@@ -2,6 +2,7 @@
 
 import { Select } from "@/components/ui/Select";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
+import { libelleUe } from "@/lib/lmd";
 import type { FiltresEnseignement as Etat } from "@/lib/client/filtres-enseignement";
 
 /**
@@ -13,7 +14,7 @@ export function FiltresEnseignement({ filtres: f }: { filtres: Etat }) {
   if (!f.ues || f.ues.length === 0) return null;
   return (
     <>
-      <div className="min-w-[190px] flex-1 sm:flex-none"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="pill" value={f.ueId} onChange={f.setUE} placeholder="Choisir une UE" options={[...(f.ueObligatoire ? [] : [{ value: "", label: "Toutes les UE" }]), ...f.optionsUE.map((m) => ({ value: m.ue.id, label: `${m.ue.nom}${m.titulaire ? "" : " (remplacement)"}` }))]} /></div>
+      <div className="min-w-[190px] flex-1 sm:flex-none"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="pill" value={f.ueId} onChange={f.setUE} placeholder="Choisir une UE" options={[...(f.ueObligatoire ? [] : [{ value: "", label: "Toutes les UE" }]), ...f.optionsUE.map((m) => ({ value: m.ue.id, label: `${libelleUe(m.ue)}${m.titulaire ? "" : " (remplacement)"}` }))]} /></div>
       <div className="min-w-[170px] flex-1 sm:flex-none"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={f.classeId} onChange={f.setClasse} options={[{ value: "", label: "Toutes les classes" }, ...f.optionsClasses.map((c) => ({ value: c.id, label: c.nom }))]} /></div>
     </>
   );

@@ -11,6 +11,7 @@ import { SessionService } from "./session.service.js";
 import { erreurFormatTelephone, hacherMotDePasse, normaliserTelephone } from "../securite.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
+import { DepartementEntity } from "../../planification/entities/departement.entity.js";
 import { periodeCourante } from "../../planification/regles.js";
 import { aujourdhui } from "../../common/util/dates.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
@@ -63,6 +64,7 @@ export type CompteEnseignantVue = {
   contact: string;
   specialite: string;
   roleAdministratif: string | null;
+  departementId: string | null;
   statutCompte: string;
   identifiantAppareil: string | null;
 };
@@ -77,12 +79,13 @@ function versVueEnseignant(e: EnseignantEntity): CompteEnseignantVue {
     contact: e.contact ?? "", // toujours renseigné pour un enseignant (obligatoire à la création, CU21)
     specialite: e.specialite,
     roleAdministratif: e.roleAdministratif,
+    departementId: e.departementId ?? null,
     statutCompte: e.statutCompte,
     identifiantAppareil: e.identifiantAppareil,
   };
 }
 
-export type ModifierEnseignantDonnees = { nom?: string; prenom?: string; contact?: string; specialite?: string; roleAdministratif?: string | null };
+export type ModifierEnseignantDonnees = { nom?: string; prenom?: string; contact?: string; specialite?: string; roleAdministratif?: string | null; departementId?: string | null };
 
 @Injectable()
 export class ComptesService {
@@ -130,13 +133,14 @@ export class ComptesService {
    * temporaire est envoyé par SMS ; si l'envoi échoue réellement (passerelle configurée mais en échec), toute
    * la création est annulée - comportement volontairement identique à l'original plutôt qu'une « fausse saga ».
    */
-  async creerEnseignant(donnees: { nom: string; prenom: string; contact: string; specialite: string; roleAdministratif?: string }): Promise<{ matricule: string }> {
+  async creerEnseignant(donnees: { nom: string; prenom: string; contact: string; specialite: string; roleAdministratif?: string; departementId?: string | null }): Promise<{ matricule: string }> {
     // Même règle que pour un étudiant : numéro valide, normalisé (chiffres et « + »), et propre à un seul compte -
     // c'est aussi ce qui empêche de créer deux fois le même enseignant.
     const contact = normaliserTelephone(donnees.contact);
     const erreurNumero = erreurFormatTelephone(contact);
     if (erreurNumero) throw new InvalideException(erreurNumero);
     donnees = { ...donnees, contact };
+    if (donnees.departementId) await this.exigerDepartement(donnees.departementId);
     const motDePasseTemporaire = genererMotDePasseTemporaire();
 
     const matricule = await this.dataSource.transaction(async (manager) => {
@@ -154,6 +158,7 @@ export class ComptesService {
         contact: donnees.contact,
         specialite: donnees.specialite,
         roleAdministratif: donnees.roleAdministratif ?? null,
+        departementId: donnees.departementId || null,
         motDePasseHash: await hacherMotDePasse(motDePasseTemporaire),
         motDePasseAChanger: true,
         statutCompte: "actif",
@@ -280,8 +285,23 @@ export class ComptesService {
     if (donnees.prenom !== undefined) enseignant.prenom = donnees.prenom;
     if (donnees.specialite !== undefined) enseignant.specialite = donnees.specialite;
     if (donnees.roleAdministratif !== undefined) enseignant.roleAdministratif = donnees.roleAdministratif;
+    const nouveauDepartement = donnees.departementId === undefined ? undefined : donnees.departementId || null;
+    if (nouveauDepartement !== undefined && nouveauDepartement !== enseignant.departementId) {
+      if (nouveauDepartement) await this.exigerDepartement(nouveauDepartement);
+      await this.dataSource.transaction(async (manager) => {
+        // Un chef qui quitte son département n'en est plus le chef.
+        await manager.getRepository(DepartementEntity).update({ chefId: enseignant.id }, { chefId: null });
+        enseignant.departementId = nouveauDepartement;
+        await manager.getRepository(EnseignantEntity).save(enseignant);
+      });
+      return versVueEnseignant(enseignant);
+    }
     await this.enseignants.save(enseignant);
     return versVueEnseignant(enseignant);
+  }
+
+  private async exigerDepartement(id: string): Promise<void> {
+    if (!(await this.dataSource.getRepository(DepartementEntity).exists({ where: { id } }))) throw new IntrouvableException("Département introuvable.");
   }
 
   async suspendreEnseignant(id: string): Promise<void> {

@@ -1,12 +1,11 @@
 "use client";
 
+import { nomSemestre } from "@/lib/lmd";
 import { inputClasses } from "@/components/ui/Modal";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { Select } from "@/components/ui/Select";
 import { useReferentiel } from "@/lib/client/api";
 import { anneeDe, periodeDe } from "@/lib/client/periodes";
-
-const LIBELLE_CYCLE = { licence: "licence", master: "master" } as const;
 
 /**
  * Période d'un écran de suivi : l'année académique, puis le semestre (ou toute l'année), et enfin les dates exactes
@@ -18,7 +17,6 @@ export function FiltresPeriode({ du, au, onChange }: { du: string; au: string; o
   const aujourdhui = referentiel?.aujourdhui ?? "";
   const annee = referentiel && du ? anneeDe(referentiel, du) : null;
   const semestres = referentiel && annee ? referentiel.semestres.filter((s) => s.anneeId === annee.id).sort((a, b) => a.dateDebut.localeCompare(b.dateDebut) || a.cycle.localeCompare(b.cycle)) : [];
-  const deuxCycles = new Set(semestres.map((s) => s.cycle)).size > 1;
   const correspond = (p: { dateDebut: string; dateFin: string }) => {
     const attendu = periodeDe(p, aujourdhui);
     return attendu.du === du && attendu.au === au;
@@ -63,7 +61,7 @@ export function FiltresPeriode({ du, au, onChange }: { du: string; au: string; o
                 }}
                 options={[
                   { value: "annee", label: "Toute l'année" },
-                  ...semestres.map((s) => ({ value: s.id, label: deuxCycles ? `${s.libelle} · ${LIBELLE_CYCLE[s.cycle]}` : s.libelle })),
+                  ...semestres.map((s) => ({ value: s.id, label: nomSemestre(s) })),
                   ...(choixSemestre === "perso" ? [{ value: "perso", label: "Dates personnalisées", disabled: true }] : []),
                 ]}
               />

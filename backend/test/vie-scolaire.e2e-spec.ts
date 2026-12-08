@@ -121,7 +121,7 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
     ids.classes.push(classeId);
     const salleId = (await http().post("/salles").set("Cookie", dir).send({ nom: `VS salle ${x}`, capacite: 20, batiment: "V" }).expect(201)).body.id;
     ids.salles.push(salleId);
-    const ueId = (await http().post("/ues").set("Cookie", dir).send({ nom: `VS UE ${x}`, volumeHoraire: 20, departementId, titulaireId: enseignant.id }).expect(201)).body.id;
+    const ueId = (await http().post("/ues").set("Cookie", dir).send({ nom: `VS UE ${x}`, volumeHoraire: 20, semestreLmd: 1, departementId, titulaireId: enseignant.id }).expect(201)).body.id;
     ids.ues.push(ueId);
     const semestreId = (await http().post("/semestres").set("Cookie", dir).send({ anneeId, libelle: `VS S ${x}`, cycle: "licence", ordre: 1, dateDebut: decaler(1), dateFin: decaler(40) }).expect(201)).body.id;
     ids.semestres.push(semestreId);

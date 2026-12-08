@@ -180,7 +180,7 @@ export class ExportService {
     if (f.au) qb.andWhere("s.date <= :au", { au: f.au });
     if (f.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: f.classeId });
     if (f.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: f.ueId });
-    if (f.departementId) qb.andWhere("classe.departementId = :depId", { depId: f.departementId });
+    if (f.departementId) qb.andWhere("(classe.departementId = :depId OR ue.departementId = :depId)", { depId: f.departementId });
     if (f.etudiantId) qb.andWhere("p.etudiantId = :etudiantId", { etudiantId: f.etudiantId });
     if (f.enseignantId) qb.andWhere("(edt.enseignantId = :ens OR s.remplacantId = :ens)", { ens: f.enseignantId });
     if (restreintA) qb.andWhere("(edt.enseignantId = :moi OR s.remplacantId = :moi)", { moi: restreintA });

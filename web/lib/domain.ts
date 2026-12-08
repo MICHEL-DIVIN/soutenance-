@@ -45,7 +45,8 @@ export type Parent = {
   etudiantIds: string[];
 };
 
-export type Departement = { id: string; nom: string; code: string };
+/** `chefId` : chef de département, un enseignant rattaché à ce département (information seulement). */
+export type Departement = { id: string; nom: string; code: string; chefId?: string | null };
 
 export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2" | "D1" | "D2" | "D3";
 export const NIVEAUX: Niveau[] = ["L1", "L2", "L3", "M1", "M2", "D1", "D2", "D3"];
@@ -58,6 +59,8 @@ export type UE = {
   nom: string;
   code: string;
   volumeHoraire: number;
+  /** S1…S10 de la maquette LMD ; `null` : UE pas encore classée. */
+  semestreLmd?: number | null;
   departementId: string;
   titulaireId: string | null;
 };

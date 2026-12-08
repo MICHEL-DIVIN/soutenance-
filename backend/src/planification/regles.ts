@@ -109,6 +109,14 @@ export function numeroSemestreLmd(niveau: Niveau, ordre: 1 | 2): number | null {
   return base === undefined ? null : base + (ordre - 1);
 }
 
+/** Une UE classée dans un semestre LMD (ex. S5) ne se place que dans une classe dont le semestre courant porte ce
+ * numéro (L3 au 1er semestre du calendrier licence). UE non classée, ou classe de doctorat : toujours accepté. */
+export function ueCompatibleAvecClasse(semestreUe: number | null | undefined, niveau: Niveau, ordre: 1 | 2): boolean {
+  if (semestreUe == null) return true;
+  const n = numeroSemestreLmd(niveau, ordre);
+  return n === null || n === semestreUe;
+}
+
 /** CU37 : une session d'examens/rattrapage/résultats déclarée « semestres impairs » ou « pairs » (comme au
  * CFI-CIRAS) ne concerne QUE les classes dont le numéro LMD a cette parité - `null` pour le doctorat, qui
  * n'est donc jamais concerné par un événement scopé à une parité (seuls les événements `null`, ex. congé,

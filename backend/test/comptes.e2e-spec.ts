@@ -223,13 +223,21 @@ describe("Comptes (e2e)", () => {
       const direction = await creerDirection();
       const cookie = await connexionCookie(direction.identifiant, "Azerty12");
 
+      // Un enseignant appartient toujours à un département : sans lui, la création est refusée.
+      await request(app.getHttpServer()).post("/enseignants").set("Cookie", cookie)
+        .send({ nom: "Nzila", prenom: "Test", contact: numeroTest(), specialite: "Réseaux" }).expect(400);
+      const departementId = (await request(app.getHttpServer()).post("/departements").set("Cookie", cookie)
+        .send({ nom: `Comptes ${Date.now()}` }).expect(201)).body.id as string;
       const creation = await request(app.getHttpServer())
         .post("/enseignants")
         .set("Cookie", cookie)
-        .send({ nom: "Nzila", prenom: "Test", contact: numeroTest(), specialite: "Réseaux" })
+        .send({ nom: "Nzila", prenom: "Test", contact: numeroTest(), specialite: "Réseaux", departementId })
         .expect(201);
       const matricule = creation.body.matricule as string;
-      idsCrees.push((await utilisateurs.findOneOrFail({ where: { identifiant: matricule } })).id);
+      const cree = await utilisateurs.findOneOrFail({ where: { identifiant: matricule } });
+      idsCrees.push(cree.id);
+      const [{ departementId: rattache }] = await dataSource.query('SELECT "departementId" FROM "utilisateurs" WHERE "id" = $1', [cree.id]);
+      expect(rattache).toBe(departementId);
 
       const envoi = await envoisSms.findOne({ where: { objet: "mot_de_passe_temporaire" }, order: { date: "DESC" } });
       const motDePasseTemporaire = envoi?.message.match(/mot de passe temporaire ([A-Za-z0-9]+)/)?.[1];

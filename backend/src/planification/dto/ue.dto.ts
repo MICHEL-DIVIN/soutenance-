@@ -1,5 +1,5 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString } from "class-validator";
+import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Max, Min } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 
 export class CreerUeDto {
@@ -16,6 +16,12 @@ export class CreerUeDto {
   @IsInt()
   @IsPositive()
   volumeHoraire!: number;
+
+  /** Semestre du parcours LMD, S1…S10 : obligatoire, il décide des classes qui peuvent suivre l'UE. */
+  @IsInt({ message: "Choisissez le semestre de l'UE (S1 à S10)." })
+  @Min(1, { message: "Le semestre de l'UE va de S1 à S10." })
+  @Max(10, { message: "Le semestre de l'UE va de S1 à S10." })
+  semestreLmd!: number;
 
   @IsString()
   @IsNotEmpty()

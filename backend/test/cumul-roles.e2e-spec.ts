@@ -87,7 +87,8 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
     departementId = dep.body.id;
     const classe1 = await http().post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L3 GL cumul", filiere: "GL", niveau: "L3", departementId }).expect(201);
     const classe2 = await http().post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L2 GL cumul", filiere: "GL", niveau: "L2", departementId }).expect(201);
-    const ue = await http().post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `CUM-${Date.now()}`, volumeHoraire: 40, departementId }).expect(201);
+    const ue = await http().post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `CUM-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId }).expect(201);
+    const ueL2 = await http().post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux L2", code: `CUM2-${Date.now()}`, volumeHoraire: 40, semestreLmd: 3, departementId }).expect(201);
     const salle1 = await http().post("/salles").set("Cookie", cookieDirection).send({ nom: "CUM1", capacite: 30, batiment: "A" }).expect(201);
     const salle2 = await http().post("/salles").set("Cookie", cookieDirection).send({ nom: "CUM2", capacite: 30, batiment: "A" }).expect(201);
     const annee = await http().post("/annees").set("Cookie", cookieDirection).send({ libelle: "Test cumul", dateDebut: "2020-01-01", dateFin: "2030-12-31" }).expect(201);
@@ -98,7 +99,7 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
     const creneau = { jour: JOURS_FR[maintenant.getDay()], heureDebut: formatHeure(new Date(maintenant.getTime() - 5 * 60_000)),
       heureFin: formatHeure(new Date(maintenant.getTime() + 55 * 60_000)), ueId: ue.body.id, semestreId: semestre.body.id };
     await http().post("/creneaux").set("Cookie", cookieDirection).send({ ...creneau, enseignantId: enseignantA.id, classeId: classe1.body.id, salleId: salle1.body.id }).expect(201);
-    await http().post("/creneaux").set("Cookie", cookieDirection).send({ ...creneau, enseignantId: enseignantB.id, classeId: classe2.body.id, salleId: salle2.body.id }).expect(201);
+    await http().post("/creneaux").set("Cookie", cookieDirection).send({ ...creneau, ueId: ueL2.body.id, enseignantId: enseignantB.id, classeId: classe2.body.id, salleId: salle2.body.id }).expect(201);
     await http().post(`/semestres/${semestre.body.id}/publication`).set("Cookie", cookieDirection).expect(200);
 
     const seances = await http().get(`/seances?semestreId=${semestre.body.id}`).set("Cookie", cookieDirection).expect(200);

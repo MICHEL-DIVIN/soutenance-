@@ -100,7 +100,7 @@ describe("Restitution (e2e)", () => {
     const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `E2ERS-${Date.now()}` }).expect(201);
     departementId = dep.body.id;
     const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
-    const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESRS-${Date.now()}`, volumeHoraire: 40, departementId }).expect(201);
+    const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESRS-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId }).expect(201);
     ueId = ue.body.id;
     const chapitre = await request(app.getHttpServer())
       .post("/chapitres")

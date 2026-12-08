@@ -1,5 +1,6 @@
 "use client";
 
+import { nomSemestre } from "@/lib/lmd";
 import { useState, type ReactNode } from "react";
 import { Building2, CalendarRange, DoorOpen, Pencil, Plus, School, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -11,7 +12,7 @@ import { NIVEAUX } from "@/lib/domain";
 import { formatDate } from "@/lib/dates";
 
 type Edition =
-  | { type: "departement"; id?: string; valeurs: { nom: string } }
+  | { type: "departement"; id?: string; valeurs: { nom: string; chefId: string } }
   | { type: "classe"; id?: string; valeurs: { nom: string; filiere: string; niveau: string; departementId: string; codeMatricule: string } }
   | { type: "salle"; id?: string; valeurs: { nom: string; capacite: string; batiment: string } }
   | { type: "annee"; id?: string; valeurs: { libelle: string; dateDebut: string; dateFin: string } }
@@ -73,7 +74,11 @@ export default function PageStructure() {
           ? { ...edition.valeurs, capacite: Number(edition.valeurs.capacite) }
           : edition.type === "semestre"
             ? { ...edition.valeurs, ordre: Number(edition.valeurs.ordre) }
-            : edition.valeurs;
+            : edition.type === "departement"
+              ? edition.id
+                ? { nom: edition.valeurs.nom, chefId: edition.valeurs.chefId || null }
+                : { nom: edition.valeurs.nom }
+              : edition.valeurs;
       await api(edition.id ? `${RESSOURCE[edition.type]}/${edition.id}` : RESSOURCE[edition.type], { methode: edition.id ? "PATCH" : "POST", corps });
       notifier(`${LIBELLE[edition.type].charAt(0).toUpperCase()}${LIBELLE[edition.type].slice(1)} ${edition.id ? "modifié(e)" : "créé(e)"}.`);
       setEdition(null);
@@ -96,6 +101,10 @@ export default function PageStructure() {
   };
 
   const nomDepartement = (id: string) => referentiel.departements.find((d) => d.id === id)?.nom ?? "-";
+  const nomChef = (id?: string | null) => {
+    const e = id ? referentiel.enseignants.find((x) => x.id === id) : undefined;
+    return e ? `${e.prenom} ${e.nom}` : null;
+  };
 
   return (
     <div>
@@ -106,13 +115,13 @@ export default function PageStructure() {
       />
       {/* `grid-cols-1` (= minmax(0, 1fr)) : sans lui, une ligne au texte long élargissait la carte au-delà de l'écran. */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <Section titre="Départements" icone={<Building2 size={17} className="text-accent" />} onAjouter={() => setEdition({ type: "departement", valeurs: { nom: "" } })}>
+        <Section titre="Départements" icone={<Building2 size={17} className="text-accent" />} onAjouter={() => setEdition({ type: "departement", valeurs: { nom: "", chefId: "" } })}>
           {referentiel.departements.map((d) => (
             <Ligne
               key={d.id}
               titre={d.nom}
-              detail={`${referentiel.classes.filter((c) => c.departementId === d.id).length} classe(s) · ${referentiel.ues.filter((u) => u.departementId === d.id).length} UE`}
-              onModifier={() => setEdition({ type: "departement", id: d.id, valeurs: { nom: d.nom } })}
+              detail={`${nomChef(d.chefId) ? `Chef : ${nomChef(d.chefId)} · ` : ""}${referentiel.enseignants.filter((e) => e.departementId === d.id).length} enseignant(s) · ${referentiel.classes.filter((c) => c.departementId === d.id).length} classe(s) · ${referentiel.ues.filter((u) => u.departementId === d.id).length} UE`}
+              onModifier={() => setEdition({ type: "departement", id: d.id, valeurs: { nom: d.nom, chefId: d.chefId ?? "" } })}
               onSupprimer={() => supprimer("departement", d.id)}
             />
           ))}
@@ -166,7 +175,7 @@ export default function PageStructure() {
           {referentiel.semestres.map((s) => (
             <Ligne
               key={s.id}
-              titre={`${s.libelle} · ${s.cycle === "licence" ? "Licences" : "Masters"}`}
+              titre={nomSemestre(s)}
               detail={`${referentiel.annees.find((a) => a.id === s.anneeId)?.libelle ?? "-"} · ordre ${s.ordre} · du ${formatDate(s.dateDebut)} au ${formatDate(s.dateFin)}`}
               onModifier={() => setEdition({ type: "semestre", id: s.id, valeurs: { anneeId: s.anneeId, libelle: s.libelle, cycle: s.cycle, ordre: String(s.ordre), dateDebut: s.dateDebut, dateFin: s.dateFin } })}
               onSupprimer={() => supprimer("semestre", s.id)}
@@ -181,6 +190,19 @@ export default function PageStructure() {
             <FormField label="Nom">
               <input className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} />
             </FormField>
+            {edition.id && (
+              <FormField label="Chef de département" className="mt-4">
+                <Select
+                  value={edition.valeurs.chefId}
+                  onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, chefId: v } })}
+                  options={[
+                    { value: "", label: "- Aucun -" },
+                    ...referentiel.enseignants.filter((e) => e.departementId === edition.id).map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom}` })),
+                  ]}
+                />
+                <p className="text-xs text-ink-muted">Seuls les enseignants rattachés à ce département sont proposés (rattachement depuis la page Enseignants).</p>
+              </FormField>
+            )}
           </div>
         )}
         {edition?.type === "classe" && (

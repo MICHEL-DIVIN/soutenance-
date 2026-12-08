@@ -1,5 +1,6 @@
 "use client";
 
+import { nomSemestre } from "@/lib/lmd";
 import { useState } from "react";
 import { CalendarOff, CalendarRange, Pencil, Plus, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -87,11 +88,11 @@ function FriseAnnee({ annee, semestres, evenements, aujourdhui }: { annee: Annee
                   .map((s) => (
                     <div
                       key={s.id}
-                      title={`${s.libelle} · ${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)}`}
+                      title={`${nomSemestre(s)} · ${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)}`}
                       className="absolute inset-y-1 flex items-center overflow-hidden rounded-md border border-accent/30 bg-accent/10 px-2 text-[11px] font-semibold text-accent"
                       style={position(s.dateDebut, s.dateFin)}
                     >
-                      <span className="truncate">{s.libelle}</span>
+                      <span className="truncate">{nomSemestre(s)}</span>
                     </div>
                   ))}
                 {dansAnnee && <span className="absolute inset-y-0 w-0.5 bg-danger" style={{ left: position(aujourdhui, aujourdhui).left }} title="Aujourd'hui" />}
@@ -264,7 +265,7 @@ export default function PageCalendrierAcademique() {
                   <li key={sem.id} className="flex items-center justify-between gap-2 rounded-2xl border border-line px-4 py-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-ink">
-                        {sem.libelle} <span className="font-normal text-ink-muted">· {sem.cycle === "licence" ? "Licences" : "Masters"}</span>
+                        {nomSemestre(sem)} <span className="font-normal text-ink-muted">· {sem.cycle === "licence" ? "Licences" : "Masters"}</span>
                       </p>
                       <p className="text-xs text-ink-muted">
                         {formatDateCourte(sem.dateDebut)} → {formatDateCourte(sem.dateFin)}

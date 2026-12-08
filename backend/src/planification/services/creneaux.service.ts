@@ -12,7 +12,7 @@ import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js"
 import { genererId } from "../../common/util/id-generator.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
-import { chevauche, periodeCourante, validitesSeRecouvrent, type Validite } from "../regles.js";
+import { chevauche, numeroSemestreLmd, periodeCourante, ueCompatibleAvecClasse, validitesSeRecouvrent, type Validite } from "../regles.js";
 import type { CreerCreneauDto, ModifierCreneauDto } from "../dto/creneau.dto.js";
 import { creneauVue, RELATIONS_CRENEAU_VUE } from "./creneau-vue.js";
 import type { ContexteAppelant } from "./seances.service.js";
@@ -132,6 +132,14 @@ export class CreneauxService {
     }
     if (!(await manager.getRepository(EnseignantEntity).exists({ where: { id: c.enseignantId } }))) {
       throw new InvalideException("L'enseignant choisi n'est pas un enseignant de l'établissement.");
+    }
+    const [ue, classe, semestre] = await Promise.all([
+      manager.getRepository(UeEntity).findOneByOrFail({ id: c.ueId }),
+      manager.getRepository(ClasseEntity).findOneByOrFail({ id: c.classeId }),
+      manager.getRepository(SemestreEntity).findOneByOrFail({ id: c.semestreId }),
+    ]);
+    if (!ueCompatibleAvecClasse(ue.semestreLmd, classe.niveau, semestre.ordre)) {
+      throw new InvalideException(`« ${ue.nom} » est une UE de S${ue.semestreLmd} : la classe ${classe.nom} est en S${numeroSemestreLmd(classe.niveau, semestre.ordre)} sur ce semestre.`);
     }
   }
 

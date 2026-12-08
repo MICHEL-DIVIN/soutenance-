@@ -52,7 +52,7 @@ export class ReferentielService {
       ues,
       chapitres,
       salles,
-      enseignants: enseignants.map((e) => ({ id: e.id, nom: e.nom, prenom: e.prenom, specialite: e.specialite })),
+      enseignants: enseignants.map((e) => ({ id: e.id, nom: e.nom, prenom: e.prenom, specialite: e.specialite, departementId: e.departementId ?? null })),
       evenementsAcademiques,
       anneeCouranteId: periodeCourante(annees, maintenant)?.id ?? null,
       semestreCourantId: periodeCouranteOuProchaine(semestres, maintenant)?.id ?? null,
