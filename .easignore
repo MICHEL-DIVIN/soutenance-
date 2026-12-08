@@ -1,0 +1,39 @@
+# Fichiers envoyés à EAS Build pour construire l'APK.
+# Quand ce fichier existe, EAS ne lit plus les .gitignore : il faut tout lister ici.
+# Seul mobile/ sert à l'APK ; EAS refait « npm install » sur ses serveurs.
+
+# Autres sous-projets et documents du dépôt
+/backend/
+/web/
+/_ancien-front/
+/.github/
+/*.docx
+/*.pdf
+/*.md
+/package-lock.json
+
+# Dépendances et sorties de build (réinstallées / régénérées par EAS)
+node_modules/
+.expo/
+dist/
+web-build/
+/mobile/android/
+/mobile/ios/
+.kotlin/
+*.tsbuildinfo
+.metro-health-check*
+
+# Secrets et éléments locaux
+.env*
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+.claude/
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db

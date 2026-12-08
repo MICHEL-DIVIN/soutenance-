@@ -82,3 +82,12 @@ export function formatDate(valeur: string | null | undefined): string {
   const d = valeur.includes("T") ? new Date(valeur) : parseDate(valeur.slice(0, 10));
   return Number.isNaN(d.getTime()) ? valeur : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** Durée en heures décimales → « 8 h », « 1 h 30 », « 45 min » (jamais « 0.0166666 h »). */
+export function formatHeures(heures: number): string {
+  const total = Math.round(heures * 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0 && m > 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chevauche, dansValidite, datesDesSeances, estNonAssuree, numeroSemestreLmd, pariteSemestreLmd, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
+import { chevauche, dansValidite, datesDesSeances, estNonAssuree, numeroSemestreLmd, pariteSemestreLmd, ueCompatibleAvecClasse, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
 
 const annees = [
   { id: "a2024", dateDebut: "2024-09-01", dateFin: "2025-07-31" },
@@ -97,6 +97,20 @@ describe("numeroSemestreLmd", () => {
   it("n'a pas de numéro LMD standard pour le doctorat", () => {
     expect(numeroSemestreLmd("D1", 1)).toBeNull();
     expect(numeroSemestreLmd("D2", 2)).toBeNull();
+  });
+});
+
+describe("ueCompatibleAvecClasse", () => {
+  it("accepte une UE de S5 en L3 au 1er semestre, la refuse en L3 au 2e ou en L2", () => {
+    expect(ueCompatibleAvecClasse(5, "L3", 1)).toBe(true);
+    expect(ueCompatibleAvecClasse(5, "L3", 2)).toBe(false);
+    expect(ueCompatibleAvecClasse(5, "L2", 1)).toBe(false);
+    expect(ueCompatibleAvecClasse(8, "M1", 2)).toBe(true);
+  });
+  it("accepte toujours une UE non classée et une classe de doctorat", () => {
+    expect(ueCompatibleAvecClasse(null, "L1", 1)).toBe(true);
+    expect(ueCompatibleAvecClasse(undefined, "M2", 2)).toBe(true);
+    expect(ueCompatibleAvecClasse(3, "D1", 1)).toBe(true);
   });
 });
 

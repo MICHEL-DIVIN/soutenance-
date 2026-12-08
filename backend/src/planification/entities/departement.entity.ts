@@ -1,4 +1,5 @@
-import { Check, Column, Entity, Index, PrimaryColumn } from "typeorm";
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 
 /** Nom unique sans tenir compte de la casse ni des espaces (index sur expression, créé par la migration
  * IntegriteDonnees - `synchronize: false` : TypeORM ne sait pas le décrire, il ne doit pas le supprimer). */
@@ -15,4 +16,13 @@ export class DepartementEntity {
   @Index({ unique: true })
   @Column("text")
   code!: string;
+
+  /** Chef de département : un enseignant rattaché à ce département (contrôlé par `StructureService`). Simple
+   * information, aucun droit en plus. Repasse à `null` si son compte est supprimé. */
+  @Column("text", { nullable: true })
+  chefId!: string | null;
+
+  @ManyToOne(() => EnseignantEntity, { onDelete: "SET NULL", nullable: true })
+  @JoinColumn({ name: "chefId" })
+  chef!: EnseignantEntity | null;
 }

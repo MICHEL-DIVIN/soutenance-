@@ -134,7 +134,7 @@ describe("Créneaux & séances (e2e)", () => {
     const ue = await request(app.getHttpServer())
       .post("/ues")
       .set("Cookie", cookieDirection)
-      .send({ nom: "Réseaux", code: `RES-${Date.now()}`, volumeHoraire: 40, departementId })
+      .send({ nom: "Réseaux", code: `RES-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId })
       .expect(201);
     ueId = ue.body.id;
 

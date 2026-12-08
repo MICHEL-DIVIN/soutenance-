@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useDonnees } from "@/lib/client/api";
 
-export type MesUE = { ue: { id: string; code: string; nom: string }; titulaire: boolean; classes: { id: string; nom: string }[] }[];
+export type MesUE = { ue: { id: string; code: string; nom: string; semestreLmd?: number | null }; titulaire: boolean; classes: { id: string; nom: string }[] }[];
 export type FiltresEnseignement = ReturnType<typeof useFiltresEnseignement>;
 
 /**

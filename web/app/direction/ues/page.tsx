@@ -9,8 +9,9 @@ import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Mod
 import { Select } from "@/components/ui/Select";
 import { api, messageErreur, useReferentiel } from "@/lib/client/api";
 import type { Chapitre, UE } from "@/lib/domain";
+import { OPTIONS_SEMESTRE_LMD, niveauDuSemestreLmd } from "@/lib/lmd";
 
-type EditionUE = { id?: string; nom: string; volumeHoraire: string; departementId: string; titulaireId: string };
+type EditionUE = { id?: string; nom: string; volumeHoraire: string; semestreLmd: string; departementId: string; titulaireId: string };
 type EditionChapitre = { id?: string; ueId: string; parentId: string | null; titre: string; objectifPedagogique: string };
 
 /** CU10 - UE, découpage en chapitres et affectation des enseignants titulaires (« qui enseigne quoi »). */
@@ -18,6 +19,7 @@ export default function PageUEs() {
   const notifier = useToast();
   const { referentiel, rafraichir } = useReferentiel();
   const [ueSelectionnee, setUeSelectionnee] = useState<string | null>(null);
+  const [filtreSemestre, setFiltreSemestre] = useState("");
   const [editionUE, setEditionUE] = useState<EditionUE | null>(null);
   const [editionChapitre, setEditionChapitre] = useState<EditionChapitre | null>(null);
   const [enCours, setEnCours] = useState(false);
@@ -47,6 +49,8 @@ export default function PageUEs() {
   const racines = chapitres.filter((c) => !c.parentId).sort((a, b) => a.ordre - b.ordre);
   const enseignants = referentiel.enseignants.map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom} - ${e.specialite}` }));
   const sansTitulaire = referentiel.ues.filter((u) => !u.titulaireId).length;
+  const aClasser = referentiel.ues.filter((u) => !u.semestreLmd).length;
+  const correspondAuFiltre = (u: UE) => !filtreSemestre || (filtreSemestre === "aucun" ? !u.semestreLmd : u.semestreLmd === Number(filtreSemestre));
 
   const ligneChapitre = (c: Chapitre, sous = false) => (
     <li key={c.id} className={`flex items-center gap-2 py-2.5 ${sous ? "pl-8" : ""}`}>
@@ -84,7 +88,7 @@ export default function PageUEs() {
         cas="CU10"
         description="Chaque UE est découpée en chapitres et reçoit un enseignant titulaire : cette affectation est la condition préalable à sa planification dans l'emploi du temps."
         actions={
-          <Bouton icone={<Plus size={15} />} onClick={() => setEditionUE({ nom: "", volumeHoraire: "30", departementId: referentiel.departements[0]?.id ?? "", titulaireId: "" })}>
+          <Bouton icone={<Plus size={15} />} onClick={() => setEditionUE({ nom: "", volumeHoraire: "30", semestreLmd: "", departementId: referentiel.departements[0]?.id ?? "", titulaireId: "" })}>
             Nouvelle UE
           </Bouton>
         }
@@ -94,6 +98,19 @@ export default function PageUEs() {
           <Alerte ton="warning">{sansTitulaire} UE sans titulaire : elles ne peuvent pas encore être planifiées.</Alerte>
         </div>
       )}
+      {aClasser > 0 && (
+        <div className="mb-5">
+          <Alerte ton="warning">{aClasser} UE sans semestre : indiquez leur semestre (S1 à S10) pour qu&apos;elles ne soient proposées qu&apos;aux bonnes classes.</Alerte>
+        </div>
+      )}
+      <div className="mb-5 w-full sm:w-60">
+        <Select
+          variant="pill"
+          value={filtreSemestre}
+          onChange={setFiltreSemestre}
+          options={[{ value: "", label: "Tous les semestres" }, ...OPTIONS_SEMESTRE_LMD, { value: "aucun", label: "À classer" }]}
+        />
+      </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
           {referentiel.departements.map((d) => (
@@ -103,11 +120,19 @@ export default function PageUEs() {
               </p>
               <ul className="divide-y divide-line">
                 {referentiel.ues
-                  .filter((u) => u.departementId === d.id)
+                  .filter((u) => u.departementId === d.id && correspondAuFiltre(u))
+                  .sort((a, b) => (a.semestreLmd ?? 99) - (b.semestreLmd ?? 99) || a.nom.localeCompare(b.nom))
                   .map((u) => (
                     <li key={u.id} className={`flex flex-wrap items-center gap-3 px-5 py-3 ${u.id === ueSelectionnee ? "bg-accent-soft/50" : ""}`}>
                       <button type="button" onClick={() => setUeSelectionnee(u.id)} className="min-w-[180px] flex-1 text-left">
-                        <p className="text-sm font-semibold text-ink hover:text-accent">
+                        <p className="flex items-center gap-2 text-sm font-semibold text-ink hover:text-accent">
+                          {u.semestreLmd ? (
+                            <span className="tabular rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent" title={`Semestre ${u.semestreLmd} · ${niveauDuSemestreLmd(u.semestreLmd)}`}>
+                              S{u.semestreLmd}
+                            </span>
+                          ) : (
+                            <span className="rounded-md bg-warning/10 px-1.5 py-0.5 text-[11px] font-semibold text-warning">À classer</span>
+                          )}
                           {u.nom}
                         </p>
                         <p className="text-xs text-ink-muted">
@@ -117,7 +142,7 @@ export default function PageUEs() {
                       <div className="w-60">
                         <Select value={u.titulaireId ?? ""} onChange={(v) => affecter(u, v)} options={[{ value: "", label: "- Sans titulaire -" }, ...enseignants]} error={!u.titulaireId} />
                       </div>
-                      <button type="button" aria-label="Modifier l'UE" onClick={() => setEditionUE({ id: u.id, nom: u.nom, volumeHoraire: String(u.volumeHoraire), departementId: u.departementId, titulaireId: u.titulaireId ?? "" })} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
+                      <button type="button" aria-label="Modifier l'UE" onClick={() => setEditionUE({ id: u.id, nom: u.nom, volumeHoraire: String(u.volumeHoraire), semestreLmd: u.semestreLmd ? String(u.semestreLmd) : "", departementId: u.departementId, titulaireId: u.titulaireId ?? "" })} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
                         <Pencil size={14} />
                       </button>
                     </li>
@@ -177,6 +202,10 @@ export default function PageUEs() {
             <FormField label="Enseignant titulaire">
               <Select value={editionUE.titulaireId} onChange={(v) => setEditionUE({ ...editionUE, titulaireId: v })} options={[{ value: "", label: "- Sans titulaire -" }, ...enseignants]} />
             </FormField>
+            <FormField label="Semestre">
+              <Select value={editionUE.semestreLmd} onChange={(v) => setEditionUE({ ...editionUE, semestreLmd: v })} options={[{ value: "", label: "- Choisir -" }, ...OPTIONS_SEMESTRE_LMD]} />
+              {!editionUE.semestreLmd && <span className="mt-1 block text-xs text-ink-muted">Obligatoire : seules les classes de ce semestre pourront suivre l&apos;UE.</span>}
+            </FormField>
             <FormField label="Volume horaire (h)">
               <input type="number" min={1} className={inputClasses} value={editionUE.volumeHoraire} onChange={(e) => setEditionUE({ ...editionUE, volumeHoraire: e.target.value })} />
             </FormField>
@@ -188,9 +217,10 @@ export default function PageUEs() {
           </Bouton>
           <Bouton
             chargement={enCours}
+            disabled={!editionUE?.semestreLmd || !editionUE?.departementId}
             onClick={async () => {
-              if (!editionUE) return;
-              const corps = { ...editionUE, volumeHoraire: Number(editionUE.volumeHoraire), titulaireId: editionUE.titulaireId || null };
+              if (!editionUE || !editionUE.semestreLmd) return;
+              const corps = { ...editionUE, volumeHoraire: Number(editionUE.volumeHoraire), semestreLmd: Number(editionUE.semestreLmd), titulaireId: editionUE.titulaireId || null };
               const ok = await executer(() => api(editionUE.id ? `ues/${editionUE.id}` : "ues", { methode: editionUE.id ? "PATCH" : "POST", corps }), editionUE.id ? "UE modifiée." : "UE créée.");
               if (ok) setEditionUE(null);
             }}

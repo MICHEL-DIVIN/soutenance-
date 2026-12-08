@@ -238,7 +238,7 @@ export class SuiviService {
       classesParUe.get(c.ueId)!.set(c.classeId, c.classe.nom);
     }
     return ues.map((ue) => ({
-      ue: { id: ue.id, code: ue.code, nom: ue.nom, volumeHoraire: ue.volumeHoraire },
+      ue: { id: ue.id, code: ue.code, nom: ue.nom, volumeHoraire: ue.volumeHoraire, semestreLmd: ue.semestreLmd ?? null },
       titulaire: ue.titulaireId === enseignantId,
       classes: [...(classesParUe.get(ue.id)?.entries() ?? [])].map(([id, nom]) => ({ id, nom })),
     }));
@@ -322,7 +322,7 @@ export class SuiviService {
     const classesPresentes = new Map(seancesDuPerimetre.map((s) => [s.emploiDuTemps.classeId, s.emploiDuTemps.classe.nom]));
 
     return {
-      ue: { id: ue.id, code: ue.code, nom: ue.nom, volumeHoraire: ue.volumeHoraire },
+      ue: { id: ue.id, code: ue.code, nom: ue.nom, volumeHoraire: ue.volumeHoraire, semestreLmd: ue.semestreLmd ?? null },
       classes: [...classesPresentes.entries()].map(([id, nom]) => ({ id, nom })),
       chapitres,
       taux,
@@ -388,8 +388,9 @@ export class SuiviService {
 
   // --- CU33 : avancement des programmes (direction) ---
   async avancement(filtres: { departementId?: string; classeId?: string; ueId?: string; enseignantId?: string; du?: string; au?: string }) {
-    const qb = this.creneaux.createQueryBuilder("edt").leftJoinAndSelect("edt.classe", "classe").where("edt.statut = 'publie'");
-    if (filtres.departementId) qb.andWhere("classe.departementId = :depId", { depId: filtres.departementId });
+    const qb = this.creneaux.createQueryBuilder("edt").leftJoinAndSelect("edt.classe", "classe").leftJoin("edt.ue", "ue_dep").where("edt.statut = 'publie'");
+    // Un département voit ses classes ET ses UE enseignées ailleurs (les maths en L3 GL pour le département de maths).
+    if (filtres.departementId) qb.andWhere("(classe.departementId = :depId OR ue_dep.departementId = :depId)", { depId: filtres.departementId });
     if (filtres.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: filtres.classeId });
     if (filtres.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: filtres.ueId });
     if (filtres.enseignantId) qb.andWhere("edt.enseignantId = :ens", { ens: filtres.enseignantId }); // titulaire de l'UE dans la classe

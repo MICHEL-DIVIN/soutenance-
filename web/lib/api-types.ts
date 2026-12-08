@@ -21,7 +21,7 @@ import type { SignatureManuscrite } from "./signature";
 
 export type Ref = { id: string; libelle: string };
 
-export type EnseignantRef = { id: string; nom: string; prenom: string; matricule: string; specialite: string; statutCompte: StatutCompte };
+export type EnseignantRef = { id: string; nom: string; prenom: string; matricule: string; specialite: string; statutCompte: StatutCompte; departementId?: string | null };
 
 export type CompteEnseignantVue = EnseignantRef & { identifiant: string; contact: string; roleAdministratif: string | null; identifiantAppareil: string | null };
 
@@ -195,7 +195,7 @@ export type LigneAvancement = {
 
 export type ChargeEnseignant = {
   enseignant: EnseignantRef;
-  ues: { id: string; code: string; nom: string; volumeHoraire: number }[];
+  ues: { id: string; code: string; nom: string; volumeHoraire: number; semestreLmd?: number | null }[];
   volumePrevu: number;
   heuresHebdo: number;
   heuresHebdoProvisoires: number;

@@ -11,7 +11,7 @@ import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api
 import type { CreneauVue } from "@/lib/api-types";
 import { JOURS, type Jour } from "@/lib/domain";
 import { chevauche, formatDateCourte, minutes } from "@/lib/dates";
-import { cycleDuNiveau, libelleSemestreLmd } from "@/lib/lmd";
+import { cycleDuNiveau, libelleSemestreLmd, numeroSemestreLmd } from "@/lib/lmd";
 import { GrilleHoraire, type BlocHoraire, type ColonneHoraire } from "@/components/ui/GrilleHoraire";
 import type { TileTone } from "@/components/ui/ToneBadge";
 import { attribuerTeintes, styleBlocTeinte } from "@/lib/teintes";
@@ -39,6 +39,7 @@ export default function PageEmploiDuTempsDirection() {
   const { referentiel } = useReferentiel();
   const searchParams = useSearchParams();
   const [semestreChoisi, setSemestreChoisi] = useState("");
+  const [anneeChoisie, setAnneeChoisie] = useState("");
   const [classeChoisie, setClasseChoisie] = useState(() => searchParams.get("classeId") ?? "");
   const [formulaire, setFormulaire] = useState<Formulaire | null>(null);
   const [publication, setPublication] = useState(false);
@@ -61,9 +62,12 @@ export default function PageEmploiDuTempsDirection() {
   // sélecteur de semestre n'affiche donc QUE les semestres du cycle de la classe choisie, jamais les deux
   // mélangés (sinon on pourrait publier un créneau de M1 sur les dates du calendrier licence par erreur).
   const cycle = classeActuelle ? cycleDuNiveau(classeActuelle.niveau) : "licence";
-  const semestresDuCycle = (referentiel?.semestres ?? []).filter((s) => s.cycle === cycle).sort((a, b) => a.ordre - b.ordre);
-  const semestreCourantDuCycle = semestresDuCycle.find((s) => s.id === referentiel?.semestreCourantId) ?? semestresDuCycle[0];
-  const semestreId = (semestreChoisi && semestresDuCycle.some((s) => s.id === semestreChoisi) ? semestreChoisi : semestreCourantDuCycle?.id) ?? "";
+  // Par défaut l'année en cours ; en changeant de classe (licence ↔ master), on garde la même période.
+  const semestreCourant = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId);
+  const anneeId = anneeChoisie || semestreCourant?.anneeId || referentiel?.anneeCouranteId || referentiel?.annees[0]?.id || "";
+  const semestresDuCycle = (referentiel?.semestres ?? []).filter((s) => s.cycle === cycle && s.anneeId === anneeId).sort((a, b) => a.ordre - b.ordre);
+  const ordreVoulu = referentiel?.semestres.find((s) => s.id === semestreChoisi)?.ordre ?? semestreCourant?.ordre;
+  const semestreId = (semestresDuCycle.find((s) => s.id === semestreChoisi) ?? semestresDuCycle.find((s) => s.ordre === ordreVoulu) ?? semestresDuCycle[0])?.id ?? "";
   const { donnees: creneaux, recharger } = useDonnees<CreneauVue[]>(semestreId ? `creneaux?semestreId=${semestreId}&perimetre=etablissement` : null);
 
   // Après un changement d'enseignant, le créneau de l'ancien est borné et un créneau jumeau prend le relais : la
@@ -81,6 +85,7 @@ export default function PageEmploiDuTempsDirection() {
   // S5 pour un L3, S7 pour un M1... : le semestre saisi (« Semestre 1 »/« Semestre 2 », ordre dans son cycle)
   // n'est pas le numéro LMD, qui dépend du niveau de LA CLASSE affichée - voir lib/lmd.ts.
   const semestreLmd = classeActuelle && semestre ? libelleSemestreLmd(classeActuelle.niveau, semestre) : null;
+  const numeroLmd = classeActuelle && semestre ? numeroSemestreLmd(classeActuelle.niveau, semestre) : null;
 
   if (!referentiel) return <Chargement />;
 
@@ -174,8 +179,12 @@ export default function PageEmploiDuTempsDirection() {
       <section aria-label="Filtres de l’emploi du temps" className="mb-3 flex flex-wrap items-end gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Année</span>
+            <Select className="w-full sm:w-[170px]" variant="pill" value={anneeId} onChange={setAnneeChoisie} options={referentiel.annees.map((a) => ({ value: a.id, label: a.libelle + (a.id === referentiel.anneeCouranteId ? " (en cours)" : "") }))} />
+          </div>
+          <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Semestre · {cycle === "licence" ? "calendrier licences" : "calendrier masters"}</span>
-            <Select className="w-full sm:w-[265px]" variant="pill" value={semestreId} onChange={setSemestreChoisi} options={semestresDuCycle.map((s) => ({ value: s.id, label: `${s.libelle} (${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)})` }))} />
+            <Select className="w-full sm:w-[265px]" variant="pill" value={semestreId} onChange={setSemestreChoisi} options={semestresDuCycle.map((s) => ({ value: s.id, label: `${(classeActuelle && libelleSemestreLmd(classeActuelle.niveau, s)) || s.libelle} (${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)})` }))} />
           </div>
           <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#697789]">Classe</span>
@@ -195,7 +204,9 @@ export default function PageEmploiDuTempsDirection() {
         </span>
       </section>
 
-      {!creneaux ? (
+      {!semestreId ? (
+        <Alerte ton="warning">Aucun semestre {cycle === "licence" ? "de licence" : "de master"} n&apos;est ouvert pour cette année : créez-le dans le calendrier académique.</Alerte>
+      ) : !creneaux ? (
         <Chargement />
       ) : (
         <GrilleHoraire
@@ -253,7 +264,15 @@ export default function PageEmploiDuTempsDirection() {
                 value={formulaire.ueId}
                 disabled={Boolean(formulaire.id)}
                 onChange={(v) => setFormulaire({ ...formulaire, ueId: v })}
-                options={referentiel.ues.map((u) => ({ value: u.id, label: `${u.nom}${u.titulaireId ? "" : " - sans titulaire"}`, disabled: !u.titulaireId }))}
+                options={referentiel.ues
+                  // Seules les UE du semestre de la classe (S5 pour un L3 au 1er semestre), puis celles encore à classer.
+                  .filter((u) => u.id === formulaire.ueId || !u.semestreLmd || numeroLmd === null || u.semestreLmd === numeroLmd)
+                  .sort((a, b) => Number(!a.semestreLmd) - Number(!b.semestreLmd) || a.nom.localeCompare(b.nom))
+                  .map((u) => ({
+                    value: u.id,
+                    label: `${u.semestreLmd ? `S${u.semestreLmd} · ` : ""}${u.nom}${u.semestreLmd ? "" : " (à classer)"}${u.titulaireId ? "" : " - sans titulaire"}`,
+                    disabled: !u.titulaireId,
+                  }))}
               />
             </FormField>
             {ue && (

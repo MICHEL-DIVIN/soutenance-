@@ -6,6 +6,7 @@ import { Bouton, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalButton, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { messageErreur, telechargerExport, useReferentiel } from "@/lib/client/api";
+import { libelleUe, trierUes } from "@/lib/lmd";
 
 /** Un état que la page propose d'exporter. `parties` : le tableau de bord peut n'en exporter qu'une partie. */
 export type EtatExport = { valeur: string; libelle: string; description: string; parties?: boolean };
@@ -116,7 +117,7 @@ export function FenetreExport({
             )}
             {filtres.includes("ue") && (
               <FormField label="Cours (UE)">
-                <Select value={valeurs.ueId ?? ""} onChange={(v) => changer("ueId", v)} options={[{ value: "", label: "Tous les cours" }, ...(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: `${u.code} · ${u.nom}` }))]} />
+                <Select value={valeurs.ueId ?? ""} onChange={(v) => changer("ueId", v)} options={[{ value: "", label: "Tous les cours" }, ...trierUes(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: `${libelleUe(u)} (${u.code})` }))]} />
               </FormField>
             )}
             {filtres.includes("enseignant") && (

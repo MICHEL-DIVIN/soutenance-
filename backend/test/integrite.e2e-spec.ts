@@ -117,7 +117,7 @@ describe("Intégrité des données (e2e)", () => {
     ids.classes.push(classeId, autreClasseId);
     salleId = (await http().post("/salles").set("Cookie", dir).send({ nom: `Salle ${x}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
     ids.salles.push(salleId);
-    ueId = (await http().post("/ues").set("Cookie", dir).send({ nom: `UE ${x}`, volumeHoraire: 30, departementId, titulaireId: enseignantId }).expect(201)).body.id;
+    ueId = (await http().post("/ues").set("Cookie", dir).send({ nom: `UE ${x}`, volumeHoraire: 30, semestreLmd: 1, departementId, titulaireId: enseignantId }).expect(201)).body.id;
     ids.ues.push(ueId);
 
     for (const n of [1, 2, 3]) etudiants.push(await creerEtudiant(n));
@@ -159,7 +159,7 @@ describe("Intégrité des données (e2e)", () => {
     it("refuse classe, salle et UE en double", async () => {
       await http().post("/classes").set("Cookie", dir).send({ codeMatricule: "LC", nom: `classe  ${x}`, filiere: "X", niveau: "L1", departementId }).expect(409);
       await http().post("/salles").set("Cookie", dir).send({ nom: `SALLE ${x}`, capacite: 10, batiment: "B" }).expect(409);
-      await http().post("/ues").set("Cookie", dir).send({ nom: `ue ${x}`, volumeHoraire: 10, departementId }).expect(409);
+      await http().post("/ues").set("Cookie", dir).send({ nom: `ue ${x}`, volumeHoraire: 10, semestreLmd: 1, departementId }).expect(409);
     });
     it("refuse un libellé vide ou sans lettre ni chiffre", async () => {
       await http().post("/departements").set("Cookie", dir).send({ nom: "    " }).expect(400);
@@ -182,7 +182,7 @@ describe("Intégrité des données (e2e)", () => {
       await http().post("/semestres").set("Cookie", dir).send({ anneeId: "ann_inconnue", libelle: "S", cycle: "licence", ordre: 1, dateDebut: "2091-01-01", dateFin: "2091-06-01" }).expect(404);
     });
     it("refuse un étudiant comme titulaire d'UE ou enseignant d'un créneau", async () => {
-      await http().post("/ues").set("Cookie", dir).send({ nom: `UE étudiante ${x}`, volumeHoraire: 10, departementId, titulaireId: etudiants[0].id }).expect(400);
+      await http().post("/ues").set("Cookie", dir).send({ nom: `UE étudiante ${x}`, volumeHoraire: 10, semestreLmd: 1, departementId, titulaireId: etudiants[0].id }).expect(400);
     });
     it("refuse d'inscrire ou d'élire un compte qui n'est pas étudiant", async () => {
       await http().post("/inscriptions").set("Cookie", sco).send({ etudiantId: enseignantId, classeId, anneeId, dateInscription: formatDate(new Date()) }).expect(404);
@@ -232,8 +232,41 @@ describe("Intégrité des données (e2e)", () => {
       const r = await http().patch(`/creneaux/${c.body.id}`).set("Cookie", dir).send({ heureDebut: "06:00", heureFin: "07:00" }).expect(409);
       expect(r.body.code).toBe("CONFLIT");
     });
+    it("tient le semestre des UE : obligatoire, cohérent avec la classe et avec l'emploi du temps déjà saisi", async () => {
+      const semestreId = ids.semestres[0]; // licence, 1re période : une classe de L1 y est en S1
+      await http().post("/ues").set("Cookie", dir).send({ nom: `UE sans semestre ${x}`, volumeHoraire: 10, departementId }).expect(400);
+      await http().post("/ues").set("Cookie", dir).send({ nom: `UE S11 ${x}`, volumeHoraire: 10, semestreLmd: 11, departementId }).expect(400);
+      const ueS5 = (await http().post("/ues").set("Cookie", dir).send({ nom: `UE S5 ${x}`, volumeHoraire: 10, semestreLmd: 5, departementId }).expect(201)).body.id;
+      ids.ues.push(ueS5);
+      const r = await http().post("/creneaux").set("Cookie", dir).send({ jour: "mardi", heureDebut: "08:00", heureFin: "10:00", ueId: ueS5, enseignantId, classeId, salleId, semestreId }).expect(400);
+      expect(r.body.erreur).toContain("S5");
+      // L'UE de S1 a déjà un créneau en L1 : la passer en S5, ou retirer son semestre, est refusé.
+      await http().patch(`/ues/${ueId}`).set("Cookie", dir).send({ semestreLmd: 5 }).expect(409);
+      await http().patch(`/ues/${ueId}`).set("Cookie", dir).send({ semestreLmd: null }).expect(400);
+      await http().patch(`/ues/${ueId}`).set("Cookie", dir).send({ semestreLmd: 1 }).expect(200);
+      // Même garde côté classe : la L1 ne peut pas devenir une L3 tant qu'elle suit une UE de S1.
+      await http().patch(`/classes/${classeId}`).set("Cookie", dir).send({ niveau: "L3" }).expect(409);
+    });
+    it("rattache l'enseignant à un département et filtre la charge par année et période", async () => {
+      await http().post("/enseignants").set("Cookie", dir).send({ nom: "N", prenom: "P", contact: "+242061234567", specialite: "X" }).expect(400);
+      await http().patch(`/enseignants/${enseignantId}`).set("Cookie", dir).send({ departementId }).expect(200);
+      await http().patch(`/departements/${departementId}`).set("Cookie", dir).send({ chefId: enseignantId }).expect(200);
+      await http().get(`/enseignants/charge?anneeId=${anneeId}&ordre=3`).set("Cookie", dir).expect(400);
+      const p1 = (await http().get(`/enseignants/charge?anneeId=${anneeId}&ordre=1&departementId=${departementId}`).set("Cookie", dir).expect(200)).body as { enseignant: { id: string }; ues: { id: string }[]; creneaux: unknown[] }[];
+      const lui = p1.find((c) => c.enseignant.id === enseignantId);
+      expect(lui?.ues.map((u) => u.id)).toContain(ueId); // UE de S1 : 1re période
+      expect(lui?.creneaux.length).toBeGreaterThan(0);
+      const p2 = (await http().get(`/enseignants/charge?anneeId=${anneeId}&ordre=2&departementId=${departementId}`).set("Cookie", dir).expect(200)).body as typeof p1;
+      expect(p2.find((c) => c.enseignant.id === enseignantId)?.ues ?? []).toHaveLength(0); // ni UE paire, ni créneau
+      // Changer de département lui retire la direction de l'ancien.
+      const autre = (await http().post("/departements").set("Cookie", dir).send({ nom: `Dép. chef ${x}` }).expect(201)).body.id;
+      ids.departements.push(autre);
+      await http().patch(`/enseignants/${enseignantId}`).set("Cookie", dir).send({ departementId: autre }).expect(200);
+      const ref = (await http().get("/referentiel").set("Cookie", dir).expect(200)).body as { departements: { id: string; chefId: string | null }[] };
+      expect(ref.departements.find((d) => d.id === departementId)?.chefId).toBeNull();
+    });
     it("refuse un cycle, un parent d'une autre UE, un titre en double et un changement d'UE", async () => {
-      const ue = (await http().post("/ues").set("Cookie", dir).send({ nom: `UE arbre ${x}`, volumeHoraire: 10, departementId }).expect(201)).body.id;
+      const ue = (await http().post("/ues").set("Cookie", dir).send({ nom: `UE arbre ${x}`, volumeHoraire: 10, semestreLmd: 1, departementId }).expect(201)).body.id;
       ids.ues.push(ue);
       const c1 = (await http().post("/chapitres").set("Cookie", dir).send({ ueId: ue, titre: "Chapitre 1", objectifPedagogique: "O", ordre: 0 }).expect(201)).body.id;
       const c2 = (await http().post("/chapitres").set("Cookie", dir).send({ ueId: ue, parentId: c1, titre: "Chapitre 1.1", objectifPedagogique: "O", ordre: 0 }).expect(201)).body.id;
@@ -258,9 +291,9 @@ describe("Intégrité des données (e2e)", () => {
       expect(r.body.erreur).toContain(etudiants[0].identifiant);
     });
     it("refuse un enseignant au numéro invalide ou déjà utilisé", async () => {
-      await http().post("/enseignants").set("Cookie", dir).send({ nom: "N", prenom: "P", contact: "abc", specialite: "X" }).expect(400);
+      await http().post("/enseignants").set("Cookie", dir).send({ nom: "N", prenom: "P", contact: "abc", specialite: "X", departementId }).expect(400);
       const contact = (await dataSource.getRepository(EtudiantEntity).findOneByOrFail({ id: etudiants[0].id })).contact as string;
-      await http().post("/enseignants").set("Cookie", dir).send({ nom: "N", prenom: "P", contact: contact.replace(/(\d{3})/g, "$1 "), specialite: "X" }).expect(409);
+      await http().post("/enseignants").set("Cookie", dir).send({ nom: "N", prenom: "P", contact: contact.replace(/(\d{3})/g, "$1 "), specialite: "X", departementId }).expect(409);
     });
     it("encadre les élections : inscrit dans la classe, pas dans le futur, pas de réélection ni de cumul", async () => {
       const aujourdhui = formatDate(new Date());

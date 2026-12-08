@@ -14,6 +14,8 @@ import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { normaliserLibelle } from "../../common/util/texte.js";
+import { numeroSemestreLmd, ueCompatibleAvecClasse } from "../regles.js";
+import type { Niveau } from "../entities/enums.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import type { CreerDepartementDto, ModifierDepartementDto } from "../dto/departement.dto.js";
 import type { CreerClasseDto, ModifierClasseDto } from "../dto/classe.dto.js";
@@ -63,6 +65,14 @@ export class StructureService {
       await this.exigerLibelleLibre(this.departements, "nom", dto.nom, {}, id, (n) => `Un département « ${n} » existe déjà.`);
       d.nom = dto.nom;
     }
+    if (dto.chefId !== undefined) {
+      if (dto.chefId) {
+        const chef = await this.enseignants.findOne({ where: { id: dto.chefId } });
+        if (!chef) throw new InvalideException("Le chef de département doit être un enseignant de l'établissement.");
+        if (chef.departementId !== id) throw new InvalideException(`${chef.prenom} ${chef.nom} n'est pas rattaché à ce département : rattachez-le d'abord depuis sa fiche enseignant.`);
+      }
+      d.chefId = dto.chefId || null;
+    }
     return this.enregistrer(() => this.departements.save(d), "Ce département existe déjà.");
   }
   async supprimerDepartement(id: string) {
@@ -82,12 +92,28 @@ export class StructureService {
     const c = await this.trouver(this.classes, id, "Classe introuvable.");
     if (dto.departementId !== undefined) await this.trouver(this.departements, dto.departementId, "Département introuvable.");
     if (dto.nom !== undefined) await this.exigerLibelleLibre(this.classes, "nom", dto.nom, {}, id, (n) => `Une classe « ${n} » existe déjà.`);
+    if (dto.niveau !== undefined && dto.niveau !== c.niveau) await this.exigerCreneauxCompatibles({ classeId: id }, { niveau: dto.niveau });
     Object.assign(c, dto);
     return this.enregistrer(() => this.classes.save(c), "Cette classe existe déjà.");
   }
   async supprimerClasse(id: string) {
     await this.trouver(this.classes, id, "Classe introuvable.");
     await avecContrainteFk(() => this.classes.delete({ id }), "Cette classe est encore référencée (inscriptions, créneaux...).");
+  }
+
+  /**
+   * Refuse de changer le semestre d'une UE, ou le niveau d'une classe, quand l'emploi du temps déjà saisi
+   * deviendrait faux : une UE de S5 ne peut pas rester programmée pour une classe de L1.
+   */
+  private async exigerCreneauxCompatibles(filtre: { ueId?: string; classeId?: string }, nouveau: { semestreLmd?: number; niveau?: Niveau }) {
+    const creneaux = await this.creneaux.find({ where: filtre, relations: { ue: true, classe: true, semestre: true } });
+    const fautif = creneaux.find((c) =>
+      !ueCompatibleAvecClasse(nouveau.semestreLmd ?? c.ue.semestreLmd, nouveau.niveau ?? c.classe.niveau, c.semestre.ordre));
+    if (!fautif) return;
+    const s = numeroSemestreLmd(nouveau.niveau ?? fautif.classe.niveau, fautif.semestre.ordre);
+    throw new ConflitException(
+      `L'emploi du temps place « ${fautif.ue.nom} » en ${fautif.classe.nom}${s ? ` (S${s})` : ""} : retirez d'abord ce créneau ou gardez le même semestre.`,
+    );
   }
 
   // --- UE ---
@@ -104,6 +130,7 @@ export class StructureService {
             nom: dto.nom,
             code: `UE-${id.slice(3).toUpperCase()}`,
             volumeHoraire: dto.volumeHoraire,
+            semestreLmd: dto.semestreLmd,
             departementId: dto.departementId,
             titulaireId: dto.titulaireId ?? null,
           }),
@@ -120,6 +147,11 @@ export class StructureService {
       u.nom = dto.nom;
     }
     if (dto.volumeHoraire !== undefined) u.volumeHoraire = dto.volumeHoraire;
+    if (dto.semestreLmd === null) throw new InvalideException("Une UE garde toujours un semestre (S1 à S10).");
+    if (dto.semestreLmd !== undefined && dto.semestreLmd !== u.semestreLmd) {
+      await this.exigerCreneauxCompatibles({ ueId: id }, { semestreLmd: dto.semestreLmd });
+      u.semestreLmd = dto.semestreLmd;
+    }
     if (dto.departementId !== undefined) u.departementId = dto.departementId;
     if (dto.titulaireId !== undefined) u.titulaireId = dto.titulaireId || null;
     return this.enregistrer(() => this.ues.save(u), "Cette UE existe déjà.");

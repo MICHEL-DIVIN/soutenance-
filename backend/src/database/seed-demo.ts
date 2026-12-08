@@ -230,9 +230,15 @@ async function main() {
   );
 
   // ---- Structure académique ----
-  const gl: DepartementEntity = { id: genererId("dep"), nom: "Génie Logiciel", code: "GL" };
-  const rt: DepartementEntity = { id: genererId("dep"), nom: "Réseaux & Télécoms", code: "RT" };
+  const gl = { id: genererId("dep"), nom: "Génie Logiciel", code: "GL" } as DepartementEntity;
+  const rt = { id: genererId("dep"), nom: "Réseaux & Télécoms", code: "RT" } as DepartementEntity;
   await departementRepo.insert([gl, rt]);
+  // Chaque enseignant appartient à un département ; Sylla dirige le GL, Fall le RT.
+  for (const [dep, membres] of [[gl, [ndiaye, sylla, diop, sow]], [rt, [fall, toure, mabiala]]] as const) {
+    for (const m of membres) await enseignantRepo.update({ id: m.id }, { departementId: dep.id });
+  }
+  await departementRepo.update({ id: gl.id }, { chefId: sylla.id });
+  await departementRepo.update({ id: rt.id }, { chefId: fall.id });
 
   const classe = (nom: string, filiere: string, niveau: ClasseEntity["niveau"], departementId: string, codeMatricule: string): ClasseEntity =>
     ({ id: genererId("cls"), nom, filiere, niveau, departementId, codeMatricule } as ClasseEntity);
