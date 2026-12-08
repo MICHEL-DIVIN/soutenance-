@@ -308,6 +308,9 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
   it("CU19/28 : la clôture matérialise un absent pour l'étudiant non pointé, refuse une seconde clôture", async () => {
     const cloture = await request(app.getHttpServer()).post(`/seances/${seanceId}/cloture`).set("Cookie", cookieEnseignant).expect(200);
     expect(cloture.body.statut).toBe("effectuee");
+    // Le message « Séance clôturée : N absence(s) » du web et du mobile lit ce nombre.
+    expect(typeof cloture.body.absencesCreees).toBe("number");
+    expect(cloture.body).not.toHaveProperty("secretSeance");
 
     const appel = await request(app.getHttpServer()).get(`/seances/${seanceId}/appel`).set("Cookie", cookieEnseignant).expect(200);
     const ligneEtu3 = appel.body.lignes.find((l: { etudiantId: string }) => l.etudiantId === etudiant3.id);
