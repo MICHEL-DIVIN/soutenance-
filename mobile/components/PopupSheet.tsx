@@ -6,6 +6,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { IoniconName } from "@/lib/icons";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
+import { ContexteClavier } from "@/lib/clavier";
+
+const rienAFaire = () => {};
 
 /**
  * PopupSheet : fenêtre flottante animée, utilisée à la place des feuilles du bas pour les filtres, les choix et les
@@ -105,6 +108,8 @@ export function PopupSheet({
 
   return (
     <Modal transparent animationType="none" statusBarTranslucent visible onRequestClose={onClose}>
+      {/* la fenêtre gère le clavier elle-même : ses champs ne doivent pas faire défiler l'écran de derrière */}
+      <ContexteClavier.Provider value={rienAFaire}>
       <View style={styles.fill}>
         <Animated.View style={[styles.fill, { opacity: p }]}>
           <BlurView intensity={40} tint="dark" style={styles.fill} />
@@ -134,6 +139,7 @@ export function PopupSheet({
           </Animated.View>
         </Animated.View>
       </View>
+      </ContexteClavier.Provider>
     </Modal>
   );
 }

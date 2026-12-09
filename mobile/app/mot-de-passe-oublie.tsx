@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, View, useWindowDimensions } from "react-native";
+import { Image, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { Button } from "@/components/Button";
 import { BackButton } from "@/components/EduIcons";
@@ -41,74 +41,72 @@ export default function MotDePasseOublieScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Ecran bas={40}>
-        <BackButton onPress={goBack} />
-        <View style={{ alignItems: "center", height: hauteurImage, marginTop: -8, marginBottom: 4 }}>
-          <Image source={require("../assets/images/hero_mot_de_passe_oublie.png")} style={{ width: largeurImage, height: hauteurImage }} resizeMode="contain" />
-        </View>
-        <View style={{ marginBottom: 18 }}>
-          <ScreenHeader title="Mot de passe oublié" subtitle="Un code vous sera envoyé par SMS." />
-        </View>
-        {erreur && <Bandeau texte={erreur} />}
-        {etape === "demande" && (
-          <>
-            <Input label="Identifiant (matricule)" icon="person-outline" autoCapitalize="characters" value={identifiant} onChangeText={setIdentifiant} />
-            <Input
-                label="Numéro de téléphone du compte"
-                icon="call-outline"
-                keyboardType="phone-pad"
-                placeholder="06 123 45 67"
-                value={contact}
-                onChangeText={(v) => {
-                  setContact(v);
-                  setErreurNumero(null);
-                }}
-                onBlur={() => contact.trim() && setErreurNumero(erreurTelephone(contact))}
-                error={erreurNumero ?? undefined}
-              />
-            <Button
-              label="Recevoir un code"
-              icon="send-outline"
-              loading={enCours}
-              disabled={!identifiant || !contact}
-              onPress={() =>
-                executer(async () => {
-                    const invalide = erreurTelephone(contact);
-                    if (invalide) return setErreurNumero(invalide);
-                  const r = await api<{ message: string }>("auth/mot-de-passe-oublie", { methode: "POST", corps: { identifiant: identifiant.trim(), contact } });
-                  setInfo(r.message);
-                  setEtape("code");
-                })
-              }
+    <Ecran bas={40}>
+      <BackButton onPress={goBack} />
+      <View style={{ alignItems: "center", height: hauteurImage, marginTop: -8, marginBottom: 4 }}>
+        <Image source={require("../assets/images/hero_mot_de_passe_oublie.png")} style={{ width: largeurImage, height: hauteurImage }} resizeMode="contain" />
+      </View>
+      <View style={{ marginBottom: 18 }}>
+        <ScreenHeader title="Mot de passe oublié" subtitle="Un code vous sera envoyé par SMS." />
+      </View>
+      {erreur && <Bandeau texte={erreur} />}
+      {etape === "demande" && (
+        <>
+          <Input label="Identifiant (matricule)" icon="person-outline" autoCapitalize="characters" value={identifiant} onChangeText={setIdentifiant} />
+          <Input
+              label="Numéro de téléphone du compte"
+              icon="call-outline"
+              keyboardType="phone-pad"
+              placeholder="06 123 45 67"
+              value={contact}
+              onChangeText={(v) => {
+                setContact(v);
+                setErreurNumero(null);
+              }}
+              onBlur={() => contact.trim() && setErreurNumero(erreurTelephone(contact))}
+              error={erreurNumero ?? undefined}
             />
-          </>
-        )}
-        {etape === "code" && (
-          <>
-            {info && <Bandeau texte={info} ton="primary" />}
-            <Input label="Code reçu" icon="keypad-outline" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode} />
-            <Input label="Nouveau mot de passe" icon="lock-closed-outline" secureTextEntry value={nouveau} onChangeText={setNouveau} />
-            <Button
-              label="Enregistrer"
-              loading={enCours}
-              disabled={code.length !== 6 || !nouveau}
-              onPress={() =>
-                executer(async () => {
-                  await api("auth/mot-de-passe-oublie/confirmation", { methode: "POST", corps: { identifiant: identifiant.trim(), code, nouveau } });
-                  setEtape("fini");
-                })
-              }
-            />
-          </>
-        )}
-        {etape === "fini" && (
-          <>
-            <Bandeau texte="Mot de passe réinitialisé. Vous pouvez vous connecter." ton="success" />
-            <Button label="Aller à la connexion" onPress={() => router.replace("/connexion")} />
-          </>
-        )}
-      </Ecran>
-    </KeyboardAvoidingView>
+          <Button
+            label="Recevoir un code"
+            icon="send-outline"
+            loading={enCours}
+            disabled={!identifiant || !contact}
+            onPress={() =>
+              executer(async () => {
+                  const invalide = erreurTelephone(contact);
+                  if (invalide) return setErreurNumero(invalide);
+                const r = await api<{ message: string }>("auth/mot-de-passe-oublie", { methode: "POST", corps: { identifiant: identifiant.trim(), contact } });
+                setInfo(r.message);
+                setEtape("code");
+              })
+            }
+          />
+        </>
+      )}
+      {etape === "code" && (
+        <>
+          {info && <Bandeau texte={info} ton="primary" />}
+          <Input label="Code reçu" icon="keypad-outline" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode} />
+          <Input label="Nouveau mot de passe" icon="lock-closed-outline" secureTextEntry value={nouveau} onChangeText={setNouveau} />
+          <Button
+            label="Enregistrer"
+            loading={enCours}
+            disabled={code.length !== 6 || !nouveau}
+            onPress={() =>
+              executer(async () => {
+                await api("auth/mot-de-passe-oublie/confirmation", { methode: "POST", corps: { identifiant: identifiant.trim(), code, nouveau } });
+                setEtape("fini");
+              })
+            }
+          />
+        </>
+      )}
+      {etape === "fini" && (
+        <>
+          <Bandeau texte="Mot de passe réinitialisé. Vous pouvez vous connecter." ton="success" />
+          <Button label="Aller à la connexion" onPress={() => router.replace("/connexion")} />
+        </>
+      )}
+    </Ecran>
   );
 }
