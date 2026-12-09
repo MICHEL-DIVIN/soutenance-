@@ -58,7 +58,9 @@ export function StudentIDCard({
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.matricule}>{matricule}</Text>
+          <Text style={styles.matricule} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+            {matricule}
+          </Text>
           <View style={styles.barcode}>
             {BARCODE.map((w, i) => (
               <View key={i} style={[styles.bar, { width: w }]} />
@@ -93,7 +95,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: fontFamily.bodyBold, fontSize: 21, color: colors.white, letterSpacing: -0.2 },
   className: { fontFamily: fontFamily.bodyMedium, fontSize: 14, color: "rgba(255,255,255,0.88)", marginTop: 2 },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  matricule: { fontFamily: fontFamily.bodySemiBold, fontSize: 15, letterSpacing: 1.2, color: colors.white },
+  matricule: { flexShrink: 1, fontFamily: fontFamily.bodySemiBold, fontSize: 15, letterSpacing: 0.6, color: colors.white },
   barcode: { flexDirection: "row", alignItems: "center", gap: 2, height: 24 },
   bar: { height: "100%", backgroundColor: "rgba(255,255,255,0.6)", borderRadius: 1 },
 });

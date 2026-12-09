@@ -1,5 +1,6 @@
-import { ReactNode } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { ReactNode, useCallback, useEffect, useRef } from "react";
+import { ActivityIndicator, Dimensions, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, ViewStyle, type ScrollViewInstance } from "react-native";
+import { ContexteClavier, champActif, useHautClavier } from "@/lib/clavier";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import type { IoniconName } from "@/lib/icons";
@@ -21,19 +22,59 @@ export function Ecran({
   bas?: number;
 }) {
   const manuel = useRafraichissementManuel(onRefresh);
+  const hautClavier = useHautClavier();
+  const hautClavierRef = useRef(hautClavier);
+  hautClavierRef.current = hautClavier;
+  const defilement = useRef<ScrollViewInstance>(null);
+  const position = useRef(0);
+
+  // Remonte le champ actif juste au-dessus du clavier s'il est caché dessous.
+  const rendreChampVisible = useCallback(() => {
+    const haut = hautClavierRef.current;
+    const champ = champActif();
+    if (haut === null || !champ) return;
+    champ.measureInWindow((_x, y, _l, h) => {
+      const depassement = y + h + MARGE_CLAVIER - haut;
+      if (depassement > 0) defilement.current?.scrollTo({ y: position.current + depassement, animated: true });
+    });
+  }, []);
+
+  // À l'ouverture du clavier : on attend que la place réservée soit mise en page avant de défiler.
+  useEffect(() => {
+    if (hautClavier === null) return;
+    const minuterie = setTimeout(rendreChampVisible, 60);
+    return () => clearTimeout(minuterie);
+  }, [hautClavier, rendreChampVisible]);
+
+  // Place réservée sous le contenu pour pouvoir faire défiler le dernier champ au-dessus du clavier. Hauteur de
+  // l'écran entier (barre de navigation comprise), repère du haut du clavier : trop réserver ne gêne pas, trop
+  // peu empêcherait le dernier bouton de passer au-dessus du clavier.
+  const placeClavier = hautClavier === null ? 0 : Math.max(0, Dimensions.get("screen").height - hautClavier);
+
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <ScrollView
-        contentContainerStyle={[styles.contenu, { paddingBottom: bas }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        refreshControl={onRefresh ? <RefreshControl refreshing={manuel.refreshing} onRefresh={manuel.onRefresh} tintColor={colors.primary} /> : undefined}
-      >
-        {children}
-      </ScrollView>
-    </SafeAreaView>
+    <ContexteClavier.Provider value={rendreChampVisible}>
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <ScrollView
+          ref={defilement}
+          contentContainerStyle={[styles.contenu, { paddingBottom: bas + placeClavier }]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="none"
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            position.current = e.nativeEvent.contentOffset.y;
+          }}
+          refreshControl={onRefresh ? <RefreshControl refreshing={manuel.refreshing} onRefresh={manuel.onRefresh} tintColor={colors.primary} /> : undefined}
+        >
+          {children}
+        </ScrollView>
+      </SafeAreaView>
+    </ContexteClavier.Provider>
   );
 }
+
+/** Espace laissé entre le bas du champ actif et le haut du clavier (libellé d'erreur compris). */
+const MARGE_CLAVIER = 40;
 
 export function Carte({ children, style, onPress }: { children: ReactNode; style?: ViewStyle; onPress?: () => void }) {
   if (!onPress) return <View style={[styles.carte, cardRaised, style]}>{children}</View>;

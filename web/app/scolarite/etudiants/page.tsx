@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, FileUp, FilterX, GraduationCap, Plus, Trash2, UserPlus } from "lucide-react";
@@ -26,21 +26,38 @@ const PARENT_VIDE: ParentSaisi = { nom: "", prenom: "", contact: "", lienFiliati
 function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; onFermer: () => void; onInscrit: () => void }) {
   const { referentiel } = useReferentiel();
   const notifier = useToast();
-  const [form, setForm] = useState({ nom: "", prenom: "", dateNaissance: "", contact: "", classeId: "", dateInscription: "" });
+  const [form, setForm] = useState({ nom: "", prenom: "", matricule: "", dateNaissance: "", contact: "", classeId: "", dateInscription: "" });
   const [parents, setParents] = useState<ParentSaisi[]>([{ ...PARENT_VIDE }]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
   const [resultat, setResultat] = useState<{ etudiant: EtudiantVue } & ReponseSms>();
 
   const fermer = () => {
-    setForm({ nom: "", prenom: "", dateNaissance: "", contact: "", classeId: "", dateInscription: "" });
+    setForm({ nom: "", prenom: "", matricule: "", dateNaissance: "", contact: "", classeId: "", dateInscription: "" });
     setParents([{ ...PARENT_VIDE }]);
     setResultat(undefined);
     setErreur(null);
     onFermer();
   };
 
+  // Sur téléphone, le bouton « Inscrire » est en bas de la fenêtre et l'alerte en haut : on la ramène à l'écran.
+  const alerte = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (erreur) alerte.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [erreur]);
+
   const soumettre = async () => {
+    const manquants = [
+      !form.nom.trim() && "le nom",
+      !form.prenom.trim() && "le prénom",
+      !form.dateNaissance && "la date de naissance",
+      !form.classeId && "la classe",
+      !form.matricule.trim() && "le matricule de la liste",
+    ].filter(Boolean);
+    if (manquants.length) {
+      setErreur(`Renseignez ${manquants.join(", ")}.`);
+      return;
+    }
     setErreur(null);
     setEnCours(true);
     try {
@@ -48,6 +65,7 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
         methode: "POST",
         corps: {
           ...form,
+          matricule: form.matricule.trim() || undefined,
           contact: form.contact.trim() || undefined,
           dateInscription: form.dateInscription || referentiel?.aujourdhui,
           parents: parents.filter((p) => p.nom || p.contact),
@@ -70,12 +88,12 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
       open={ouvert}
       onClose={fermer}
       title="Inscrire un étudiant"
-      description="Pour une inscription tardive ou isolée - la liste de la secrétaire s'importe en une fois. Un matricule unique est attribué et le compte est ouvert en attente d'activation."
+      description="Pour une inscription tardive ou isolée - la liste de la secrétaire s'importe en une fois. Le matricule de la liste de la Scolarité est obligatoire (l'application n'en attribue pas) ; le compte est ouvert en attente d'activation."
     >
       {resultat ? (
         <div className="flex flex-col gap-4">
           <Alerte ton="success">
-            Matricule attribué : <span className="font-mono">{resultat.etudiant.matricule}</span>. L&apos;étudiant activera lui-même son compte depuis l&apos;application mobile.
+            Matricule : <span className="font-mono">{resultat.etudiant.matricule}</span>. L&apos;étudiant activera lui-même son compte depuis l&apos;application mobile.
           </Alerte>
           <StatutSms sms={resultat.sms} />
           <ModalFooter>
@@ -84,13 +102,20 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          {erreur && <Alerte>{erreur}</Alerte>}
+          {erreur && (
+            <div ref={alerte} role="alert">
+              <Alerte>{erreur}</Alerte>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Nom">
               <input className={inputClasses} {...champ("nom")} />
             </FormField>
             <FormField label="Prénom">
               <input className={inputClasses} {...champ("prenom")} />
+            </FormField>
+            <FormField label="Matricule de la liste">
+              <input className={`${inputClasses} font-mono uppercase`} placeholder="LIC-INFO1A-AP-01-26" autoCapitalize="characters" spellCheck={false} {...champ("matricule")} />
             </FormField>
             <FormField label="Date de naissance">
               <input type="date" className={inputClasses} {...champ("dateNaissance")} />

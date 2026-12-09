@@ -111,7 +111,10 @@ describe("Étudiants - dossier (e2e)", () => {
     await request(app.getHttpServer()).get("/etudiants").set("Cookie", cookie).expect(403);
   });
 
-  it("CU9 : inscrit un nouvel étudiant, lui attribue un matricule et notifie ses parents", async () => {
+  // Matricule de la liste de la Scolarité : obligatoire, l'application n'en attribue jamais.
+  const matricule = `LIC-E${Date.now().toString().slice(-6)}-MT-01-26`;
+
+  it("CU9 : inscrit un nouvel étudiant avec le matricule de la liste et notifie ses parents", async () => {
     const r = await request(app.getHttpServer())
       .post("/etudiants")
       .set("Cookie", cookieScolarite)
@@ -119,6 +122,7 @@ describe("Étudiants - dossier (e2e)", () => {
         nom: "Moukala",
         prenom: "Test",
         dateNaissance: "2003-05-12",
+        matricule,
         contact: `+24206${Date.now().toString().slice(-7)}`,
         classeId,
         dateInscription: formatDate(AUJOURDHUI),
@@ -126,7 +130,7 @@ describe("Étudiants - dossier (e2e)", () => {
       })
       .expect(201);
 
-    expect(r.body.etudiant.matricule).toMatch(/^\d{2}[A-Z]{2}\d{2,}$/);
+    expect(r.body.etudiant.matricule).toBe(matricule);
     expect(r.body.etudiant.statutCompte).toBe("en_attente_activation");
     expect(r.body.etudiant.inscription.classe).toBe("L1 Test");
     expect(r.body.etudiant.parents).toHaveLength(1);
@@ -140,7 +144,7 @@ describe("Étudiants - dossier (e2e)", () => {
     await request(app.getHttpServer())
       .post("/etudiants")
       .set("Cookie", cookieScolarite)
-      .send({ nom: "Autre", prenom: "Étudiant", dateNaissance: "2003-01-01", contact: contactExistant, classeId, dateInscription: formatDate(AUJOURDHUI) })
+      .send({ nom: "Autre", prenom: "Étudiant", dateNaissance: "2003-01-01", matricule: matricule.replace("-01-", "-02-"), contact: contactExistant, classeId, dateInscription: formatDate(AUJOURDHUI) })
       .expect(409);
   });
 

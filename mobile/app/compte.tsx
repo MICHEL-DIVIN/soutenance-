@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { Button } from "@/components/Button";
 import { FormulaireMotDePasse } from "@/components/FormulaireMotDePasse";
 import { Input } from "@/components/Input";
@@ -37,74 +37,72 @@ export default function CompteScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Ecran bas={40}>
-        <ScreenHeader back title="Mon compte" subtitle="Nom et matricule sont tenus par l'établissement." />
+    <Ecran bas={40}>
+      <ScreenHeader back title="Mon compte" subtitle="Nom et matricule sont tenus par l'établissement." />
 
-        <Text style={styles.section}>Numéro de téléphone</Text>
-        <Carte>
-          {message && <Bandeau texte={message.texte} ton={message.ton} />}
-          <Text style={styles.actuel}>Actuel : {profil?.contact}</Text>
-          {etape === "saisie" ? (
-            <>
-              <Input
-                label="Nouveau numéro"
-                icon="call-outline"
-                keyboardType="phone-pad"
-                placeholder="06 123 45 67"
-                value={contact}
-                onChangeText={(v) => {
-                  setContact(v);
-                  setErreurNumero(null);
-                }}
-                onBlur={() => contact.trim() && setErreurNumero(erreurTelephone(contact))}
-                error={erreurNumero ?? undefined}
-              />
-              <Button
-                label="Recevoir un code"
-                variant="outline"
-                loading={enCours}
-                disabled={!contact}
-                onPress={() =>
-                  executer(async () => {
-                    const invalide = erreurTelephone(contact);
-                    if (invalide) return setErreurNumero(invalide);
-                    const r = await api<{ sms?: EtatSms }>("auth/telephone", { methode: "POST", corps: { nouveauContact: contact } });
-                    setSms(r.sms);
-                    setEtape("code");
-                  })
-                }
-              />
-            </>
-          ) : (
-            <>
-              <BandeauSms sms={sms} />
-              <Input label="Code reçu sur le nouveau numéro" icon="keypad-outline" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode} />
-              <Button
-                label="Confirmer"
-                loading={enCours}
-                disabled={code.length !== 6}
-                onPress={() =>
-                  executer(async () => {
-                    const r = await api<{ profil: ProfilSession }>("auth/telephone/confirmation", { methode: "POST", corps: { code } });
-                    mettreAJourProfil(r.profil);
-                    setEtape("saisie");
-                    setContact("");
-                    setCode("");
-                    setMessage({ texte: "Numéro mis à jour.", ton: "success" });
-                  })
-                }
-              />
-            </>
-          )}
-        </Carte>
+      <Text style={styles.section}>Numéro de téléphone</Text>
+      <Carte>
+        {message && <Bandeau texte={message.texte} ton={message.ton} />}
+        <Text style={styles.actuel}>Actuel : {profil?.contact}</Text>
+        {etape === "saisie" ? (
+          <>
+            <Input
+              label="Nouveau numéro"
+              icon="call-outline"
+              keyboardType="phone-pad"
+              placeholder="06 123 45 67"
+              value={contact}
+              onChangeText={(v) => {
+                setContact(v);
+                setErreurNumero(null);
+              }}
+              onBlur={() => contact.trim() && setErreurNumero(erreurTelephone(contact))}
+              error={erreurNumero ?? undefined}
+            />
+            <Button
+              label="Recevoir un code"
+              variant="outline"
+              loading={enCours}
+              disabled={!contact}
+              onPress={() =>
+                executer(async () => {
+                  const invalide = erreurTelephone(contact);
+                  if (invalide) return setErreurNumero(invalide);
+                  const r = await api<{ sms?: EtatSms }>("auth/telephone", { methode: "POST", corps: { nouveauContact: contact } });
+                  setSms(r.sms);
+                  setEtape("code");
+                })
+              }
+            />
+          </>
+        ) : (
+          <>
+            <BandeauSms sms={sms} />
+            <Input label="Code reçu sur le nouveau numéro" icon="keypad-outline" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode} />
+            <Button
+              label="Confirmer"
+              loading={enCours}
+              disabled={code.length !== 6}
+              onPress={() =>
+                executer(async () => {
+                  const r = await api<{ profil: ProfilSession }>("auth/telephone/confirmation", { methode: "POST", corps: { code } });
+                  mettreAJourProfil(r.profil);
+                  setEtape("saisie");
+                  setContact("");
+                  setCode("");
+                  setMessage({ texte: "Numéro mis à jour.", ton: "success" });
+                })
+              }
+            />
+          </>
+        )}
+      </Carte>
 
-        <Text style={styles.section}>Mot de passe</Text>
-        <Carte>
-          <FormulaireMotDePasse />
-        </Carte>
-      </Ecran>
-    </KeyboardAvoidingView>
+      <Text style={styles.section}>Mot de passe</Text>
+      <Carte>
+        <FormulaireMotDePasse />
+      </Carte>
+    </Ecran>
   );
 }
 

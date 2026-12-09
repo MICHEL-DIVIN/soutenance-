@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Button } from "@/components/Button";
@@ -55,35 +55,33 @@ export default function FicheScreen() {
   if (!seance || !referentiel) return <Ecran><Chargement /></Ecran>;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Ecran bas={40}>
-        <ScreenHeader back title={fiche ? "Corriger la fiche" : "Fiche de cours"} subtitle={`${seance.ue.nom} · ${formatJour(seance.date)}, ${seance.heureDebut}`} />
-        {erreur && <Bandeau texte={erreur} />}
-        {fiche?.motifContestation && <Bandeau ton="warning" texte={`Contestée par l'enseignant : ${fiche.motifContestation}`} />}
+    <Ecran bas={40}>
+      <ScreenHeader back title={fiche ? "Corriger la fiche" : "Fiche de cours"} subtitle={`${seance.ue.nom} · ${formatJour(seance.date)}, ${seance.heureDebut}`} />
+      {erreur && <Bandeau texte={erreur} />}
+      {fiche?.motifContestation && <Bandeau ton="warning" texte={`Contestée par l'enseignant : ${fiche.motifContestation}`} />}
 
-        <Text style={styles.label}>Chapitre(s) traité(s) (facultatif)</Text>
-        <Text style={styles.aide}>Les chapitres cochés comptent dans l&apos;avancement du programme.</Text>
-        <Carte style={{ paddingVertical: 6, marginBottom: 16 }}>
-          {ordonnes.length === 0 && <Text style={styles.aucun}>Aucun chapitre n&apos;est encore défini pour cette UE : décrivez simplement le contenu ci-dessous.</Text>}
-          {ordonnes.map(({ c, sous }) => {
-            const coche = selection.includes(c.id);
-            return (
-              <Pressable key={c.id} onPress={() => basculer(c)} style={[styles.chapitre, sous && { paddingLeft: 30 }]}>
-                <Ionicons name={coche ? "checkbox" : "square-outline"} size={22} color={coche ? colors.primary : colors.inkMuted} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.chapitreTitre, !sous && { fontFamily: fontFamily.bodySemiBold }]}>{c.titre}</Text>
-                  {c.objectifPedagogique ? <Text style={styles.objectif}>{c.objectifPedagogique}</Text> : null}
-                </View>
-              </Pressable>
-            );
-          })}
-        </Carte>
+      <Text style={styles.label}>Chapitre(s) traité(s) (facultatif)</Text>
+      <Text style={styles.aide}>Les chapitres cochés comptent dans l&apos;avancement du programme.</Text>
+      <Carte style={{ paddingVertical: 6, marginBottom: 16 }}>
+        {ordonnes.length === 0 && <Text style={styles.aucun}>Aucun chapitre n&apos;est encore défini pour cette UE : décrivez simplement le contenu ci-dessous.</Text>}
+        {ordonnes.map(({ c, sous }) => {
+          const coche = selection.includes(c.id);
+          return (
+            <Pressable key={c.id} onPress={() => basculer(c)} style={[styles.chapitre, sous && { paddingLeft: 30 }]}>
+              <Ionicons name={coche ? "checkbox" : "square-outline"} size={22} color={coche ? colors.primary : colors.inkMuted} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.chapitreTitre, !sous && { fontFamily: fontFamily.bodySemiBold }]}>{c.titre}</Text>
+                {c.objectifPedagogique ? <Text style={styles.objectif}>{c.objectifPedagogique}</Text> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </Carte>
 
-        <Input label="Contenu réellement traité" multiline value={contenu} onChangeText={setContenu} placeholder="Notions, exercices, travaux demandés…" />
-        <Input label="Remarques (facultatif)" value={remarques} onChangeText={setRemarques} placeholder="Ex. vidéoprojecteur en panne" />
-        <Button label="Soumettre à la signature" icon="send-outline" loading={enCours} disabled={!contenu.trim()} onPress={soumettre} />
-      </Ecran>
-    </KeyboardAvoidingView>
+      <Input label="Contenu réellement traité" multiline value={contenu} onChangeText={setContenu} placeholder="Notions, exercices, travaux demandés…" />
+      <Input label="Remarques (facultatif)" value={remarques} onChangeText={setRemarques} placeholder="Ex. vidéoprojecteur en panne" />
+      <Button label="Soumettre à la signature" icon="send-outline" loading={enCours} disabled={!contenu.trim()} onPress={soumettre} />
+    </Ecran>
   );
 }
 

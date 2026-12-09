@@ -7,7 +7,7 @@ import { BadgeCompte, Bouton, useToast } from "@/components/ui/Kit";
 import { api, messageErreur, urlApi } from "@/lib/client/api";
 import type { DossierEtudiant } from "@/lib/api-types";
 import { LIBELLE_INSCRIPTION, LIBELLE_ROLE_BUREAU } from "@/lib/domain";
-import { formatDateLongue, formatHorodatage } from "@/lib/dates";
+import { formatDateComplete, formatHorodatage } from "@/lib/dates";
 
 /** Plus grand côté de la photo envoyée : nette sur la fiche, quelques dizaines de Ko seulement. */
 const COTE_PHOTO = 600;
@@ -150,7 +150,13 @@ export function EnteteFicheEtudiant({ dossier, recharger, cas, actions }: { doss
             <div className="flex flex-col gap-4">
               <p className="titre-section">État civil</p>
               <Info icone={<Cake size={15} />} libelle="Né(e) le">
-                {formatDateLongue(dossier.dateNaissance)} <span className="font-normal text-ink-muted">· {age(dossier.dateNaissance)} ans</span>
+                {dossier.dateNaissance ? (
+                  <>
+                    {formatDateComplete(dossier.dateNaissance)} <span className="font-normal text-ink-muted">· {age(dossier.dateNaissance)} ans</span>
+                  </>
+                ) : (
+                  <span className="font-normal text-warning">À compléter</span>
+                )}
               </Info>
               <Info icone={<Phone size={15} />} libelle="Téléphone">
                 {dossier.contact ?? <span className="font-normal text-ink-muted">Non renseigné</span>}
@@ -171,7 +177,7 @@ export function EnteteFicheEtudiant({ dossier, recharger, cas, actions }: { doss
                 )}
               </Info>
               <Info icone={<CalendarCheck size={15} />} libelle="Inscrit le">
-                {dossier.inscription ? formatDateLongue(dossier.inscription.dateInscription) : "-"}
+                {dossier.inscription ? formatDateComplete(dossier.inscription.dateInscription) : "-"}
               </Info>
               <Info icone={<Smartphone size={15} />} libelle="Dernière connexion">
                 {dossier.dernierAcces ? formatHorodatage(dossier.dernierAcces) : <span className="font-normal text-ink-muted">Jamais connecté</span>}

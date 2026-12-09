@@ -13,7 +13,7 @@ import { IntrouvableException, InvalideException } from "../../common/exceptions
 import { EtudiantsService } from "./etudiants.service.js";
 import { analyserListe, cleIdentite, decoderFichier, normaliserLibelle, type SaisieInscription } from "../import/liste-inscriptions.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
-import { erreurPrefixeMatricule } from "../matricule.js";
+import { FORMAT_MATRICULE } from "../matricule.js";
 
 export type Verdict = "creation" | "reinscription" | "deja_inscrit" | "doublon" | "rejet";
 
@@ -65,7 +65,16 @@ export class ImportInscriptionsService {
     return annee;
   }
 
-  private async evaluer(manager: EntityManager, contenu: Buffer, anneeId?: string): Promise<{ annee: AnneeAcademiqueEntity; plans: Plan[]; lecture: { formatDates: string; ligneEntete: number } }> {
+  /**
+   * `classeId` : classe choisie à l'import pour une liste qui n'a pas de colonne « classe » (les listes de la
+   * Scolarité : une liste par classe, nommée dans le titre). Une colonne « classe » remplie l'emporte.
+   */
+  private async evaluer(
+    manager: EntityManager,
+    contenu: Buffer,
+    anneeId?: string,
+    classeId?: string,
+  ): Promise<{ annee: AnneeAcademiqueEntity; plans: Plan[]; lecture: { formatDates: string; ligneEntete: number } }> {
     const annee = await this.anneeCible(manager, anneeId);
     const { erreurFichier, lignes, formatDates, ligneEntete } = analyserListe(decoderFichier(contenu), dateDuJour());
     if (erreurFichier) throw new InvalideException(erreurFichier);
@@ -79,13 +88,20 @@ export class ImportInscriptionsService {
     // Rien n'oblige deux départements à nommer leurs classes différemment : un nom porté deux fois est ambigu.
     const classesParNom = new Map<string, ClasseEntity[]>();
     for (const c of classes) classesParNom.set(normaliserLibelle(c.nom), [...(classesParNom.get(normaliserLibelle(c.nom)) ?? []), c]);
+    const classeChoisie = classeId ? (classes.find((c) => c.id === classeId) ?? null) : null;
+    if (classeId && !classeChoisie) throw new IntrouvableException("Classe choisie pour la liste introuvable.");
     // Nom et prénom sont chiffrés de façon non déterministe : la recherche d'un étudiant connu se fait en mémoire.
-    const etudiantParCle = new Map(etudiants.map((e) => [cleIdentite(e.nom, e.prenom, e.dateNaissance), e]));
+    // Un étudiant est reconnu par son matricule, ou à défaut par nom + prénom + naissance (si le fichier la donne).
+    const etudiantParMatricule = new Map(etudiants.map((e) => [e.matricule.toUpperCase(), e]));
+    const etudiantParCle = new Map(etudiants.flatMap((e) => {
+      const cle = cleIdentite(e.nom, e.prenom, e.dateNaissance);
+      return cle ? [[cle, e] as const] : [];
+    }));
     const inscriptionParEtudiant = new Map(inscriptions.map((i) => [i.etudiantId, i]));
     const titulaireParNumero = new Map(comptes.filter((c) => c.contact).map((c) => [c.contact!, c.id]));
     // Le matricule sert d'identifiant de connexion : un matricule de carte déjà porté par un compte est refusé.
     const compteParIdentifiant = new Map(comptes.map((c) => [c.identifiant.toUpperCase(), c.id]));
-    const ligneParMatricule = new Map<string, number>();
+    const ligneParMatricule = new Map<string, { ligne: number; nom: string }>();
     const ligneParCle = new Map<string, number>();
     const ligneParNumero = new Map<string, number>();
 
@@ -107,37 +123,56 @@ export class ImportInscriptionsService {
       const s = l.saisie;
       if (!s) return plan;
 
-      const candidates = classesParNom.get(normaliserLibelle(s.classe)) ?? [];
-      const classe = candidates.length === 1 ? candidates[0] : null;
-      if (candidates.length === 0) plan.motifs.push(`Classe « ${s.classe} » inconnue. Classes existantes : ${[...new Set(classes.map((c) => c.nom))].join(", ")}.`);
-      else if (candidates.length > 1) plan.motifs.push(`Classe « ${s.classe} » ambiguë : ${candidates.length} classes portent ce nom. Renommez-les dans la structure académique.`);
+      let classe: ClasseEntity | null = null;
+      if (s.classe) {
+        const candidates = classesParNom.get(normaliserLibelle(s.classe)) ?? [];
+        classe = candidates.length === 1 ? candidates[0] : null;
+        if (candidates.length === 0) plan.motifs.push(`Classe « ${s.classe} » inconnue. Classes existantes : ${[...new Set(classes.map((c) => c.nom))].join(", ")}.`);
+        else if (candidates.length > 1) plan.motifs.push(`Classe « ${s.classe} » ambiguë : ${candidates.length} classes portent ce nom. Renommez-les dans la structure académique.`);
+      } else if (classeChoisie) {
+        classe = classeChoisie;
+        plan.classe = classeChoisie.nom;
+      } else {
+        plan.motifs.push("Classe absente : choisissez la classe de la liste avant l'import (ou ajoutez une colonne « classe »).");
+      }
       const cle = cleIdentite(s.nom, s.prenom, s.dateNaissance);
-      const existant = etudiantParCle.get(cle) ?? null;
+      const nomCle = `${normaliserLibelle(s.nom)}|${normaliserLibelle(s.prenom)}`;
+      // Le matricule reconnaît l'étudiant… à condition que le nom concorde : sinon la ligne réinscrirait une autre
+      // personne sur ce compte. Elle est refusée, à corriger dans la liste.
+      const parMatricule = etudiantParMatricule.get(s.matricule) ?? null;
+      const autreTitulaire = parMatricule && `${normaliserLibelle(parMatricule.nom)}|${normaliserLibelle(parMatricule.prenom)}` !== nomCle;
+      if (autreTitulaire) plan.motifs.push(`Matricule ${s.matricule} déjà attribué à un autre étudiant (${parMatricule.prenom} ${parMatricule.nom}).`);
+      const existant = (autreTitulaire ? null : parMatricule) ?? (cle ? etudiantParCle.get(cle) : undefined) ?? null;
       if (s.telephone) {
         const titulaire = titulaireParNumero.get(s.telephone);
         if (titulaire && titulaire !== existant?.id) plan.motifs.push("Ce téléphone appartient déjà à un autre compte.");
         else if (ligneParNumero.has(s.telephone)) plan.motifs.push(`Même téléphone qu'à la ligne ${ligneParNumero.get(s.telephone)} : un numéro ne peut servir qu'à un étudiant.`);
       }
-      if (s.matricule && !existant) {
-        const titulaire = compteParIdentifiant.get(s.matricule);
-        if (titulaire) plan.motifs.push(`Matricule ${s.matricule} déjà attribué à un autre compte.`);
-        else if (ligneParMatricule.has(s.matricule)) plan.motifs.push(`Même matricule qu'à la ligne ${ligneParMatricule.get(s.matricule)} : un matricule n'appartient qu'à un étudiant.`);
+      // Même matricule plus haut dans le fichier : même nom, c'est la même personne recopiée (doublon) ; nom
+      // différent, deux étudiants se disputent un matricule (rejet).
+      const memeMatricule = ligneParMatricule.get(s.matricule);
+      if (memeMatricule && memeMatricule.nom !== nomCle) {
+        plan.motifs.push(`Même matricule qu'à la ligne ${memeMatricule.ligne} pour un autre nom : un matricule n'appartient qu'à un étudiant.`);
+      } else if (!existant && !autreTitulaire && compteParIdentifiant.has(s.matricule)) {
+        plan.motifs.push(`Matricule ${s.matricule} déjà attribué à un autre compte.`);
       }
       if (plan.motifs.length) return plan;
 
-      if (ligneParCle.has(cle)) {
+      const dejaVue = memeMatricule?.ligne ?? (cle ? ligneParCle.get(cle) : undefined);
+      if (dejaVue !== undefined) {
         plan.verdict = "doublon";
-        plan.motifs.push(`Même étudiant qu'à la ligne ${ligneParCle.get(cle)} : ligne ignorée.`);
+        plan.motifs.push(`Même étudiant qu'à la ligne ${dejaVue} : ligne ignorée.`);
         return plan;
       }
-      ligneParCle.set(cle, l.ligne);
+      if (cle) ligneParCle.set(cle, l.ligne);
+      ligneParMatricule.set(s.matricule, { ligne: l.ligne, nom: nomCle });
       if (s.telephone) ligneParNumero.set(s.telephone, l.ligne);
       plan.classeId = classe!.id;
       plan.existant = existant;
 
       if (existant) {
         plan.matricule = existant.matricule;
-        if (s.matricule && s.matricule !== existant.matricule) {
+        if (s.matricule !== existant.matricule.toUpperCase()) {
           plan.avertissements.push(`Matricule du fichier (${s.matricule}) différent de celui du dossier : l'étudiant garde ${existant.matricule}, son identifiant de connexion.`);
         }
         const deja = inscriptionParEtudiant.get(existant.id);
@@ -152,21 +187,16 @@ export class ImportInscriptionsService {
         return plan;
       }
 
-      // Un nouvel étudiant sans carte reçoit un matricule « 24LC05 » : sa classe doit porter son code de matricule.
-      const erreurCode = s.matricule ? null : erreurPrefixeMatricule(classe!);
-      if (erreurCode) {
-        plan.motifs.push(erreurCode);
-        return plan;
-      }
       plan.verdict = "creation";
-      if (s.matricule) {
-        ligneParMatricule.set(s.matricule, l.ligne);
-        plan.matricule = s.matricule;
-        const codeFichier = s.matricule.slice(2, 4);
-        if (classe!.codeMatricule && codeFichier !== classe!.codeMatricule) {
-          plan.avertissements.push(`Matricule de carte repris (${s.matricule}) : son code ${codeFichier} diffère de celui de la classe (${classe!.codeMatricule}), vérifiez la classe.`);
-        }
+      plan.matricule = s.matricule;
+      // Ancienne carte (« 24LC05 ») seulement : son code de classe doit être celui de la classe d'inscription.
+      // Le format des listes (« LIC-INFO1A-AP-01-26 ») est fixé par la Scolarité, repris sans contrôle de code.
+      const ancien = FORMAT_MATRICULE.exec(s.matricule);
+      const codeFichier = ancien ? ancien[1].slice(2) : null;
+      if (codeFichier && classe!.codeMatricule && codeFichier !== classe!.codeMatricule) {
+        plan.avertissements.push(`Matricule de carte repris (${s.matricule}) : son code ${codeFichier} diffère de celui de la classe (${classe!.codeMatricule}), vérifiez la classe.`);
       }
+      if (!s.dateNaissance) plan.avertissements.push("Sans date de naissance : à compléter dans le dossier.");
       if (!s.telephone) plan.avertissements.push("Sans téléphone : matricule à remettre en main propre, numéro à compléter dans le dossier.");
       if (s.parent && s.telephone && s.parent.contact === s.telephone) plan.avertissements.push("L'étudiant et son parent ont le même numéro.");
       return plan;
@@ -184,17 +214,17 @@ export class ImportInscriptionsService {
     return { annee: { id: annee.id, libelle: annee.libelle }, ...lecture, lignes, totaux };
   }
 
-  async apercu(contenu: Buffer, anneeId?: string): Promise<RapportImport> {
-    const { annee, plans, lecture } = await this.evaluer(this.dataSource.manager, contenu, anneeId);
+  async apercu(contenu: Buffer, anneeId?: string, classeId?: string): Promise<RapportImport> {
+    const { annee, plans, lecture } = await this.evaluer(this.dataSource.manager, contenu, anneeId, classeId);
     return this.rapport(annee, plans, lecture);
   }
 
-  async importer(contenu: Buffer, anneeId?: string): Promise<RapportImport> {
+  async importer(contenu: Buffer, anneeId?: string, classeId?: string): Promise<RapportImport> {
     const aujourdhui = dateDuJour();
     const { annee, plans, lecture, aPrevenir } = await this.dataSource.transaction(async (manager) => {
       // Deux imports simultanés verraient chacun l'autre comme absent et créeraient des doublons.
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext('ciras_import_inscriptions'))`);
-      const { annee, plans, lecture } = await this.evaluer(manager, contenu, anneeId);
+      const { annee, plans, lecture } = await this.evaluer(manager, contenu, anneeId, classeId);
       const aPrevenir: { etudiant: EtudiantEntity; contact: string }[] = [];
 
       for (const p of plans) {

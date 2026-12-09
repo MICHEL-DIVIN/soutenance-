@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Animated, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Apparition, Flottement, PAS_CASCADE, useSecousse } from "@/components/Animations";
@@ -54,60 +54,58 @@ export default function ConnexionScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Ecran bas={40}>
-        {/* Entrée en cascade : logo, illustration, titre, puis le formulaire. */}
-        <Apparition decalage={-12}>
-          <Image source={require("../assets/images/logo_eduka.png")} style={styles.logo} resizeMode="contain" />
-        </Apparition>
-        <Apparition delai={PAS_CASCADE} decalage={28} duree={700} style={[styles.hero, { height: hauteurImage }]}>
-          <Flottement amplitude={5} duree={3000}>
-            <Image
-              source={require("../assets/images/hero_connexion_etudiants.png")}
-              style={{ width: largeurImage, height: hauteurImage }}
-              resizeMode="contain"
-            />
-          </Flottement>
-          {/* Le PNG est coupé net au niveau des bustes : un fondu vers le fond de l'écran efface cette coupure. */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={[FOND_TRANSPARENT, FOND_VOILE, colors.paper]}
-            locations={[0, 0.6, 1]}
-            style={[styles.fondu, { height: hauteurFondu }]}
+    <Ecran bas={40}>
+      {/* Entrée en cascade : logo, illustration, titre, puis le formulaire. */}
+      <Apparition decalage={-12}>
+        <Image source={require("../assets/images/logo_eduka.png")} style={styles.logo} resizeMode="contain" />
+      </Apparition>
+      <Apparition delai={PAS_CASCADE} decalage={28} duree={700} style={[styles.hero, { height: hauteurImage }]}>
+        <Flottement amplitude={5} duree={3000}>
+          <Image
+            source={require("../assets/images/hero_connexion_etudiants.png")}
+            style={{ width: largeurImage, height: hauteurImage }}
+            resizeMode="contain"
           />
+        </Flottement>
+        {/* Le PNG est coupé net au niveau des bustes : un fondu vers le fond de l'écran efface cette coupure. */}
+        <LinearGradient
+          pointerEvents="none"
+          colors={[FOND_TRANSPARENT, FOND_VOILE, colors.paper]}
+          locations={[0, 0.6, 1]}
+          style={[styles.fondu, { height: hauteurFondu }]}
+        />
+      </Apparition>
+      <Apparition delai={3 * PAS_CASCADE} style={[styles.entete, { marginTop: -hauteurFondu * 0.36 }]}>
+        <Text style={styles.titre}>Connexion</Text>
+        <Text style={styles.sous}>Étudiant ou enseignant du CFI-CIRAS</Text>
+      </Apparition>
+      {/* Identifiants refusés : le formulaire « secoue », comme un non de la tête. */}
+      <Animated.View style={secousse.style}>
+        {erreur && <Bandeau texte={erreur} />}
+        <Apparition delai={4 * PAS_CASCADE}>
+          <Input label="Identifiant (matricule)" icon="person-outline" autoCapitalize="characters" autoCorrect={false} value={identifiant} onChangeText={setIdentifiant} />
         </Apparition>
-        <Apparition delai={3 * PAS_CASCADE} style={[styles.entete, { marginTop: -hauteurFondu * 0.36 }]}>
-          <Text style={styles.titre}>Connexion</Text>
-          <Text style={styles.sous}>Étudiant ou enseignant du CFI-CIRAS</Text>
+        <Apparition delai={5 * PAS_CASCADE}>
+          <Input label="Mot de passe" icon="lock-closed-outline" secureTextEntry value={motDePasse} onChangeText={setMotDePasse} onSubmitEditing={connecter} />
         </Apparition>
-        {/* Identifiants refusés : le formulaire « secoue », comme un non de la tête. */}
-        <Animated.View style={secousse.style}>
-          {erreur && <Bandeau texte={erreur} />}
-          <Apparition delai={4 * PAS_CASCADE}>
-            <Input label="Identifiant (matricule)" icon="person-outline" autoCapitalize="characters" autoCorrect={false} value={identifiant} onChangeText={setIdentifiant} />
-          </Apparition>
-          <Apparition delai={5 * PAS_CASCADE}>
-            <Input label="Mot de passe" icon="lock-closed-outline" secureTextEntry value={motDePasse} onChangeText={setMotDePasse} onSubmitEditing={connecter} />
-          </Apparition>
-          <Apparition delai={6 * PAS_CASCADE}>
-            <Button label="Se connecter" icon="log-in-outline" loading={enCours} disabled={!identifiant || !motDePasse} onPress={connecter} />
-          </Apparition>
-        </Animated.View>
+        <Apparition delai={6 * PAS_CASCADE}>
+          <Button label="Se connecter" icon="log-in-outline" loading={enCours} disabled={!identifiant || !motDePasse} onPress={connecter} />
+        </Apparition>
+      </Animated.View>
 
-        <Apparition delai={7 * PAS_CASCADE}>
-          <Pressable onPress={() => router.push("/mot-de-passe-oublie")} style={styles.lien}>
-            <Text style={styles.lienTexte}>Mot de passe oublié ?</Text>
-          </Pressable>
-        </Apparition>
+      <Apparition delai={7 * PAS_CASCADE}>
+        <Pressable onPress={() => router.push("/mot-de-passe-oublie")} style={styles.lien}>
+          <Text style={styles.lienTexte}>Mot de passe oublié ?</Text>
+        </Pressable>
+      </Apparition>
 
-        <Apparition delai={8 * PAS_CASCADE} style={styles.activation}>
-          <Text style={styles.activationTexte}>Première connexion ?</Text>
-          <Pressable onPress={() => router.push("/activation")} hitSlop={8}>
-            <Text style={styles.lienTexte}>Activer mon compte</Text>
-          </Pressable>
-        </Apparition>
-      </Ecran>
-    </KeyboardAvoidingView>
+      <Apparition delai={8 * PAS_CASCADE} style={styles.activation}>
+        <Text style={styles.activationTexte}>Première connexion ?</Text>
+        <Pressable onPress={() => router.push("/activation")} hitSlop={8}>
+          <Text style={styles.lienTexte}>Activer mon compte</Text>
+        </Pressable>
+      </Apparition>
+    </Ecran>
   );
 }
 

@@ -9,9 +9,10 @@ export class EtudiantEntity extends UtilisateurEntity {
   matricule!: string;
 
   /** Chiffré au repos - colonne `text` (pas `date`) car elle porte un chiffré, jamais comparée/triée en SQL.
-   * Toujours au format `AAAA-MM-JJ` une fois déchiffrée (voir `dossier/dto/etudiant.dto.ts`). */
-  @Column("text", { transformer: transformerChiffre })
-  dateNaissance!: string;
+   * Toujours au format `AAAA-MM-JJ` une fois déchiffrée (voir `dossier/dto/etudiant.dto.ts`). `null` : inscrit
+   * depuis une liste de la Scolarité qui ne la donne pas (à compléter dans le dossier). */
+  @Column("text", { nullable: true, transformer: transformerChiffre })
+  dateNaissance!: string | null;
 
   /** Photo d'identité déposée par la Scolarité (fiche étudiant) : chemin dans le stockage des fichiers, où elle est
    * chiffrée comme les justificatifs. `null` tant qu'aucune photo n'a été déposée. */

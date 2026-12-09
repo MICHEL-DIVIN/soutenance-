@@ -1,6 +1,6 @@
 import { erreurFormatTelephone, normaliserTelephone } from "../../auth/securite.js";
 import { normaliserLibelle } from "../../common/util/texte.js";
-import { lireMatricule } from "../matricule.js";
+import { lireMatricule, MESSAGE_MATRICULE_ILLISIBLE } from "../matricule.js";
 import type { LienFiliation } from "../entities/enums.js";
 
 /**
@@ -28,16 +28,18 @@ export function lienFiliationDe(texte: string): LienFiliation {
 export type SaisieInscription = {
   nom: string;
   prenom: string;
-  /** AAAA-MM-JJ */
-  dateNaissance: string;
+  /** AAAA-MM-JJ ; `null` : les listes de la Scolarité 2026-2027 ne la donnent pas. */
+  dateNaissance: string | null;
+  /** Vide : liste d'une seule classe, choisie au moment de l'import (la classe est dans le titre de la liste). */
   classe: string;
   /** Normalisé (chiffres et « + ») ; `null` si absent ou illisible. */
   telephone: string | null;
   /** AAAA-MM-JJ ; `null` : date du jour à l'import. */
   dateInscription: string | null;
   parent: ParentImporte | null;
-  /** Matricule déjà imprimé sur la carte (« 24LC05 ») : repris tel quel ; `null` → l'application en attribue un. */
-  matricule: string | null;
+  /** Matricule de la liste (« LIC-INFO1A-AP-01-26 ») ou d'une ancienne carte (« 24LC05 »), repris tel quel.
+   * Obligatoire : c'est l'identifiant de connexion de l'étudiant, l'import n'en invente pas. */
+  matricule: string;
 };
 
 /** `ligne` : numéro de ligne tel qu'Excel l'affiche. `erreurs` rejettent la ligne ; `avertissements` non. */
@@ -56,8 +58,9 @@ export type ResultatLecture = {
 };
 
 const COLONNES = {
-  nom: ["nom", "noms", "nom_etudiant", "nom_de_l_etudiant"],
-  prenom: ["prenom", "prenoms", "prenom_etudiant", "prenom_de_l_etudiant"],
+  // « NOM (S) » / « PRÉNOM (S) » : en-têtes des listes de la Scolarité 2026-2027.
+  nom: ["nom", "noms", "nom_s", "nom_etudiant", "nom_de_l_etudiant"],
+  prenom: ["prenom", "prenoms", "prenom_s", "prenom_etudiant", "prenom_de_l_etudiant"],
   dateNaissance: ["date_naissance", "date_de_naissance", "naissance", "ne_le", "nee_le", "ne_e_le", "date_naiss"],
   classe: ["classe", "niveau_classe"],
   telephone: ["telephone", "tel", "contact", "numero", "telephone_etudiant", "tel_etudiant", "numero_de_telephone"],
@@ -70,10 +73,12 @@ const COLONNES = {
 } as const;
 
 export type Colonne = keyof typeof COLONNES;
-export const COLONNES_OBLIGATOIRES: Colonne[] = ["nom", "prenom", "dateNaissance", "classe"];
+/** Les listes de la Scolarité n'ont ni date de naissance ni colonne classe (une liste par classe, nommée dans le
+ * titre) : seuls nom, prénom et matricule sont exigés. La classe se choisit alors à l'import. */
+export const COLONNES_OBLIGATOIRES: Colonne[] = ["nom", "prenom", "matricule"];
 
-/** En-tête du modèle remis à la secrétaire (page d'import du site). */
-/** `matricule` est facultatif : à remplir pour un étudiant qui a déjà sa carte (« 24LC05 »), à laisser vide sinon. */
+/** En-tête du modèle remis à la secrétaire (page d'import du site). `matricule` : celui de la liste de la
+ * Scolarité (« LIC-INFO1A-AP-01-26 »), obligatoire ; `classe` et `date_naissance` sont facultatives. */
 export const ENTETE_MODELE = "nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien;matricule";
 
 /** Excel enregistre le CSV en Windows-1252 sauf si l'on choisit « CSV UTF-8 » : on essaie UTF-8 strict, et l'on se
@@ -89,9 +94,10 @@ export function decoderFichier(contenu: Uint8Array): string {
 /** Déplacée dans `common/util/texte.ts` (partagée avec les contrôles de doublons de la structure académique). */
 export { normaliserLibelle };
 
-/** Clé d'identité d'un étudiant (doublons, réinscription) : nom et prénom sans casse ni accents + naissance. */
-export function cleIdentite(nom: string, prenom: string, dateNaissance: string): string {
-  return `${normaliserLibelle(nom)}|${normaliserLibelle(prenom)}|${dateNaissance}`;
+/** Clé d'identité d'un étudiant (doublons, réinscription) : nom et prénom sans casse ni accents + naissance.
+ * `null` sans date de naissance : un nom seul ne suffit pas (homonymes), le matricule identifie alors l'étudiant. */
+export function cleIdentite(nom: string, prenom: string, dateNaissance: string | null): string | null {
+  return dateNaissance ? `${normaliserLibelle(nom)}|${normaliserLibelle(prenom)}|${dateNaissance}` : null;
 }
 
 /** Séparateur deviné sur les premières lignes : Excel en français exporte en « ; », ailleurs en « , ». */
@@ -218,18 +224,19 @@ export function analyserListe(texte: string, aujourdhui: string): ResultatLectur
   const vide = (erreurFichier: string, ligneEntete = 1): ResultatLecture => ({ erreurFichier, lignes: [], ligneEntete, formatDates: "" });
   const tableau = lireEnregistrements(texte);
 
-  // En-tête : la première des 10 premières lignes qui porte au moins trois colonnes obligatoires.
+  // En-tête : la première des 10 premières lignes qui porte le nom, le prénom et au moins une autre colonne connue
+  // (le titre « LISTE DES ÉTUDIANTS - LIC 1 INFO A » placé au-dessus est sauté).
   const candidates = tableau.slice(0, LIGNES_AVANT_ENTETE).map((valeurs, i) => {
     const p = positions(valeurs);
-    return { i, p, trouvees: COLONNES_OBLIGATOIRES.filter((c) => p[c] >= 0).length, valeurs };
+    return { i, p, trouvees: (Object.keys(COLONNES) as Colonne[]).filter((c) => p[c] >= 0).length, valeurs };
   });
-  const entete = candidates.find((c) => c.trouvees >= 3) ?? null;
+  const entete = candidates.find((c) => c.p.nom >= 0 && c.p.prenom >= 0 && c.trouvees >= 3) ?? null;
   if (!entete) {
     const libelles = candidates.flatMap((c) => c.valeurs.map(normaliserLibelle));
     if (libelles.some((l) => /^noms?_et_prenoms?$/.test(l))) {
       return vide("La colonne « NOM ET PRÉNOMS » mélange nom et prénom : séparez-la en deux colonnes « Nom » et « Prénom » (Excel : Données > Convertir).");
     }
-    return vide(`En-tête introuvable : il faut au moins les colonnes nom, prenom, date_naissance et classe. En-tête du modèle : ${ENTETE_MODELE}`);
+    return vide(`En-tête introuvable : il faut au moins les colonnes matricule, nom et prenom. En-tête du modèle : ${ENTETE_MODELE}`);
   }
   const position = entete.p;
   const ligneEntete = entete.i + 1;
@@ -252,13 +259,18 @@ export function analyserListe(texte: string, aujourdhui: string): ResultatLectur
 
   const ordre = ordreDesDates(brutes.flatMap(({ brut }) => [brut.dateNaissance, brut.dateInscription]));
   if ("erreur" in ordre) return vide(ordre.erreur, ligneEntete);
-  const formatDates = `${ordre.ordre === "JM" ? "JJ/MM/AAAA" : "MM/JJ/AAAA (Excel réglé à l'américaine)"}${ordre.certain ? "" : ", supposé : aucune date du fichier ne permet de trancher"}`;
+  // Liste sans aucune date (listes de la Scolarité) : rien à annoncer dans l'aperçu.
+  const aucuneDate = brutes.every(({ brut }) => !brut.dateNaissance && !brut.dateInscription);
+  const formatDates = aucuneDate ? "" : `${ordre.ordre === "JM" ? "JJ/MM/AAAA" : "MM/JJ/AAAA (Excel réglé à l'américaine)"}${ordre.certain ? "" : ", supposé : aucune date du fichier ne permet de trancher"}`;
 
   const lignes = brutes.map(({ numero, brut }): LigneLue => {
     const erreurs: string[] = [];
     const avertissements: string[] = [];
 
-    for (const c of COLONNES_OBLIGATOIRES) if (!brut[c]) erreurs.push(`Colonne « ${COLONNES[c][0]} » vide.`);
+    for (const c of COLONNES_OBLIGATOIRES) {
+      if (brut[c]) continue;
+      erreurs.push(c === "matricule" ? "Matricule vide : ligne refusée, le matricule de la liste de la Scolarité est obligatoire." : `Colonne « ${COLONNES[c][0]} » vide.`);
+    }
     const dateNaissance = brut.dateNaissance ? lireDate(brut.dateNaissance, ordre.ordre) : null;
     if (brut.dateNaissance && !dateNaissance) erreurs.push(messageDate(brut.dateNaissance, "Date de naissance", ordre.ordre));
     else if (dateNaissance && (dateNaissance > aujourdhui || dateNaissance < "1900-01-01")) erreurs.push(`Date de naissance « ${brut.dateNaissance} » impossible.`);
@@ -271,7 +283,7 @@ export function analyserListe(texte: string, aujourdhui: string): ResultatLectur
     // Un matricule illisible rejette la ligne : en attribuer un autre en silence donnerait à l'étudiant un
     // identifiant différent de celui de sa carte.
     const matricule = brut.matricule ? lireMatricule(brut.matricule) : null;
-    if (brut.matricule && !matricule) erreurs.push(`Matricule « ${brut.matricule} » illisible : format de la carte d'étudiant attendu, ex. 24LC05.`);
+    if (brut.matricule && !matricule) erreurs.push(MESSAGE_MATRICULE_ILLISIBLE(brut.matricule));
 
     // Un parent inexploitable est écarté, l'étudiant reste inscrit : le parent s'ajoute ensuite dans le dossier.
     let parent: ParentImporte | null = null;
@@ -288,7 +300,7 @@ export function analyserListe(texte: string, aujourdhui: string): ResultatLectur
 
     const saisie: SaisieInscription | null = erreurs.length
       ? null
-      : { nom: brut.nom, prenom: brut.prenom, dateNaissance: dateNaissance!, classe: brut.classe, telephone: tel.numero, dateInscription, parent, matricule };
+      : { nom: brut.nom, prenom: brut.prenom, dateNaissance, classe: brut.classe, telephone: tel.numero, dateInscription, parent, matricule: matricule! };
     return { ligne: numero, brut, saisie, erreurs, avertissements };
   });
   return { erreurFichier: null, lignes, ligneEntete, formatDates };

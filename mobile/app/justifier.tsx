@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
@@ -73,35 +73,33 @@ export default function JustifierScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Ecran bas={40}>
-        <ScreenHeader back title="Justifier une absence" subtitle={libelle} />
-        {erreur && <Bandeau texte={erreur} />}
-        <Input label="Motif" icon="chatbubble-ellipses-outline" multiline value={motif} onChangeText={setMotif} placeholder="Ex. consultation médicale" />
-        <Text style={styles.label}>
-          Pièces justificatives (photos) · {pieces.length}/{NB_MAX_PIECES}
-        </Text>
-        {pieces.length > 0 && (
-          <View style={styles.grille}>
-            {pieces.map((p, i) => (
-              <View key={`${p.uri}-${i}`} style={styles.vignette}>
-                <Image source={{ uri: p.uri }} style={styles.vignetteImage} />
-                <Pressable onPress={() => setPieces(pieces.filter((_, j) => j !== i))} style={styles.retirer} accessibilityLabel={`Retirer la photo ${i + 1}`}>
-                  <Ionicons name="close" size={16} color={colors.white} />
-                </Pressable>
-              </View>
-            ))}
-          </View>
-        )}
-        {pieces.length < NB_MAX_PIECES && (
-          <View style={styles.choix}>
-            <Button label={pieces.length === 0 ? "Photographier" : "Photo suivante"} variant="outline" icon="camera-outline" onPress={() => choisir("camera")} style={{ flex: 1 }} />
-            <Button label="Galerie" variant="outline" icon="images-outline" onPress={() => choisir("galerie")} style={{ flex: 1 }} />
-          </View>
-        )}
-        <Button label={preparation ? "Préparation des photos…" : "Envoyer à la Scolarité"} icon="send-outline" loading={enCours || preparation} disabled={!motif.trim() || pieces.length === 0 || preparation} onPress={envoyer} style={{ marginTop: 20 }} />
-      </Ecran>
-    </KeyboardAvoidingView>
+    <Ecran bas={40}>
+      <ScreenHeader back title="Justifier une absence" subtitle={libelle} />
+      {erreur && <Bandeau texte={erreur} />}
+      <Input label="Motif" icon="chatbubble-ellipses-outline" multiline value={motif} onChangeText={setMotif} placeholder="Ex. consultation médicale" />
+      <Text style={styles.label}>
+        Pièces justificatives (photos) · {pieces.length}/{NB_MAX_PIECES}
+      </Text>
+      {pieces.length > 0 && (
+        <View style={styles.grille}>
+          {pieces.map((p, i) => (
+            <View key={`${p.uri}-${i}`} style={styles.vignette}>
+              <Image source={{ uri: p.uri }} style={styles.vignetteImage} />
+              <Pressable onPress={() => setPieces(pieces.filter((_, j) => j !== i))} style={styles.retirer} accessibilityLabel={`Retirer la photo ${i + 1}`}>
+                <Ionicons name="close" size={16} color={colors.white} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      )}
+      {pieces.length < NB_MAX_PIECES && (
+        <View style={styles.choix}>
+          <Button label={pieces.length === 0 ? "Photographier" : "Photo suivante"} variant="outline" icon="camera-outline" onPress={() => choisir("camera")} style={{ flex: 1 }} />
+          <Button label="Galerie" variant="outline" icon="images-outline" onPress={() => choisir("galerie")} style={{ flex: 1 }} />
+        </View>
+      )}
+      <Button label={preparation ? "Préparation des photos…" : "Envoyer à la Scolarité"} icon="send-outline" loading={enCours || preparation} disabled={!motif.trim() || pieces.length === 0 || preparation} onPress={envoyer} style={{ marginTop: 20 }} />
+    </Ecran>
   );
 }
 

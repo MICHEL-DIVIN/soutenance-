@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useVoiceSearch } from "@/lib/voice";
+import { useRendreChampVisible } from "@/lib/clavier";
 import { EduMic, EduSearch } from "@/components/EduIcons";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
@@ -24,6 +25,7 @@ export function SearchBar({
 }) {
   const { listening, start, stop } = useVoiceSearch(onChangeText);
   const [focused, setFocused] = useState(false);
+  const rendreChampVisible = useRendreChampVisible();
 
   return (
     <View style={styles.row}>
@@ -38,7 +40,10 @@ export function SearchBar({
           returnKeyType="search"
           numberOfLines={1}
           editable={!listening}
-          onFocus={() => setFocused(true)}
+          onFocus={() => {
+            setFocused(true);
+            setTimeout(rendreChampVisible, 120); // clavier déjà ouvert : remonter le champ s'il est dessous
+          }}
           onBlur={() => setFocused(false)}
         />
         {value.length > 0 && (

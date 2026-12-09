@@ -135,7 +135,7 @@ export default function PageStructure() {
             <Ligne
               key={c.id}
               titre={c.nom}
-              detail={`${c.niveau} · ${c.filiere} · ${nomDepartement(c.departementId)} · ${c.codeMatricule ? `matricules ${c.codeMatricule}` : "code de matricule à renseigner"}`}
+              detail={`${c.niveau} · ${c.filiere} · ${nomDepartement(c.departementId)}`}
               onModifier={() => setEdition({ type: "classe", id: c.id, valeurs: { nom: c.nom, filiere: c.filiere, niveau: c.niveau, departementId: c.departementId, codeMatricule: c.codeMatricule ?? "" } })}
               onSupprimer={() => supprimer("classe", c.id)}
             />
@@ -215,19 +215,6 @@ export default function PageStructure() {
             </FormField>
             <FormField label="Niveau">
               <Select value={edition.valeurs.niveau} onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, niveau: v } })} options={NIVEAUX.map((n) => ({ value: n, label: n }))} />
-            </FormField>
-            <FormField label="Code de matricule">
-              <input
-                className={inputClasses}
-                value={edition.valeurs.codeMatricule}
-                onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, codeMatricule: e.target.value.replace(/[^a-z]/gi, "").slice(0, 2).toUpperCase() } })}
-                placeholder="LC, LA, AP, RT…"
-                maxLength={2}
-                aria-describedby="aide-code-matricule"
-              />
-              <p id="aide-code-matricule" className="mt-1 text-xs text-ink-muted">
-                Deux lettres. Nouveaux inscrits : année d&apos;entrée + code + numéro, ex. 24{edition.valeurs.codeMatricule || "LC"}05.
-              </p>
             </FormField>
             <FormField label="Département">
               <Select value={edition.valeurs.departementId} onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, departementId: v } })} options={referentiel.departements.map((d) => ({ value: d.id, label: d.nom }))} />

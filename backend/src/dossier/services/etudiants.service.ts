@@ -17,7 +17,6 @@ import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { EnvoiSmsEntity } from "../../auth/entities/envoi-sms.entity.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
 import { periodeCourante } from "../../planification/regles.js";
-import { SequenceService } from "../../common/services/sequence.service.js";
 import { SmsGatewayService } from "../../auth/services/sms/sms-gateway.service.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { erreurFormatTelephone, MESSAGE_FORMAT_TELEPHONE, normaliserTelephone } from "../../auth/securite.js";
@@ -25,7 +24,7 @@ import { ConflitException, InterditException, IntrouvableException, InvalideExce
 import { LIENS_FILIATION_UNIQUES, type LienFiliation } from "../entities/enums.js";
 import type { AjouterParentDto, InscrireEtudiantDto, ModifierEtudiantDto, ModifierParentDto } from "../dto/etudiant.dto.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
-import { erreurPrefixeMatricule, FORMAT_MATRICULE, formaterMatricule, prefixeMatricule } from "../matricule.js";
+import { lireMatricule, MESSAGE_MATRICULE_ILLISIBLE, MESSAGE_MATRICULE_OBLIGATOIRE } from "../matricule.js";
 
 /** Une photo d'identité réduite côté navigateur pèse quelques centaines de Ko ; 3 Mo laisse une marge confortable. */
 export const TAILLE_MAX_PHOTO = 3 * 1024 * 1024;
@@ -49,7 +48,6 @@ export class EtudiantsService {
     @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
     @InjectRepository(EnvoiSmsEntity) private readonly envois: Repository<EnvoiSmsEntity>,
     private readonly dataSource: DataSource,
-    private readonly sequences: SequenceService,
     private readonly sms: SmsGatewayService,
     private readonly seanceVues: SeanceVueService,
     @Inject(STORAGE_PROVIDER) private readonly stockage: StorageProvider,
@@ -112,7 +110,7 @@ export class EtudiantsService {
     return classeId ? vues.filter((v) => v.inscription?.classeId === classeId) : vues;
   }
 
-  /** CU9 : première inscription - attribue un matricule unique (« 24LC05 », voir `dossier/matricule.ts`), ouvre le compte en `en_attente_activation` (activé plus tard par l'étudiant lui-même, CU24), et
+  /** CU9 : première inscription - reprend le matricule de la liste de la Scolarité (obligatoire, jamais attribué par l'application), ouvre le compte en `en_attente_activation` (activé plus tard par l'étudiant lui-même, CU24), et
    * envoie un SMS avec le matricule si un numéro est connu. Le téléphone est facultatif : la secrétaire n'en
    * note pas toujours. Le matricule reste affiché à l'écran même si le SMS échoue ou n'est pas envoyé : la
    * Scolarité le remet alors à l'étudiant. */
@@ -122,6 +120,11 @@ export class EtudiantsService {
     if (contact && erreurFormatTelephone(contact)) throw new InvalideException(MESSAGE_FORMAT_TELEPHONE);
 
     this.validerDateNaissance(dto.dateNaissance);
+
+    // Matricule de la liste de la Scolarité : obligatoire et lisible (l'application n'en attribue jamais).
+    if (!dto.matricule?.trim()) throw new InvalideException(MESSAGE_MATRICULE_OBLIGATOIRE);
+    const matriculeSaisi = lireMatricule(dto.matricule);
+    if (!matriculeSaisi) throw new InvalideException(MESSAGE_MATRICULE_ILLISIBLE(dto.matricule.trim()));
 
     const parentsSaisis = (dto.parents ?? [])
       .map((p) => ({ nom: p.nom.trim(), prenom: p.prenom.trim(), contact: normaliserTelephone(p.contact), lienFiliation: p.lienFiliation }))
@@ -155,6 +158,13 @@ export class EtudiantsService {
       if (existant) {
         throw new ConflitException(`Cet étudiant existe déjà (matricule ${existant.matricule}) : réinscrivez-le depuis son dossier plutôt que de lui créer un second compte.`);
       }
+      // Le matricule sert d'identifiant de connexion : il ne peut appartenir qu'à un seul compte.
+      const titulaire = await manager
+        .getRepository(UtilisateurEntity)
+        .createQueryBuilder("u")
+        .where("UPPER(u.identifiant) = :m", { m: matriculeSaisi })
+        .getOne();
+      if (titulaire) throw new ConflitException(`Le matricule ${matriculeSaisi} est déjà attribué à un autre compte.`);
       return this.creerDansTransaction(manager, annee, {
         nom: dto.nom,
         prenom: dto.prenom,
@@ -163,6 +173,7 @@ export class EtudiantsService {
         classeId: dto.classeId,
         dateInscription: dto.dateInscription,
         parents: parentsSaisis,
+        matricule: matriculeSaisi,
       });
     });
 
@@ -200,33 +211,23 @@ export class EtudiantsService {
     saisie: {
       nom: string;
       prenom: string;
-      dateNaissance: string;
+      dateNaissance: string | null;
       contact: string | null;
       classeId: string;
       dateInscription: string;
       parents: { nom: string; prenom: string; contact: string; lienFiliation: LienFiliation }[];
-      /** Matricule déjà imprimé sur la carte (import) : repris tel quel, l'unicité est vérifiée par l'appelant. */
-      matricule?: string | null;
+      /** Matricule de la liste de la Scolarité, obligatoire : repris tel quel, l'unicité est vérifiée par l'appelant. */
+      matricule: string;
     },
   ): Promise<EtudiantEntity> {
-    // Matricule de la carte d'étudiant (« 24LC05 ») : année d'entrée, cycle, lettre de la classe, numéro d'ordre
-    // par année et par lettre. Attribué ici, à la première inscription seulement : il ne change plus ensuite.
+    // Matricule : celui de la liste de la Scolarité (« LIC-INFO1A-AP-01-26 ») ou d'une ancienne carte (« 24LC05 »),
+    // repris tel quel. L'application n'en attribue JAMAIS : c'est l'identifiant officiel de l'établissement.
+    // Fixé ici, à la première inscription seulement : il ne change plus ensuite.
     const classe = await manager.getRepository(ClasseEntity).findOne({ where: { id: saisie.classeId } });
     if (!classe) throw new IntrouvableException("Classe introuvable.");
-    let matricule: string;
-    const repris = saisie.matricule ? FORMAT_MATRICULE.exec(saisie.matricule) : null;
-    const erreurCode = repris ? null : erreurPrefixeMatricule(classe);
-    if (erreurCode) throw new InvalideException(erreurCode);
-    if (repris) {
-      // Carte déjà imprimée : on garde son numéro, et le compteur de son préfixe passe au-dessus pour ne jamais
-      // le redonner à un autre étudiant.
-      matricule = repris[0];
-      await this.sequences.releverAuMoins(manager, `etudiant_matricule_${repris[1]}`, Number(repris[2]));
-    } else {
-      const prefixe = prefixeMatricule(annee, classe);
-      const n = await this.sequences.prochaineValeur(manager, `etudiant_matricule_${prefixe}`);
-      matricule = formaterMatricule(prefixe, n);
-    }
+    if (!saisie.matricule?.trim()) throw new InvalideException(MESSAGE_MATRICULE_OBLIGATOIRE);
+    const matricule = lireMatricule(saisie.matricule);
+    if (!matricule) throw new InvalideException(MESSAGE_MATRICULE_ILLISIBLE(saisie.matricule));
 
     const repoEtudiants = manager.getRepository(EtudiantEntity);
     const etudiant = await repoEtudiants.save(
@@ -290,7 +291,7 @@ export class EtudiantsService {
     // Une correction d'identité ne doit pas faire de cet étudiant le double d'un autre (même règle qu'à la création).
     if (dto.nom !== undefined || dto.prenom !== undefined || dto.dateNaissance !== undefined) {
       const cle = cleIdentite(dto.nom ?? etudiant.nom, dto.prenom ?? etudiant.prenom, dto.dateNaissance ?? etudiant.dateNaissance);
-      const double = (await this.etudiants.find()).find((e) => e.id !== id && cleIdentite(e.nom, e.prenom, e.dateNaissance) === cle);
+      const double = cle ? (await this.etudiants.find()).find((e) => e.id !== id && cleIdentite(e.nom, e.prenom, e.dateNaissance) === cle) : undefined;
       if (double) throw new ConflitException(`Cette identité est déjà celle d'un autre étudiant (matricule ${double.matricule}).`);
     }
 

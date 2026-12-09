@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRendreChampVisible } from "@/lib/clavier";
 import { Platform, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { IoniconName } from "@/lib/icons";
@@ -10,8 +11,11 @@ import { fontFamily } from "@/theme/typography";
 // un œil pour révéler le mot de passe sur les champs secureTextEntry.
 type Props = TextInputProps & { label: string; error?: string; icon?: IoniconName };
 
-export function Input({ label, error, icon, style, onFocus, onBlur, multiline, secureTextEntry, ...rest }: Props) {
+export function Input({ label, error, icon, style, onFocus, onBlur, onContentSizeChange, multiline, secureTextEntry, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
+  const rendreChampVisible = useRendreChampVisible();
+  const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(minuterie.current), []);
   const [visible, setVisible] = useState(false);
   const accent = error ? colors.danger : focused ? colors.primary : colors.inkSecondary;
   const estMotDePasse = !!secureTextEntry;
@@ -28,7 +32,7 @@ export function Input({ label, error, icon, style, onFocus, onBlur, multiline, s
       >
         {icon && <Ionicons name={icon} size={20} color={accent} style={multiline ? styles.iconTop : undefined} />}
         <View style={styles.textCol}>
-          <Text style={[styles.label, (focused || error) && { color: accent }]} numberOfLines={1}>
+          <Text style={[styles.label, (focused || error) && { color: accent }]} numberOfLines={2}>
             {label}
           </Text>
           <TextInput
@@ -38,7 +42,15 @@ export function Input({ label, error, icon, style, onFocus, onBlur, multiline, s
             secureTextEntry={estMotDePasse && !visible}
             onFocus={(e) => {
               setFocused(true);
+              // clavier déjà ouvert (passage d'un champ à l'autre) : remonter ce champ s'il est dessous
+              clearTimeout(minuterie.current);
+              minuterie.current = setTimeout(rendreChampVisible, 120);
               onFocus?.(e);
+            }}
+            // champ multiligne qui s'allonge pendant la saisie : garder sa dernière ligne au-dessus du clavier
+            onContentSizeChange={(e) => {
+              if (multiline && focused) rendreChampVisible();
+              onContentSizeChange?.(e);
             }}
             onBlur={(e) => {
               setFocused(false);
