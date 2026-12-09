@@ -207,7 +207,8 @@ export type EtudiantVue = {
   matricule: string;
   nom: string;
   prenom: string;
-  dateNaissance: string;
+  /** `null` : importé d'une liste de la Scolarité qui ne la donne pas, à compléter. */
+  dateNaissance: string | null;
   /** `null` : inscrit sans téléphone (liste de la secrétaire), numéro à compléter. */
   contact: string | null;
   statutCompte: StatutCompte;

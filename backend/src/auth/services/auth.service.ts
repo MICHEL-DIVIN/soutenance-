@@ -14,6 +14,7 @@ import { profilDe, type ProfilSession, type SituationEtudiant } from "../../iden
 import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { BureauDeClasseEntity } from "../../dossier/entities/bureau-de-classe.entity.js";
+import { lireMatricule, normaliserIdentifiant } from "../../dossier/matricule.js";
 import { periodeCourante } from "../../planification/regles.js";
 import { aujourdhui } from "../../common/util/dates.js";
 import { deriverRoles, type Role } from "../roles.js";
@@ -149,11 +150,12 @@ export class AuthService {
     });
   }
 
-  /** Recherche exacte sans interpréter `%` ou `_` saisis comme des jokers SQL. */
+  /** Recherche exacte sans interpréter `%` ou `_` saisis comme des jokers SQL. Un matricule tapé avec des espaces
+   * ou sans tirets (« lic info1a ap 01 26 ») est d'abord ramené à sa forme enregistrée (« LIC-INFO1A-AP-01-26 »). */
   private trouverParIdentifiant(identifiant: string): Promise<UtilisateurEntity | null> {
     return this.utilisateurs
       .createQueryBuilder("utilisateur")
-      .where("LOWER(utilisateur.identifiant) = LOWER(:identifiant)", { identifiant })
+      .where("LOWER(utilisateur.identifiant) = LOWER(:identifiant)", { identifiant: normaliserIdentifiant(identifiant) })
       .getOne();
   }
 
@@ -174,7 +176,7 @@ export class AuthService {
    * (`ComptesService.annulerActivation`).
    */
   async activation(matricule: string, motDePasse: string, identifiantAppareil: string, appareilDecrit: string): Promise<ResultatConnexion> {
-    const utilisateur = await this.etudiants.findOne({ where: { matricule: matricule.trim().toUpperCase(), statutCompte: "en_attente_activation" } });
+    const utilisateur = await this.etudiants.findOne({ where: { matricule: lireMatricule(matricule) ?? matricule.trim().toUpperCase(), statutCompte: "en_attente_activation" } });
     if (!utilisateur) throw new InvalideException("Matricule inconnu, ou compte déjà activé.");
 
     const erreur = erreurRobustesse(motDePasse);

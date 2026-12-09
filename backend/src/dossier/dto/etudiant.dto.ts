@@ -52,6 +52,13 @@ export class InscrireEtudiantDto {
   @EstDate()
   dateInscription!: string;
 
+  /** Matricule de la liste de la Scolarité (« LIC-INFO1A-AP-01-26 »), repris tel quel. Obligatoire : l'application
+   * n'attribue jamais de matricule. Le format est contrôlé par le service (`lireMatricule`), message explicite. */
+  @IsString({ message: "Le matricule de la liste de la Scolarité est obligatoire." })
+  @IsNotEmpty({ message: "Le matricule de la liste de la Scolarité est obligatoire." })
+  @MaxLength(32)
+  matricule!: string;
+
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })

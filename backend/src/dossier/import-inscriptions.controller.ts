@@ -13,6 +13,11 @@ class ImportDto {
   @IsOptional()
   @IsString()
   anneeId?: string;
+
+  /** Classe de la liste quand le fichier n'a pas de colonne « classe » (les listes de la Scolarité : une par classe). */
+  @IsOptional()
+  @IsString()
+  classeId?: string;
 }
 
 const fichierCsv = FileInterceptor("fichier", { storage: memoryStorage(), limits: { fileSize: TAILLE_MAX_LISTE, files: 1 } });
@@ -34,13 +39,13 @@ export class ImportInscriptionsController {
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(fichierCsv)
   apercu(@Body() dto: ImportDto, @UploadedFile() fichier?: Express.Multer.File) {
-    return this.imports.apercu(contenu(fichier), dto.anneeId || undefined);
+    return this.imports.apercu(contenu(fichier), dto.anneeId || undefined, dto.classeId || undefined);
   }
 
   @Post()
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(fichierCsv)
   importer(@Body() dto: ImportDto, @UploadedFile() fichier?: Express.Multer.File) {
-    return this.imports.importer(contenu(fichier), dto.anneeId || undefined);
+    return this.imports.importer(contenu(fichier), dto.anneeId || undefined, dto.classeId || undefined);
   }
 }

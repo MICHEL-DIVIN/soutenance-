@@ -287,7 +287,7 @@ describe("Intégrité des données (e2e)", () => {
       await http().patch(`/inscriptions/${dossier.inscriptions[0].id}`).set("Cookie", sco).send({ etudiantId: etudiants[1].id }).expect(400);
     });
     it("refuse de créer une seconde fois un étudiant déjà connu (nom, prénom, naissance)", async () => {
-      const r = await http().post("/etudiants").set("Cookie", sco).send({ nom: " INTEGRITE1 ", prenom: x, dateNaissance: "2004-01-01", classeId, dateInscription: formatDate(new Date()) }).expect(409);
+      const r = await http().post("/etudiants").set("Cookie", sco).send({ nom: " INTEGRITE1 ", prenom: x, dateNaissance: "2004-01-01", matricule: "LIC-INTEG-IX-99-26", classeId, dateInscription: formatDate(new Date()) }).expect(409);
       expect(r.body.erreur).toContain(etudiants[0].identifiant);
     });
     it("refuse un enseignant au numéro invalide ou déjà utilisé", async () => {

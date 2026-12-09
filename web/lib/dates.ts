@@ -57,6 +57,11 @@ export function formatDateLongue(dateIso: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Date avec l'année, en toutes lettres (« 14 juillet 2003 ») : date de naissance, date d'inscription. */
+export function formatDateComplete(dateIso: string): string {
+  return parseDate(dateIso.slice(0, 10)).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+}
+
 export function formatDateCourte(dateIso: string): string {
   return parseDate(dateIso).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
 }

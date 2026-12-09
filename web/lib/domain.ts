@@ -51,7 +51,7 @@ export type Departement = { id: string; nom: string; code: string; chefId?: stri
 export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2" | "D1" | "D2" | "D3";
 export const NIVEAUX: Niveau[] = ["L1", "L2", "L3", "M1", "M2", "D1", "D2", "D3"];
 
-/** `codeMatricule` : code de la filière dans le matricule des nouveaux inscrits (« 24LC05 » : LC, « 25RT45 » : RT). */
+/** `codeMatricule` : ancien code filière des matricules (« 24LC05 » : LC), conservé en base ; plus saisi, l'application n'attribuant jamais de matricule. */
 export type Classe = { id: string; nom: string; filiere: string; niveau: Niveau; departementId: string; codeMatricule?: string | null };
 
 export type UE = {

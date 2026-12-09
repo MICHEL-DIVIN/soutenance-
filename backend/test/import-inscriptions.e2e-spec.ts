@@ -58,13 +58,22 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
     return (Array.isArray(cookie) ? cookie[0] : cookie) as string;
   }
 
-  const csv = (...lignes: string[]) => Buffer.from(["nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien", ...lignes].join("\r\n"), "utf-8");
-  const envoyer = (route: "apercu" | "", contenu: Buffer, annee = anneeId, nomFichier = "liste.csv") =>
-    request(app.getHttpServer())
+  // Le matricule est obligatoire à l'import : chaque étudiant de test a le sien, tiré de la lettre qui termine son
+  // nom (« IMP…A » → n° 01), donc stable d'un import à l'autre (réimport, réinscription).
+  const matriculeDe = (nom: string) => `LIC-M${SUFFIXE}-AB-${String(nom.slice(-1).toUpperCase().charCodeAt(0) - 64).padStart(2, "0")}-26`;
+  const csv = (...lignes: string[]) =>
+    Buffer.from(
+      ["nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien;matricule", ...lignes.map((l) => `${l};${matriculeDe(l.split(";")[0])}`)].join("\r\n"),
+      "utf-8",
+    );
+  const envoyer = (route: "apercu" | "", contenu: Buffer, annee = anneeId, nomFichier = "liste.csv", classeId?: string) => {
+    const requete = request(app.getHttpServer())
       .post(`/inscriptions/import${route ? `/${route}` : ""}`)
       .set("Cookie", cookieScolarite)
-      .field("anneeId", annee)
-      .attach("fichier", contenu, nomFichier);
+      .field("anneeId", annee);
+    if (classeId) requete.field("classeId", classeId);
+    return requete.attach("fichier", contenu, nomFichier);
+  };
   const etudiantNomme = async (nom: string) => (await etudiants.find()).find((e) => e.nom === nom) ?? null;
 
   beforeAll(async () => {
@@ -122,7 +131,7 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
   it("refuse un fichier qui n'est pas un CSV ou dont il manque des colonnes", async () => {
     await envoyer("apercu", csv(), anneeId, "liste.xlsx").expect(400);
     const r = await envoyer("apercu", Buffer.from("nom;prenom\nA;B")).expect(400);
-    expect(r.body.erreur).toContain("date_naissance");
+    expect(r.body.erreur).toContain("matricule");
   });
 
   it("aperçu : un verdict par ligne, sans rien écrire", async () => {
@@ -159,9 +168,8 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
 
     expect(r.body.totaux).toMatchObject({ creation: 2, rejet: 1 });
     const [a, b] = r.body.lignes;
-    expect(a.matricule).toMatch(/^\d{2}[A-Z]{2}\d{2,}$/);
-    expect(b.matricule).toMatch(/^\d{2}[A-Z]{2}\d{2,}$/);
-    expect(a.matricule).not.toBe(b.matricule);
+    expect(a.matricule).toBe(matriculeDe("A"));
+    expect(b.matricule).toBe(matriculeDe("B"));
 
     const avec = await etudiantNomme(`IMP${SUFFIXE}A`);
     const sans = await etudiantNomme(`IMP${SUFFIXE}B`);
@@ -252,6 +260,122 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
 
     it("un matricule inconnu est refusé", async () => {
       await request(app.getHttpServer()).post("/auth/activation").send({ matricule: "CIRAS-0000-0000", motDePasse: "Etudiant1", identifiantAppareil: "x" }).expect(400);
+    });
+  });
+
+  describe("matricules au format des listes 2026-2027 (LIC-INFO1A-AP-01-26)", () => {
+    // Code de classe propre à ce run (la base de test est partagée) : « T » + 6 chiffres.
+    const code = `T${SUFFIXE}`;
+    const matI = `LIC-${code}-II-01-26`;
+    const matJ = `LIC-${code}-JJ-02-26`;
+    const csvMatricule = (...lignes: string[]) =>
+      Buffer.from(["nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien;matricule", ...lignes].join("\r\n"), "utf-8");
+
+    it("import : la liste fournit le matricule, repris tel quel (casse, espaces et tirets normalisés)", async () => {
+      const r = await envoyer("", csvMatricule(`IMP${SUFFIXE}I;Ines;04/04/2004;${classeNom};;;;;;lic ${code.toLowerCase()} ii 01 26`)).expect(200);
+      expect(r.body.lignes[0]).toMatchObject({ verdict: "creation", matricule: matI, motifs: [] });
+      expect(r.body.lignes[0].avertissements.join(" ")).not.toContain("code");
+      expect(await etudiantNomme(`IMP${SUFFIXE}I`)).toMatchObject({ matricule: matI, identifiant: matI, statutCompte: "en_attente_activation" });
+    });
+
+    it("import : un matricule déjà porté par un autre compte rejette la ligne", async () => {
+      const r = await envoyer("apercu", csvMatricule(`IMP${SUFFIXE}K;Kim;05/05/2004;${classeNom};;;;;;${matI}`)).expect(200);
+      expect(r.body.lignes[0].verdict).toBe("rejet");
+      expect(r.body.lignes[0].motifs[0]).toContain("déjà attribué");
+    });
+
+    it("import : un matricule illisible rejette la ligne en montrant le format attendu", async () => {
+      const r = await envoyer("apercu", csvMatricule(`IMP${SUFFIXE}L;Léa;06/06/2004;${classeNom};;;;;;LIC-${code}-L-03`)).expect(200);
+      expect(r.body.lignes[0].verdict).toBe("rejet");
+      expect(r.body.lignes[0].motifs[0]).toContain("LIC-INFO1A-AP-01-26");
+    });
+
+    it("activation et connexion : le matricule tapé en minuscules avec des espaces est reconnu", async () => {
+      const tape = `lic ${code.toLowerCase()} ii 01 26`;
+      await request(app.getHttpServer()).post("/auth/activation").send({ matricule: tape, motDePasse: "Etudiant1", identifiantAppareil: "appareil-i" }).expect(200);
+      await request(app.getHttpServer()).post("/auth/connexion").send({ identifiant: tape, motDePasse: "Etudiant1", client: "mobile" }).expect(200);
+      await request(app.getHttpServer()).post("/auth/connexion").send({ identifiant: matI, motDePasse: "Etudiant1", client: "mobile" }).expect(200);
+    });
+
+    it("saisie manuelle : la scolarité reporte le matricule de la liste", async () => {
+      const r = await request(app.getHttpServer())
+        .post("/etudiants")
+        .set("Cookie", cookieScolarite)
+        .send({ nom: `IMP${SUFFIXE}J`, prenom: "Jade", dateNaissance: "2004-07-07", classeId: idsClasses[0], dateInscription: formatDate(AUJOURDHUI), matricule: ` ${matJ.toLowerCase()} ` })
+        .expect(201);
+      expect(r.body.etudiant.matricule).toBe(matJ);
+    });
+
+    it("saisie manuelle : refuse un matricule illisible ou déjà attribué", async () => {
+      const base = { prenom: "Zoé", dateNaissance: "2004-08-08", classeId: idsClasses[0], dateInscription: formatDate(AUJOURDHUI) };
+      const illisible = await request(app.getHttpServer()).post("/etudiants").set("Cookie", cookieScolarite).send({ ...base, nom: `IMP${SUFFIXE}M`, matricule: "LIC-XX" }).expect(400);
+      expect(illisible.body.erreur).toContain("LIC-INFO1A-AP-01-26");
+      const pris = await request(app.getHttpServer()).post("/etudiants").set("Cookie", cookieScolarite).send({ ...base, nom: `IMP${SUFFIXE}N`, matricule: matJ }).expect(409);
+      expect(pris.body.erreur).toContain("déjà attribué");
+      expect(await etudiantNomme(`IMP${SUFFIXE}M`)).toBeNull();
+      expect(await etudiantNomme(`IMP${SUFFIXE}N`)).toBeNull();
+    });
+
+    it("saisie manuelle : sans matricule, refusée - l'application n'en attribue jamais", async () => {
+      const base = { nom: `IMP${SUFFIXE}O`, prenom: "Olga", dateNaissance: "2004-09-09", classeId: idsClasses[0], dateInscription: formatDate(AUJOURDHUI) };
+      const absent = await request(app.getHttpServer()).post("/etudiants").set("Cookie", cookieScolarite).send(base).expect(400);
+      expect(JSON.stringify(absent.body)).toContain("matricule");
+      await request(app.getHttpServer()).post("/etudiants").set("Cookie", cookieScolarite).send({ ...base, matricule: "   " }).expect(400);
+      expect(await etudiantNomme(`IMP${SUFFIXE}O`)).toBeNull();
+    });
+  });
+
+  describe("listes de la Scolarité telles quelles : sans date de naissance ni colonne classe", () => {
+    const code = `S${SUFFIXE}`;
+    const matP = `LIC-${code}-PP-01-26`;
+    const matQ = `LIC-${code}-QQ-02-26`;
+    const liste = (...lignes: string[]) =>
+      Buffer.from([`LISTE DES ÉTUDIANTS - ${classeNom};;;;;;`, "N°;MATRICULE;NOM (S);PRÉNOM (S);GENRE;STATUT;CATÉGORIE", ...lignes].join("\r\n"), "utf-8");
+
+    it("sans classe choisie, chaque ligne est rejetée avec la marche à suivre", async () => {
+      const r = await envoyer("apercu", liste(`01;${matP};IMP${SUFFIXE}P;Pia;F;Nouveau;Payant`)).expect(200);
+      expect(r.body.lignes[0].verdict).toBe("rejet");
+      expect(r.body.lignes[0].motifs[0]).toContain("choisissez la classe");
+    });
+
+    it("avec la classe choisie à l'import : comptes créés, date de naissance à compléter ; ligne sans matricule refusée", async () => {
+      const r = await envoyer(
+        "",
+        liste(`01;${matP};IMP${SUFFIXE}P;Pia;F;Nouveau;Payant`, `02;${matQ.toLowerCase()};IMP${SUFFIXE}Q;Quentin;M;Nouveau;Boursier`, `03;;IMP${SUFFIXE}R;Rita;F;Nouveau;Payant`),
+        anneeId,
+        "liste.csv",
+        idsClasses[0],
+      ).expect(200);
+      expect(r.body.lignes.map((l: { verdict: string }) => l.verdict)).toEqual(["creation", "creation", "rejet"]);
+      expect(r.body.lignes[0]).toMatchObject({ classe: classeNom, matricule: matP });
+      expect(r.body.lignes[0].avertissements).toContain("Sans date de naissance : à compléter dans le dossier.");
+      expect(r.body.lignes[2].motifs[0]).toContain("Matricule vide");
+      expect(await etudiantNomme(`IMP${SUFFIXE}P`)).toMatchObject({ matricule: matP, dateNaissance: null, statutCompte: "en_attente_activation" });
+      expect(await etudiantNomme(`IMP${SUFFIXE}R`)).toBeNull();
+      const dossier = await request(app.getHttpServer()).get(`/etudiants/${(await etudiantNomme(`IMP${SUFFIXE}P`))!.id}`).set("Cookie", cookieScolarite).expect(200);
+      expect(dossier.body.dateNaissance).toBeNull();
+    });
+
+    it("réimporter la liste reconnaît les étudiants par leur matricule (sans date de naissance)", async () => {
+      const r = await envoyer("apercu", liste(`01;${matP};IMP${SUFFIXE}P;Pia;F;Nouveau;Payant`), anneeId, "liste.csv", idsClasses[0]).expect(200);
+      expect(r.body.lignes[0]).toMatchObject({ verdict: "deja_inscrit", matricule: matP });
+    });
+
+    it("deux noms différents pour un même matricule dans la liste : la seconde ligne est rejetée", async () => {
+      const r = await envoyer(
+        "apercu",
+        liste(`01;LIC-${code}-ZZ-09-26;IMP${SUFFIXE}Y;Yan;M;;`, `02;LIC-${code}-ZZ-09-26;IMP${SUFFIXE}Z;Zoe;F;;`),
+        anneeId,
+        "liste.csv",
+        idsClasses[0],
+      ).expect(200);
+      expect(r.body.lignes.map((l: { verdict: string }) => l.verdict)).toEqual(["creation", "rejet"]);
+      expect(r.body.lignes[1].motifs[0]).toContain("ligne 3");
+    });
+
+    it("l'étudiant importé sans date de naissance active son compte et se connecte", async () => {
+      await request(app.getHttpServer()).post("/auth/activation").send({ matricule: matQ, motDePasse: "Etudiant1", identifiantAppareil: "appareil-q" }).expect(200);
+      await request(app.getHttpServer()).post("/auth/connexion").send({ identifiant: matQ.toLowerCase(), motDePasse: "Etudiant1", client: "mobile" }).expect(200);
     });
   });
 });

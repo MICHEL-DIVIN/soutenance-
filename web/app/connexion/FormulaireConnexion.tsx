@@ -63,7 +63,7 @@ export function FormulaireConnexion({ demonstration }: { demonstration: boolean 
           <FormField label="Identifiant ou matricule" htmlFor="identifiant" labelClassName="text-[13px] font-bold tracking-[-0.01em] text-[#153c70] 2xl:text-[15px]" className="2xl:gap-2">
           <div className="relative">
             <UserRound aria-hidden="true" size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#6682a8]" />
-            <input id="identifiant" className={`${inputClasses} ${champ}`} value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} autoComplete="username" required placeholder="Ex. 24LC05" />
+            <input id="identifiant" className={`${inputClasses} ${champ}`} value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} autoComplete="username" required placeholder="Ex. LIC-INFO1A-AP-01-26" />
           </div>
         </FormField>
         <div>

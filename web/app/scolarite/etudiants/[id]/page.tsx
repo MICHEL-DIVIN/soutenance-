@@ -15,7 +15,7 @@ import { StatutSms } from "@/components/auth/StatutSms";
 import { api, messageErreur, urlApi, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { AssiduiteEtudiant, DossierEtudiant, EtudiantVue, ReponseSms, StatutEnvoiSms } from "@/lib/api-types";
 import { LIBELLE_INSCRIPTION, LIBELLE_ROLE_BUREAU, type StatutInscription } from "@/lib/domain";
-import { formatDate, formatDateLongue, formatHorodatage } from "@/lib/dates";
+import { formatDate, formatDateComplete, formatDateLongue, formatHorodatage } from "@/lib/dates";
 import { FenetreRefus } from "@/components/justificatifs/FenetreRefus";
 import { EnteteFicheEtudiant } from "@/components/dossier/EnteteFicheEtudiant";
 import { FenetreExport } from "@/components/restitution/FenetreExport";
@@ -106,7 +106,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
           </Bouton>
         </div>
         <Ligne libelle="Matricule" valeur={dossier.matricule} />
-        <Ligne libelle="Date de naissance" valeur={formatDateLongue(dossier.dateNaissance)} />
+        <Ligne libelle="Date de naissance" valeur={dossier.dateNaissance ? formatDateComplete(dossier.dateNaissance) : "À compléter"} />
         <div className="flex items-center justify-between gap-4 border-b border-line py-2.5 text-sm">
           <span className="text-ink-muted">Téléphone</span>
           <span className="flex items-center gap-2">
@@ -138,7 +138,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
                 <p className="font-medium text-ink">
                   {i.annee} · {i.classe}
                 </p>
-                <p className="text-xs text-ink-muted">Inscrit le {i.dateInscription}</p>
+                <p className="text-xs text-ink-muted">Inscrit le {formatDateComplete(i.dateInscription)}</p>
               </div>
               <div className="flex items-center gap-2">
                 <Badge tone={i.statut === "actif" ? "success" : i.statut === "redoublant" ? "warning" : "neutral"}>{LIBELLE_INSCRIPTION[i.statut]}</Badge>
@@ -325,7 +325,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
             <input className={inputClasses} value={identite.prenom} onChange={(e) => setIdentite({ ...identite, prenom: e.target.value })} />
           </FormField>
           <FormField label="Date de naissance">
-            <input type="date" className={inputClasses} value={identite.dateNaissance} onChange={(e) => setIdentite({ ...identite, dateNaissance: e.target.value })} />
+            <input type="date" className={inputClasses} value={identite.dateNaissance ?? ""} onChange={(e) => setIdentite({ ...identite, dateNaissance: e.target.value })} />
           </FormField>
           <FormField label="Téléphone">
             <input className={inputClasses} value={identite.contact ?? ""} onChange={(e) => setIdentite({ ...identite, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
@@ -338,7 +338,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
           <Bouton
             chargement={enCours}
             onClick={async () => {
-              if (await executer(() => api(`etudiants/${dossier.id}`, { methode: "PATCH", corps: { ...identite, contact: identite.contact?.trim() || undefined } }), "Identité modifiée.")) setIdentiteOuverte(false);
+              if (await executer(() => api(`etudiants/${dossier.id}`, { methode: "PATCH", corps: { ...identite, dateNaissance: identite.dateNaissance || undefined, contact: identite.contact?.trim() || undefined } }), "Identité modifiée.")) setIdentiteOuverte(false);
             }}
           >
             Enregistrer

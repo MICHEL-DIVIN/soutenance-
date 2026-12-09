@@ -4,15 +4,22 @@ import { useRef, useState } from "react";
 import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Alerte, Bouton, useToast } from "@/components/ui/Kit";
-import { Modal, ModalFooter } from "@/components/ui/Modal";
-import { api, messageErreur } from "@/lib/client/api";
+import { FormField, Modal, ModalFooter } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
+import { api, messageErreur, useReferentiel } from "@/lib/client/api";
 import type { RapportImport, VerdictImport } from "@/lib/api-types";
 
-/** Même en-tête que `ENTETE_MODELE` côté API (`backend/src/dossier/import/liste-inscriptions.ts`). */
+/**
+ * Modèle : la liste de la Scolarité telle qu'elle est tenue (une liste par classe, titre au-dessus, sans date de
+ * naissance ni colonne classe). Les colonnes reconnues sont celles de `COLONNES` côté API
+ * (`backend/src/dossier/import/liste-inscriptions.ts`) ; classe, date de naissance, téléphone et parent s'ajoutent
+ * en colonnes facultatives.
+ */
 const MODELE =
-  "nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien;matricule\r\n" +
-  "MOUKALA;Grâce;12/03/2005;L3 Génie Logiciel;+242061234567;MOUKALA;Jean;+242051234567;Père;27LC11\r\n" +
-  "NGOMA;Paul;01/01/2004;L2 Réseaux & Télécoms;;;;;;27RT09\r\n";
+  "LISTE DES ÉTUDIANTS - LIC 1 INFO A;;;;;;\r\n" +
+  "N°;MATRICULE;NOM (S);PRÉNOM (S);GENRE;STATUT;CATÉGORIE\r\n" +
+  "01;LIC-INFO1A-AP-01-26;ADOUA;Presly Amour;Féminin;Nouveau;Payant\r\n" +
+  "02;LIC-INFO1A-BM-02-26;BOUKA;Michel;Masculin;Nouveau;Boursier\r\n";
 
 const VERDICTS: Record<VerdictImport, { libelle: string; ton: BadgeTone }> = {
   creation: { libelle: "Nouvel étudiant", ton: "success" },
@@ -47,7 +54,10 @@ function rapportCsv(r: RapportImport): string {
  */
 export function ImportInscriptions({ ouvert, onFermer, onImporte }: { ouvert: boolean; onFermer: () => void; onImporte: () => void }) {
   const notifier = useToast();
+  const { referentiel } = useReferentiel();
   const entree = useRef<HTMLInputElement>(null);
+  // Classe de la liste : les listes de la Scolarité n'ont pas de colonne « classe » (elle est dans le titre).
+  const [classeId, setClasseId] = useState("");
   const [fichier, setFichier] = useState<File | null>(null);
   const [apercu, setApercu] = useState<RapportImport | null>(null);
   const [resultat, setResultat] = useState<RapportImport | null>(null);
@@ -57,6 +67,7 @@ export function ImportInscriptions({ ouvert, onFermer, onImporte }: { ouvert: bo
 
   const fermer = () => {
     setFichier(null);
+    setClasseId("");
     setApercu(null);
     setResultat(null);
     setErreur(null);
@@ -64,20 +75,21 @@ export function ImportInscriptions({ ouvert, onFermer, onImporte }: { ouvert: bo
     onFermer();
   };
 
-  const envoyer = async (route: "inscriptions/import/apercu" | "inscriptions/import", f: File) => {
+  const envoyer = async (route: "inscriptions/import/apercu" | "inscriptions/import", f: File, classe = classeId) => {
     const formulaire = new FormData();
     formulaire.append("fichier", f);
+    if (classe) formulaire.append("classeId", classe);
     return api<RapportImport>(route, { methode: "POST", formulaire });
   };
 
-  const choisir = async (f: File | undefined) => {
+  const choisir = async (f: File | undefined, classe = classeId) => {
     if (!f) return;
     setFichier(f);
     setApercu(null);
     setErreur(null);
     setEnCours(true);
     try {
-      setApercu(await envoyer("inscriptions/import/apercu", f));
+      setApercu(await envoyer("inscriptions/import/apercu", f, classe));
     } catch (e) {
       setErreur(messageErreur(e));
     } finally {
@@ -118,6 +130,21 @@ export function ImportInscriptions({ ouvert, onFermer, onImporte }: { ouvert: bo
         {erreur && <Alerte>{erreur}</Alerte>}
 
         {!resultat && (
+          <FormField label="Classe de la liste">
+            <Select
+              value={classeId}
+              placeholder="Choisir la classe"
+              onChange={(v) => {
+                setClasseId(v);
+                // l'aperçu dépend de la classe : on le refait aussitôt
+                if (fichier) void choisir(fichier, v);
+              }}
+              options={(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))}
+            />
+          </FormField>
+        )}
+
+        {!resultat && (
           <div className="flex flex-wrap items-center gap-2">
             <input ref={entree} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void choisir(e.target.files?.[0])} />
             <Bouton icone={<Upload size={15} />} chargement={enCours && !apercu} onClick={() => entree.current?.click()}>
@@ -136,10 +163,11 @@ export function ImportInscriptions({ ouvert, onFermer, onImporte }: { ouvert: bo
 
         {!rapport && (
           <p className="text-sm text-ink-muted">
-            Colonnes obligatoires : nom, prénom, date de naissance, classe (écrite comme dans la structure académique). Facultatives : téléphone de l&apos;étudiant,
-            et nom, prénom, téléphone et lien d&apos;un parent, et le matricule d&apos;un étudiant qui a déjà sa carte (ex. 24LC05, repris tel quel ; vide,
-            l&apos;application en attribue un). Un titre au-dessus du tableau et des colonnes en plus (N°, sexe…) sont acceptés. Un étudiant sans
-            téléphone est inscrit : son matricule lui sera remis en main propre. Conseil : mettez la colonne des téléphones au format Texte dans Excel.
+            La liste de la Scolarité s&apos;importe telle quelle : colonnes obligatoires matricule (ex. LIC-INFO1A-AP-01-26), nom et prénom. Une ligne
+            sans matricule est refusée. Choisissez ci-dessus la classe de la liste ; une colonne « classe » dans le fichier l&apos;emporte. Facultatives :
+            date de naissance (sinon à compléter dans le dossier), téléphone de l&apos;étudiant, et nom, prénom, téléphone et lien d&apos;un parent. Le
+            titre au-dessus du tableau et les colonnes en plus (N°, genre, statut, catégorie…) sont acceptés. Conseil : mettez les colonnes téléphone
+            et matricule au format Texte dans Excel.
           </p>
         )}
 
@@ -152,8 +180,8 @@ export function ImportInscriptions({ ouvert, onFermer, onImporte }: { ouvert: bo
               </Alerte>
             ) : (
               <Alerte ton="info">
-                Aperçu pour l&apos;année {rapport.annee.libelle}. En-tête lu à la ligne {rapport.ligneEntete} ; dates lues au format {rapport.formatDates} : vérifiez une ou
-                deux dates de naissance ci-dessous. Les lignes rejetées ne seront pas importées : corrigez-les dans le fichier puis réimportez-le (les étudiants déjà
+                Aperçu pour l&apos;année {rapport.annee.libelle}. En-tête lu à la ligne {rapport.ligneEntete}.{" "}
+                {rapport.formatDates && <>Dates lues au format {rapport.formatDates} : vérifiez une ou deux dates de naissance ci-dessous. </>}Les lignes rejetées ne seront pas importées : corrigez-les dans le fichier puis réimportez-le (les étudiants déjà
                 inscrits sont alors ignorés).
               </Alerte>
             )}

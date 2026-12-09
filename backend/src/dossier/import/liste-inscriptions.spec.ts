@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { analyserListe, cleIdentite, decoderFichier, lireCsv, lireDate, lireTelephone, LIGNES_MAX, normaliserLibelle, ordreDesDates } from "./liste-inscriptions.js";
 
 const AUJOURDHUI = "2026-10-08";
-const ENTETE = "nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien";
+// Le matricule est obligatoire : il ouvre chaque ligne des tests (`lire` l'ajoute), le reste suit le modèle.
+const ENTETE = "matricule;nom;prenom;date_naissance;classe;telephone;parent_nom;parent_prenom;parent_telephone;parent_lien";
 
 describe("lireCsv", () => {
   it("devine le point-virgule d'Excel en français et ignore le BOM", () => {
@@ -49,10 +50,14 @@ describe("normaliserLibelle / cleIdentite", () => {
     expect(normaliserLibelle("L1 GL")).toBe(normaliserLibelle("l1-gl"));
     expect(cleIdentite("MOUKALA", "Grâce", "2005-03-12")).toBe(cleIdentite("Moukala", "grace", "2005-03-12"));
   });
+
+  it("n'identifie personne sans date de naissance (homonymes) : le matricule prend le relais", () => {
+    expect(cleIdentite("MOUKALA", "Grâce", null)).toBeNull();
+  });
 });
 
 describe("analyserListe", () => {
-  const lire = (...lignes: string[]) => analyserListe([ENTETE, ...lignes].join("\r\n"), AUJOURDHUI);
+  const lire = (...lignes: string[]) => analyserListe([ENTETE, ...lignes.map((l, i) => `24LC${String(i + 1).padStart(2, "0")};${l}`)].join("\r\n"), AUJOURDHUI);
 
   it("lit une ligne complète", () => {
     const { erreurFichier, lignes } = lire("MOUKALA;Grâce;12/03/2005;L1 GL;+242 06 123 45 67;MOUKALA;Jean;05 123 45 67;Père");
@@ -68,6 +73,7 @@ describe("analyserListe", () => {
         telephone: "+242061234567",
         dateInscription: null,
         parent: { nom: "MOUKALA", prenom: "Jean", contact: "+242051234567", lienFiliation: "Père" },
+        matricule: "24LC01",
       },
     });
   });
@@ -79,16 +85,27 @@ describe("analyserListe", () => {
   });
 
   it("accepte des colonnes dans un autre ordre, avec des intitulés voisins, et sans colonnes facultatives", () => {
-    const { lignes } = analyserListe("Classe,Prénom,NOM,Date de naissance\nL2 GL,Paul,NGOMA,2004-01-01", AUJOURDHUI);
-    expect(lignes[0].saisie).toMatchObject({ nom: "NGOMA", prenom: "Paul", classe: "L2 GL", dateNaissance: "2004-01-01", telephone: null });
+    const { lignes } = analyserListe("Classe,Prénom,NOM,Date de naissance,N° matricule\nL2 GL,Paul,NGOMA,2004-01-01,24LC07", AUJOURDHUI);
+    expect(lignes[0].saisie).toMatchObject({ nom: "NGOMA", prenom: "Paul", classe: "L2 GL", dateNaissance: "2004-01-01", telephone: null, matricule: "24LC07" });
+  });
+
+  it("lit une liste de la Scolarité : titre, sans date de naissance ni colonne classe", () => {
+    const r = analyserListe(
+      ["LISTE DES ÉTUDIANTS - LIC 1 INFO A;;;;;;", "N°;MATRICULE;NOM (S);PRÉNOM (S);GENRE;STATUT;CATÉGORIE", "01;LIC-INFO1A-AP-01-26;ADOUA;Presly Amour;F;Nouveau;Payant", "02;LIC-INFO1A-BM-02-26;BOUKA;Michel;M;Nouveau;Boursier"].join("\r\n"),
+      AUJOURDHUI,
+    );
+    expect(r.erreurFichier).toBeNull();
+    expect(r.ligneEntete).toBe(2);
+    expect(r.lignes.map((l) => l.erreurs)).toEqual([[], []]);
+    expect(r.lignes[0].saisie).toMatchObject({ nom: "ADOUA", prenom: "Presly Amour", matricule: "LIC-INFO1A-AP-01-26", classe: "", dateNaissance: null });
   });
 
   it("refuse un fichier sans en-tête reconnaissable", () => {
     expect(analyserListe("nom;prenom\nA;B", AUJOURDHUI).erreurFichier).toContain("En-tête introuvable");
   });
 
-  it("nomme la colonne obligatoire qui manque à un en-tête reconnu", () => {
-    expect(analyserListe("nom;prenom;date_naissance;sexe\nA;B;01/01/2004;F", AUJOURDHUI).erreurFichier).toContain("absente de l'en-tête (ligne 1) : classe");
+  it("nomme la colonne obligatoire qui manque à un en-tête reconnu : le matricule", () => {
+    expect(analyserListe("nom;prenom;date_naissance;classe\nA;B;01/01/2004;L1 GL", AUJOURDHUI).erreurFichier).toContain("absente de l'en-tête (ligne 1) : matricule");
   });
 
   it("explique qu'une colonne « NOM ET PRÉNOMS » doit être séparée", () => {
@@ -97,14 +114,20 @@ describe("analyserListe", () => {
 
   it("refuse un fichier vide ou trop long", () => {
     expect(analyserListe(ENTETE, AUJOURDHUI).erreurFichier).toContain("aucune inscription");
-    const trop = [ENTETE, ...Array.from({ length: LIGNES_MAX + 1 }, () => "A;B;01/01/2004;L1 GL")].join("\n");
+    const trop = [ENTETE, ...Array.from({ length: LIGNES_MAX + 1 }, () => "24LC01;A;B;01/01/2004;L1 GL")].join("\n");
     expect(analyserListe(trop, AUJOURDHUI).erreurFichier).toContain(String(LIGNES_MAX));
   });
 
-  it("signale chaque champ obligatoire vide et ne produit pas de saisie", () => {
-    const { lignes } = lire(";Paul;;L1 GL");
+  it("signale chaque champ obligatoire vide et ne produit pas de saisie ; date et classe sont facultatives", () => {
+    const { lignes } = lire(";Paul;;");
     expect(lignes[0].saisie).toBeNull();
-    expect(lignes[0].erreurs).toEqual(["Colonne « nom » vide.", "Colonne « date_naissance » vide."]);
+    expect(lignes[0].erreurs).toEqual(["Colonne « nom » vide."]);
+  });
+
+  it("refuse une ligne sans matricule : l'import n'en attribue pas", () => {
+    const [l] = analyserListe([ENTETE, ";MBONGO;Esther;05/07/2005;L1 GL"].join("\r\n"), AUJOURDHUI).lignes;
+    expect(l.saisie).toBeNull();
+    expect(l.erreurs).toEqual(["Matricule vide : ligne refusée, le matricule de la liste de la Scolarité est obligatoire."]);
   });
 
   it("refuse une date de naissance future", () => {
@@ -136,7 +159,7 @@ describe("analyserListe", () => {
   });
 
   it("trouve l'en-tête sous un titre, ignore les lignes sans donnée et garde les numéros de ligne d'Excel", () => {
-    const lignes = ["LISTE DES INSCRITS;;;;", ";;;;", "N°;nom;prenom;date_naissance;classe", "1;A;B;01/01/2004;L1 GL", ";;;;", "3;;;;", "4;C;D;02/02/2004;L1 GL"];
+    const lignes = ["LISTE DES INSCRITS;;;;;", ";;;;;", "N°;nom;prenom;date_naissance;classe;matricule", "1;A;B;01/01/2004;L1 GL;24LC01", ";;;;;", "3;;;;;", "4;C;D;02/02/2004;L1 GL;24LC02"];
     const r = analyserListe(lignes.join("\r\n"), AUJOURDHUI);
     expect(r.ligneEntete).toBe(3);
     expect(r.lignes.map((l) => l.ligne)).toEqual([4, 7]);
@@ -184,7 +207,20 @@ describe("lireTelephone", () => {
  * date, numéros tapés comme des nombres, ligne numérotée d'avance mais vide, ligne vide, doublon.
  */
 describe("fichiers réels enregistrés par Excel", () => {
-  const lireFixture = (nom: string) => analyserListe(decoderFichier(readFileSync(new URL(`./fixtures/${nom}`, import.meta.url))), AUJOURDHUI);
+  // Ces classeurs datent d'avant le matricule obligatoire : une colonne « Matricule » leur est ajoutée à la lecture
+  // (fichiers d'origine intacts), remplie sur chaque ligne qui porte un nom.
+  const avecMatricule = (texte: string) => {
+    const lignes = texte.split("\r\n");
+    const sep = lignes[2].includes(";") ? ";" : ",";
+    return lignes
+      .map((l, i) => {
+        if (!l) return l;
+        if (i === 2) return `${l}${sep}Matricule`;
+        return l.split(sep)[1]?.trim() ? `${l}${sep}24LC${String(i + 1).padStart(2, "0")}` : `${l}${sep}`;
+      })
+      .join("\r\n");
+  };
+  const lireFixture = (nom: string) => analyserListe(avecMatricule(decoderFichier(readFileSync(new URL(`./fixtures/${nom}`, import.meta.url)))), AUJOURDHUI);
   const resume = (nom: string) =>
     Object.fromEntries(lireFixture(nom).lignes.map((l) => [l.ligne, l.saisie ? `${l.saisie.nom} ${l.saisie.dateNaissance} ${l.saisie.telephone ?? "-"}` : `REJET ${l.erreurs[0]}`]));
 
@@ -225,13 +261,28 @@ describe("colonne matricule (carte déjà imprimée)", () => {
     expect(lire("BOUTSINDI;Divin Michel;05/05/2004;L1 GL;24 lc 05").lignes[0].saisie?.matricule).toBe("24LC05");
   });
 
-  it("laisse l'application attribuer le matricule quand la case est vide", () => {
-    expect(lire("MBONGO;Esther;05/07/2005;L1 GL;").lignes[0].saisie?.matricule).toBeNull();
+  it("refuse la ligne quand la case matricule est vide", () => {
+    const [l] = lire("MBONGO;Esther;05/07/2005;L1 GL;").lignes;
+    expect(l.saisie).toBeNull();
+    expect(l.erreurs[0]).toContain("Matricule vide");
   });
 
   it("rejette la ligne si le matricule est illisible, plutôt que d'en donner un autre", () => {
     const [l] = lire("A;B;01/01/2004;L1 GL;CIRAS-12").lignes;
     expect(l.saisie).toBeNull();
+    expect(l.erreurs[0]).toContain("LIC-INFO1A-AP-01-26");
     expect(l.erreurs[0]).toContain("24LC05");
+  });
+
+  it("reconnaît les en-têtes des listes de la Scolarité : « NOM (S) », « PRÉNOM (S) », « MATRICULE »", () => {
+    const r = analyserListe(["N°;MATRICULE;NOM (S);PRÉNOM (S);GENRE;date_naissance;classe", "01;LIC-TA3-AP-47-26;ADOUA;Presly Amour;Féminin;05/05/2004;LIC 3 AP"].join("\r\n"), AUJOURDHUI);
+    expect(r.erreurFichier).toBeNull();
+    expect(r.lignes[0].saisie).toMatchObject({ nom: "ADOUA", prenom: "Presly Amour", matricule: "LIC-TA3-AP-47-26", classe: "LIC 3 AP" });
+  });
+
+  it("reprend le matricule au format des listes 2026-2027, tel quel", () => {
+    const { lignes } = lire("ADOUA;Presly Amour;05/05/2004;LIC 3 AP;LIC-TA3-AP-47-26", "AKOLI;Norcia Prefina;12/03/2005;LIC 1 AP;lic ta1 an 15 26");
+    expect(lignes.map((l) => l.saisie?.matricule)).toEqual(["LIC-TA3-AP-47-26", "LIC-TA1-AN-15-26"]);
+    expect(lignes.every((l) => l.erreurs.length === 0)).toBe(true);
   });
 });
