@@ -231,8 +231,11 @@ export class PointageService {
    * finisse par être pinné à deux comptes étudiants différents - y compris quand deux scans jamais vus en
    * ligne (donc jamais confrontés l'un à l'autre avant ce point) sont rejoués en lot au retour du réseau. */
   private async pinAppareilOuVerifier(etudiant: EtudiantEntity, identifiantAppareil: string): Promise<void> {
-    if (etudiant.identifiantAppareil) {
-      if (etudiant.identifiantAppareil !== identifiantAppareil) throw new AppareilNonReconnuException();
+    // Relu en base : `etudiant` vient de la session, mise en cache quelques secondes ; juste après un premier scan
+    // elle ignore encore l'appareil lié, et un second téléphone serait accepté.
+    const { identifiantAppareil: lie } = await this.etudiants.findOneOrFail({ where: { id: etudiant.id }, select: { id: true, identifiantAppareil: true } });
+    if (lie) {
+      if (lie !== identifiantAppareil) throw new AppareilNonReconnuException();
       return;
     }
     try {

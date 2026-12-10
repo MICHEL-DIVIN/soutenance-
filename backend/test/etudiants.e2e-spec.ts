@@ -162,7 +162,7 @@ describe("Étudiants - dossier (e2e)", () => {
   });
 
   it("ajoute un second parent à un étudiant déjà inscrit", async () => {
-    const contact = `+24201${Date.now().toString().slice(-7)}`;
+    const contact = `+24204${Date.now().toString().slice(-7)}`;
     const r = await request(app.getHttpServer())
       .post(`/etudiants/${idsEtudiants[0]}/parents`)
       .set("Cookie", cookieScolarite)

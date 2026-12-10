@@ -52,6 +52,9 @@ function dateReportSure(): string {
   throw new Error("Aucune date de report possible dans le semestre de test.");
 }
 const DATE_REPORT_SURE = dateReportSure();
+/** Première séance prévue d'un jour à venir : celle d'aujourd'hui peut être déjà terminée selon l'heure à laquelle
+ * les tests tournent, et une séance non assurée ne se modifie plus. */
+const aVenir = (seances: { id: string; statut: string; date: string }[]) => seances.find((s) => s.statut === "prevue" && s.date > DATE_DEBUT_SEMESTRE)!;
 
 describe("Créneaux & séances (e2e)", () => {
   let app: INestApplication;
@@ -239,7 +242,7 @@ describe("Créneaux & séances (e2e)", () => {
 
   it("reporte une séance sans muter l'originale, puis refuse de la reporter une seconde fois", async () => {
     const liste = await request(app.getHttpServer()).get(`/seances?semestreId=${semestreId}&du=${DATE_DEBUT_SEMESTRE}&au=${DATE_FIN_SEMESTRE}`).set("Cookie", cookieDirection).expect(200);
-    const original = liste.body.find((s: { statut: string }) => s.statut === "prevue");
+    const original = aVenir(liste.body);
 
     const report = await request(app.getHttpServer()).post(`/seances/${original.id}/report`).set("Cookie", cookieDirection).send({ date: DATE_REPORT_SURE }).expect(201);
     expect(report.body.reportDeId).toBe(original.id);
@@ -253,7 +256,7 @@ describe("Créneaux & séances (e2e)", () => {
 
   it("annule une séance puis refuse une seconde annulation", async () => {
     const liste = await request(app.getHttpServer()).get(`/seances?semestreId=${semestreId}&du=${DATE_DEBUT_SEMESTRE}&au=${DATE_FIN_SEMESTRE}`).set("Cookie", cookieDirection).expect(200);
-    const cible = liste.body.find((s: { statut: string }) => s.statut === "prevue");
+    const cible = aVenir(liste.body);
 
     await request(app.getHttpServer()).post(`/seances/${cible.id}/annulation`).set("Cookie", cookieDirection).expect(200);
     const echec = await request(app.getHttpServer()).post(`/seances/${cible.id}/annulation`).set("Cookie", cookieDirection).expect(400);
@@ -262,7 +265,7 @@ describe("Créneaux & séances (e2e)", () => {
 
   it("change la salle d'une séance", async () => {
     const liste = await request(app.getHttpServer()).get(`/seances?semestreId=${semestreId}&du=${DATE_DEBUT_SEMESTRE}&au=${DATE_FIN_SEMESTRE}`).set("Cookie", cookieDirection).expect(200);
-    const cible = liste.body.find((s: { statut: string }) => s.statut === "prevue");
+    const cible = aVenir(liste.body);
 
     const modifiee = await request(app.getHttpServer()).post(`/seances/${cible.id}/salle`).set("Cookie", cookieDirection).send({ salleId: salleBId }).expect(200);
     expect(modifiee.body.salleId).toBe(salleBId);
@@ -270,7 +273,7 @@ describe("Créneaux & séances (e2e)", () => {
 
   it("liste les remplaçants possibles (hors titulaire) puis affecte un remplaçant disponible", async () => {
     const liste = await request(app.getHttpServer()).get(`/seances?semestreId=${semestreId}&du=${DATE_DEBUT_SEMESTRE}&au=${DATE_FIN_SEMESTRE}`).set("Cookie", cookieDirection).expect(200);
-    const cible = liste.body.find((s: { statut: string }) => s.statut === "prevue");
+    const cible = aVenir(liste.body);
 
     const remplacants = await request(app.getHttpServer()).get(`/seances/${cible.id}/remplacants`).set("Cookie", cookieDirection).expect(200);
     expect(remplacants.body.some((e: { id: string }) => e.id === enseignantId)).toBe(false);

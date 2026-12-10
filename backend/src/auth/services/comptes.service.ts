@@ -294,9 +294,11 @@ export class ComptesService {
         enseignant.departementId = nouveauDepartement;
         await manager.getRepository(EnseignantEntity).save(enseignant);
       });
-      return versVueEnseignant(enseignant);
+    } else {
+      await this.enseignants.save(enseignant);
     }
-    await this.enseignants.save(enseignant);
+    // Un rôle donné ou retiré prend effet à la requête suivante, sans reconnexion.
+    this.sessions.oublier(enseignant.id);
     return versVueEnseignant(enseignant);
   }
 

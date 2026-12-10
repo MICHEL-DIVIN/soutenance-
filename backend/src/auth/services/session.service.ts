@@ -93,6 +93,12 @@ export class SessionService {
     if (this.cache.size >= TAILLE_MAX_CACHE) this.cache.clear();
   }
 
+  /** Droits modifiés (rôle administratif donné ou retiré) : les sessions restent ouvertes mais sont relues en base
+   * dès la requête suivante, sans attendre la fin du cache. */
+  oublier(utilisateurId: string): void {
+    for (const [cle, entree] of this.cache) if (entree.session.utilisateurId === utilisateurId) this.cache.delete(cle);
+  }
+
   /** Déconnexion : supprime uniquement la session courante. */
   async supprimerParJeton(jetonBrut: string): Promise<void> {
     const tokenHash = hacherJeton(jetonBrut);
@@ -102,7 +108,7 @@ export class SessionService {
 
   /** Changement/réinitialisation de mot de passe, suspension : invalide TOUTES les sessions de l'utilisateur. */
   async supprimerToutesDe(utilisateurId: string): Promise<void> {
-    for (const [cle, entree] of this.cache) if (entree.session.utilisateurId === utilisateurId) this.cache.delete(cle);
+    this.oublier(utilisateurId);
     await this.sessions.delete({ utilisateurId });
   }
 }
