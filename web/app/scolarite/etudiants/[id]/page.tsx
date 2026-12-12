@@ -566,7 +566,7 @@ function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
                       {l.seance.ue.nom}
                     </p>
                     <p className="text-xs text-ink-muted">
-                      {formatDateLongue(l.seance.date)}, {l.seance.heureDebut}–{l.seance.heureFin} · {l.modeValidation === "manuel" ? `saisie manuelle${l.sansTelephone ? " · sans téléphone" : ""}` : "automatique"}
+                      {formatDateLongue(l.seance.date)}, {l.seance.heureDebut}–{l.seance.heureFin} · {l.modeValidation === "manuel" ? `saisie manuelle${l.sansTelephone ? " · sans téléphone" : ""}` : l.modeValidation === "automatique_differe" ? "scan hors ligne" : "automatique"}
                     </p>
                     {l.motifJustificatif && (
                       <p className="mt-0.5 text-xs text-ink-muted">

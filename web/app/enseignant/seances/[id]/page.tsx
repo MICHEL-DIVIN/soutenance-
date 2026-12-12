@@ -264,7 +264,7 @@ export default function PageSeance() {
                     <>
                       <BadgePresence statut={l.presence.statut} />
                       <span className="tabular text-xs text-ink-muted">
-                        {l.presence.modeValidation === "automatique" ? (l.presence.statut === "present" ? "scan" : "constat") : "manuel"}
+                        {l.presence.modeValidation === "manuel" ? "manuel" : l.presence.modeValidation === "automatique_differe" ? "scan hors ligne" : l.presence.statut === "present" ? "scan" : "constat"}
                         {l.presence.sansTelephone ? " · sans téléphone" : ""} · {formatHeure(l.presence.heureValidation)}
                       </span>
                       {l.presence.justificatif && <BadgeJustificatif statut={l.presence.justificatif} />}

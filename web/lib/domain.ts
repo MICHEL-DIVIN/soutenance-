@@ -161,7 +161,7 @@ export type Seance = {
 export type Salle = { id: string; nom: string; capacite: number; batiment: string };
 
 export type StatutPresence = "present" | "absent" | "absent_justifie";
-export type ModeValidation = "automatique" | "manuel";
+export type ModeValidation = "automatique" | "automatique_differe" | "manuel";
 export type StatutJustificatif = "en_attente" | "valide" | "refuse";
 export type Presence = {
   id: string;

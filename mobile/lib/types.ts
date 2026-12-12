@@ -6,7 +6,7 @@ import type { SignatureManuscrite } from "./signature";
 export type Role = "etudiant" | "enseignant" | "scolarite" | "direction";
 export type StatutSeance = "prevue" | "en_cours" | "effectuee" | "annulee" | "reportee";
 export type StatutPresence = "present" | "absent" | "absent_justifie";
-export type ModeValidation = "automatique" | "manuel";
+export type ModeValidation = "automatique" | "automatique_differe" | "manuel";
 export type StatutJustificatif = "en_attente" | "valide" | "refuse";
 export type StatutSignature = "en_attente" | "signe" | "conteste";
 export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2" | "D1" | "D2" | "D3";

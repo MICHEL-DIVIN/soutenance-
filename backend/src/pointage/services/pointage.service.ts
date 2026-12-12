@@ -34,6 +34,7 @@ import {
   dansFenetreSaisieManuelle,
   decisionGeofence,
   instantDeTranche,
+  qrRecentA,
   qrSigneDansLaFenetre,
   trancheTemporelle,
 } from "../regles.js";
@@ -143,6 +144,8 @@ export class PointageService {
     if (!inscrit) throw new EtudiantNonInscritException();
 
     this.verifierQrSigne(seance, analyse);
+    // En ligne, le serveur connaît l'heure : seul le QR affiché en ce moment est accepté (une photo expire).
+    if (!qrRecentA(analyse.tranche, new Date())) throw new QrExpireException();
 
     if (position.lat === undefined || position.lng === undefined) throw new PositionRequiseException();
     const campus = resoudreCampus(this.config);
@@ -197,6 +200,12 @@ export class PointageService {
     if (!inscrit) throw new EtudiantNonInscritException();
 
     this.verifierQrSigne(seance, analyse);
+    // Hors ligne, seule l'heure relevée par le téléphone au moment du scan est disponible : le QR doit être celui
+    // affiché à cette heure-là, et cette heure ne peut pas être dans le futur (au-delà d'une tranche de dérive).
+    const instantScan = new Date(item.horodatageScan);
+    if (instantScan.getTime() > Date.now() + DUREE_VALIDITE_QR_MS || !qrRecentA(analyse.tranche, instantScan)) {
+      throw new QrExpireException();
+    }
 
     if (item.lat === undefined || item.lng === undefined) throw new PositionRequiseException();
     const campus = resoudreCampus(this.config);
@@ -216,8 +225,9 @@ export class PointageService {
     return { deja: resultat.deja };
   }
 
-  /** Vérifie la signature HMAC du QR et sa fenêtre de validité - factorisé entre le scan en ligne et différé
-   * puisque les deux doivent appliquer exactement la même règle. */
+  /** Vérifie la signature HMAC du QR et qu'il tombe dans la fenêtre officielle de la séance - commun aux scans
+   * en ligne et différés. L'expiration (QR affiché à l'instant du scan) est contrôlée ensuite par chacun, avec
+   * l'heure dont il dispose. */
   private verifierQrSigne(seance: SeanceEntity, analyse: { tranche: number; hmac: string }): void {
     const hmacAttendu = calculerHmacQR(seance.secretSeance as string, seance.id, analyse.tranche);
     const heureFinPrevue = combinerDateHeure(seance.date, seance.heureFin);

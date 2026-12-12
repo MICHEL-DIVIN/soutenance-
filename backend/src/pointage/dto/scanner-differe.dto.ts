@@ -10,7 +10,8 @@ export class ScanDiffereItemDto extends ScannerDto {
   idLocal!: string;
 
   /** Horodatage capturé côté client au moment du scan réel (pas de l'envoi) - sert au tri chronologique du
-   * lot, jamais à la décision de validité cryptographique (voir `qrSigneDansLaFenetre`). */
+   * lot et à l'expiration du QR : sa tranche doit être celle affichée à cet instant (voir `qrRecentA`), et
+   * l'instant ne peut pas être dans le futur. */
   @IsISO8601()
   horodatageScan!: string;
 }

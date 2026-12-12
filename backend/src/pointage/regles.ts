@@ -4,8 +4,9 @@
  *
  * Le QR est un jeton signé (HMAC, voir `qr-code.ts`) plutôt qu'un jeton aléatoire comparé côté serveur - c'est
  * ce qui permet au mobile enseignant de le générer hors ligne et au serveur de le valider en différé (mode
- * hors ligne, voir `PointageService.scannerDiffere`) : sa validité dépend des bornes horaires officielles de
- * la séance, jamais de l'instant de la vérification.
+ * hors ligne, voir `PointageService.scannerDiffere`). Deux contrôles s'ajoutent à la signature : la tranche doit
+ * tomber dans la fenêtre officielle de la séance (`qrSigneDansLaFenetre`), et être celle affichée à l'instant
+ * du scan (`qrRecentA`) - l'heure du serveur en ligne, l'heure relevée par le téléphone pour un scan différé.
  */
 
 export const DUREE_VALIDITE_QR_MS = 30_000; // durée d'une tranche temporelle (CU18)
@@ -83,6 +84,22 @@ export function qrSigneDansLaFenetre(tranche: number, horodatageDemarrage: Date,
   const debut = instantDeTranche(tranche).getTime();
   const fin = debut + DUREE_VALIDITE_QR_MS;
   return fin > horodatageDemarrage.getTime() - GRACE_QR_MS && debut < heureFinPrevue.getTime() + GRACE_HORLOGE_HORS_LIGNE_MS;
+}
+
+/** Un QR peut être lu jusqu'à deux tranches après la sienne (au plus 90 s après son apparition) : le temps de
+ * viser, d'une connexion lente ou d'un scan juste avant le changement de QR. */
+export const TOLERANCE_QR_RETARD_TRANCHES = 2;
+/** Un QR généré hors ligne par l'appareil de l'enseignant peut avoir une tranche d'avance si son horloge avance. */
+export const TOLERANCE_QR_AVANCE_TRANCHES = 1;
+
+/**
+ * Vrai si le QR était affiché à `instant` (aux tolérances près). C'est ce qui le fait expirer : une photo relayée
+ * à un absent n'est plus acceptée une minute et demie plus tard. En ligne, `instant` est l'heure du serveur ;
+ * pour un scan hors ligne, c'est l'heure du scan relevée par le téléphone (seule disponible).
+ */
+export function qrRecentA(tranche: number, instant: Date): boolean {
+  const ecart = trancheTemporelle(instant) - tranche;
+  return ecart >= -TOLERANCE_QR_AVANCE_TRANCHES && ecart <= TOLERANCE_QR_RETARD_TRANCHES;
 }
 
 // ---------------------------------------------------------------------------------------------------------

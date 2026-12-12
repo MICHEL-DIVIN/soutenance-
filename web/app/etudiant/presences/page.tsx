@@ -196,7 +196,7 @@ export default function PageMesPresences() {
                     {p.seance.ue.nom}
                   </p>
                   <p className="text-xs text-ink-muted">
-                    {p.seance.enseignant.nom} · {p.modeValidation === "automatique" ? (p.statut === "present" ? `scan à ${formatHeure(p.heureValidation)}` : "non pointé à la clôture") : `saisie manuelle à ${formatHeure(p.heureValidation)}`}
+                    {p.seance.enseignant.nom} · {p.modeValidation === "manuel" ? `saisie manuelle à ${formatHeure(p.heureValidation)}` : p.modeValidation === "automatique_differe" ? `scan hors ligne à ${formatHeure(p.heureValidation)}` : p.statut === "present" ? `scan à ${formatHeure(p.heureValidation)}` : "non pointé à la clôture"}
                   </p>
                   {p.motifJustificatif && <p className="mt-0.5 text-xs text-ink-muted">Motif : {p.motifJustificatif}</p>}
                   {p.statutValidationJustificatif === "refuse" && p.motifRefus && (

@@ -314,7 +314,7 @@ export default function SeanceScreen() {
                 </Text>
                 <Text style={styles.meta} numberOfLines={1}>
                   {l.presence
-                    ? `${l.presence.modeValidation === "manuel" ? "Saisie manuelle" : l.presence.statut === "present" ? "Scan du QR" : "Constaté à la clôture"}${l.presence.sansTelephone ? " · sans téléphone" : ""} · ${l.presence.heureValidation}`
+                    ? `${l.presence.modeValidation === "manuel" ? "Saisie manuelle" : l.presence.modeValidation === "automatique_differe" ? "Scan hors ligne" : l.presence.statut === "present" ? "Scan du QR" : "Constaté à la clôture"}${l.presence.sansTelephone ? " · sans téléphone" : ""} · ${l.presence.heureValidation}`
                     : "Non pointé"}
                 </Text>
                 {l.presence?.justificatif && (
