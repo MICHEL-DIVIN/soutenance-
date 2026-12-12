@@ -231,7 +231,7 @@ function Mini({ valeur, libelle, pluriel }: { valeur: number; libelle: string; p
  */
 function LignePresence({ p, premiere, derniere }: { p: PresenceEtudiantVue; premiere: boolean; derniere: boolean }) {
   const [ouvert, setOuvert] = useState(false);
-  const pointage = p.modeValidation === "manuel" ? `Saisie par l'enseignant à ${p.heureValidation}` : p.statut === "present" ? `Scan à ${p.heureValidation}` : "Non pointé à la clôture";
+  const pointage = p.modeValidation === "manuel" ? `Saisie par l'enseignant à ${p.heureValidation}` : p.modeValidation === "automatique_differe" ? `Scan hors ligne à ${p.heureValidation}` : p.statut === "present" ? `Scan à ${p.heureValidation}` : "Non pointé à la clôture";
   return (
     <View style={[styles.groupe, premiere && styles.blocHaut, derniere && styles.blocBas]}>
       <View style={[styles.ligneContenu, !premiere && styles.separateur]}>

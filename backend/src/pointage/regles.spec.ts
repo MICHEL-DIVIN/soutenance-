@@ -10,7 +10,10 @@ import {
   DUREE_VALIDITE_QR_MS,
   GRACE_HORLOGE_HORS_LIGNE_MS,
   instantDeTranche,
+  qrRecentA,
   qrSigneDansLaFenetre,
+  TOLERANCE_QR_AVANCE_TRANCHES,
+  TOLERANCE_QR_RETARD_TRANCHES,
   trancheTemporelle,
 } from "./regles.js";
 
@@ -113,6 +116,26 @@ describe("QR dynamique signé", () => {
       const tranche = trancheTemporelle(new Date("2026-09-22T09:05:00.000Z"));
       // La fonction ne dépend jamais de "maintenant" - seule la position de la tranche compte.
       expect(qrSigneDansLaFenetre(tranche, horodatageDemarrage, heureFinPrevue)).toBe(true);
+    });
+  });
+
+  describe("qrRecentA (expiration du QR)", () => {
+    const instant = new Date("2026-09-22T09:00:10.000Z");
+    const courante = trancheTemporelle(instant);
+
+    it("accepte le QR affiché à l'instant du scan", () => {
+      expect(qrRecentA(courante, instant)).toBe(true);
+    });
+    it("accepte un QR remplacé depuis peu (deux tranches de retard)", () => {
+      expect(qrRecentA(courante - TOLERANCE_QR_RETARD_TRANCHES, instant)).toBe(true);
+    });
+    it("refuse un QR plus ancien : une photo relayée expire", () => {
+      expect(qrRecentA(courante - TOLERANCE_QR_RETARD_TRANCHES - 1, instant)).toBe(false);
+      expect(qrRecentA(trancheTemporelle(new Date("2026-09-22T08:30:00.000Z")), instant)).toBe(false);
+    });
+    it("tolère une tranche d'avance (horloge du téléphone de l'enseignant), pas deux", () => {
+      expect(qrRecentA(courante + TOLERANCE_QR_AVANCE_TRANCHES, instant)).toBe(true);
+      expect(qrRecentA(courante + TOLERANCE_QR_AVANCE_TRANCHES + 1, instant)).toBe(false);
     });
   });
 });

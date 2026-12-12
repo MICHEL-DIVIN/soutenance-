@@ -282,6 +282,28 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     expect(second.body.code).toBe("APPAREIL_DEJA_UTILISE");
   });
 
+  it("refuse en ligne un QR photographié il y a plusieurs minutes, même dans la fenêtre de la séance", async () => {
+    // Démarrage reculé de 10 min pour qu'un QR d'il y a 5 min soit bien signé et dans la fenêtre officielle :
+    // seule son ancienneté peut alors le faire refuser. Étudiant 3 reste non pointé (refus avant tout pin).
+    const seances = dataSource.getRepository(SeanceEntity);
+    const seance = await seances.findOneByOrFail({ id: seanceId });
+    const demarrageReel = seance.horodatageDemarrage as Date;
+    await seances.update(seanceId, { horodatageDemarrage: new Date(Date.now() - 10 * 60_000) });
+    try {
+      const tranche = trancheTemporelle(new Date(Date.now() - 5 * 60_000));
+      const ancien = construireQRSigne(seanceId, tranche, calculerHmacQR(seance.secretSeance as string, seanceId, tranche));
+      const cookieEtu3 = await connexion(etudiant3.identifiant);
+      const refus = await request(app.getHttpServer())
+        .post("/pointage/scan")
+        .set("Cookie", cookieEtu3)
+        .send({ contenu: ancien, lat: CAMPUS.lat, lng: CAMPUS.lng, identifiantAppareil: "appareil-photo-relayee" })
+        .expect(400);
+      expect(refus.body.code).toBe("QR_EXPIRE");
+    } finally {
+      await seances.update(seanceId, { horodatageDemarrage: demarrageReel });
+    }
+  });
+
   it("CU6 : saisie manuelle avec la case « sans téléphone », refusée si l'étudiant n'est pas présent", async () => {
     const refus = await request(app.getHttpServer())
       .post(`/seances/${seanceId}/presences`)
@@ -642,6 +664,31 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
 
       const reponse = await request(app.getHttpServer()).post("/pointage/scan-differe").set("Cookie", cookieC).send({ scans: [item] }).expect(200);
       expect(reponse.body).toEqual([{ idLocal: "local-fraude", ok: false, code: "APPAREIL_DEJA_UTILISE" }]);
+    });
+
+    it("refuse un QR hors ligne qui n'était plus affiché à l'heure du scan, ou une heure de scan dans le futur", async () => {
+      const etuD = await creerEtudiant("differeD");
+      await inscrire(etuD);
+      const cookieD = await connexion(etuD.identifiant);
+      const instantPhoto = new Date(horodatageDemarrage.getTime() + 2 * 60_000);
+      const instantScan = new Date(horodatageDemarrage.getTime() + 6 * 60_000); // photo relayée 4 min plus tard
+      const base = { lat: CAMPUS.lat, lng: CAMPUS.lng, identifiantAppareil: "appareil-differe-D" };
+      const futur = new Date(Date.now() + 10 * 60_000);
+
+      const reponse = await request(app.getHttpServer())
+        .post("/pointage/scan-differe")
+        .set("Cookie", cookieD)
+        .send({
+          scans: [
+            { ...base, idLocal: "local-photo", contenu: contenuPour(instantPhoto), horodatageScan: instantScan.toISOString() },
+            { ...base, idLocal: "local-futur", contenu: contenuPour(instantPhoto), horodatageScan: futur.toISOString() },
+          ],
+        })
+        .expect(200);
+
+      const parId = new Map<string, unknown>(reponse.body.map((r: { idLocal: string }) => [r.idLocal, r]));
+      expect(parId.get("local-photo")).toEqual({ idLocal: "local-photo", ok: false, code: "QR_EXPIRE" });
+      expect(parId.get("local-futur")).toEqual({ idLocal: "local-futur", ok: false, code: "QR_EXPIRE" });
     });
   });
 });
