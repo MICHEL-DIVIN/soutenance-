@@ -191,6 +191,12 @@ export default function PageComptesEtudiants() {
                   </td>
                   <td data-label="Statut du compte" className="px-3 py-3">
                     <BadgeCompte statut={e.statutCompte} />
+                    {/* RG-COMPTE-EXP : année terminée sans réinscription - la réinscription rouvre le compte. */}
+                    {e.expire && (
+                      <p className="mt-1 text-xs text-warning" title="Connexion refusée jusqu'à la réinscription pour la nouvelle année.">
+                        Expiré : à réinscrire
+                      </p>
+                    )}
                   </td>
                   <td data-label="Dernier accès" className="px-3 py-3 text-ink-muted">{formatHorodatage(e.dernierAcces)}</td>
                   <td data-label="Appareil" className="px-3 py-3">

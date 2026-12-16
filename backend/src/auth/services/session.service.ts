@@ -1,10 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { MoreThan, Repository } from "typeorm";
 import { SessionEntity } from "../entities/session.entity.js";
 import type { ClientSession } from "../entities/enums.js";
 import { hacherJeton, nouveauJeton } from "../securite.js";
 import { genererId } from "../../common/util/id-generator.js";
+import { aujourdhui } from "../../common/util/dates.js";
+import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
+import { compteEtudiantExpire } from "../expiration-compte.js";
 
 const DUREE_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -61,7 +64,7 @@ export class SessionService {
     await this.sessions.update({ id: sessionId }, { expiresAt });
   }
 
-  /** `null` si le jeton est absent, expiré, ou si le compte n'est plus actif (suspendu, etc.). */
+  /** `null` si le jeton est absent, expiré, ou si le compte n'est plus actif (suspendu, compte étudiant expiré, etc.). */
   async resoudre(jetonBrut: string): Promise<SessionEntity | null> {
     const tokenHash = hacherJeton(jetonBrut);
     const maintenant = Date.now();
@@ -80,6 +83,8 @@ export class SessionService {
     if (!session) return null;
     if (session.expiresAt.getTime() < maintenant) return null;
     if (session.utilisateur.statutCompte !== "actif") return null;
+    // RG-COMPTE-EXP : une session ouverte avant la fin de l'année ne survit pas à l'expiration du compte.
+    if (session.utilisateur instanceof EtudiantEntity && (await compteEtudiantExpire(this.sessions.manager, session.utilisateurId, aujourdhui()))) return null;
 
     if (this.cache.size >= TAILLE_MAX_CACHE) this.purgerCache(maintenant);
     // On range une copie : un contrôleur qui modifierait l'utilisateur de sa requête ne doit pas altérer le cache.
@@ -104,6 +109,18 @@ export class SessionService {
     const tokenHash = hacherJeton(jetonBrut);
     this.cache.delete(tokenHash);
     await this.sessions.delete({ tokenHash });
+  }
+
+  /** Sessions encore valables d'un compte, de la plus récente à la plus ancienne (CU46). */
+  async listerDe(utilisateurId: string): Promise<SessionEntity[]> {
+    return this.sessions.find({ where: { utilisateurId, expiresAt: MoreThan(new Date()) }, order: { creeLe: "DESC" } });
+  }
+
+  /** Ferme une session précise d'un compte (téléphone perdu, tablette oubliée) ; `false` si elle n'existe pas. */
+  async supprimerSession(utilisateurId: string, sessionId: string): Promise<boolean> {
+    for (const [cle, entree] of this.cache) if (entree.session.id === sessionId) this.cache.delete(cle);
+    const resultat = await this.sessions.delete({ id: sessionId, utilisateurId });
+    return (resultat.affected ?? 0) > 0;
   }
 
   /** Changement/réinitialisation de mot de passe, suspension : invalide TOUTES les sessions de l'utilisateur. */

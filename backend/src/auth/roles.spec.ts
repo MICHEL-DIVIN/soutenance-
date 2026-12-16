@@ -3,12 +3,17 @@ import { deriverRoles } from "./roles.js";
 import { EnseignantEntity } from "../identity/entities/enseignant.entity.js";
 import { EtudiantEntity } from "../identity/entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "../identity/entities/personnel-administratif.entity.js";
+import { AdministrateurEntity } from "../identity/entities/administrateur.entity.js";
 
 function enseignant(roleAdministratif: string | null): EnseignantEntity {
   return Object.assign(new EnseignantEntity(), { roleAdministratif });
 }
 
 describe("deriverRoles", () => {
+  it("le super administrateur n'a que le rôle administrateur (aucun droit métier)", () => {
+    expect(deriverRoles(new AdministrateurEntity())).toEqual(["administrateur"]);
+  });
+
   it("un étudiant n'a que le rôle étudiant", () => {
     expect(deriverRoles(new EtudiantEntity())).toEqual(["etudiant"]);
   });

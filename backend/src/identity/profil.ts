@@ -2,9 +2,10 @@ import type { UtilisateurEntity } from "./entities/utilisateur.entity.js";
 import { EnseignantEntity } from "./entities/enseignant.entity.js";
 import { EtudiantEntity } from "./entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "./entities/personnel-administratif.entity.js";
+import { AdministrateurEntity } from "./entities/administrateur.entity.js";
 import { deriverRoles, type Role } from "../auth/roles.js";
 
-export type TypeUtilisateur = "etudiant" | "enseignant" | "personnel";
+export type TypeUtilisateur = "etudiant" | "enseignant" | "personnel" | "administrateur";
 
 /**
  * Porte `ProfilSession` de `lib/domain.ts` - jamais de hash ni de donnée serveur-only. `estDelegue`/`classeId`
@@ -32,7 +33,7 @@ export function profilDe(utilisateur: UtilisateurEntity, situation: SituationEtu
   const roles = deriverRoles(utilisateur);
   return {
     id: utilisateur.id,
-    type: utilisateur instanceof EtudiantEntity ? "etudiant" : utilisateur instanceof EnseignantEntity ? "enseignant" : "personnel",
+    type: typeDe(utilisateur),
     role: roles[0],
     nom: utilisateur.nom,
     prenom: utilisateur.prenom,
@@ -44,4 +45,11 @@ export function profilDe(utilisateur: UtilisateurEntity, situation: SituationEtu
     classeId: situation.classeId,
     fonction: utilisateur instanceof PersonnelAdministratifEntity ? utilisateur.fonction : null,
   };
+}
+
+export function typeDe(utilisateur: UtilisateurEntity): TypeUtilisateur {
+  if (utilisateur instanceof EtudiantEntity) return "etudiant";
+  if (utilisateur instanceof EnseignantEntity) return "enseignant";
+  if (utilisateur instanceof AdministrateurEntity) return "administrateur";
+  return "personnel";
 }

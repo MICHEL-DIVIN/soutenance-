@@ -6,6 +6,7 @@ import { SeanceEntity } from "../planification/entities/seance.entity.js";
 import { PointageService } from "../pointage/services/pointage.service.js";
 import { SmsGatewayService } from "../auth/services/sms/sms-gateway.service.js";
 import { combinerDateHeure } from "../pointage/regles.js";
+import { EtatTraitementsService } from "../systeme/etat-traitements.service.js";
 
 /**
  * Porte `lib/server/planificateur.ts` : l'acteur « Système » du modèle de cas d'utilisation. Contrairement à
@@ -32,6 +33,7 @@ export class SchedulerService {
     private readonly pointage: PointageService,
     private readonly sms: SmsGatewayService,
     private readonly dataSource: DataSource,
+    private readonly etats: EtatTraitementsService,
   ) {}
 
   /** Toutes les heures : supprime les sessions expirées et les codes de vérification utilisés ou expirés depuis
@@ -41,15 +43,28 @@ export class SchedulerService {
     try {
       await this.dataSource.query(`DELETE FROM "sessions" WHERE "expiresAt" < now()`);
       await this.dataSource.query(`DELETE FROM "codes_verification" WHERE "expireA" < now() - interval '1 day'`);
+      this.etats.succes("purge");
     } catch (erreur) {
+      this.etats.echec("purge", erreur);
       this.logger.error("Échec de la purge des sessions et codes expirés.", erreur instanceof Error ? erreur.stack : erreur);
     }
   }
 
   @Interval(5_000)
   async executer(): Promise<void> {
-    await this.cloturerSeancesEchues().catch((erreur) => this.signalerBaseIndisponible(erreur));
-    await this.sms.drainer().catch((erreur) => this.logger.error("Échec du drainage de la file SMS.", erreur instanceof Error ? erreur.stack : erreur));
+    await this.cloturerSeancesEchues()
+      .then(() => this.etats.succes("cloture_seances"))
+      .catch((erreur) => {
+        this.etats.echec("cloture_seances", erreur);
+        this.signalerBaseIndisponible(erreur);
+      });
+    await this.sms
+      .drainer()
+      .then(() => this.etats.succes("file_sms"))
+      .catch((erreur) => {
+        this.etats.echec("file_sms", erreur);
+        this.logger.error("Échec du drainage de la file SMS.", erreur instanceof Error ? erreur.stack : erreur);
+      });
   }
 
   private signalerBaseIndisponible(erreur: unknown): void {

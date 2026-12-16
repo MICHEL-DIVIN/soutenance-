@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { EnvVariables } from "../../../config/env.validation.js";
+import { ParametresService } from "../../../systeme/parametres.service.js";
 import type { ResultatTransmission, SmsProvider } from "./sms-provider.interface.js";
 
 const DELAI_MAX_MS = 15_000;
@@ -9,12 +10,15 @@ const DELAI_MAX_MS = 15_000;
  * commence par `MG`, sinon `From`. 4xx (hors 429) = échec définitif ; 429/5xx/timeout = à réessayer. */
 @Injectable()
 export class TwilioProvider implements SmsProvider {
-  constructor(private readonly config: ConfigService<EnvVariables, true>) {}
+  constructor(
+    private readonly config: ConfigService<EnvVariables, true>,
+    private readonly parametres: ParametresService,
+  ) {}
 
   async envoyer(destinataire: string, message: string): Promise<ResultatTransmission> {
     const compte = this.config.get("CIRAS_SMS_COMPTE", { infer: true });
     const secret = this.config.get("CIRAS_SMS_SECRET", { infer: true });
-    const expediteur = this.config.get("CIRAS_SMS_EXPEDITEUR", { infer: true });
+    const expediteur = await this.parametres.expediteurSms();
     const base = this.config.get("CIRAS_SMS_URL", { infer: true }) ?? "https://api.twilio.com";
     if (!compte || !secret || !expediteur) {
       return { ok: false, erreur: "Passerelle Twilio non configurée.", definitif: true };

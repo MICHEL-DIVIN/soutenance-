@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { EnvVariables } from "../../../config/env.validation.js";
+import { ParametresService } from "../../../systeme/parametres.service.js";
 import type { ResultatTransmission, SmsProvider } from "./sms-provider.interface.js";
 
 const DELAI_MAX_MS = 15_000;
@@ -10,12 +11,15 @@ const CODES_TRANSITOIRES = new Set([500, 501, 502]);
 /** Porte `viaAfricasTalking` de `lib/server/passerelle-sms.ts`. */
 @Injectable()
 export class AfricasTalkingProvider implements SmsProvider {
-  constructor(private readonly config: ConfigService<EnvVariables, true>) {}
+  constructor(
+    private readonly config: ConfigService<EnvVariables, true>,
+    private readonly parametres: ParametresService,
+  ) {}
 
   async envoyer(destinataire: string, message: string): Promise<ResultatTransmission> {
     const compte = this.config.get("CIRAS_SMS_COMPTE", { infer: true });
     const secret = this.config.get("CIRAS_SMS_SECRET", { infer: true });
-    const expediteur = this.config.get("CIRAS_SMS_EXPEDITEUR", { infer: true });
+    const expediteur = await this.parametres.expediteurSms();
     const base = this.config.get("CIRAS_SMS_URL", { infer: true }) ?? "https://api.africastalking.com";
     if (!compte || !secret) {
       return { ok: false, erreur: "Passerelle Africa's Talking non configurée.", definitif: true };

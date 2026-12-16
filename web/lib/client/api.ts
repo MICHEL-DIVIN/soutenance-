@@ -198,3 +198,24 @@ export function telechargerExport(parametres: Record<string, string | null | und
     URL.revokeObjectURL(url);
   });
 }
+
+/** Télécharge un fichier produit par l'API (ex. la sauvegarde du super administrateur, CU48). */
+export async function telechargerFichier(chemin: string, nomParDefaut: string): Promise<void> {
+  let reponse: Response;
+  try {
+    reponse = await fetch(urlApi(chemin), { credentials: "include", cache: "no-store" });
+  } catch {
+    throw new ErreurClient(MESSAGE_RESEAU, 0, "RESEAU");
+  }
+  if (!reponse.ok) {
+    const donnees = await reponse.json().catch(() => null);
+    throw new ErreurClient(donnees?.erreur ?? "Téléchargement impossible.", reponse.status, donnees?.code);
+  }
+  const nom = reponse.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? nomParDefaut;
+  const url = URL.createObjectURL(await reponse.blob());
+  const lien = document.createElement("a");
+  lien.href = url;
+  lien.download = nom;
+  lien.click();
+  URL.revokeObjectURL(url);
+}

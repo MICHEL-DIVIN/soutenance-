@@ -1,12 +1,13 @@
 import { EnseignantEntity } from "../identity/entities/enseignant.entity.js";
 import { EtudiantEntity } from "../identity/entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "../identity/entities/personnel-administratif.entity.js";
+import { AdministrateurEntity } from "../identity/entities/administrateur.entity.js";
 import type { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
 
 /** Reproduit `lib/domain.ts::Role`. */
-export type Role = "etudiant" | "enseignant" | "scolarite" | "direction";
+export type Role = "etudiant" | "enseignant" | "scolarite" | "direction" | "administrateur";
 
-export const TOUS_LES_ROLES: readonly Role[] = ["etudiant", "enseignant", "scolarite", "direction"];
+export const TOUS_LES_ROLES: readonly Role[] = ["etudiant", "enseignant", "scolarite", "direction", "administrateur"];
 
 /**
  * Porte de `lib/server/contexte.ts::rolesDe` : le rôle n'est jamais stocké, toujours dérivé du type
@@ -15,6 +16,9 @@ export const TOUS_LES_ROLES: readonly Role[] = ["etudiant", "enseignant", "scola
  */
 export function deriverRoles(utilisateur: UtilisateurEntity): Role[] {
   if (utilisateur instanceof EtudiantEntity) return ["etudiant"];
+
+  // Le super administrateur ne cumule rien : gérer les comptes ne donne aucun droit sur le métier.
+  if (utilisateur instanceof AdministrateurEntity) return ["administrateur"];
 
   if (utilisateur instanceof PersonnelAdministratifEntity) {
     return [utilisateur.fonction === "Direction" ? "direction" : "scolarite"];

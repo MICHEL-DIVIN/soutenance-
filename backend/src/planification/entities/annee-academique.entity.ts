@@ -18,4 +18,11 @@ export class AnneeAcademiqueEntity {
 
   @Column("date")
   dateFin!: string;
+
+  /** Archivée par le super administrateur (CU48) : une année terminée qui ne se modifie plus (RG44). */
+  @Column("timestamptz", { nullable: true })
+  archiveeLe?: Date | null;
+
+  @Column("text", { nullable: true })
+  archiveePar?: string | null;
 }

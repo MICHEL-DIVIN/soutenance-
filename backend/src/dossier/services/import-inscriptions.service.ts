@@ -14,6 +14,7 @@ import { EtudiantsService } from "./etudiants.service.js";
 import { analyserListe, cleIdentite, decoderFichier, normaliserLibelle, type SaisieInscription } from "../import/liste-inscriptions.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { FORMAT_MATRICULE } from "../matricule.js";
+import { exigerAnneeOuverte } from "../../systeme/annee-ouverte.js";
 
 export type Verdict = "creation" | "reinscription" | "deja_inscrit" | "doublon" | "rejet";
 
@@ -62,6 +63,7 @@ export class ImportInscriptionsService {
     const annees = await manager.getRepository(AnneeAcademiqueEntity).find();
     const annee = anneeId ? annees.find((a) => a.id === anneeId) : periodeCouranteOuProchaine(annees, dateDuJour());
     if (!annee) throw anneeId ? new IntrouvableException("Année académique introuvable.") : new InvalideException("Aucune année académique n'est configurée.");
+    await exigerAnneeOuverte(manager, annee.id);
     return annee;
   }
 

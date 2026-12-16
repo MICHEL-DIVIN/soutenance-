@@ -39,7 +39,7 @@ import {
   trancheTemporelle,
 } from "../regles.js";
 import { calculerHmacQR, genererSecretSeance, hmacValide } from "../qr-code.js";
-import { resoudreCampus } from "../campus.js";
+import { ParametresService } from "../../systeme/parametres.service.js";
 import type { PresenceManuelleDto } from "../dto/presences-manuelles.dto.js";
 import type { ScanDiffereItemDto } from "../dto/scanner-differe.dto.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
@@ -56,6 +56,7 @@ export class PointageService {
     private readonly seanceVues: SeanceVueService,
     private readonly avis: AvisPushService,
     private readonly sessionsAuth: SessionService,
+    private readonly parametres: ParametresService,
   ) {}
 
   /** Marge conservée après la fin d'un cours avant que la session web de la tablette de salle ne tombe. */
@@ -148,7 +149,7 @@ export class PointageService {
     if (!qrRecentA(analyse.tranche, new Date())) throw new QrExpireException();
 
     if (position.lat === undefined || position.lng === undefined) throw new PositionRequiseException();
-    const campus = resoudreCampus(this.config);
+    const campus = await this.parametres.campus();
     const geo = decisionGeofence({ lat: position.lat, lng: position.lng, precision: position.precision }, campus);
     if (!geo.ok) throw new HorsPerimetreException();
 
@@ -208,7 +209,7 @@ export class PointageService {
     }
 
     if (item.lat === undefined || item.lng === undefined) throw new PositionRequiseException();
-    const campus = resoudreCampus(this.config);
+    const campus = await this.parametres.campus();
     const geo = decisionGeofence({ lat: item.lat, lng: item.lng, precision: item.precision }, campus);
     if (!geo.ok) throw new HorsPerimetreException();
 

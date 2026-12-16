@@ -6,6 +6,7 @@ import type {
   EmploiDuTemps,
   EvenementAcademique,
   ModeValidation,
+  Role,
   RoleBureau,
   Salle,
   Semestre,
@@ -292,6 +293,8 @@ export type CompteEtudiantVue = {
   appareilDecrit: string | null;
   activeLe: string | null;
   telephoneRenseigne: boolean;
+  /** Année d'inscription terminée sans réinscription : connexion refusée jusqu'à la réinscription. */
+  expire: boolean;
 };
 
 /** CU9 - verdict d'une ligne de la liste des inscriptions importée. */
@@ -316,3 +319,50 @@ export type RapportImport = {
   }[];
   totaux: Record<VerdictImport, number> & { sansTelephone: number };
 };
+
+/** CU40 - un compte vu par le super administrateur (tous types confondus). */
+export type CompteAdministrationVue = {
+  id: string;
+  type: "etudiant" | "enseignant" | "personnel" | "administrateur";
+  nom: string;
+  prenom: string;
+  identifiant: string;
+  roles: Role[];
+  fonction: string | null;
+  statutCompte: StatutCompte;
+  expire: boolean;
+  dernierAcces: string | null;
+};
+
+/** CU46 : session ouverte d'un compte (jamais le jeton). */
+export type SessionAdministrationVue = { id: string; client: "web" | "mobile"; ouverteLe: string; expireLe: string };
+
+/** CU44 : une ligne du journal des actions. */
+export type EntreeJournalVue = { id: string; date: string; auteur: string; action: string; libelle: string; cible: string | null; details: string | null };
+
+/** CU45 : réglages de la plateforme. */
+export type ParametreVue = {
+  cle: "geofence" | "campus_lat" | "campus_lng" | "campus_rayon" | "sms_expediteur";
+  libelle: string;
+  valeur: string | number | null;
+  source: "plateforme" | "serveur";
+  modifieLe: string | null;
+  modifiePar: string | null;
+};
+export type ParametresVue = { parametres: ParametreVue[]; lectureSeule: { fuseau: string; fournisseurSms: string | null } };
+
+/** CU47 : état de la plateforme. */
+export type SurveillanceVue = {
+  serveur: { demarreLe: string; versionNode: string; memoireMo: number };
+  base: { ok: boolean; latenceMs: number | null; tailleMo: number | null };
+  sms: {
+    fournisseur: string | null;
+    enAttente: number;
+    sur7Jours: Record<string, number>;
+    derniersEchecs: { id: string; date: string; objet: string; statut: string; tentatives: number; erreur: string | null }[];
+  };
+  traitements: { cle: string; libelle: string; frequence: string; dernierSucces: string | null; derniereErreur: string | null; erreur: string | null }[];
+};
+
+/** CU48 : année académique vue par le super administrateur, pour l'archivage. */
+export type AnneeArchivageVue = { id: string; libelle: string; dateDebut: string; dateFin: string; terminee: boolean; archiveeLe: string | null; archiveePar: string | null };

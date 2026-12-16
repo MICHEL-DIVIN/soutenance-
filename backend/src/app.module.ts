@@ -14,6 +14,7 @@ import { PointageModule } from "./pointage/pointage.module.js";
 import { SchedulerModule } from "./scheduler/scheduler.module.js";
 import { SuiviModule } from "./suivi/suivi.module.js";
 import { RestitutionModule } from "./restitution/restitution.module.js";
+import { SystemeModule } from "./systeme/systeme.module.js";
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { RestitutionModule } from "./restitution/restitution.module.js";
     ScheduleModule.forRoot(),
     DatabaseModule,
     HealthModule,
+    SystemeModule,
     // AVANT AuthModule : Express essaie les routes dans l'ordre d'enregistrement, et `GET /enseignants/charge`
     // (PlanificationModule) doit passer avant `GET /enseignants/:id` (AuthModule), sinon « charge » est pris pour
     // un identifiant d'enseignant (404). Les gardes globaux, eux, ne dépendent pas de cet ordre.

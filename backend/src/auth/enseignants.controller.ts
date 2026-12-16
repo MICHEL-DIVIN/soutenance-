@@ -3,6 +3,9 @@ import { Roles } from "./decorators/roles.decorator.js";
 import { ComptesService } from "./services/comptes.service.js";
 import { CreerEnseignantDto } from "./dto/creer-enseignant.dto.js";
 import { ModifierEnseignantDto } from "./dto/modifier-enseignant.dto.js";
+import { CurrentUser } from "./decorators/current-user.decorator.js";
+import type { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
+import { JournalService, libelleRoleAdministratif } from "../systeme/journal.service.js";
 
 /** CU21 (création) + gestion du compte (lecture, correction, suspension) - direction uniquement : la gestion
  * du personnel enseignant est une prérogative de la direction, à la différence des comptes étudiants
@@ -10,7 +13,10 @@ import { ModifierEnseignantDto } from "./dto/modifier-enseignant.dto.js";
 @Roles("direction")
 @Controller("enseignants")
 export class EnseignantsController {
-  constructor(private readonly comptes: ComptesService) {}
+  constructor(
+    private readonly comptes: ComptesService,
+    private readonly journal: JournalService,
+  ) {}
 
   @Get()
   lister(@Query("recherche") recherche?: string) {
@@ -19,8 +25,11 @@ export class EnseignantsController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async creer(@Body() corps: CreerEnseignantDto) {
-    return this.comptes.creerEnseignant(corps);
+  async creer(@Body() corps: CreerEnseignantDto, @CurrentUser() auteur: UtilisateurEntity) {
+    const resultat = await this.comptes.creerEnseignant(corps);
+    const role = corps.roleAdministratif ? `, rôle ${libelleRoleAdministratif(corps.roleAdministratif)}` : "";
+    await this.journal.noter(auteur, "compte_cree", `${resultat.matricule} (${corps.prenom} ${corps.nom})`, `Enseignant${role}`);
+    return resultat;
   }
 
   @Get(":id")
@@ -29,28 +38,37 @@ export class EnseignantsController {
   }
 
   @Patch(":id")
-  modifier(@Param("id") id: string, @Body() dto: ModifierEnseignantDto) {
-    return this.comptes.modifierEnseignant(id, dto);
+  async modifier(@Param("id") id: string, @Body() dto: ModifierEnseignantDto, @CurrentUser() auteur: UtilisateurEntity) {
+    // RG39 : le service pédagogique peut aussi donner ou retirer le rôle ; le changement est tracé comme ailleurs.
+    const avant = dto.roleAdministratif !== undefined ? (await this.comptes.compteEnseignant(id)).roleAdministratif : undefined;
+    const vue = await this.comptes.modifierEnseignant(id, dto);
+    if (dto.roleAdministratif !== undefined && (avant ?? null) !== (vue.roleAdministratif ?? null)) {
+      await this.journal.noterSurCompte(auteur, "role_modifie", id, `${libelleRoleAdministratif(avant)} → ${libelleRoleAdministratif(vue.roleAdministratif)}`);
+    }
+    return vue;
   }
 
   @Post(":id/suspension")
   @HttpCode(HttpStatus.OK)
-  async suspendre(@Param("id") id: string) {
+  async suspendre(@Param("id") id: string, @CurrentUser() auteur: UtilisateurEntity) {
     await this.comptes.suspendreEnseignant(id);
+    await this.journal.noterSurCompte(auteur, "compte_suspendu", id);
     return { ok: true };
   }
 
   @Post(":id/reactivation")
   @HttpCode(HttpStatus.OK)
-  async reactiver(@Param("id") id: string) {
+  async reactiver(@Param("id") id: string, @CurrentUser() auteur: UtilisateurEntity) {
     await this.comptes.reactiverEnseignant(id);
+    await this.journal.noterSurCompte(auteur, "compte_reactive", id);
     return { ok: true };
   }
 
   @Post(":id/reinitialisation-appareil")
   @HttpCode(HttpStatus.OK)
-  async reinitialiserAppareil(@Param("id") id: string) {
+  async reinitialiserAppareil(@Param("id") id: string, @CurrentUser() auteur: UtilisateurEntity) {
     await this.comptes.reinitialiserAppareilEnseignant(id);
+    await this.journal.noterSurCompte(auteur, "telephone_reinitialise", id);
     return { ok: true };
   }
 }

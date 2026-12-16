@@ -10,6 +10,8 @@ import { DataSource, In, Repository } from "typeorm";
 import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "../../identity/entities/personnel-administratif.entity.js";
+import { AdministrateurEntity } from "../../identity/entities/administrateur.entity.js";
+import { compteEtudiantExpire } from "../expiration-compte.js";
 import { profilDe, type ProfilSession, type SituationEtudiant } from "../../identity/profil.js";
 import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
@@ -29,7 +31,7 @@ import {
   verifierMotDePasse,
 } from "../securite.js";
 import type { ClientSession } from "../entities/enums.js";
-import { CompteNonActiveException, CompteSuspenduException, ClientNonAutoriseException, CodeInvalideException, IdentifiantsIncorrectsException } from "../exceptions.js";
+import { CompteExpireException, CompteNonActiveException, CompteSuspenduException, ClientNonAutoriseException, CodeInvalideException, IdentifiantsIncorrectsException } from "../exceptions.js";
 import { InvalideException } from "../../common/exceptions/domain-exception.js";
 
 export type ResultatConnexion = { profil: ProfilSession; roles: Role[]; jeton: string; client: ClientSession };
@@ -58,7 +60,10 @@ export class AuthService {
       throw new IdentifiantsIncorrectsException();
     }
     if (utilisateur.statutCompte === "suspendu") throw new CompteSuspenduException();
-    if (client === "mobile" && utilisateur instanceof PersonnelAdministratifEntity) throw new ClientNonAutoriseException();
+    // RG-COMPTE-EXP : vérifié après le mot de passe, pour ne rien révéler d'un compte à qui ne le connaît pas.
+    if (utilisateur instanceof EtudiantEntity && (await compteEtudiantExpire(this.dataSource.manager, utilisateur.id, aujourdhui()))) throw new CompteExpireException();
+    // Le personnel administratif et le super administrateur travaillent sur le web uniquement.
+    if (client === "mobile" && (utilisateur instanceof PersonnelAdministratifEntity || utilisateur instanceof AdministrateurEntity)) throw new ClientNonAutoriseException();
 
     const { jeton } = await this.sessions.creer(utilisateur.id, client);
     utilisateur.echecsConnexion = 0;
@@ -178,6 +183,7 @@ export class AuthService {
   async activation(matricule: string, motDePasse: string, identifiantAppareil: string, appareilDecrit: string): Promise<ResultatConnexion> {
     const utilisateur = await this.etudiants.findOne({ where: { matricule: lireMatricule(matricule) ?? matricule.trim().toUpperCase(), statutCompte: "en_attente_activation" } });
     if (!utilisateur) throw new InvalideException("Matricule inconnu, ou compte déjà activé.");
+    if (await compteEtudiantExpire(this.dataSource.manager, utilisateur.id, aujourdhui())) throw new CompteExpireException();
 
     const erreur = erreurRobustesse(motDePasse);
     if (erreur) throw new InvalideException(erreur);
