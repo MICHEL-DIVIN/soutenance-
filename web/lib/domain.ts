@@ -1,7 +1,7 @@
 // Types du modèle de classes CIRAS (18 classes), partagés entre l'API et le web.
 
 export type StatutCompte = "en_attente_activation" | "actif" | "suspendu";
-export type TypeUtilisateur = "etudiant" | "enseignant" | "personnel";
+export type TypeUtilisateur = "etudiant" | "enseignant" | "personnel" | "administrateur";
 export type FonctionAdministrative = "Gestionnaire de scolarité" | "Direction";
 
 type UtilisateurBase = {
@@ -209,13 +209,14 @@ export type BureauDeClasse = {
 };
 
 // Rôles applicatifs (acteurs du modèle des cas d'utilisation), dérivés des classes.
-export type Role = "etudiant" | "enseignant" | "scolarite" | "direction";
+export type Role = "etudiant" | "enseignant" | "scolarite" | "direction" | "administrateur";
 
 export const ROLE_ESPACE: Record<Role, string> = {
   etudiant: "/etudiant",
   enseignant: "/enseignant",
   scolarite: "/scolarite",
   direction: "/direction",
+  administrateur: "/administration",
 };
 
 export const ROLE_LIBELLE: Record<Role, string> = {
@@ -223,6 +224,7 @@ export const ROLE_LIBELLE: Record<Role, string> = {
   enseignant: "Enseignant",
   scolarite: "Gestionnaire de scolarité",
   direction: "Direction pédagogique",
+  administrateur: "Super administrateur",
 };
 
 export const LIBELLE_STATUT_COMPTE: Record<StatutCompte, string> = {

@@ -9,6 +9,7 @@ import { genererId } from "../../common/util/id-generator.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import type { CreerInscriptionDto, ModifierInscriptionDto } from "../dto/inscription.dto.js";
+import { exigerAnneeOuverte } from "../../systeme/annee-ouverte.js";
 
 const DEJA_INSCRIT = "Cet étudiant est déjà inscrit pour cette année : changez la classe de son inscription au lieu d'en créer une seconde.";
 
@@ -29,6 +30,7 @@ export class InscriptionsService {
     if (!(await this.classes.exists({ where: { id: dto.classeId } }))) throw new IntrouvableException("Classe introuvable.");
     const annee = await this.annees.findOne({ where: { id: dto.anneeId } });
     if (!annee) throw new IntrouvableException("Année académique introuvable.");
+    await exigerAnneeOuverte(this.annees.manager, annee.id);
     if (dto.dateInscription > annee.dateFin) throw new InvalideException(`La date d'inscription est postérieure à la fin de l'année « ${annee.libelle} ».`);
     if (await this.inscriptions.exists({ where: { etudiantId: dto.etudiantId, anneeId: dto.anneeId } })) throw new ConflitException(DEJA_INSCRIT);
     return avecContrainteFk(() => this.inscriptions.save(this.inscriptions.create(Object.assign({ id: genererId("ins"), statut: dto.statut ?? "actif" }, dto))), DEJA_INSCRIT);
@@ -38,6 +40,7 @@ export class InscriptionsService {
   async modifier(id: string, dto: ModifierInscriptionDto) {
     const i = await this.inscriptions.findOne({ where: { id } });
     if (!i) throw new IntrouvableException("Inscription introuvable.");
+    await exigerAnneeOuverte(this.inscriptions.manager, i.anneeId);
     if (dto.classeId !== undefined && !(await this.classes.exists({ where: { id: dto.classeId } }))) throw new IntrouvableException("Classe introuvable.");
     Object.assign(i, dto);
     return this.inscriptions.save(i);

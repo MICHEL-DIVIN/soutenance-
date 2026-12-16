@@ -12,10 +12,12 @@ function uneSession(surcharge: Partial<SessionEntity> = {}, statutCompte = "acti
   return { id: "ses_1", tokenHash: hacherJeton("jeton"), utilisateurId: "usr_1", utilisateur, expiresAt: new Date(Date.now() + 3_600_000), ...surcharge } as SessionEntity;
 }
 
-function service(session: SessionEntity | null) {
+function service(session: SessionEntity | null, inscriptions = { inscriptions: 0, valides: 0 }) {
   const findOne = vi.fn().mockResolvedValue(session);
   const del = vi.fn().mockResolvedValue(undefined);
-  const repo = { findOne, delete: del } as unknown as Repository<SessionEntity>;
+  // Aucune inscription : la règle d'expiration ne s'applique pas (voir expiration-compte.ts).
+  const manager = { query: vi.fn().mockResolvedValue([inscriptions]) };
+  const repo = { findOne, delete: del, manager } as unknown as Repository<SessionEntity>;
   return { service: new SessionService(repo), findOne, del };
 }
 
@@ -90,5 +92,15 @@ describe("SessionService.resoudre - cache", () => {
     expect(await s.resoudre("jeton")).toBeNull();
     expect(await s.resoudre("jeton")).toBeNull();
     expect(findOne).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuse la session d'un étudiant dont l'année d'inscription est terminée (RG-COMPTE-EXP)", async () => {
+    const { service: s } = service(uneSession(), { inscriptions: 1, valides: 0 });
+    expect(await s.resoudre("jeton")).toBeNull();
+  });
+
+  it("garde la session d'un étudiant réinscrit pour l'année en cours", async () => {
+    const { service: s } = service(uneSession(), { inscriptions: 2, valides: 1 });
+    expect(await s.resoudre("jeton")).not.toBeNull();
   });
 });

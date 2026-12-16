@@ -8,6 +8,7 @@ import { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
 import { EnseignantEntity } from "../identity/entities/enseignant.entity.js";
 import { EtudiantEntity } from "../identity/entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "../identity/entities/personnel-administratif.entity.js";
+import { AdministrateurEntity } from "../identity/entities/administrateur.entity.js";
 import { ParentEntity } from "../identity/entities/parent.entity.js";
 import { SessionEntity } from "../auth/entities/session.entity.js";
 import { CodeVerificationEntity } from "../auth/entities/code-verification.entity.js";
@@ -49,6 +50,7 @@ const dataSource = new DataSource({
     EnseignantEntity,
     EtudiantEntity,
     PersonnelAdministratifEntity,
+    AdministrateurEntity,
     ParentEntity,
     SessionEntity,
     CodeVerificationEntity,
@@ -84,6 +86,16 @@ async function creerSiAbsent<T extends { identifiant: string }>(repo: import("ty
 async function main() {
   await dataSource.initialize();
   const motDePasseHash = await hacherMotDePasse(MOT_DE_PASSE_DEMO);
+
+  await creerSiAbsent(dataSource.getRepository(AdministrateurEntity), "ADMIN", async (): Promise<Partial<AdministrateurEntity>> => ({
+    id: genererId("usr"),
+    identifiant: "ADMIN",
+    nom: "Administrateur",
+    prenom: "CIRAS",
+    contact: "+242060000100",
+    statutCompte: "actif",
+    motDePasseHash,
+  }));
 
   await creerSiAbsent(dataSource.getRepository(PersonnelAdministratifEntity), "DIRECTION", async (): Promise<Partial<PersonnelAdministratifEntity>> => ({
     id: genererId("usr"),

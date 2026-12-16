@@ -14,6 +14,7 @@ import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academ
 import { DepartementEntity } from "../../planification/entities/departement.entity.js";
 import { periodeCourante } from "../../planification/regles.js";
 import { aujourdhui } from "../../common/util/dates.js";
+import { etudiantsExpires } from "../expiration-compte.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 
 /** `"{3 chiffres}Ci{3 chiffres}ra"` - format fixe garantissant `erreurRobustesse` (lettres + chiffres), pas
@@ -37,9 +38,11 @@ export type CompteEtudiantVue = {
   appareilDecrit: string | null;
   activeLe: string | null;
   telephoneRenseigne: boolean;
+  /** RG-COMPTE-EXP : année d'inscription terminée sans réinscription. */
+  expire: boolean;
 };
 
-function versVue(e: EtudiantEntity): CompteEtudiantVue {
+function versVue(e: EtudiantEntity, expire = false): CompteEtudiantVue {
   return {
     id: e.id,
     nom: e.nom,
@@ -52,6 +55,7 @@ function versVue(e: EtudiantEntity): CompteEtudiantVue {
     appareilDecrit: e.appareilDecrit,
     activeLe: e.activeLe ? e.activeLe.toISOString() : null,
     telephoneRenseigne: e.contact !== null,
+    expire,
   };
 }
 
@@ -186,14 +190,14 @@ export class ComptesService {
    * `identifiant`) avec un filtre en mémoire sur `nom`/`prenom` une fois les lignes chargées.
    */
   async listerComptesEtudiants(recherche?: string): Promise<CompteEtudiantVue[]> {
-    const etudiants = await this.etudiants.find();
+    const [etudiants, expires] = await Promise.all([this.etudiants.find(), etudiantsExpires(this.dataSource.manager, aujourdhui())]);
     const filtres = !recherche
       ? etudiants
       : etudiants.filter((e) => {
           const m = recherche.toLowerCase();
           return e.nom.toLowerCase().includes(m) || e.prenom.toLowerCase().includes(m) || e.matricule.toLowerCase().includes(m) || e.identifiant.toLowerCase().includes(m);
         });
-    return filtres.sort((a, b) => a.nom.localeCompare(b.nom)).map(versVue);
+    return filtres.sort((a, b) => a.nom.localeCompare(b.nom)).map((e) => versVue(e, expires.has(e.id)));
   }
 
   private async trouverEtudiant(id: string): Promise<EtudiantEntity> {

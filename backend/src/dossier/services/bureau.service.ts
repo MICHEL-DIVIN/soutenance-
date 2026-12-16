@@ -12,6 +12,7 @@ import { InscriptionsService } from "./inscriptions.service.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { aujourdhui } from "../../common/util/dates.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
+import { exigerAnneeOuverte } from "../../systeme/annee-ouverte.js";
 
 const LIBELLE_ROLE: Record<RoleBureau, string> = { delegue: "délégué", sous_delegue: "sous-délégué" };
 
@@ -35,6 +36,7 @@ export class BureauService {
     if (!(await this.classes.exists({ where: { id: dto.classeId } }))) throw new IntrouvableException("Classe introuvable.");
     const annee = await this.annees.findOne({ where: { id: dto.anneeId } });
     if (!annee) throw new IntrouvableException("Année académique introuvable.");
+    await exigerAnneeOuverte(this.annees.manager, annee.id);
     if (!(await this.etudiants.exists({ where: { id: dto.etudiantId } }))) throw new IntrouvableException("Étudiant introuvable.");
     if (!(await this.inscriptions.estInscrit(dto.etudiantId, dto.classeId, dto.anneeId))) {
       throw new InvalideException("Cet étudiant n'est pas inscrit dans cette classe pour cette année.");

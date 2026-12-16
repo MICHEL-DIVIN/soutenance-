@@ -7,6 +7,7 @@ import { AvisPushService } from "./avis-push.service.js";
 import { AvisService } from "./avis.service.js";
 import { combinerDateHeure } from "../pointage/regles.js";
 import { ajouterJours, aujourdhui } from "../common/util/dates.js";
+import { EtatTraitementsService } from "../systeme/etat-traitements.service.js";
 
 /** Combien de temps avant le début d'une séance la classe et l'enseignant sont prévenus. */
 export const RAPPEL_AVANT_SEANCE_MINUTES = 30;
@@ -29,6 +30,7 @@ export class RappelsService {
     @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
     private readonly avisPush: AvisPushService,
     private readonly avis: AvisService,
+    private readonly etats: EtatTraitementsService,
   ) {}
 
   @Interval(60_000)
@@ -43,7 +45,9 @@ export class RappelsService {
         if (reste <= 0 || reste > RAPPEL_AVANT_SEANCE_MINUTES || (await this.avis.existe(`rappel:${s.id}`))) continue;
         await this.avisPush.rappelSeance(s.id, Math.ceil(reste));
       }
+      this.etats.succes("rappels");
     } catch (erreur) {
+      this.etats.echec("rappels", erreur);
       this.logger.warn(`Rappels de séance non envoyés : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
     }
   }

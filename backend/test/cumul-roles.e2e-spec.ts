@@ -5,6 +5,7 @@ import type { DataSource, Repository } from "typeorm";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
+import { AdministrateurEntity } from "../src/identity/entities/administrateur.entity.js";
 import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
 import { DepartementEntity } from "../src/planification/entities/departement.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
@@ -31,6 +32,7 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
   let departementId: string;
 
   let cookieDirection: string;
+  let cookieAdmin: string;
   let cookieA: string;
   let enseignantA: { id: string; identifiant: string };
   let enseignantB: { id: string; identifiant: string };
@@ -57,9 +59,9 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
     return { id: e.id, identifiant };
   }
 
-  /** Change le rôle administratif de A par l'écran Direction (PATCH /enseignants/:id), comme dans l'application. */
+  /** Change le rôle administratif de A par l'espace du super administrateur (CU42), comme dans l'application. */
   async function donnerRole(roleAdministratif: "Gestionnaire de scolarité" | "Direction" | null) {
-    await http().patch(`/enseignants/${enseignantA.id}`).set("Cookie", cookieDirection).send({ roleAdministratif }).expect(200);
+    await http().patch(`/administration/enseignants/${enseignantA.id}/role`).set("Cookie", cookieAdmin).send({ roleAdministratif }).expect(200);
   }
 
   async function mesSeancesDuJour(cookie: string): Promise<string[]> {
@@ -79,6 +81,14 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
     await utilisateurs.manager.save(direction);
     idsUtilisateurs.push(direction.id);
     cookieDirection = await connexion(direction.identifiant);
+
+    const admin = utilisateurs.manager.create(AdministrateurEntity, {
+      id: genererId("usr"), identifiant: `e2e_cumul_admin_${Date.now()}`, nom: "Test", prenom: "Admin",
+      contact: numeroTest(), statutCompte: "actif", motDePasseHash: await hacherMotDePasse("Azerty12"),
+    });
+    await utilisateurs.manager.save(admin);
+    idsUtilisateurs.push(admin.id);
+    cookieAdmin = await connexion(admin.identifiant);
 
     enseignantA = await creerEnseignant();
     enseignantB = await creerEnseignant();
@@ -186,8 +196,8 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
   });
 
   it("8. un seul rôle administratif à la fois : une valeur inconnue est refusée", async () => {
-    await http().patch(`/enseignants/${enseignantA.id}`).set("Cookie", cookieDirection).send({ roleAdministratif: "Comptable" }).expect(400);
-    await http().patch(`/enseignants/${enseignantA.id}`).set("Cookie", cookieDirection).send({ roleAdministratif: ["Direction", "Gestionnaire de scolarité"] }).expect(400);
+    await http().patch(`/administration/enseignants/${enseignantA.id}/role`).set("Cookie", cookieAdmin).send({ roleAdministratif: "Comptable" }).expect(400);
+    await http().patch(`/administration/enseignants/${enseignantA.id}/role`).set("Cookie", cookieAdmin).send({ roleAdministratif: ["Direction", "Gestionnaire de scolarité"] }).expect(400);
   });
 
   it("9. retrait du rôle : retour immédiat au seul rôle d'enseignant, la séance en cours continue", async () => {
@@ -216,7 +226,15 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
 
   it("10. l'enseignant ne peut pas s'attribuer lui-même un rôle administratif", async () => {
     await http().patch(`/enseignants/${enseignantA.id}`).set("Cookie", cookieA).send({ roleAdministratif: "Direction" }).expect(403);
+    await http().patch(`/administration/enseignants/${enseignantA.id}/role`).set("Cookie", cookieA).send({ roleAdministratif: "Direction" }).expect(403);
     const moi = await http().get("/auth/moi").set("Cookie", cookieA).expect(200);
     expect(moi.body.roles).toEqual(["enseignant"]);
+  });
+
+  it("11. le service pédagogique attribue aussi le rôle depuis la fiche enseignant (RG39)", async () => {
+    await http().patch(`/enseignants/${enseignantA.id}`).set("Cookie", cookieDirection).send({ roleAdministratif: "Gestionnaire de scolarité" }).expect(200);
+    expect((await http().get("/auth/moi").set("Cookie", cookieA).expect(200)).body.roles).toEqual(["enseignant", "scolarite"]);
+    await http().patch(`/enseignants/${enseignantA.id}`).set("Cookie", cookieDirection).send({ roleAdministratif: null }).expect(200);
+    expect((await http().get("/auth/moi").set("Cookie", cookieA).expect(200)).body.roles).toEqual(["enseignant"]);
   });
 });

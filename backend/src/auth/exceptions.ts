@@ -21,6 +21,13 @@ export class CompteSuspenduException extends DomainException {
   }
 }
 
+/** Le compte étudiant expire avec l'année académique de sa dernière inscription : la réinscription le rouvre. */
+export class CompteExpireException extends DomainException {
+  constructor() {
+    super(403, "Votre compte a expiré avec la fin de l'année académique. Faites-vous réinscrire auprès du service de la scolarité.", "COMPTE_EXPIRE");
+  }
+}
+
 export class ClientNonAutoriseException extends DomainException {
   constructor() {
     super(403, "Ce type de compte ne peut pas se connecter depuis cette application.", "CLIENT_NON_AUTORISE");

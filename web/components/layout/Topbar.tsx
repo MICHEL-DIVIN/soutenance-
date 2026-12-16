@@ -16,7 +16,7 @@ import { useDeconnexion } from "./deconnexion";
 import { useVisiteGuidee } from "./VisiteGuidee";
 
 /** Libellés courts du bouton de changement d'espace (l'en-tête est étroit ; le menu du profil garde le libellé complet). */
-const ESPACE_COURT: Record<Role, string> = { etudiant: "Étudiant", enseignant: "Enseignant", scolarite: "Scolarité", direction: "Direction" };
+const ESPACE_COURT: Record<Role, string> = { etudiant: "Étudiant", enseignant: "Enseignant", scolarite: "Scolarité", direction: "Direction", administrateur: "Administration" };
 
 function dateDuJour() {
   const s = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -110,45 +110,50 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
         <p className="mt-0.5 truncate text-[13px] font-medium text-ink-muted">{dateDuJour()}</p>
       </div>
 
-      <div ref={searchRef} data-visite="recherche" className="relative ml-auto hidden w-full max-w-[340px] flex-1 md:block">
-        <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" />
-        <input
-          type="search"
-          role="combobox"
-          aria-label="Rechercher dans l’application"
-          aria-haspopup="listbox"
-          aria-controls="recherche-resultats"
-          aria-expanded={rechercheActive && recherche.trim().length > 0}
-          onFocus={() => setRechercheActive(true)}
-          onChange={(e) => setRecherche(e.target.value)}
-          value={recherche}
-          placeholder={role === "scolarite" ? "Rechercher un élève, une classe…" : "Rechercher une classe, une UE…"}
-          className="h-11 w-full rounded-full border border-border/70 bg-surface pl-11 pr-4 text-sm text-ink shadow-sm outline-none transition placeholder:text-ink-muted focus:border-accent/40 focus:ring-4 focus:ring-accent/10"
-        />
-        {rechercheActive && recherche.trim() && (
-          <div id="recherche-resultats" role="listbox" className="select-panel-enter absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-border bg-surface p-2 shadow-xl">
-            {role === "scolarite" && (etudiants ?? []).slice(0, 4).map((etudiant) => (
-              <Link key={etudiant.id} href={`/scolarite/etudiants/${etudiant.id}`} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><GraduationCap size={17} /></span>
-                <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink">{etudiant.prenom} {etudiant.nom}</span><span className="block truncate text-xs text-ink-muted">{etudiant.matricule} · {etudiant.inscription?.classe ?? "Sans classe"}</span></span>
-              </Link>
-            ))}
-            {(referentiel?.classes ?? []).filter((c) => c.nom.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).slice(0, 3).map((c) => (
-              <Link key={c.id} href={role === "scolarite" ? `/scolarite/etudiants?classeId=${encodeURIComponent(c.id)}` : role === "enseignant" ? `/enseignant/seances?classeId=${encodeURIComponent(c.id)}` : role === "etudiant" ? "/etudiant/emploi-du-temps" : `/direction/emploi-du-temps?classeId=${encodeURIComponent(c.id)}`} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-ink-muted"><GraduationCap size={17} /></span><span className="text-sm font-medium text-ink">{c.nom}<span className="ml-2 text-xs font-normal text-ink-muted">Classe</span></span>
-              </Link>
-            ))}
-            {(referentiel?.ues ?? []).filter((ue) => `${ue.code} ${ue.nom}`.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).slice(0, 3).map((ue) => (
-              <Link key={ue.id} href={role === "enseignant" ? `/enseignant/seances?ueId=${encodeURIComponent(ue.id)}` : role === "etudiant" ? "/etudiant/emploi-du-temps" : role === "scolarite" ? "/scolarite/etudiants" : "/direction/ues"} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-ink-muted"><BookOpen size={17} /></span><span className="min-w-0 truncate text-sm font-medium text-ink">{ue.code} · {ue.nom}<span className="ml-2 text-xs font-normal text-ink-muted">UE</span></span>
-              </Link>
-            ))}
-            {(!referentiel || ((referentiel.classes.filter((c) => c.nom.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).length === 0) && (referentiel.ues.filter((ue) => `${ue.code} ${ue.nom}`.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).length === 0) && (role !== "scolarite" || !etudiants?.length))) && (
-              <p className="px-3 py-3 text-sm text-ink-muted">Aucun résultat pour « {recherche.trim()} »</p>
-            )}
-          </div>
-        )}
-      </div>
+      {/* Le super administrateur ne cherche ni classe ni UE : pas de recherche, l'espace reste aligné à droite. */}
+      {role === "administrateur" ? (
+        <div className="ml-auto" />
+      ) : (
+        <div ref={searchRef} data-visite="recherche" className="relative ml-auto hidden w-full max-w-[340px] flex-1 md:block">
+          <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" />
+          <input
+            type="search"
+            role="combobox"
+            aria-label="Rechercher dans l’application"
+            aria-haspopup="listbox"
+            aria-controls="recherche-resultats"
+            aria-expanded={rechercheActive && recherche.trim().length > 0}
+            onFocus={() => setRechercheActive(true)}
+            onChange={(e) => setRecherche(e.target.value)}
+            value={recherche}
+            placeholder={role === "scolarite" ? "Rechercher un élève, une classe…" : "Rechercher une classe, une UE…"}
+            className="h-11 w-full rounded-full border border-border/70 bg-surface pl-11 pr-4 text-sm text-ink shadow-sm outline-none transition placeholder:text-ink-muted focus:border-accent/40 focus:ring-4 focus:ring-accent/10"
+          />
+          {rechercheActive && recherche.trim() && (
+            <div id="recherche-resultats" role="listbox" className="select-panel-enter absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-border bg-surface p-2 shadow-xl">
+              {role === "scolarite" && (etudiants ?? []).slice(0, 4).map((etudiant) => (
+                <Link key={etudiant.id} href={`/scolarite/etudiants/${etudiant.id}`} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><GraduationCap size={17} /></span>
+                  <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink">{etudiant.prenom} {etudiant.nom}</span><span className="block truncate text-xs text-ink-muted">{etudiant.matricule} · {etudiant.inscription?.classe ?? "Sans classe"}</span></span>
+                </Link>
+              ))}
+              {(referentiel?.classes ?? []).filter((c) => c.nom.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).slice(0, 3).map((c) => (
+                <Link key={c.id} href={role === "scolarite" ? `/scolarite/etudiants?classeId=${encodeURIComponent(c.id)}` : role === "enseignant" ? `/enseignant/seances?classeId=${encodeURIComponent(c.id)}` : role === "etudiant" ? "/etudiant/emploi-du-temps" : `/direction/emploi-du-temps?classeId=${encodeURIComponent(c.id)}`} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-ink-muted"><GraduationCap size={17} /></span><span className="text-sm font-medium text-ink">{c.nom}<span className="ml-2 text-xs font-normal text-ink-muted">Classe</span></span>
+                </Link>
+              ))}
+              {(referentiel?.ues ?? []).filter((ue) => `${ue.code} ${ue.nom}`.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).slice(0, 3).map((ue) => (
+                <Link key={ue.id} href={role === "enseignant" ? `/enseignant/seances?ueId=${encodeURIComponent(ue.id)}` : role === "etudiant" ? "/etudiant/emploi-du-temps" : role === "scolarite" ? "/scolarite/etudiants" : "/direction/ues"} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-ink-muted"><BookOpen size={17} /></span><span className="min-w-0 truncate text-sm font-medium text-ink">{ue.code} · {ue.nom}<span className="ml-2 text-xs font-normal text-ink-muted">UE</span></span>
+                </Link>
+              ))}
+              {(!referentiel || ((referentiel.classes.filter((c) => c.nom.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).length === 0) && (referentiel.ues.filter((ue) => `${ue.code} ${ue.nom}`.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).length === 0) && (role !== "scolarite" || !etudiants?.length))) && (
+                <p className="px-3 py-3 text-sm text-ink-muted">Aucun résultat pour « {recherche.trim()} »</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4 md:ml-0">
         {autresEspaces.map((r, i) => (

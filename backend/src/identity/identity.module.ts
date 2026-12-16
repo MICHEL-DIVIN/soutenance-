@@ -5,6 +5,7 @@ import { EnseignantEntity } from "./entities/enseignant.entity.js";
 import { EtudiantEntity } from "./entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "./entities/personnel-administratif.entity.js";
 import { ParentEntity } from "./entities/parent.entity.js";
+import { AdministrateurEntity } from "./entities/administrateur.entity.js";
 
 /**
  * Entités/repositories « utilisateur » partagés par tous les modules métier (aucun contrôleur ici - voir
@@ -12,7 +13,7 @@ import { ParentEntity } from "./entities/parent.entity.js";
  * résoudre un utilisateur (guards, etc.).
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([UtilisateurEntity, EnseignantEntity, EtudiantEntity, PersonnelAdministratifEntity, ParentEntity])],
+  imports: [TypeOrmModule.forFeature([UtilisateurEntity, EnseignantEntity, EtudiantEntity, PersonnelAdministratifEntity, AdministrateurEntity, ParentEntity])],
   exports: [TypeOrmModule],
 })
 export class IdentityModule {}

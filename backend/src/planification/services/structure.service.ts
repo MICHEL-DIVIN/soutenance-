@@ -23,6 +23,7 @@ import type { CreerUeDto, ModifierUeDto } from "../dto/ue.dto.js";
 import type { CreerChapitreDto, ModifierChapitreDto } from "../dto/chapitre.dto.js";
 import type { CreerSalleDto, ModifierSalleDto } from "../dto/salle.dto.js";
 import type { CreerAnneeDto, ModifierAnneeDto, CreerSemestreDto, ModifierSemestreDto } from "../dto/annee-semestre.dto.js";
+import { exigerAnneeOuverte } from "../../systeme/annee-ouverte.js";
 
 type Periode = { id: string; libelle: string; dateDebut: string; dateFin: string };
 const seChevauchent = (a: { dateDebut: string; dateFin: string }, b: { dateDebut: string; dateFin: string }) => a.dateDebut <= b.dateFin && b.dateDebut <= a.dateFin;
@@ -279,6 +280,7 @@ export class StructureService {
       const repo = m.getRepository(AnneeAcademiqueEntity);
       const a = await repo.findOne({ where: { id } });
       if (!a) throw new IntrouvableException("Année académique introuvable.");
+      await exigerAnneeOuverte(m, id);
       const futur = Object.assign({}, a, dto);
       this.exigerOrdreDates(futur.dateDebut, futur.dateFin);
       await this.exigerAnneeCompatible(m, futur);
@@ -290,6 +292,7 @@ export class StructureService {
   }
   async supprimerAnnee(id: string) {
     await this.trouver(this.annees, id, "Année académique introuvable.");
+    await exigerAnneeOuverte(this.annees.manager, id);
     // Les semestres seraient supprimés en cascade (avec leurs créneaux au brouillon) : on refuse explicitement.
     if (await this.semestres.exists({ where: { anneeId: id } })) throw new ConflitException("Cette année académique est encore référencée par un semestre.");
     await avecContrainteFk(() => this.annees.delete({ id }), "Cette année académique est encore référencée (inscriptions, bureaux de classe).");
@@ -298,6 +301,7 @@ export class StructureService {
   async creerSemestre(dto: CreerSemestreDto) {
     this.exigerOrdreDates(dto.dateDebut, dto.dateFin);
     return this.sousVerrou("semestres", async (m) => {
+      await exigerAnneeOuverte(m, dto.anneeId);
       await this.exigerSemestreCompatible(m, Object.assign({ id: null }, dto));
       const repo = m.getRepository(SemestreEntity);
       return repo.save(repo.create(Object.assign({ id: genererId("sem") }, dto)));
@@ -308,6 +312,8 @@ export class StructureService {
       const repo = m.getRepository(SemestreEntity);
       const s = await repo.findOne({ where: { id } });
       if (!s) throw new IntrouvableException("Semestre introuvable.");
+      await exigerAnneeOuverte(m, s.anneeId);
+      if (dto.anneeId) await exigerAnneeOuverte(m, dto.anneeId);
       const futur = Object.assign({}, s, dto);
       const periodeChange = futur.anneeId !== s.anneeId || futur.cycle !== s.cycle || futur.ordre !== s.ordre || futur.dateDebut !== s.dateDebut || futur.dateFin !== s.dateFin;
       // Les séances d'un semestre sont générées d'après ses dates : les déplacer laisserait des séances hors période.
@@ -321,7 +327,8 @@ export class StructureService {
     });
   }
   async supprimerSemestre(id: string) {
-    await this.trouver(this.semestres, id, "Semestre introuvable.");
+    const semestre = await this.trouver(this.semestres, id, "Semestre introuvable.");
+    await exigerAnneeOuverte(this.semestres.manager, semestre.anneeId);
     // Les créneaux seraient supprimés en cascade : on refuse explicitement.
     if (await this.creneaux.exists({ where: { semestreId: id } })) throw new ConflitException("Ce semestre est encore référencé par un créneau.");
     await avecContrainteFk(() => this.semestres.delete({ id }), "Ce semestre est encore référencé par un créneau.");

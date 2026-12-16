@@ -13,6 +13,7 @@ const MISSION: Record<Role, string> = {
   enseignant: "Démarrez vos séances, faites l'appel par QR code et signez les fiches de cours de vos classes.",
   scolarite: "Suivez l'assiduité, traitez les justificatifs d'absence et tenez à jour le dossier des étudiants.",
   direction: "Organisez l'emploi du temps et suivez l'avancement réel des programmes, classe par classe.",
+  administrateur: "Gérez les comptes et les accès, réglez la plateforme et surveillez sa bonne marche.",
 };
 
 function momentDuJour(): { salut: string; Icone: typeof Sun } {

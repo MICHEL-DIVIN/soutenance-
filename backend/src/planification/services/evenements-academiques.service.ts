@@ -11,6 +11,7 @@ import { genererId } from "../../common/util/id-generator.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { normaliserLibelle } from "../../common/util/texte.js";
 import type { CreerEvenementAcademiqueDto, ModifierEvenementAcademiqueDto } from "../dto/evenement-academique.dto.js";
+import { exigerAnneeOuverte } from "../../systeme/annee-ouverte.js";
 
 /**
  * CU37 - calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
@@ -28,6 +29,7 @@ export class EvenementsAcademiquesService {
 
   async creer(dto: CreerEvenementAcademiqueDto) {
     this.verifierDates(dto.dateDebut, dto.dateFin);
+    await exigerAnneeOuverte(this.evenements.manager, dto.anneeId);
     await this.verifierCoherence({ id: null, anneeId: dto.anneeId, type: dto.type, libelle: dto.libelle, dateDebut: dto.dateDebut, dateFin: dto.dateFin });
     const cree = await this.evenements.save(this.evenements.create(Object.assign({ id: genererId("eva") }, dto)));
     const seancesAnnulees = await this.annulerSeancesSuspendues(cree);
@@ -37,6 +39,8 @@ export class EvenementsAcademiquesService {
   async modifier(id: string, dto: ModifierEvenementAcademiqueDto) {
     const e = await this.evenements.findOne({ where: { id } });
     if (!e) throw new IntrouvableException("Événement académique introuvable.");
+    await exigerAnneeOuverte(this.evenements.manager, e.anneeId);
+    if (dto.anneeId) await exigerAnneeOuverte(this.evenements.manager, dto.anneeId);
     this.verifierDates(dto.dateDebut ?? e.dateDebut, dto.dateFin ?? e.dateFin);
     await this.verifierCoherence(Object.assign({}, e, dto));
     Object.assign(e, dto);
@@ -48,6 +52,7 @@ export class EvenementsAcademiquesService {
   async supprimer(id: string) {
     const e = await this.evenements.findOne({ where: { id } });
     if (!e) throw new IntrouvableException("Événement académique introuvable.");
+    await exigerAnneeOuverte(this.evenements.manager, e.anneeId);
     await this.evenements.delete({ id });
     // Volontairement asymétrique : supprimer/raccourcir un événement ne « réanime » jamais une séance déjà
     // annulée par lui - resurgir automatiquement une séance dont la fenêtre est peut-être déjà passée (ou

@@ -1,5 +1,9 @@
 import {
+  Activity,
   BarChart3,
+  DatabaseBackup,
+  ScrollText,
+  SlidersHorizontal,
   BookOpenCheck,
   Building2,
   CalendarClock,
@@ -10,6 +14,7 @@ import {
   FilePenLine,
   GraduationCap,
   KeyRound,
+  ShieldCheck,
   LayoutGrid,
   ListChecks,
   NotebookText,
@@ -95,6 +100,19 @@ const DIRECTION: NavGroup[] = [
   },
 ];
 
+const ADMINISTRATION: NavGroup[] = [
+  {
+    label: "Administration",
+    items: [
+      { label: "Comptes et rôles", href: "/administration/comptes", icon: ShieldCheck, cas: "CU40 à CU43, CU46" },
+      { label: "Journal des actions", href: "/administration/journal", icon: ScrollText, cas: "CU44" },
+      { label: "Paramètres", href: "/administration/parametres", icon: SlidersHorizontal, cas: "CU45" },
+      { label: "Surveillance", href: "/administration/surveillance", icon: Activity, cas: "CU47" },
+      { label: "Sauvegarde", href: "/administration/sauvegarde", icon: DatabaseBackup, cas: "CU48" },
+    ],
+  },
+];
+
 export function navigationPour(role: Role, profil: Pick<ProfilSession, "estDelegue">): NavGroup[] {
   switch (role) {
     case "etudiant":
@@ -105,5 +123,7 @@ export function navigationPour(role: Role, profil: Pick<ProfilSession, "estDeleg
       return SCOLARITE;
     case "direction":
       return DIRECTION;
+    case "administrateur":
+      return ADMINISTRATION;
   }
 }

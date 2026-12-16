@@ -32,6 +32,11 @@ const AIDE_PAGE: Record<string, string> = {
   "/scolarite/justificatifs": "Les justificatifs d'absence envoyés par les étudiants. Vous les acceptez ou les refusez.",
   "/scolarite/bureaux": "Les délégués de chaque classe. C'est le délégué qui rédige les fiches de cours.",
   "/scolarite/comptes": "Les comptes des étudiants : suspendre, réactiver, ou associer un nouveau téléphone quand un étudiant en change.",
+  "/administration/comptes": "Tous les comptes de l'école : créer ceux du personnel, attribuer un rôle, suspendre un accès, fermer des sessions ou réinitialiser un mot de passe.",
+  "/administration/journal": "Qui a fait quoi, et quand : chaque action sensible y est inscrite. Personne ne peut la modifier ni l'effacer.",
+  "/administration/parametres": "Les réglages de la plateforme : position du campus pour le pointage, nom d'expéditeur des SMS.",
+  "/administration/surveillance": "L'état du serveur, de la base de données, de la file des SMS et des traitements automatiques.",
+  "/administration/sauvegarde": "Télécharger une sauvegarde complète des données et archiver une année académique terminée.",
   "/direction/tableau-de-bord": "Les chiffres de l'assiduité pour piloter l'école, en consultation seule.",
   "/direction/avancement": "Où en est chaque programme : les chapitres prévus comparés aux fiches de cours signées.",
   "/direction/structure": "L'organisation de l'école : départements, classes, salles, années et semestres.",
@@ -47,6 +52,7 @@ const BIENVENUE: Record<Role, string> = {
   enseignant: "Ici, vous démarrez vos séances, faites l'appel par QR code et signez les fiches de cours.",
   scolarite: "Ici, vous suivez l'assiduité, traitez les justificatifs et tenez le dossier des étudiants.",
   direction: "Ici, vous organisez l'emploi du temps et suivez l'avancement des programmes.",
+  administrateur: "Ici, vous gérez les comptes, les droits et la marche de la plateforme : vous ne touchez à aucune donnée pédagogique.",
 };
 
 /** Un élément n'est montré que s'il est vraiment à l'écran (le menu latéral replié sur téléphone est hors champ). */
