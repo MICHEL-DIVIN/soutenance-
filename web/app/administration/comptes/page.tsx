@@ -21,7 +21,7 @@ const LIBELLE_TYPE: Record<CompteAdministrationVue["type"], string> = {
   etudiant: "Étudiant",
   enseignant: "Enseignant",
   personnel: "Personnel administratif",
-  administrateur: "Super administrateur",
+  administrateur: "Administrateur",
 };
 
 /** Les valeurs restent celles de la base (`fonction_administrative`) ; seuls les libellés suivent le mémoire. */
@@ -42,7 +42,7 @@ type Action = { compte: CompteAdministrationVue; type: "suspension" | "reactivat
 const peutReinitialiser = (c: CompteAdministrationVue) => c.type === "enseignant" || c.type === "personnel";
 
 /**
- * CU40 à CU43, CU46 - Espace du super administrateur. Il voit tous les comptes, crée ceux du personnel administratif,
+ * CU40 à CU43, CU46 - Espace de l'administrateur. Il voit tous les comptes, crée ceux du personnel administratif,
  * donne ou retire un rôle administratif à un enseignant, suspend ou réactive un compte, ferme ses sessions et
  * réinitialise son mot de passe. Il ne voit aucune donnée
  * pédagogique : ni présences, ni justificatifs, ni emploi du temps.

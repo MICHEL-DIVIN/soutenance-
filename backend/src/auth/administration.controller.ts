@@ -5,7 +5,7 @@ import { AdministrationService } from "./services/administration.service.js";
 import { AttribuerRoleDto, CreerPersonnelDto } from "./dto/administration.dto.js";
 import type { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
 
-/** Super administrateur uniquement : gestion des comptes et des droits (CU40 à CU43) et des connexions (CU46).
+/** Administrateur uniquement : gestion des comptes et des droits (CU40 à CU43) et des connexions (CU46).
  * Chaque action qui change quelque chose est inscrite au journal (RG41). */
 @Roles("administrateur")
 @Controller("administration")

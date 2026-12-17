@@ -22,7 +22,7 @@ import { AdministrationController } from "./administration.controller.js";
 import { AdministrationService } from "./services/administration.service.js";
 
 /**
- * Socle authentification/session/comptes (Phase 1 - CU1, 21, 24, 25, 26, 34, 35 ; super administrateur CU40 à 43). Les trois guards globaux
+ * Socle authentification/session/comptes (Phase 1 - CU1, 21, 24, 25, 26, 34, 35 ; administrateur CU40 à 43). Les trois guards globaux
  * sont enregistrés ici, dans l'ordre attendu par le plan de sécurité : `SessionAuthGuard` (résout la session)
  * → `MustChangePasswordGuard` (CU25 exception 2) → `RolesGuard` (RBAC). `ThrottlerGuard`, déjà global depuis
  * `AppModule`, s'exécute avant ceux-ci.

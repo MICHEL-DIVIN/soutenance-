@@ -59,7 +59,7 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
     return { id: e.id, identifiant };
   }
 
-  /** Change le rôle administratif de A par l'espace du super administrateur (CU42), comme dans l'application. */
+  /** Change le rôle administratif de A par l'espace de l'administrateur (CU42), comme dans l'application. */
   async function donnerRole(roleAdministratif: "Gestionnaire de scolarité" | "Direction" | null) {
     await http().patch(`/administration/enseignants/${enseignantA.id}/role`).set("Cookie", cookieAdmin).send({ roleAdministratif }).expect(200);
   }

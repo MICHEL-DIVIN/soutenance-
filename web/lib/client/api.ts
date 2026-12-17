@@ -199,7 +199,7 @@ export function telechargerExport(parametres: Record<string, string | null | und
   });
 }
 
-/** Télécharge un fichier produit par l'API (ex. la sauvegarde du super administrateur, CU48). */
+/** Télécharge un fichier produit par l'API (ex. la sauvegarde de l'administrateur, CU48). */
 export async function telechargerFichier(chemin: string, nomParDefaut: string): Promise<void> {
   let reponse: Response;
   try {

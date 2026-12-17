@@ -62,7 +62,7 @@ export class AuthService {
     if (utilisateur.statutCompte === "suspendu") throw new CompteSuspenduException();
     // RG-COMPTE-EXP : vérifié après le mot de passe, pour ne rien révéler d'un compte à qui ne le connaît pas.
     if (utilisateur instanceof EtudiantEntity && (await compteEtudiantExpire(this.dataSource.manager, utilisateur.id, aujourdhui()))) throw new CompteExpireException();
-    // Le personnel administratif et le super administrateur travaillent sur le web uniquement.
+    // Le personnel administratif et l'administrateur travaillent sur le web uniquement.
     if (client === "mobile" && (utilisateur instanceof PersonnelAdministratifEntity || utilisateur instanceof AdministrateurEntity)) throw new ClientNonAutoriseException();
 
     const { jeton } = await this.sessions.creer(utilisateur.id, client);

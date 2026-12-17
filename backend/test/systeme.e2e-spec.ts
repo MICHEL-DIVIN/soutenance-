@@ -14,9 +14,9 @@ import { EnvoiSmsEntity } from "../src/auth/entities/envoi-sms.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 
-/** Gestion du système par le super administrateur : journal (CU44), paramètres (CU45), connexions (CU46),
+/** Gestion du système par l'administrateur : journal (CU44), paramètres (CU45), connexions (CU46),
  * surveillance (CU47), sauvegarde et archivage (CU48). */
-describe("Super administrateur : gestion du système (e2e)", () => {
+describe("Administrateur : gestion du système (e2e)", () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
@@ -75,7 +75,7 @@ describe("Super administrateur : gestion du système (e2e)", () => {
     await app.close();
   });
 
-  it("toutes les routes du système sont réservées au super administrateur", async () => {
+  it("toutes les routes du système sont réservées au administrateur", async () => {
     const cookieEnseignant = await cookieDe(enseignant.identifiant);
     for (const route of ["/administration/journal", "/administration/parametres", "/administration/surveillance", "/administration/sauvegarde", "/administration/annees"]) {
       await http().get(route).set("Cookie", cookieDirection).expect(403);
@@ -143,7 +143,7 @@ describe("Super administrateur : gestion du système (e2e)", () => {
     await http().get("/auth/moi").set("Cookie", cookie3).expect(401);
   });
 
-  it("CU46 : réinitialiser le mot de passe d'un enseignant (RG43), jamais celui d'un étudiant ou d'un super administrateur", async () => {
+  it("CU46 : réinitialiser le mot de passe d'un enseignant (RG43), jamais celui d'un étudiant ou d'un administrateur", async () => {
     const cookie = await cookieDe(enseignant.identifiant);
     await http().post(`/administration/comptes/${enseignant.id}/mot-de-passe`).set("Cookie", cookieAdmin).expect(200);
     await http().get("/auth/moi").set("Cookie", cookie).expect(401);

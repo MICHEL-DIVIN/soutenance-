@@ -14,8 +14,8 @@ import { EnvoiSmsEntity } from "../src/auth/entities/envoi-sms.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 
-/** Super administrateur (CU40 à CU43) et expiration annuelle du compte étudiant (RG-COMPTE-EXP). */
-describe("Super administrateur et expiration des comptes (e2e)", () => {
+/** Administrateur (CU40 à CU43) et expiration annuelle du compte étudiant (RG-COMPTE-EXP). */
+describe("Administrateur et expiration des comptes (e2e)", () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
@@ -67,7 +67,7 @@ describe("Super administrateur et expiration des comptes (e2e)", () => {
     await app.close();
   });
 
-  describe("Droits du super administrateur", () => {
+  describe("Droits de l'administrateur", () => {
     it("se connecte sur le web avec le seul rôle administrateur, jamais sur le mobile", async () => {
       const moi = await http().get("/auth/moi").set("Cookie", cookieAdmin).expect(200);
       expect(moi.body.roles).toEqual(["administrateur"]);
@@ -140,7 +140,7 @@ describe("Super administrateur et expiration des comptes (e2e)", () => {
       await http().patch(`/administration/enseignants/${admin.id}/role`).set("Cookie", cookieAdmin).send({ roleAdministratif: "Direction" }).expect(404);
     });
 
-    it("CU43 : suspend un compte (sessions coupées) puis le réactive ; un super administrateur ne se suspend pas", async () => {
+    it("CU43 : suspend un compte (sessions coupées) puis le réactive ; un administrateur ne se suspend pas", async () => {
       const ens = await enregistrer(
         utilisateurs.manager.create(EnseignantEntity, {
           id: genererId("usr"), identifiant: `e2e_admin_susp_${suffixe()}`, matricule: `E2E-${suffixe()}`, nom: "Enseignant", prenom: "Suspendu",
