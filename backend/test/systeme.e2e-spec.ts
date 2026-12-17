@@ -13,6 +13,8 @@ import { EtudiantEntity } from "../src/identity/entities/etudiant.entity.js";
 import { EnvoiSmsEntity } from "../src/auth/entities/envoi-sms.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
+import { aujourdhui } from "../src/common/util/dates.js";
+import { SystemeService } from "../src/systeme/systeme.service.js";
 
 /** Gestion du système par l'administrateur : journal (CU44), paramètres (CU45), connexions (CU46),
  * surveillance (CU47), sauvegarde et archivage (CU48). */
@@ -77,7 +79,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
 
   it("toutes les routes du système sont réservées au administrateur", async () => {
     const cookieEnseignant = await cookieDe(enseignant.identifiant);
-    for (const route of ["/administration/journal", "/administration/parametres", "/administration/surveillance", "/administration/sauvegarde", "/administration/annees"]) {
+    for (const route of ["/administration/journal", "/administration/parametres", "/administration/surveillance", "/administration/sauvegarde", "/administration/sauvegardes", "/administration/annees"]) {
       await http().get(route).set("Cookie", cookieDirection).expect(403);
       await http().get(route).set("Cookie", cookieEnseignant).expect(403);
     }
@@ -166,7 +168,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     const r = await http().get("/administration/surveillance").set("Cookie", cookieAdmin).expect(200);
     expect(r.body.base.ok).toBe(true);
     expect(r.body.serveur.versionNode).toMatch(/^v\d+/);
-    expect((r.body.traitements as { cle: string }[]).map((t) => t.cle)).toEqual(["cloture_seances", "file_sms", "rappels", "purge"]);
+    expect((r.body.traitements as { cle: string }[]).map((t) => t.cle)).toEqual(["cloture_seances", "file_sms", "rappels", "purge", "sauvegarde"]);
     expect(typeof r.body.sms.enAttente).toBe("number");
     for (const e of r.body.sms.derniersEchecs as Record<string, unknown>[]) {
       expect(e).not.toHaveProperty("message");
@@ -189,6 +191,32 @@ describe("Administrateur : gestion du système (e2e)", () => {
     expect(sauvegarde.schema).toMatch(/^SystemeAdministration/);
     expect(Object.keys(sauvegarde.tables)).toEqual(expect.arrayContaining(["utilisateurs", "presences", "journal_actions"]));
     for (const exclue of ["sessions", "codes_verification", "jetons_push", "migrations"]) expect(sauvegarde.tables).not.toHaveProperty(exclue);
+  });
+
+  it("RG45 : la sauvegarde automatique du jour est déposée une fois, listée et téléchargeable", async () => {
+    const systeme = app.get(SystemeService);
+    const a3h = new Date();
+    a3h.setHours(3, 0, 0, 0);
+    expect(["faite", "deja_faite"]).toContain(await systeme.sauvegardeAutomatique(a3h));
+    expect(await systeme.sauvegardeAutomatique(a3h)).toBe("deja_faite");
+
+    const liste = await http().get("/administration/sauvegardes").set("Cookie", cookieAdmin).expect(200);
+    const jour = aujourdhui();
+    expect((liste.body as { date: string }[])[0].date).toBe(jour);
+
+    const r = await http().get(`/administration/sauvegardes/${jour}`).set("Cookie", cookieAdmin).buffer(true).parse((res, fin) => {
+      const morceaux: Buffer[] = [];
+      res.on("data", (m: Buffer) => morceaux.push(m));
+      res.on("end", () => fin(null, Buffer.concat(morceaux).toString("utf-8")));
+    });
+    expect(r.status).toBe(200);
+    expect(r.headers["content-disposition"]).toContain(`eduka-sauvegarde-${jour}.json`);
+    expect((JSON.parse(r.body as string) as { application: string }).application).toBe("eduKa");
+
+    await http().get("/administration/sauvegardes/2020-01-01").set("Cookie", cookieAdmin).expect(404);
+    await http().get(`/administration/sauvegardes/${jour}`).set("Cookie", cookieDirection).expect(403);
+    const journal = await http().get("/administration/journal").query({ action: "sauvegarde_automatique" }).set("Cookie", cookieAdmin).expect(200);
+    expect((journal.body as { auteur: string; cible: string }[])[0]).toMatchObject({ auteur: "système", cible: jour });
   });
 
   it("CU48 : seule une année terminée s'archive ; archivée, elle ne se modifie plus (RG44)", async () => {

@@ -365,4 +365,7 @@ export type SurveillanceVue = {
 };
 
 /** CU48 : année académique vue par l'administrateur, pour l'archivage. */
+/** RG45 : une sauvegarde automatique quotidienne conservée (les 14 plus récentes). */
+export type SauvegardeAutomatiqueVue = { date: string; faiteLe: string; details: string | null };
+
 export type AnneeArchivageVue = { id: string; libelle: string; dateDebut: string; dateFin: string; terminee: boolean; archiveeLe: string | null; archiveePar: string | null };

@@ -19,6 +19,7 @@ export const ACTIONS_JOURNAL = {
   parametre_modifie: "Paramètre modifié",
   sms_relances: "File des SMS relancée",
   sauvegarde_telechargee: "Sauvegarde téléchargée",
+  sauvegarde_automatique: "Sauvegarde automatique",
   annee_archivee: "Année académique archivée",
 } as const;
 export type ActionJournal = keyof typeof ACTIONS_JOURNAL;

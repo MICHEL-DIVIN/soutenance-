@@ -57,6 +57,21 @@ export class SystemeController {
     return new StreamableFile(Buffer.from(contenu, "utf-8"));
   }
 
+  /** RG45 : les sauvegardes automatiques quotidiennes conservées, et le téléchargement de l'une d'elles. */
+  @Get("sauvegardes")
+  sauvegardesAutomatiques() {
+    return this.systeme.sauvegardesAutomatiques();
+  }
+
+  @Get("sauvegardes/:date")
+  async telechargerSauvegardeAutomatique(@Param("date") date: string, @CurrentUser() auteur: UtilisateurEntity, @Res({ passthrough: true }) reponse: Response) {
+    const { nomFichier, contenu } = await this.systeme.telechargerSauvegardeAutomatique(date, auteur);
+    reponse.setHeader("Content-Type", "application/json; charset=utf-8");
+    reponse.setHeader("Content-Disposition", `attachment; filename="${nomFichier}"`);
+    reponse.setHeader("Cache-Control", "no-store");
+    return new StreamableFile(contenu);
+  }
+
   @Get("annees")
   annees() {
     return this.systeme.annees();

@@ -36,7 +36,7 @@ const AIDE_PAGE: Record<string, string> = {
   "/administration/journal": "Qui a fait quoi, et quand : chaque action sensible y est inscrite. Personne ne peut la modifier ni l'effacer.",
   "/administration/parametres": "Les réglages de la plateforme : position du campus pour le pointage, nom d'expéditeur des SMS.",
   "/administration/surveillance": "L'état du serveur, de la base de données, de la file des SMS et des traitements automatiques.",
-  "/administration/sauvegarde": "Télécharger une sauvegarde complète des données et archiver une année académique terminée.",
+  "/administration/sauvegarde": "Télécharger une sauvegarde complète des données ou l’une des sauvegardes automatiques de la nuit, et archiver une année académique terminée.",
   "/direction/tableau-de-bord": "Les chiffres de l'assiduité pour piloter l'école, en consultation seule.",
   "/direction/avancement": "Où en est chaque programme : les chapitres prévus comparés aux fiches de cours signées.",
   "/direction/structure": "L'organisation de l'école : départements, classes, salles, années et semestres.",

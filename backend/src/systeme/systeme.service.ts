@@ -1,12 +1,13 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { DataSource } from "typeorm";
 import type { EnvVariables } from "../config/env.validation.js";
 import { ConflitException, IntrouvableException } from "../common/exceptions/domain-exception.js";
-import { aujourdhui } from "../common/util/dates.js";
+import { aujourdhui, estDateCalendrier } from "../common/util/dates.js";
 import { AnneeAcademiqueEntity } from "../planification/entities/annee-academique.entity.js";
 import { EtatTraitementsService, TRAITEMENTS, type Traitement } from "./etat-traitements.service.js";
 import { JournalService, type AuteurAction } from "./journal.service.js";
+import { STORAGE_PROVIDER, type StorageProvider } from "../storage/storage-provider.interface.js";
 
 /** Tables laissées hors de la sauvegarde : elles se recréent seules et donneraient accès aux comptes. */
 const TABLES_NON_SAUVEGARDEES = ["migrations", "sessions", "codes_verification", "jetons_push"];
@@ -27,14 +28,27 @@ export type AnneeVue = { id: string; libelle: string; dateDebut: string; dateFin
 
 const DEMARRAGE = new Date();
 
+/** RG45 : une sauvegarde automatique par jour, à partir de cette heure locale, gardée ce nombre de jours. */
+export const HEURE_SAUVEGARDE_AUTOMATIQUE = 2;
+export const JOURS_SAUVEGARDES_CONSERVEES = 14;
+
+export type SauvegardeAutomatiqueVue = { date: string; faiteLe: string; details: string | null };
+
+function cheminSauvegarde(date: string): string {
+  return `sauvegardes/eduka-${date}.json`;
+}
+
 /** Surveillance (CU47), sauvegarde et archivage (CU48) : la marche de la plateforme, jamais ses données pédagogiques. */
 @Injectable()
 export class SystemeService {
+  private readonly logger = new Logger(SystemeService.name);
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly config: ConfigService<EnvVariables, true>,
     private readonly etats: EtatTraitementsService,
     private readonly journal: JournalService,
+    @Inject(STORAGE_PROVIDER) private readonly stockage: StorageProvider,
   ) {}
 
   async surveillance(): Promise<SurveillanceVue> {
@@ -99,6 +113,61 @@ export class SystemeService {
    * (la clé de chiffrement n'est jamais dans la sauvegarde). Sessions, codes et jetons push sont laissés de côté.
    */
   async sauvegarde(auteur: AuteurAction): Promise<{ nomFichier: string; contenu: string }> {
+    const { genereeLe, contenu, tables, lignes } = await this.exporter();
+    await this.journal.noter(auteur, "sauvegarde_telechargee", null, `${tables} tables, ${lignes} lignes`);
+    return { nomFichier: `eduka-sauvegarde-${genereeLe.toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, contenu };
+  }
+
+  /**
+   * RG45 : sauvegarde automatique du jour, déposée dans le stockage de fichiers (Cloudinary, chiffrée avant
+   * l'envoi), hors de la base. Appelée régulièrement par l'ordonnanceur : elle ne fait rien avant 2 h ni si celle
+   * du jour existe déjà, ce qui rattrape une nuit où le serveur redémarrait. Le journal sert de registre : une
+   * ligne par sauvegarde réussie. Au-delà des 14 plus récentes, les fichiers sont supprimés.
+   */
+  async sauvegardeAutomatique(maintenant = new Date()): Promise<"faite" | "deja_faite" | "trop_tot"> {
+    if (maintenant.getHours() < HEURE_SAUVEGARDE_AUTOMATIQUE) return "trop_tot";
+    const date = aujourdhui();
+    if ((await this.datesSauvegardees(1)).includes(date)) return "deja_faite";
+    const { contenu, tables, lignes } = await this.exporter();
+    await this.stockage.enregistrer(cheminSauvegarde(date), Buffer.from(contenu, "utf-8"), "application/json");
+    await this.journal.noter(null, "sauvegarde_automatique", date, `${tables} tables, ${lignes} lignes`);
+    for (const ancienne of await this.datesSauvegardees(10, JOURS_SAUVEGARDES_CONSERVEES)) {
+      await this.stockage.supprimer(cheminSauvegarde(ancienne)).catch((erreur: unknown) => {
+        this.logger.warn(`Ancienne sauvegarde du ${ancienne} non supprimée : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+      });
+    }
+    return "faite";
+  }
+
+  /** Les sauvegardes automatiques encore conservées, de la plus récente à la plus ancienne. */
+  async sauvegardesAutomatiques(): Promise<SauvegardeAutomatiqueVue[]> {
+    const lignes = (await this.dataSource.query(
+      `SELECT DISTINCT ON ("cible") "cible", "date", "details" FROM "journal_actions" WHERE "action" = 'sauvegarde_automatique' AND "cible" IS NOT NULL ORDER BY "cible" DESC, "date" ASC LIMIT $1`,
+      [JOURS_SAUVEGARDES_CONSERVEES],
+    )) as { cible: string; date: Date; details: string | null }[];
+    return lignes.map((l) => ({ date: l.cible, faiteLe: new Date(l.date).toISOString(), details: l.details }));
+  }
+
+  async telechargerSauvegardeAutomatique(date: string, auteur: AuteurAction): Promise<{ nomFichier: string; contenu: Buffer }> {
+    if (!estDateCalendrier(date) || !(await this.sauvegardesAutomatiques()).some((s) => s.date === date)) {
+      throw new IntrouvableException("Aucune sauvegarde automatique conservée à cette date.");
+    }
+    const fichier = await this.stockage.lire(cheminSauvegarde(date));
+    if (!fichier) throw new IntrouvableException("Le fichier de cette sauvegarde est introuvable dans le stockage.");
+    await this.journal.noter(auteur, "sauvegarde_telechargee", null, `sauvegarde automatique du ${date}`);
+    return { nomFichier: `eduka-sauvegarde-${date}.json`, contenu: fichier.contenu };
+  }
+
+  /** Dates (YYYY-MM-DD) des sauvegardes automatiques réussies, de la plus récente à la plus ancienne. */
+  private async datesSauvegardees(nombre: number, aPartirDe = 0): Promise<string[]> {
+    const lignes = (await this.dataSource.query(
+      `SELECT DISTINCT "cible" FROM "journal_actions" WHERE "action" = 'sauvegarde_automatique' AND "cible" IS NOT NULL ORDER BY "cible" DESC LIMIT $1 OFFSET $2`,
+      [nombre, aPartirDe],
+    )) as { cible: string }[];
+    return lignes.map((l) => l.cible);
+  }
+
+  private async exporter(): Promise<{ genereeLe: Date; contenu: string; tables: number; lignes: number }> {
     const tables = ((await this.dataSource.query(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename`)) as { tablename: string }[])
       .map((t) => t.tablename)
       .filter((t) => !TABLES_NON_SAUVEGARDEES.includes(t));
@@ -111,8 +180,7 @@ export class SystemeService {
     }
     const genereeLe = new Date();
     const contenu = JSON.stringify({ application: "eduKa", genereeLe: genereeLe.toISOString(), schema: migration, tables: donnees });
-    await this.journal.noter(auteur, "sauvegarde_telechargee", null, `${tables.length} tables, ${lignes} lignes`);
-    return { nomFichier: `eduka-sauvegarde-${genereeLe.toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`, contenu };
+    return { genereeLe, contenu, tables: tables.length, lignes };
   }
 
   async annees(): Promise<AnneeVue[]> {
