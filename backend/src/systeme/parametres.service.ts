@@ -43,7 +43,7 @@ export type ParametresVue = {
   lectureSeule: { fuseau: string; fournisseurSms: string | null };
 };
 
-export const RAYON_MIN = 50;
+export const RAYON_MIN = 10;
 export const RAYON_MAX = 5000;
 const DUREE_CACHE_MS = 15_000;
 
@@ -124,7 +124,8 @@ export class ParametresService {
     const lignes = new Map(await this.lignes());
     const aEcrire: { cle: CleParametre; valeur: string | null }[] = [];
     for (const cle of CLES_PARAMETRES) {
-      if (!(cle in changements)) continue;
+      // Un champ absent du corps arrive quand même sur le DTO, avec la valeur undefined : seul null efface.
+      if (changements[cle] === undefined) continue;
       const brut = changements[cle];
       const valeur = brut === null || brut === undefined || brut === "" ? null : normaliser(cle, brut);
       aEcrire.push({ cle, valeur });

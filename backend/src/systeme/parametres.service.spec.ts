@@ -28,7 +28,8 @@ describe("Paramètres de la plateforme (RG42)", () => {
 
   it("contrôle chaque valeur saisie", () => {
     expect(normaliser("campus_rayon", 500)).toBe("500");
-    expect(() => normaliser("campus_rayon", 20)).toThrow();
+    expect(normaliser("campus_rayon", 10)).toBe("10");
+    expect(() => normaliser("campus_rayon", 5)).toThrow();
     expect(() => normaliser("campus_rayon", 300.5)).toThrow();
     expect(() => normaliser("campus_lat", 91)).toThrow();
     expect(normaliser("campus_lng", -15.5)).toBe("-15.5");
@@ -52,6 +53,10 @@ describe("Paramètres de la plateforme (RG42)", () => {
     expect(vue.parametres.find((p) => p.cle === "campus_rayon")).toMatchObject({ valeur: 450, source: "plateforme" });
     expect(notes).toEqual(["Rayon autorisé autour du campus (mètres) : 300 → 450"]);
     expect(await svc.campus()).toMatchObject({ rayon: 450 });
+
+    // Comme le DTO validé : les champs non envoyés existent avec la valeur undefined et ne touchent à rien.
+    await svc.modifier({ geofence: undefined, campus_lat: 4.27, campus_lng: 15.29, campus_rayon: undefined, sms_expediteur: undefined }, null);
+    expect(await svc.campus()).toEqual({ lat: 4.27, lng: 15.29, rayon: 450 });
 
     await svc.modifier({ campus_rayon: null }, null);
     expect(stock.has("campus_rayon")).toBe(false);

@@ -3,7 +3,7 @@ import { aujourdhui, ajouterJours } from "../common/util/dates.js";
 
 /** Base simulée : quelques tables, et le journal comme registre des sauvegardes automatiques. */
 function service(datesDejaSauvegardees: string[] = []) {
-  const journal = [...datesDejaSauvegardees].map((d) => ({ cible: d, date: new Date(`${d}T03:00:00`), details: "ancienne" }));
+  const journal: { cible: string; date: Date; details: string | null }[] = [...datesDejaSauvegardees].map((d) => ({ cible: d, date: new Date(`${d}T03:00:00`), details: "ancienne" }));
   const fichiers = new Map<string, Buffer>(datesDejaSauvegardees.map((d) => [`sauvegardes/eduka-${d}.json`, Buffer.from("{}")]));
   const supprimes: string[] = [];
   const dataSource = {
