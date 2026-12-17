@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import L from "leaflet";
 import { Circle, LayersControl, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
-import { Crosshair, LocateFixed } from "lucide-react";
+import { Crosshair, LocateFixed, Maximize2, Minimize2 } from "lucide-react";
 import "leaflet/dist/leaflet.css";
 
 /** Centre de Brazzaville : point de départ quand aucune coordonnée n'est encore définie. */
@@ -63,6 +64,22 @@ export default function CarteCampus({ lat, lng, rayon, onChoisir }: Props) {
   const centre = point ?? BRAZZAVILLE;
   const [demande, setDemande] = useState(0);
   const [localisation, setLocalisation] = useState<"attente" | "refus" | null>(null);
+  const [plein, setPlein] = useState(false);
+
+  // En plein écran : Échap referme, et la page derrière ne défile plus.
+  useEffect(() => {
+    if (!plein) return;
+    const fermer = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPlein(false);
+    };
+    const debordement = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", fermer);
+    return () => {
+      document.body.style.overflow = debordement;
+      window.removeEventListener("keydown", fermer);
+    };
+  }, [plein]);
 
   const evenements = useMemo(
     () => ({
@@ -88,9 +105,28 @@ export default function CarteCampus({ lat, lng, rayon, onChoisir }: Props) {
     );
   };
 
-  return (
-    <div className="space-y-2">
-      <div className="relative h-72 overflow-hidden rounded-xl border border-line sm:h-80">
+  const bloc = (
+    <div
+      className={plein ? "fixed inset-0 z-[1200] flex flex-col gap-2 bg-paper p-3 sm:p-4" : "space-y-2"}
+      role={plein ? "dialog" : undefined}
+      aria-modal={plein || undefined}
+      aria-label={plein ? "Carte du campus en plein écran" : undefined}
+    >
+      {plein && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="font-semibold text-ink">Emplacement du campus</p>
+            <p className="text-xs text-ink-muted">
+              {point ? `${point[0]} ; ${point[1]}` : "Aucun point choisi"}
+              {rayonValide ? ` · rayon ${rayonValide.toLocaleString("fr-FR")} m` : ""}
+            </p>
+          </div>
+          <button type="button" className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-white hover:opacity-90" onClick={() => setPlein(false)}>
+            <Minimize2 size={14} /> Terminer
+          </button>
+        </div>
+      )}
+      <div className={plein ? "relative min-h-0 flex-1 overflow-hidden rounded-xl border border-line" : "relative h-80 overflow-hidden rounded-xl border border-line sm:h-[26rem]"}>
         <MapContainer center={centre} zoom={15} scrollWheelZoom className="h-full w-full" attributionControl>
           {/* Satellite par défaut pour viser le bâtiment ; le plan garde les noms de rues. */}
           <LayersControl position="topright">
@@ -114,6 +150,15 @@ export default function CarteCampus({ lat, lng, rayon, onChoisir }: Props) {
             </>
           )}
         </MapContainer>
+        <button
+          type="button"
+          onClick={() => setPlein((v) => !v)}
+          title={plein ? "Réduire la carte (Échap)" : "Agrandir la carte"}
+          aria-label={plein ? "Réduire la carte" : "Agrandir la carte"}
+          className="absolute bottom-8 right-2.5 z-[1000] inline-flex items-center gap-1.5 rounded-md border-2 border-black/20 bg-white px-2.5 py-1.5 text-xs font-medium text-ink shadow-sm hover:bg-gray-50"
+        >
+          {plein ? <Minimize2 size={14} /> : <Maximize2 size={14} />} {plein ? "Réduire" : "Agrandir"}
+        </button>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
         <span className="basis-full sm:basis-auto sm:flex-1">Cliquez sur la carte ou faites glisser le repère pour placer le campus ; le cercle montre la zone où le scan est accepté.</span>
@@ -127,4 +172,8 @@ export default function CarteCampus({ lat, lng, rayon, onChoisir }: Props) {
       </div>
     </div>
   );
+
+  // Le plein écran est rendu directement dans <body> : un parent animé (transform) empêcherait « fixed » de couvrir tout l'écran.
+  // Changer de parent recrée la carte, qui se recadre alors sur le campus.
+  return plein ? createPortal(bloc, document.body) : bloc;
 }
