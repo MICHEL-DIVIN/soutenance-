@@ -9,6 +9,7 @@ import { ParametresService } from "./parametres.service.js";
 import { EtatTraitementsService } from "./etat-traitements.service.js";
 import { SystemeService } from "./systeme.service.js";
 import { SystemeController } from "./systeme.controller.js";
+import { StorageModule } from "../storage/storage.module.js";
 
 /**
  * Gestion du système par l'administrateur. Global : le journal, les paramètres et l'état des traitements
@@ -16,9 +17,9 @@ import { SystemeController } from "./systeme.controller.js";
  */
 @Global()
 @Module({
-  imports: [ConfigModule, TypeOrmModule.forFeature([JournalActionEntity, ParametreEntity, UtilisateurEntity])],
+  imports: [ConfigModule, StorageModule, TypeOrmModule.forFeature([JournalActionEntity, ParametreEntity, UtilisateurEntity])],
   providers: [JournalService, ParametresService, EtatTraitementsService, SystemeService],
   controllers: [SystemeController],
-  exports: [JournalService, ParametresService, EtatTraitementsService],
+  exports: [JournalService, ParametresService, EtatTraitementsService, SystemeService],
 })
 export class SystemeModule {}

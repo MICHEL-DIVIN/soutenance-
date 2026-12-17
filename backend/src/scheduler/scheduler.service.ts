@@ -7,6 +7,7 @@ import { PointageService } from "../pointage/services/pointage.service.js";
 import { SmsGatewayService } from "../auth/services/sms/sms-gateway.service.js";
 import { combinerDateHeure } from "../pointage/regles.js";
 import { EtatTraitementsService } from "../systeme/etat-traitements.service.js";
+import { SystemeService } from "../systeme/systeme.service.js";
 
 /**
  * Porte `lib/server/planificateur.ts` : l'acteur « Système » du modèle de cas d'utilisation. Contrairement à
@@ -34,7 +35,22 @@ export class SchedulerService {
     private readonly sms: SmsGatewayService,
     private readonly dataSource: DataSource,
     private readonly etats: EtatTraitementsService,
+    private readonly systeme: SystemeService,
   ) {}
+
+  /** RG45 : toutes les 15 minutes, fait la sauvegarde du jour si elle manque (à partir de 2 h). Le passage
+   * fréquent rattrape une nuit où le serveur était arrêté ou redémarrait ; la sauvegarde n'est faite qu'une fois. */
+  @Interval(15 * 60_000)
+  async sauvegarder(): Promise<void> {
+    try {
+      const resultat = await this.systeme.sauvegardeAutomatique();
+      if (resultat !== "trop_tot") this.etats.succes("sauvegarde");
+      if (resultat === "faite") this.logger.log("Sauvegarde automatique du jour déposée.");
+    } catch (erreur) {
+      this.etats.echec("sauvegarde", erreur);
+      this.logger.error("Échec de la sauvegarde automatique.", erreur instanceof Error ? erreur.stack : erreur);
+    }
+  }
 
   /** Toutes les heures : supprime les sessions expirées et les codes de vérification utilisés ou expirés depuis
    * plus d'un jour. Ils ne servent plus à rien (une session expirée est déjà refusée) et s'accumulaient sans fin. */
