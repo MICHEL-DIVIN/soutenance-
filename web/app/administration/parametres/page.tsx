@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import dynamic from "next/dynamic";
 import { RotateCcw, Save } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -11,6 +12,12 @@ import { ErreurChargement } from "@/components/ui/EcranErreur";
 import { api, messageErreur, useDonnees } from "@/lib/client/api";
 import type { ParametreVue, ParametresVue } from "@/lib/api-types";
 import { formatHorodatage } from "@/lib/dates";
+
+/** La carte (Leaflet) n'existe que dans le navigateur : pas de rendu côté serveur. */
+const CarteCampus = dynamic(() => import("@/components/admin/CarteCampus"), {
+  ssr: false,
+  loading: () => <div className="h-72 animate-pulse rounded-xl border border-line bg-paper sm:h-80" />,
+});
 
 type Cle = ParametreVue["cle"];
 type Saisie = Record<Cle, string>;
@@ -41,6 +48,8 @@ export default function PageParametres() {
     setValeursRecues(donnees);
     setSaisie(donnees ? versSaisie(donnees) : null);
   }
+
+  const choisirSurCarte = useCallback((lat: string, lng: string) => setSaisie((s) => (s ? { ...s, campus_lat: lat, campus_lng: lng } : s)), []);
 
   const parametre = (cle: Cle) => donnees?.parametres.find((p) => p.cle === cle);
   const modifies = donnees && saisie ? (Object.keys(saisie) as Cle[]).filter((cle) => saisie[cle] !== versSaisie(donnees)[cle]) : [];
@@ -114,9 +123,13 @@ export default function PageParametres() {
                 />,
               )}
               {champ("campus_rayon", <input className={inputClasses} inputMode="numeric" value={saisie.campus_rayon} onChange={(e) => setSaisie({ ...saisie, campus_rayon: e.target.value })} />, "De 50 à 5 000 mètres.")}
-              {champ("campus_lat", <input className={inputClasses} inputMode="decimal" value={saisie.campus_lat} onChange={(e) => setSaisie({ ...saisie, campus_lat: e.target.value })} placeholder="4.2634" />)}
+              {champ("campus_lat", <input className={inputClasses} inputMode="decimal" value={saisie.campus_lat} onChange={(e) => setSaisie({ ...saisie, campus_lat: e.target.value })} placeholder="-4.2634" />)}
               {champ("campus_lng", <input className={inputClasses} inputMode="decimal" value={saisie.campus_lng} onChange={(e) => setSaisie({ ...saisie, campus_lng: e.target.value })} placeholder="15.2429" />)}
             </div>
+            {Number(saisie.campus_rayon) > 5000 && (
+              <Alerte ton="warning">Avec un rayon de {Number(saisie.campus_rayon).toLocaleString("fr-FR")} m, presque tout scan est accepté : le contrôle de la position ne protège plus le pointage. Ramenez-le au périmètre réel du campus (5 000 m au plus).</Alerte>
+            )}
+            <CarteCampus lat={saisie.campus_lat} lng={saisie.campus_lng} rayon={saisie.campus_rayon} onChoisir={choisirSurCarte} />
             <div className="border-t border-line pt-5">
               <h2 className="mb-3 text-base font-semibold text-ink">SMS</h2>
               {champ("sms_expediteur", <input className={inputClasses} value={saisie.sms_expediteur} maxLength={15} onChange={(e) => setSaisie({ ...saisie, sms_expediteur: e.target.value })} placeholder="CFI-CIRAS" />, "11 caractères au plus (lettres, chiffres, espace, point, tiret), ou un numéro de téléphone.")}
