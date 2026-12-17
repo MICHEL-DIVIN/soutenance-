@@ -118,13 +118,20 @@ describe("Administrateur : gestion du système (e2e)", () => {
     expect((journal.body as { details: string }[])[0].details).toContain("EdukaTest");
 
     // Valeurs refusées : rien n'est écrit.
-    await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_rayon: 20 }).expect(400);
+    await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_rayon: 5 }).expect(400);
     await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_lat: 120 }).expect(400);
     await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ sms_expediteur: "Un nom bien trop long" }).expect(400);
     await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ geofence: "peut-etre" }).expect(400);
 
     const efface = await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ sms_expediteur: null }).expect(200);
     expect((efface.body.parametres as { cle: string; source: string }[]).find((p) => p.cle === "sms_expediteur")?.source).toBe("serveur");
+
+    // Enregistrer un seul réglage laisse les autres en place (le rayon ne revient pas à la valeur du serveur).
+    await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_rayon: 40 }).expect(200);
+    const position = await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_lat: -4.27, campus_lng: 15.25 }).expect(200);
+    const valeurs = Object.fromEntries((position.body.parametres as { cle: string; valeur: unknown }[]).map((p) => [p.cle, p.valeur]));
+    expect(valeurs).toMatchObject({ campus_rayon: 40, campus_lat: -4.27, campus_lng: 15.25 });
+    await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_rayon: null, campus_lat: null, campus_lng: null }).expect(200);
   });
 
   it("CU46 : voir et fermer les sessions d'un compte, une à une ou toutes", async () => {

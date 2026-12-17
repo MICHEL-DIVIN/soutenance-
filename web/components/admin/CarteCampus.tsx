@@ -25,6 +25,8 @@ type Props = {
   rayon: string;
   /** Coordonnées choisies sur la carte (clic, glisser ou « Ma position »), arrondies au millionième de degré. */
   onChoisir: (lat: string, lng: string) => void;
+  /** Change après chaque enregistrement : la vue se recadre sur le campus et son cercle. */
+  recentrage?: number;
 };
 
 const arrondir = (v: number) => String(Math.round(v * 1e6) / 1e6);
@@ -46,7 +48,7 @@ function ClicCarte({ onChoisir }: Pick<Props, "onChoisir">) {
 function Cadrage({ centre, rayon, demande }: { centre: [number, number]; rayon: number; demande: number }) {
   const carte = useMap();
   useEffect(() => {
-    carte.fitBounds(L.latLng(centre).toBounds(Math.max(rayon, 100) * 2.4), { animate: demande > 0 });
+    carte.fitBounds(L.latLng(centre).toBounds(Math.max(rayon, 40) * 2.4), { animate: demande > 0 });
     // Le cadrage suit les demandes explicites, pas chaque frappe dans les champs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carte, demande]);
@@ -87,7 +89,7 @@ function Vol({ cible }: { cible: (Lieu & { n: number }) | null }) {
  * CU45 - Carte du campus : le repère et le cercle montrent la zone où le scan du QR est accepté (géorepérage).
  * Fond satellite (Esri World Imagery) ou plan (OpenStreetMap), au choix, chargé par le navigateur de l'administrateur uniquement.
  */
-export default function CarteCampus({ lat, lng, rayon, onChoisir }: Props) {
+export default function CarteCampus({ lat, lng, rayon, onChoisir, recentrage = 0 }: Props) {
   const point = lirePoint(lat, lng);
   const metres = Number(rayon);
   const rayonValide = Number.isFinite(metres) && metres > 0 ? metres : null;
@@ -100,6 +102,17 @@ export default function CarteCampus({ lat, lng, rayon, onChoisir }: Props) {
   const [recherche, setRecherche] = useState<"attente" | "erreur" | null>(null);
   const [cible, setCible] = useState<(Lieu & { n: number }) | null>(null);
   const enCours = useRef<AbortController | null>(null);
+
+  // Après un enregistrement, puis à chaque nouveau rayon saisi (une fois la frappe finie), le cercle entier reste visible.
+  const recadrages = useRef({ recentrage, rayon: rayonValide });
+  useEffect(() => {
+    const avant = recadrages.current;
+    recadrages.current = { recentrage, rayon: rayonValide };
+    if (avant.recentrage !== recentrage) return setDemande((n) => n + 1);
+    if (avant.rayon === rayonValide || rayonValide === null) return;
+    const t = setTimeout(() => setDemande((n) => n + 1), 600);
+    return () => clearTimeout(t);
+  }, [recentrage, rayonValide]);
 
   useEffect(() => () => enCours.current?.abort(), []);
 

@@ -37,10 +37,11 @@ const versApi = (cle: Cle, v: string): string | number | null => {
  */
 export default function PageParametres() {
   const notifier = useToast();
-  const { donnees, erreur, nature, recharger } = useDonnees<ParametresVue>("administration/parametres");
+  const { donnees, erreur, nature, recharger, setDonnees } = useDonnees<ParametresVue>("administration/parametres");
   const [saisie, setSaisie] = useState<Saisie | null>(null);
   const [erreurForm, setErreurForm] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
+  const [recentrage, setRecentrage] = useState(0);
 
   // Nouvelles valeurs reçues du serveur (chargement, enregistrement) : le formulaire repart de celles-ci.
   const [valeursRecues, setValeursRecues] = useState<ParametresVue | null>(null);
@@ -58,9 +59,10 @@ export default function PageParametres() {
     setErreurForm(null);
     setEnCours(true);
     try {
-      await api<ParametresVue>("administration/parametres", { methode: "PATCH", corps });
+      // La réponse contient les valeurs enregistrées : pas de second chargement qui pourrait arriver en retard.
+      setDonnees(await api<ParametresVue>("administration/parametres", { methode: "PATCH", corps }));
       notifier(succes);
-      await recharger();
+      setRecentrage((n) => n + 1);
     } catch (e) {
       setErreurForm(messageErreur(e));
     } finally {
@@ -122,14 +124,20 @@ export default function PageParametres() {
                   ]}
                 />,
               )}
-              {champ("campus_rayon", <input className={inputClasses} inputMode="numeric" value={saisie.campus_rayon} onChange={(e) => setSaisie({ ...saisie, campus_rayon: e.target.value })} />, "De 50 à 5 000 mètres.")}
+              {champ("campus_rayon", <input className={inputClasses} inputMode="numeric" value={saisie.campus_rayon} onChange={(e) => setSaisie({ ...saisie, campus_rayon: e.target.value })} />, "De 10 à 5 000 mètres.")}
               {champ("campus_lat", <input className={inputClasses} inputMode="decimal" value={saisie.campus_lat} onChange={(e) => setSaisie({ ...saisie, campus_lat: e.target.value })} placeholder="-4.2634" />)}
               {champ("campus_lng", <input className={inputClasses} inputMode="decimal" value={saisie.campus_lng} onChange={(e) => setSaisie({ ...saisie, campus_lng: e.target.value })} placeholder="15.2429" />)}
             </div>
             {Number(saisie.campus_rayon) > 5000 && (
               <Alerte ton="warning">Avec un rayon de {Number(saisie.campus_rayon).toLocaleString("fr-FR")} m, presque tout scan est accepté : le contrôle de la position ne protège plus le pointage. Ramenez-le au périmètre réel du campus (5 000 m au plus).</Alerte>
             )}
-            <CarteCampus lat={saisie.campus_lat} lng={saisie.campus_lng} rayon={saisie.campus_rayon} onChoisir={choisirSurCarte} />
+            {Number(saisie.campus_rayon) > 0 && Number(saisie.campus_rayon) < 50 && (
+              <Alerte ton="info">
+                Rayon très serré ({saisie.campus_rayon} m) : il ne couvre que le bâtiment. Le serveur tolère jusqu&apos;à 100 m d&apos;imprécision du GPS, mais faites un essai de scan sur place avant
+                la mise en service.
+              </Alerte>
+            )}
+            <CarteCampus lat={saisie.campus_lat} lng={saisie.campus_lng} rayon={saisie.campus_rayon} onChoisir={choisirSurCarte} recentrage={recentrage} />
             <div className="border-t border-line pt-5">
               <h2 className="mb-3 text-base font-semibold text-ink">SMS</h2>
               {champ("sms_expediteur", <input className={inputClasses} value={saisie.sms_expediteur} maxLength={15} onChange={(e) => setSaisie({ ...saisie, sms_expediteur: e.target.value })} placeholder="CFI-CIRAS" />, "11 caractères au plus (lettres, chiffres, espace, point, tiret), ou un numéro de téléphone.")}
