@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import L from "leaflet";
-import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { Circle, LayersControl, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { Crosshair, LocateFixed } from "lucide-react";
 import "leaflet/dist/leaflet.css";
 
@@ -54,7 +54,7 @@ function Cadrage({ centre, rayon, demande }: { centre: [number, number]; rayon: 
 
 /**
  * CU45 - Carte du campus : le repère et le cercle montrent la zone où le scan du QR est accepté (géorepérage).
- * Fond OpenStreetMap, chargé par le navigateur de l'administrateur uniquement.
+ * Fond satellite (Esri World Imagery) ou plan (OpenStreetMap), au choix, chargé par le navigateur de l'administrateur uniquement.
  */
 export default function CarteCampus({ lat, lng, rayon, onChoisir }: Props) {
   const point = lirePoint(lat, lng);
@@ -92,12 +92,24 @@ export default function CarteCampus({ lat, lng, rayon, onChoisir }: Props) {
     <div className="space-y-2">
       <div className="relative h-72 overflow-hidden rounded-xl border border-line sm:h-80">
         <MapContainer center={centre} zoom={15} scrollWheelZoom className="h-full w-full" attributionControl>
-          <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
+          {/* Satellite par défaut pour viser le bâtiment ; le plan garde les noms de rues. */}
+          <LayersControl position="topright">
+            <LayersControl.BaseLayer checked name="Satellite">
+              <TileLayer
+                url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+                maxZoom={19}
+                attribution="Images &copy; Esri, Maxar, Earthstar Geographics"
+              />
+            </LayersControl.BaseLayer>
+            <LayersControl.BaseLayer name="Plan">
+              <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
+            </LayersControl.BaseLayer>
+          </LayersControl>
           <ClicCarte onChoisir={onChoisir} />
           <Cadrage centre={centre} rayon={rayonValide ?? 300} demande={demande} />
           {point && (
             <>
-              {rayonValide && <Circle center={point} radius={rayonValide} pathOptions={{ color: VERT, weight: 2, fillColor: VERT, fillOpacity: 0.12 }} />}
+              {rayonValide && <Circle center={point} radius={rayonValide} pathOptions={{ color: "#ffffff", weight: 2.5, fillColor: VERT, fillOpacity: 0.2 }} />}
               <Marker position={point} icon={REPERE} draggable eventHandlers={evenements} />
             </>
           )}
