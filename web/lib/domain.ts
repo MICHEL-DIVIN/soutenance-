@@ -224,7 +224,7 @@ export const ROLE_LIBELLE: Record<Role, string> = {
   enseignant: "Enseignant",
   scolarite: "Gestionnaire de scolarité",
   direction: "Direction pédagogique",
-  administrateur: "Super administrateur",
+  administrateur: "Administrateur",
 };
 
 export const LIBELLE_STATUT_COMPTE: Record<StatutCompte, string> = {

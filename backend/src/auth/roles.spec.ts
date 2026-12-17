@@ -10,7 +10,7 @@ function enseignant(roleAdministratif: string | null): EnseignantEntity {
 }
 
 describe("deriverRoles", () => {
-  it("le super administrateur n'a que le rôle administrateur (aucun droit métier)", () => {
+  it("l'administrateur n'a que le rôle administrateur (aucun droit métier)", () => {
     expect(deriverRoles(new AdministrateurEntity())).toEqual(["administrateur"]);
   });
 

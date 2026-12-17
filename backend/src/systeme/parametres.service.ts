@@ -8,7 +8,7 @@ import { InvalideException } from "../common/exceptions/domain-exception.js";
 import { ParametreEntity } from "./entities/parametre.entity.js";
 import { JournalService, type AuteurAction } from "./journal.service.js";
 
-/** Réglages modifiables depuis l'écran du super administrateur (CU45). Aucun secret n'y figure. */
+/** Réglages modifiables depuis l'écran de l'administrateur (CU45). Aucun secret n'y figure. */
 export const PARAMETRES = {
   geofence: "Contrôle de la position au pointage",
   campus_lat: "Latitude du campus",
@@ -31,7 +31,7 @@ export type ParametreVue = {
   cle: CleParametre;
   libelle: string;
   valeur: string | number | null;
-  /** « plateforme » : saisi par le super administrateur ; « serveur » : valeur de la configuration du serveur. */
+  /** « plateforme » : saisi par l'administrateur ; « serveur » : valeur de la configuration du serveur. */
   source: "plateforme" | "serveur";
   modifieLe: string | null;
   modifiePar: string | null;
@@ -48,7 +48,7 @@ export const RAYON_MAX = 5000;
 const DUREE_CACHE_MS = 15_000;
 
 /**
- * RG42 : une valeur saisie par le super administrateur remplace celle de la configuration du serveur, sans
+ * RG42 : une valeur saisie par l'administrateur remplace celle de la configuration du serveur, sans
  * redéploiement ; l'effacer revient à la valeur du serveur. Les valeurs sont relues au plus tard 15 secondes
  * après un changement fait sur une autre instance ; sur l'instance qui l'enregistre, tout de suite.
  */

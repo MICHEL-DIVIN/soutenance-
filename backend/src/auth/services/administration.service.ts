@@ -39,7 +39,7 @@ export type CompteVue = {
 };
 
 /**
- * Espace du super administrateur : les comptes et les droits, rien du métier. Il ne voit ni présences, ni notes de
+ * Espace de l'administrateur : les comptes et les droits, rien du métier. Il ne voit ni présences, ni notes de
  * séance, ni justificatifs ; il ne fait ni appel ni inscription. Chaque action est la seule voie pour ce qu'elle
  * fait : avant lui, les comptes du service de la scolarité et du service pédagogique ne se créaient que par script
  * (limite n° 3 du cahier des charges).
@@ -137,11 +137,11 @@ export class AdministrationService {
     return vue;
   }
 
-  /** Suspend n'importe quel compte, sauf un compte super administrateur : personne ne doit pouvoir fermer la seule
+  /** Suspend n'importe quel compte, sauf un compte administrateur : personne ne doit pouvoir fermer la seule
    * porte d'entrée de la gestion des comptes. Toutes ses sessions sont coupées. */
   async suspendre(id: string, auteur: AuteurAction): Promise<void> {
     const compte = await this.trouver(id);
-    if (compte instanceof AdministrateurEntity) throw new ConflitException("Un compte super administrateur ne peut pas être suspendu depuis l'application.");
+    if (compte instanceof AdministrateurEntity) throw new ConflitException("Un compte administrateur ne peut pas être suspendu depuis l'application.");
     if (compte.statutCompte === "suspendu") return;
     compte.statutCompte = "suspendu";
     await this.utilisateurs.save(compte);
@@ -178,7 +178,7 @@ export class AdministrationService {
   /**
    * CU46, RG43 : nouveau mot de passe temporaire pour un enseignant ou un membre du personnel, envoyé par SMS à son
    * numéro et à changer à la connexion suivante ; toutes ses sessions sont fermées. L'étudiant passe par
-   * « mot de passe oublié » (CU26), le super administrateur par le script. Si le SMS ne part pas, rien ne change.
+   * « mot de passe oublié » (CU26), l'administrateur par le script. Si le SMS ne part pas, rien ne change.
    */
   async reinitialiserMotDePasse(id: string, auteur: AuteurAction): Promise<void> {
     const compte = await this.trouver(id);

@@ -8,7 +8,7 @@ import { ParametresService } from "./parametres.service.js";
 import { SystemeService } from "./systeme.service.js";
 import { ModifierParametresDto } from "./dto/systeme.dto.js";
 
-/** Super administrateur uniquement : la gestion du système (CU44 à CU48), jamais les données pédagogiques. */
+/** Administrateur uniquement : la gestion du système (CU44 à CU48), jamais les données pédagogiques. */
 @Roles("administrateur")
 @Controller("administration")
 export class SystemeController {

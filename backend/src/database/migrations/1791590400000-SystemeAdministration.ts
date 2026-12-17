@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
- * Super administrateur, gestion du système (CU44 à CU48) :
+ * Administrateur, gestion du système (CU44 à CU48) :
  *   - `journal_actions` : journal des actions sensibles, protégé par un déclencheur qui refuse toute modification
  *     ou suppression ligne à ligne (RG41) ;
  *   - `parametres` : réglages de la plateforme qui remplacent ceux de la configuration du serveur (RG42) ;

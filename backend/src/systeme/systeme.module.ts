@@ -11,7 +11,7 @@ import { SystemeService } from "./systeme.service.js";
 import { SystemeController } from "./systeme.controller.js";
 
 /**
- * Gestion du système par le super administrateur. Global : le journal, les paramètres et l'état des traitements
+ * Gestion du système par l'administrateur. Global : le journal, les paramètres et l'état des traitements
  * servent aussi aux autres modules (comptes, pointage, SMS, ordonnanceur).
  */
 @Global()

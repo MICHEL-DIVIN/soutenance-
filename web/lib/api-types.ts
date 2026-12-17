@@ -320,7 +320,7 @@ export type RapportImport = {
   totaux: Record<VerdictImport, number> & { sansTelephone: number };
 };
 
-/** CU40 - un compte vu par le super administrateur (tous types confondus). */
+/** CU40 - un compte vu par l'administrateur (tous types confondus). */
 export type CompteAdministrationVue = {
   id: string;
   type: "etudiant" | "enseignant" | "personnel" | "administrateur";
@@ -364,5 +364,5 @@ export type SurveillanceVue = {
   traitements: { cle: string; libelle: string; frequence: string; dernierSucces: string | null; derniereErreur: string | null; erreur: string | null }[];
 };
 
-/** CU48 : année académique vue par le super administrateur, pour l'archivage. */
+/** CU48 : année académique vue par l'administrateur, pour l'archivage. */
 export type AnneeArchivageVue = { id: string; libelle: string; dateDebut: string; dateFin: string; terminee: boolean; archiveeLe: string | null; archiveePar: string | null };

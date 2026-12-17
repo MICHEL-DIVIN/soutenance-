@@ -110,7 +110,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
         <p className="mt-0.5 truncate text-[13px] font-medium text-ink-muted">{dateDuJour()}</p>
       </div>
 
-      {/* Le super administrateur ne cherche ni classe ni UE : pas de recherche, l'espace reste aligné à droite. */}
+      {/* L'administrateur ne cherche ni classe ni UE : pas de recherche, l'espace reste aligné à droite. */}
       {role === "administrateur" ? (
         <div className="ml-auto" />
       ) : (

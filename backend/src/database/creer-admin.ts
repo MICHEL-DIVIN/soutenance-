@@ -14,7 +14,7 @@ import { ParentEntity } from "../identity/entities/parent.entity.js";
 import { DepartementEntity } from "../planification/entities/departement.entity.js";
 
 /**
- * Crée un compte super administrateur. C'est la seule façon d'en créer un : l'application n'a aucun écran pour
+ * Crée un compte administrateur. C'est la seule façon d'en créer un : l'application n'a aucun écran pour
  * cela, pour que personne ne puisse se donner ce droit depuis le web. À lancer une fois au déploiement, par la
  * personne qui installe le serveur.
  *
@@ -56,7 +56,7 @@ async function main(): Promise<void> {
     await repo.save(
       repo.create({ id: genererId("usr"), identifiant, nom, prenom, contact, statutCompte: "actif", motDePasseHash: await hacherMotDePasse(motDePasse), motDePasseAChanger: true }),
     );
-    console.log(`✓ Super administrateur ${identifiant} créé.`);
+    console.log(`✓ Administrateur ${identifiant} créé.`);
     console.log(`  Mot de passe temporaire (à changer à la première connexion) : ${motDePasse}`);
   } finally {
     await dataSource.destroy();
