@@ -19,8 +19,10 @@ import { DepartementEntity } from "../planification/entities/departement.entity.
  * personne qui installe le serveur.
  *
  * Usage (depuis backend/, lit backend/.env - DIRECT_URL) :
- *   node --loader ts-node/esm --no-warnings src/database/creer-admin.ts --nom Mabiala --prenom Paul --contact +242060000000
+ *   npm run build
+ *   node dist/database/creer-admin.js --nom Mabiala --prenom Paul --contact +242060000000
  *   (option --identifiant, par défaut ADMIN)
+ * Ne pas passer par ts-node : son chargeur ESM échoue sur @nestjs/config (Node 24 et suivants).
  *
  * Le mot de passe temporaire est affiché UNE fois dans le terminal (pas de SMS : le serveur peut ne pas avoir
  * encore de passerelle configurée) ; il doit être changé à la première connexion.
