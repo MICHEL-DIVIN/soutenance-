@@ -63,6 +63,10 @@ export class PresenceEntity {
   @Column({ type: "enum", enum: STATUT_JUSTIFICATIF, enumName: "statut_justificatif", nullable: true })
   statutValidationJustificatif!: StatutJustificatif | null;
 
+  /** RG24 : nombre de justificatifs déposés pour cette absence (au plus `NB_MAX_DEPOTS_JUSTIFICATIF`). */
+  @Column("int", { default: 0 })
+  nbDepotsJustificatif!: number;
+
   // --- Traçabilité du scan (CU17/18 hors ligne) - absents pour une saisie manuelle. `horodatageScanClient`
   // est l'horodatage capturé côté téléphone au moment du scan (distinct de `heureValidation`, l'horodatage
   // serveur) : leur écart est une donnée d'audit exploitable, notamment pour un scan différé.

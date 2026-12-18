@@ -24,6 +24,11 @@ export class ModifierParametresDto {
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
+  @IsNumber()
+  campus_precision?: number | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
   @IsString()
   sms_expediteur?: string | null;
 }

@@ -95,6 +95,9 @@ export type PresenceEtudiantVue = {
   motifRefus?: string | null;
   statutValidationJustificatif: StatutJustificatif | null;
   dateValidationJustificatif: string | null;
+  /** RG24 : dépôts de justificatif encore possibles (3 au plus) et date limite du prochain dépôt. */
+  depotsRestants?: number;
+  justifiableJusquau?: string;
 };
 
 export type FicheVue = {
@@ -112,6 +115,8 @@ export type FicheVue = {
   /** Signature manuscrite de l'enseignant et sa référence ; null tant que la fiche n'est pas signée. */
   signature: SignatureManuscrite | null;
   referenceSignature: string | null;
+  /** RG27 : soumissions encore possibles (3 au plus) ; à 0, la fiche ne peut plus être contestée. */
+  soumissionsRestantes?: number;
 };
 
 export type Chapitre = { id: string; ueId: string; parentId: string | null; titre: string; objectifPedagogique: string; ordre: number };

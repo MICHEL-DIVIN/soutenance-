@@ -52,6 +52,10 @@ export class FicheDeCoursEntity {
   @Column("text", { nullable: true, transformer: transformerChiffre })
   motifContestation!: string | null;
 
+  /** RG27 : nombre de soumissions par le bureau de classe (au plus `NB_MAX_SOUMISSIONS_FICHE`). */
+  @Column("int", { default: 0 })
+  nbSoumissions!: number;
+
   /** Remplace le tableau `chapitreIds` de lib/domain.ts par une vraie table de jonction. */
   @ManyToMany(() => ChapitreEntity)
   @JoinTable({

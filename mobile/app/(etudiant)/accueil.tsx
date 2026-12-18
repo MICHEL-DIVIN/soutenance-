@@ -30,7 +30,7 @@ const IMG_BOOKS = require("../../assets/images/hero_student_laptop.png");
 const IMG_BOOKS_RATIO = 900 / 627;
 
 const RAIL_MAP: Record<PresenceEtudiantVue["statut"], RailStatus> = { present: "present", absent: "absent", absent_justifie: "justifie" };
-const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse");
+const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse") && (p.depotsRestants ?? 1) > 0 && (!p.justifiableJusquau || new Date(p.justifiableJusquau).getTime() > Date.now());
 
 function normaliser(s: string) {
   return s

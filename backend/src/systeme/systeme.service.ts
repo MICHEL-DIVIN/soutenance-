@@ -10,7 +10,7 @@ import { JournalService, type AuteurAction } from "./journal.service.js";
 import { STORAGE_PROVIDER, type StorageProvider } from "../storage/storage-provider.interface.js";
 
 /** Tables laissées hors de la sauvegarde : elles se recréent seules et donneraient accès aux comptes. */
-const TABLES_NON_SAUVEGARDEES = ["migrations", "sessions", "codes_verification", "jetons_push"];
+export const TABLES_NON_SAUVEGARDEES = ["migrations", "sessions", "codes_verification", "jetons_push"];
 
 export type SurveillanceVue = {
   serveur: { demarreLe: string; versionNode: string; memoireMo: number };

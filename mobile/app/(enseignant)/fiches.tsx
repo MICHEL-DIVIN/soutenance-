@@ -130,7 +130,7 @@ function FicheCarte({ f, enCours, onSigner, onContester }: { f: FicheVue; enCour
       {f.statutSignature === "en_attente" && (
         <View style={styles.actions}>
           <Button label="Signer" icon="pencil" loading={enCours === f.id + "signer"} onPress={() => onSigner(f)} style={{ flex: 1, height: 46 }} />
-          <Button label="Contester" variant="outline" tone="danger" onPress={() => onContester(f)} style={{ flex: 1, height: 46 }} />
+          {(f.soumissionsRestantes ?? 1) > 0 && <Button label="Contester" variant="outline" tone="danger" onPress={() => onContester(f)} style={{ flex: 1, height: 46 }} />}
         </View>
       )}
     </Carte>

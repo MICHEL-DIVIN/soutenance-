@@ -23,7 +23,7 @@ import { fontFamily } from "@/theme/typography";
 import { ErreurChargement } from "@/components/EtatErreur";
 
 type Filtre = "toutes" | "absences" | "a_justifier";
-const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse");
+const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse") && (p.depotsRestants ?? 1) > 0 && (!p.justifiableJusquau || new Date(p.justifiableJusquau).getTime() > Date.now());
 const taux = (presents: number, total: number) => (total ? Math.round((presents / total) * 100) : null);
 
 const MESSAGES_VIDES: Record<Filtre, { titre: string; texte: string }> = {
@@ -267,6 +267,10 @@ function LignePresence({ p, premiere, derniere }: { p: PresenceEtudiantVue; prem
           </View>
         )}
 
+        {p.statut === "absent" && p.statutValidationJustificatif !== "en_attente" && p.statutValidationJustificatif !== "valide" && !justifiable(p) && (
+          <Text style={styles.motifRefus}>{(p.depotsRestants ?? 1) === 0 ? "Limite de 3 justificatifs atteinte." : "Délai de 7 jours dépassé pour justifier."}</Text>
+        )}
+
         {(p.statutValidationJustificatif || justifiable(p)) && (
           <View style={styles.bas}>
             {p.statutValidationJustificatif && <PastilleJustificatif statut={p.statutValidationJustificatif} />}
@@ -290,6 +294,11 @@ function LignePresence({ p, premiere, derniere }: { p: PresenceEtudiantVue; prem
                 }
               />
             )}
+            {justifiable(p) && p.justifiableJusquau ? (
+              <Text style={styles.motifRefus}>
+                {`${p.depotsRestants ?? 3} dépôt${(p.depotsRestants ?? 3) > 1 ? "s" : ""} possible${(p.depotsRestants ?? 3) > 1 ? "s" : ""}, jusqu'au ${new Date(p.justifiableJusquau).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`}
+              </Text>
+            ) : null}
           </View>
         )}
       </View>

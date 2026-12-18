@@ -15,6 +15,8 @@ import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 import { aujourdhui } from "../src/common/util/dates.js";
 import { SystemeService } from "../src/systeme/systeme.service.js";
+import { chiffrerOctets } from "../src/common/util/chiffrement.js";
+import { lireSauvegarde, restaurer, type Sauvegarde } from "../src/database/restauration.js";
 
 /** Gestion du système par l'administrateur : journal (CU44), paramètres (CU45), connexions (CU46),
  * surveillance (CU47), sauvegarde et archivage (CU48). */
@@ -108,7 +110,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
 
   it("CU45 : un paramètre saisi remplace la configuration du serveur, et revient à elle une fois effacé (RG42)", async () => {
     const avant = await http().get("/administration/parametres").set("Cookie", cookieAdmin).expect(200);
-    expect((avant.body.parametres as { cle: string }[]).map((p) => p.cle)).toEqual(["geofence", "campus_lat", "campus_lng", "campus_rayon", "sms_expediteur"]);
+    expect((avant.body.parametres as { cle: string }[]).map((p) => p.cle)).toEqual(["geofence", "campus_lat", "campus_lng", "campus_rayon", "campus_precision", "sms_expediteur"]);
     expect(JSON.stringify(avant.body)).not.toMatch(/SECRET|CLE_CHIFFREMENT/);
 
     const modifie = await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ sms_expediteur: "EdukaTest" }).expect(200);
@@ -119,6 +121,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
 
     // Valeurs refusées : rien n'est écrit.
     await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_rayon: 5 }).expect(400);
+    await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_precision: 150 }).expect(400);
     await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_lat: 120 }).expect(400);
     await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ sms_expediteur: "Un nom bien trop long" }).expect(400);
     await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ geofence: "peut-etre" }).expect(400);
@@ -127,11 +130,11 @@ describe("Administrateur : gestion du système (e2e)", () => {
     expect((efface.body.parametres as { cle: string; source: string }[]).find((p) => p.cle === "sms_expediteur")?.source).toBe("serveur");
 
     // Enregistrer un seul réglage laisse les autres en place (le rayon ne revient pas à la valeur du serveur).
-    await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_rayon: 40 }).expect(200);
+    await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_rayon: 40, campus_precision: 25 }).expect(200);
     const position = await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_lat: -4.27, campus_lng: 15.25 }).expect(200);
     const valeurs = Object.fromEntries((position.body.parametres as { cle: string; valeur: unknown }[]).map((p) => [p.cle, p.valeur]));
-    expect(valeurs).toMatchObject({ campus_rayon: 40, campus_lat: -4.27, campus_lng: 15.25 });
-    await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_rayon: null, campus_lat: null, campus_lng: null }).expect(200);
+    expect(valeurs).toMatchObject({ campus_rayon: 40, campus_precision: 25, campus_lat: -4.27, campus_lng: 15.25 });
+    await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_rayon: null, campus_precision: null, campus_lat: null, campus_lng: null }).expect(200);
   });
 
   it("CU46 : voir et fermer les sessions d'un compte, une à une ou toutes", async () => {
@@ -195,7 +198,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     expect(r.headers["content-disposition"]).toMatch(/attachment; filename="eduka-sauvegarde-.*\.json"/);
     const sauvegarde = JSON.parse(r.body as string) as { application: string; schema: string; tables: Record<string, unknown[]> };
     expect(sauvegarde.application).toBe("eduKa");
-    expect(sauvegarde.schema).toMatch(/^SystemeAdministration/);
+    expect(sauvegarde.schema).toMatch(/^LimitesJustificatifsFiches/);
     expect(Object.keys(sauvegarde.tables)).toEqual(expect.arrayContaining(["utilisateurs", "presences", "journal_actions"]));
     for (const exclue of ["sessions", "codes_verification", "jetons_push", "migrations"]) expect(sauvegarde.tables).not.toHaveProperty(exclue);
   });
@@ -245,5 +248,26 @@ describe("Administrateur : gestion du système (e2e)", () => {
     const refus = await http().post("/evenements-academiques").set("Cookie", cookieDirection).send(evenement).expect(409);
     expect(refus.body.erreur).toMatch(/archivée/);
     await http().patch(`/annees/${passee}`).set("Cookie", cookieDirection).send({ libelle: "Renommée" }).expect(409);
+  });
+
+  // En dernier : la restauration vide puis recharge toute la base, sessions comprises.
+  it("RG45 : une sauvegarde, même chiffrée, se restaure à l'identique ; la base doit être au même schéma", async () => {
+    const systeme = app.get(SystemeService);
+    const tri = (lignes: unknown[]) => lignes.map((l) => JSON.stringify(l)).sort();
+    const avant = JSON.parse((await systeme.sauvegarde(null)).contenu) as Sauvegarde;
+    expect(lireSauvegarde(chiffrerOctets(Buffer.from(JSON.stringify(avant))))).toEqual(avant);
+    expect(() => lireSauvegarde(Buffer.from("pas une sauvegarde"))).toThrow(/illisible/);
+
+    await expect(restaurer(dataSource, avant, { remplacer: false })).rejects.toThrow(/--remplacer/);
+    await expect(restaurer(dataSource, { ...avant, schema: "InitSchema1790072266681" }, { remplacer: true })).rejects.toThrow(/Versions différentes/);
+    const resultat = await restaurer(dataSource, avant, { remplacer: true, auteur: "test e2e" });
+    expect(resultat.tables).toBe(Object.keys(avant.tables).length);
+
+    const apres = JSON.parse((await systeme.sauvegarde(null)).contenu) as Sauvegarde;
+    for (const table of Object.keys(avant.tables).filter((t) => t !== "journal_actions")) expect(tri(apres.tables[table]), table).toEqual(tri(avant.tables[table]));
+    const idsAvant = new Set(avant.tables.journal_actions.map((l) => l.id));
+    expect(tri(apres.tables.journal_actions.filter((l) => idsAvant.has(l.id)))).toEqual(tri(avant.tables.journal_actions));
+    expect(apres.tables.journal_actions).toEqual(expect.arrayContaining([expect.objectContaining({ action: "sauvegarde_restauree", auteur: "test e2e" })]));
+    expect(await dataSource.query(`SELECT 1 FROM "sessions"`)).toEqual([]);
   });
 });

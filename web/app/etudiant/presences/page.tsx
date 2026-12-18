@@ -119,8 +119,13 @@ export default function PageMesPresences() {
   const [filtre, setFiltre] = useState<Filtre>("toutes");
   const [aJustifier, setAJustifier] = useState<PresenceEtudiantVue | null>(null);
   const [retraitEnCours, setRetraitEnCours] = useState<string | null>(null);
+  // Heure lue une fois à l'ouverture de la page : le délai de 7 jours ne change pas d'un rendu à l'autre.
+  const [maintenant] = useState(() => Date.now());
 
-  const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse");
+  const justifiable = (p: PresenceEtudiantVue) => p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse") && (p.depotsRestants ?? 1) > 0 && (!p.justifiableJusquau || new Date(p.justifiableJusquau).getTime() > maintenant);
+
+  const limiteDepot = (p: PresenceEtudiantVue) =>
+    `${p.depotsRestants ?? 3} dépôt${(p.depotsRestants ?? 3) > 1 ? "s" : ""} possible${(p.depotsRestants ?? 3) > 1 ? "s" : ""}, jusqu'au ${new Date(p.justifiableJusquau!).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`;
 
   /** CU4 (retrait) : le justificatif n'a pas encore été tranché par la Scolarité, l'étudiant peut encore le retirer. */
   const retirerJustificatif = async (p: PresenceEtudiantVue) => {
@@ -217,6 +222,12 @@ export default function PageMesPresences() {
                     <Bouton taille="sm" icone={<FileUp size={13} />} onClick={() => setAJustifier(p)}>
                       Justifier
                     </Bouton>
+                  )}
+                  {justifiable(p) && p.justifiableJusquau && (
+                    <span className="text-xs text-ink-muted">{limiteDepot(p)}</span>
+                  )}
+                  {p.statut === "absent" && (p.statutValidationJustificatif === null || p.statutValidationJustificatif === "refuse") && !justifiable(p) && (
+                    <span className="text-xs text-ink-muted">{(p.depotsRestants ?? 1) === 0 ? "Limite de 3 justificatifs atteinte" : "Délai de 7 jours dépassé"}</span>
                   )}
                   {p.statutValidationJustificatif === "en_attente" && (
                     <Bouton taille="sm" variante="fantome" icone={<X size={13} />} chargement={retraitEnCours === p.id} onClick={() => retirerJustificatif(p)}>

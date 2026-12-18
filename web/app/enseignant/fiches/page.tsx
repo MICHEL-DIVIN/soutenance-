@@ -125,9 +125,13 @@ export default function PageFichesASigner() {
                 <Bouton icone={<PenLine size={15} />} onClick={() => setASigner(f)}>
                   Signer
                 </Bouton>
-                <Bouton variante="secondaire" icone={<MessageSquareWarning size={15} />} onClick={() => setContestation(f)}>
-                  Contester
-                </Bouton>
+                {(f.soumissionsRestantes ?? 1) > 0 ? (
+                  <Bouton variante="secondaire" icone={<MessageSquareWarning size={15} />} onClick={() => setContestation(f)}>
+                    Contester
+                  </Bouton>
+                ) : (
+                  <p className="self-center text-xs text-ink-muted">Fiche déjà soumise 3 fois : elle ne peut plus être contestée.</p>
+                )}
               </div>
             )}
           </Card>
