@@ -306,6 +306,22 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       .expect(200);
     expect(reSoumission.body.statutSignature).toBe("en_attente");
     expect(reSoumission.body.motifContestation).toBeNull();
+    expect(reSoumission.body.soumissionsRestantes).toBe(1);
+
+    // RG27 : trois soumissions au plus ; à la troisième, la fiche ne peut plus être contestée ni modifiée.
+    await request(app.getHttpServer()).post(`/fiches/${fiche2Id}/contestation`).set("Cookie", cookieEnseignant).send({ motif: "Encore incomplet" }).expect(200);
+    const troisieme = await request(app.getHttpServer())
+      .post(`/seances/${seance2.id}/fiche`)
+      .set("Cookie", cookieEtudiant)
+      .send({ contenuTraite: "Contenu corrigé une seconde fois", remarques: "", chapitreIds: [chapitreId] })
+      .expect(200);
+    expect(troisieme.body.soumissionsRestantes).toBe(0);
+    await request(app.getHttpServer()).post(`/fiches/${fiche2Id}/contestation`).set("Cookie", cookieEnseignant).send({ motif: "Une fois de plus" }).expect(400);
+    await request(app.getHttpServer())
+      .post(`/seances/${seance2.id}/fiche`)
+      .set("Cookie", cookieEtudiant)
+      .send({ contenuTraite: "Quatrième version", remarques: "", chapitreIds: [chapitreId] })
+      .expect(400);
   });
 
   it("CU5 : le délégué peut soumettre une fiche rédigée sans cocher de chapitre, mais jamais sans texte", async () => {

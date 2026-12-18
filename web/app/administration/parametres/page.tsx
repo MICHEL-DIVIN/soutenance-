@@ -25,10 +25,10 @@ type Saisie = Record<Cle, string>;
 const versSaisie = (p: ParametresVue): Saisie =>
   Object.fromEntries(p.parametres.map((x) => [x.cle, x.valeur === null ? "" : String(x.valeur)])) as Saisie;
 
-/** Valeur envoyée à l'API : nombre pour les coordonnées et le rayon, texte sinon. */
+/** Valeur envoyée à l'API : nombre pour les coordonnées, le rayon et la tolérance du GPS, texte sinon. */
 const versApi = (cle: Cle, v: string): string | number | null => {
   if (v.trim() === "") return null;
-  return cle === "campus_lat" || cle === "campus_lng" || cle === "campus_rayon" ? Number(v) : v.trim();
+  return cle === "campus_lat" || cle === "campus_lng" || cle === "campus_rayon" || cle === "campus_precision" ? Number(v) : v.trim();
 };
 
 /**
@@ -127,13 +127,18 @@ export default function PageParametres() {
               {champ("campus_rayon", <input className={inputClasses} inputMode="numeric" value={saisie.campus_rayon} onChange={(e) => setSaisie({ ...saisie, campus_rayon: e.target.value })} />, "De 10 à 5 000 mètres.")}
               {champ("campus_lat", <input className={inputClasses} inputMode="decimal" value={saisie.campus_lat} onChange={(e) => setSaisie({ ...saisie, campus_lat: e.target.value })} placeholder="-4.2634" />)}
               {champ("campus_lng", <input className={inputClasses} inputMode="decimal" value={saisie.campus_lng} onChange={(e) => setSaisie({ ...saisie, campus_lng: e.target.value })} placeholder="15.2429" />)}
+              {champ(
+                "campus_precision",
+                <input className={inputClasses} inputMode="numeric" value={saisie.campus_precision} onChange={(e) => setSaisie({ ...saisie, campus_precision: e.target.value })} />,
+                "De 0 à 100 mètres. Le téléphone annonce la précision de sa position ; le serveur en pardonne au plus cette valeur. Plus elle est basse, plus le contrôle est strict.",
+              )}
             </div>
             {Number(saisie.campus_rayon) > 5000 && (
               <Alerte ton="warning">Avec un rayon de {Number(saisie.campus_rayon).toLocaleString("fr-FR")} m, presque tout scan est accepté : le contrôle de la position ne protège plus le pointage. Ramenez-le au périmètre réel du campus (5 000 m au plus).</Alerte>
             )}
             {Number(saisie.campus_rayon) > 0 && Number(saisie.campus_rayon) < 50 && (
               <Alerte ton="info">
-                Rayon très serré ({saisie.campus_rayon} m) : il ne couvre que le bâtiment. Le serveur tolère jusqu&apos;à 100 m d&apos;imprécision du GPS, mais faites un essai de scan sur place avant
+                Rayon très serré ({saisie.campus_rayon} m) : il ne couvre que le bâtiment. Le serveur tolère {saisie.campus_precision || 0} m d&apos;imprécision du GPS : faites un essai de scan sur place avant
                 la mise en service.
               </Alerte>
             )}

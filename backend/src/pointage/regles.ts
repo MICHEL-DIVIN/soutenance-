@@ -12,7 +12,8 @@
 export const DUREE_VALIDITE_QR_MS = 30_000; // durée d'une tranche temporelle (CU18)
 const GRACE_QR_MS = 2_000; // tolère un décalage d'horloge de 2s avant le démarrage
 export const GRACE_HORLOGE_HORS_LIGNE_MS = 5 * 60_000; // absorbe la dérive d'horloge du téléphone du prof hors ligne, après heureFin
-export const MARGE_PRECISION_MAX_M = 100; // plafond de la marge de tolérance GPS (CU17)
+export const MARGE_PRECISION_DEFAUT_M = 10; // marge de tolérance GPS par défaut (CU17), réglable par l'administrateur (CU45)
+export const MARGE_PRECISION_MAX_M = 100; // plus grande marge que l'administrateur peut régler
 export const TOLERANCE_DEMARRAGE_MS = 30 * 60_000; // démarrage possible 30 min avant l'heure prévue
 export const DELAI_SAISIE_APRES_CLOTURE_MS = 24 * 60 * 60_000; // saisie manuelle jusqu'à 24h après clôture
 const PREFIXE_QR = "CIRAS";
@@ -116,19 +117,46 @@ export function distanceMetres(lat1: number, lon1: number, lat2: number, lon2: n
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
-export type Campus = { lat: number; lng: number; rayon: number };
+/** `precision` : marge de tolérance GPS (mètres), plafond de la précision déclarée que l'on déduit de la distance. */
+export type Campus = { lat: number; lng: number; rayon: number; precision: number };
 export type ResultatGeofence = { ok: true } | { ok: false; distance: number; rayon: number };
 
 /**
  * `campus === null` : périmètre non configuré ou désactivé (`CIRAS_GEOFENCE=off`) - toujours accepté.
- * Sinon, la précision GPS remontée par le téléphone est soustraite à la distance (plafonnée à
- * `MARGE_PRECISION_MAX_M`) pour ne pas pénaliser un positionnement imprécis, sans pour autant permettre de
+ * Sinon, la précision GPS remontée par le téléphone est soustraite à la distance (plafonnée à la marge
+ * réglée, `campus.precision`) pour ne pas pénaliser un positionnement imprécis, sans pour autant permettre de
  * déjouer le périmètre en gonflant délibérément la précision déclarée.
  */
 export function decisionGeofence(position: { lat: number; lng: number; precision?: number }, campus: Campus | null): ResultatGeofence {
   if (!campus) return { ok: true };
   const distance = distanceMetres(position.lat, position.lng, campus.lat, campus.lng);
-  const marge = Math.min(position.precision ?? 0, MARGE_PRECISION_MAX_M);
+  const marge = Math.min(position.precision ?? 0, campus.precision);
   const distanceCorrigee = Math.max(0, distance - marge);
   return distanceCorrigee > campus.rayon ? { ok: false, distance: distanceCorrigee, rayon: campus.rayon } : { ok: true };
 }
+
+/** RG24 : une absence reçoit au plus trois dépôts de justificatif (refusés ou retirés compris). */
+export const NB_MAX_DEPOTS_JUSTIFICATIF = 3;
+/** RG24 : délai pour justifier, compté depuis l'enregistrement de l'absence ou, après un refus, depuis le refus. */
+export const DELAI_JUSTIFICATIF_MS = 7 * 24 * 60 * 60_000;
+
+type AbsenceAJustifier = {
+  heureValidation: Date;
+  statutValidationJustificatif: string | null;
+  dateValidationJustificatif: Date | null;
+  nbDepotsJustificatif: number;
+};
+
+/** Date limite du prochain dépôt : 7 jours après l'absence, ou après le refus du dernier justificatif. */
+export function limiteJustificatif(p: AbsenceAJustifier): Date {
+  const depart = p.statutValidationJustificatif === "refuse" && p.dateValidationJustificatif ? p.dateValidationJustificatif : p.heureValidation;
+  return new Date(depart.getTime() + DELAI_JUSTIFICATIF_MS);
+}
+
+/** Ce qu'il reste à l'étudiant : nombre de dépôts et date limite (affichés par le web et le mobile). */
+export function etatJustificatif(p: AbsenceAJustifier): { depotsRestants: number; justifiableJusquau: string } {
+  return { depotsRestants: Math.max(0, NB_MAX_DEPOTS_JUSTIFICATIF - p.nbDepotsJustificatif), justifiableJusquau: limiteJustificatif(p).toISOString() };
+}
+
+/** RG27 : une fiche de cours est soumise au plus trois fois ; ensuite elle ne peut plus être contestée. */
+export const NB_MAX_SOUMISSIONS_FICHE = 3;

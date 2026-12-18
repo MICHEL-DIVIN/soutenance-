@@ -7,6 +7,7 @@ import { PieceJustificatifEntity } from "../entities/piece-justificatif.entity.j
 import { STORAGE_PROVIDER, type StorageProvider } from "../../storage/storage-provider.interface.js";
 import { detecterTypeReel, EXTENSIONS_PAR_TYPE, NB_MAX_PIECES, TAILLE_MAX_JUSTIFICATIF } from "../mime.js";
 import { vuePieces } from "../pieces-vue.js";
+import { limiteJustificatif, NB_MAX_DEPOTS_JUSTIFICATIF } from "../regles.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 
@@ -36,6 +37,12 @@ export class JustificatifsService {
     if (presence.statut !== "absent") throw new InvalideException("Seule une absence non justifiée peut faire l'objet d'un justificatif.");
     if (presence.statutValidationJustificatif && presence.statutValidationJustificatif !== "refuse") {
       throw new InvalideException("Cette absence a déjà un justificatif en cours de traitement.");
+    }
+    if (presence.nbDepotsJustificatif >= NB_MAX_DEPOTS_JUSTIFICATIF) {
+      throw new InvalideException(`Vous avez déjà déposé ${NB_MAX_DEPOTS_JUSTIFICATIF} justificatifs pour cette absence : la limite est atteinte.`);
+    }
+    if (Date.now() > limiteJustificatif(presence).getTime()) {
+      throw new InvalideException("Le délai de 7 jours pour justifier cette absence est dépassé.");
     }
 
     if (fichiers.length === 0) throw new InvalideException("Fichier justificatif manquant.");
@@ -75,6 +82,7 @@ export class JustificatifsService {
           motifJustificatif: motif ?? null,
           statutValidationJustificatif: "en_attente",
           dateValidationJustificatif: null,
+          nbDepotsJustificatif: presence.nbDepotsJustificatif + 1,
           motifRefusJustificatif: null, // nouveau dépôt après un refus : l'ancien motif de refus n'a plus d'objet
         });
       });

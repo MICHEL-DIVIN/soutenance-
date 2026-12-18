@@ -521,6 +521,25 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
       const apres = (await request(app.getHttpServer()).get("/presences/moi").set("Cookie", cookieEtu3).expect(200)).body.find((x: { id: string }) => x.id === presenceId);
       expect(apres.motifRefus).toBeNull(); // le nouveau dépôt efface l'ancien motif de refus
       expect(await nbPieces(presenceId)).toBe(3);
+
+      // RG24 : trois dépôts au plus (le retiré compte) ; au troisième refus, l'absence reste non justifiée.
+      expect(apres.depotsRestants).toBe(0);
+      await request(app.getHttpServer()).post(`/presences/${presenceId}/decision`).set("Cookie", cookieScolarite).send({ decision: "refuse", motif: "Toujours illisible" }).expect(200);
+      const quatrieme = await deposer(1).expect(400);
+      expect(quatrieme.body.erreur).toContain("limite");
+
+      // RG24 : 7 jours pour justifier ; passé ce délai, le dépôt est refusé.
+      const ancienne = await nouvelleAbsence();
+      await dataSource.query(`UPDATE "presences" SET "heureValidation" = now() - interval '8 days' WHERE "id" = $1`, [ancienne]);
+      const vueAncienne = (await request(app.getHttpServer()).get("/presences/moi").set("Cookie", cookieEtu3).expect(200)).body.find((x: { id: string }) => x.id === ancienne);
+      expect(new Date(vueAncienne.justifiableJusquau).getTime()).toBeLessThan(Date.now());
+      const tardif = await request(app.getHttpServer())
+        .post(`/presences/${ancienne}/justificatif`)
+        .set("Cookie", cookieEtu3)
+        .field("motif", "Trop tard")
+        .attach("fichiers", pdf("t"), { filename: "t.pdf", contentType: "application/pdf" })
+        .expect(400);
+      expect(tardif.body.erreur).toContain("délai");
     });
   });
 

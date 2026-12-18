@@ -37,6 +37,7 @@ import {
   qrRecentA,
   qrSigneDansLaFenetre,
   trancheTemporelle,
+  etatJustificatif,
 } from "../regles.js";
 import { calculerHmacQR, genererSecretSeance, hmacValide } from "../qr-code.js";
 import { ParametresService } from "../../systeme/parametres.service.js";
@@ -532,6 +533,7 @@ export class PointageService {
       statutValidationJustificatif: p.statutValidationJustificatif,
       motifRefus: p.motifRefusJustificatif,
       dateValidationJustificatif: p.dateValidationJustificatif ? p.dateValidationJustificatif.toISOString() : null,
+      ...etatJustificatif(p),
     }));
   }
 }

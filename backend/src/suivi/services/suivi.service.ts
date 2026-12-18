@@ -18,6 +18,7 @@ import { minutes, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { empreinteSignature, erreurSignature, referenceSignature, signatureNettoyee, type SignatureManuscrite } from "../signature.js";
 import { nomComplet, periodeCourante } from "../../planification/regles.js";
+import { NB_MAX_SOUMISSIONS_FICHE } from "../../pointage/regles.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
 import type { SoumettreFicheDto } from "../dto/fiche.dto.js";
 
@@ -88,6 +89,7 @@ export class SuiviService {
       chapitres: fiche.chapitres.map((c) => ({ id: c.id, titre: c.titre })),
       signature: fiche.signature ?? null,
       referenceSignature: fiche.empreinteSignature ? referenceSignature(fiche.empreinteSignature) : null,
+      soumissionsRestantes: Math.max(0, NB_MAX_SOUMISSIONS_FICHE - fiche.nbSoumissions),
     };
   }
 
@@ -142,6 +144,9 @@ export class SuiviService {
     if (fiche?.statutSignature === "signe") {
       throw new InvalideException("Cette fiche est déjà signée, elle n'est plus modifiable.");
     }
+    if (fiche && fiche.nbSoumissions >= NB_MAX_SOUMISSIONS_FICHE) {
+      throw new InvalideException(`Cette fiche a déjà été soumise ${NB_MAX_SOUMISSIONS_FICHE} fois : elle n'est plus modifiable, l'enseignant doit la signer.`);
+    }
 
     if (!fiche) {
       fiche = this.fiches.create({
@@ -157,6 +162,7 @@ export class SuiviService {
     fiche.remarques = dto.remarques;
     fiche.chapitres = chapitres;
     fiche.statutSignature = "en_attente"; // toute (re)soumission relance le circuit de signature
+    fiche.nbSoumissions = (fiche.nbSoumissions ?? 0) + 1;
     fiche.motifContestation = null;
     fiche.signature = null;
     fiche.empreinteSignature = null;
@@ -206,6 +212,9 @@ export class SuiviService {
     if (!fiche) throw new IntrouvableException("Fiche introuvable.");
     if (fiche.signataireId !== enseignantId) throw new InterditException();
     if (fiche.statutSignature !== "en_attente") throw new InvalideException("Seule une fiche en attente de signature peut être contestée.");
+    if (fiche.nbSoumissions >= NB_MAX_SOUMISSIONS_FICHE) {
+      throw new InvalideException(`Cette fiche a déjà été soumise ${NB_MAX_SOUMISSIONS_FICHE} fois : elle ne peut plus être contestée, il reste à la signer.`);
+    }
 
     fiche.statutSignature = "conteste";
     fiche.motifContestation = motif;

@@ -1,7 +1,7 @@
 import { fusionner, normaliser, ParametresService, type ParametresEffectifs } from "./parametres.service.js";
 import { ParametreEntity } from "./entities/parametre.entity.js";
 
-const SERVEUR: ParametresEffectifs = { geofence: "on", campus_lat: 4.26, campus_lng: 15.28, campus_rayon: 300, sms_expediteur: null };
+const SERVEUR: ParametresEffectifs = { geofence: "on", campus_lat: 4.26, campus_lng: 15.28, campus_rayon: 300, campus_precision: 10, sms_expediteur: null };
 
 /** Service avec un dépôt en mémoire et une configuration du serveur fixe. */
 function service(lignes: ParametreEntity[] = [], sansCampus = false) {
@@ -31,6 +31,10 @@ describe("Paramètres de la plateforme (RG42)", () => {
     expect(normaliser("campus_rayon", 10)).toBe("10");
     expect(() => normaliser("campus_rayon", 5)).toThrow();
     expect(() => normaliser("campus_rayon", 300.5)).toThrow();
+    expect(normaliser("campus_precision", 0)).toBe("0");
+    expect(normaliser("campus_precision", 25)).toBe("25");
+    expect(() => normaliser("campus_precision", 101)).toThrow();
+    expect(() => normaliser("campus_precision", -1)).toThrow();
     expect(() => normaliser("campus_lat", 91)).toThrow();
     expect(normaliser("campus_lng", -15.5)).toBe("-15.5");
     expect(normaliser("sms_expediteur", " CIRAS ")).toBe("CIRAS");
@@ -42,8 +46,9 @@ describe("Paramètres de la plateforme (RG42)", () => {
   });
 
   it("le périmètre du pointage suit les paramètres ; désactivé, il n'y a plus de contrôle", async () => {
-    expect(await service().svc.campus()).toEqual({ lat: 4.26, lng: 15.28, rayon: 300 });
-    expect(await service([ligne("campus_rayon", "800")]).svc.campus()).toEqual({ lat: 4.26, lng: 15.28, rayon: 800 });
+    expect(await service().svc.campus()).toEqual({ lat: 4.26, lng: 15.28, rayon: 300, precision: 10 });
+    expect(await service([ligne("campus_rayon", "800")]).svc.campus()).toEqual({ lat: 4.26, lng: 15.28, rayon: 800, precision: 10 });
+    expect(await service([ligne("campus_precision", "30")]).svc.campus()).toMatchObject({ precision: 30 });
     expect(await service([ligne("geofence", "off")]).svc.campus()).toBeNull();
   });
 
@@ -55,12 +60,12 @@ describe("Paramètres de la plateforme (RG42)", () => {
     expect(await svc.campus()).toMatchObject({ rayon: 450 });
 
     // Comme le DTO validé : les champs non envoyés existent avec la valeur undefined et ne touchent à rien.
-    await svc.modifier({ geofence: undefined, campus_lat: 4.27, campus_lng: 15.29, campus_rayon: undefined, sms_expediteur: undefined }, null);
-    expect(await svc.campus()).toEqual({ lat: 4.27, lng: 15.29, rayon: 450 });
+    await svc.modifier({ geofence: undefined, campus_lat: 4.27, campus_lng: 15.29, campus_rayon: undefined, campus_precision: undefined, sms_expediteur: undefined }, null);
+    expect(await svc.campus()).toEqual({ lat: 4.27, lng: 15.29, rayon: 450, precision: 10 });
 
     await svc.modifier({ campus_rayon: null }, null);
     expect(stock.has("campus_rayon")).toBe(false);
-    expect(await svc.campus()).toMatchObject({ rayon: 300 });
+    expect(await svc.campus()).toMatchObject({ rayon: 300, precision: 10 });
   });
 
   it("refuse une position incomplète du campus, sans rien écrire", async () => {
@@ -70,6 +75,6 @@ describe("Paramètres de la plateforme (RG42)", () => {
     await expect(svc.modifier({ geofence: "on" }, null)).rejects.toThrow();
     expect(stock.size).toBe(0);
     await svc.modifier({ campus_lat: 4.26, campus_lng: 15.28, geofence: "on" }, null);
-    expect(await svc.campus()).toEqual({ lat: 4.26, lng: 15.28, rayon: 300 });
+    expect(await svc.campus()).toEqual({ lat: 4.26, lng: 15.28, rayon: 300, precision: 10 });
   });
 });

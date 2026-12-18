@@ -15,8 +15,8 @@ export const marquerPositionRequise = () => {
 };
 
 const DELAI_FIX_OPPORTUNISTE_MS = 8_000;
-// Une position de moins d'une minute, précise à 150 m, suffit pour un périmètre de 300 m : le serveur ne déduit de
-// toute façon la précision déclarée qu'à hauteur de 100 m (RG16). La réutiliser évite d'attendre un nouveau fix.
+// Une position de moins d'une minute, précise à 150 m, est réutilisée pour éviter d'attendre un nouveau fix : le
+// serveur ne déduit de toute façon la précision déclarée qu'à hauteur de la tolérance réglée (10 m par défaut, RG16).
 const FRAICHEUR_MS = 60_000;
 const PRECISION_SUFFISANTE_M = 150;
 let dernierePosition: Position | null = null;

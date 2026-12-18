@@ -115,6 +115,9 @@ export type PresenceEtudiantVue = {
   dateValidationJustificatif: string | null;
   /** Motif écrit par la Scolarité quand elle refuse le justificatif. */
   motifRefus: string | null;
+  /** RG24 : dépôts de justificatif encore possibles (3 au plus) et date limite du prochain dépôt. */
+  depotsRestants?: number;
+  justifiableJusquau?: string;
 };
 
 /** Une pièce d'un justificatif : `url` est un chemin de l'API (à passer à `urlApi`), jamais une adresse de stockage. */
@@ -148,6 +151,8 @@ export type FicheVue = {
   /** Signature manuscrite de l'enseignant et sa référence (empreinte abrégée) ; null tant que la fiche n'est pas signée. */
   signature: SignatureManuscrite | null;
   referenceSignature: string | null;
+  /** RG27 : soumissions encore possibles (3 au plus) ; à 0, la fiche ne peut plus être contestée. */
+  soumissionsRestantes?: number;
 };
 
 export type StatutProgression = "non_commence" | "en_cours" | "termine";
@@ -342,7 +347,7 @@ export type EntreeJournalVue = { id: string; date: string; auteur: string; actio
 
 /** CU45 : réglages de la plateforme. */
 export type ParametreVue = {
-  cle: "geofence" | "campus_lat" | "campus_lng" | "campus_rayon" | "sms_expediteur";
+  cle: "geofence" | "campus_lat" | "campus_lng" | "campus_rayon" | "campus_precision" | "sms_expediteur";
   libelle: string;
   valeur: string | number | null;
   source: "plateforme" | "serveur";

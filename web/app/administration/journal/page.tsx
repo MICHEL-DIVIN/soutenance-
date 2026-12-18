@@ -28,6 +28,8 @@ const ACTIONS: { value: string; label: string }[] = [
   { value: "parametre_modifie", label: "Paramètre modifié" },
   { value: "sms_relances", label: "File des SMS relancée" },
   { value: "sauvegarde_telechargee", label: "Sauvegarde téléchargée" },
+  { value: "sauvegarde_automatique", label: "Sauvegarde automatique" },
+  { value: "sauvegarde_restauree", label: "Sauvegarde restaurée" },
   { value: "annee_archivee", label: "Année académique archivée" },
 ];
 const TON: Record<string, "danger" | "warning" | "success" | "accent" | "info" | "neutral"> = {
@@ -40,6 +42,7 @@ const TON: Record<string, "danger" | "warning" | "success" | "accent" | "info" |
   role_modifie: "accent",
   parametre_modifie: "info",
   annee_archivee: "info",
+  sauvegarde_restauree: "warning",
 };
 
 type Filtres = { recherche: string; action: string; du: string; au: string };

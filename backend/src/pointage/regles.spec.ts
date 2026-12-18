@@ -5,8 +5,11 @@ import {
   construireQRSigne,
   dansFenetreDemarrage,
   dansFenetreSaisieManuelle,
+  DELAI_JUSTIFICATIF_MS,
   decisionGeofence,
   distanceMetres,
+  etatJustificatif,
+  limiteJustificatif,
   DUREE_VALIDITE_QR_MS,
   GRACE_HORLOGE_HORS_LIGNE_MS,
   instantDeTranche,
@@ -150,7 +153,7 @@ describe("distanceMetres", () => {
 });
 
 describe("decisionGeofence", () => {
-  const campus = { lat: 4.26, lng: 15.28, rayon: 300 };
+  const campus = { lat: 4.26, lng: 15.28, rayon: 300, precision: 100 };
 
   it("accepte toujours quand le périmètre n'est pas configuré", () => {
     expect(decisionGeofence({ lat: 0, lng: 0 }, null)).toEqual({ ok: true });
@@ -169,11 +172,30 @@ describe("decisionGeofence", () => {
     // ~55m du centre (à la limite du rayon 300m) avec une précision annoncée de 100m : la marge absorbe tout.
     const r = decisionGeofence({ lat: 4.2605, lng: 15.28, precision: 100 }, campus);
     expect(r.ok).toBe(true);
+    // ~334m du centre, précision annoncée 100m : accepté avec une marge réglée à 100m, refusé avec 10m (défaut).
+    expect(decisionGeofence({ lat: 4.263, lng: 15.28, precision: 100 }, campus).ok).toBe(true);
+    expect(decisionGeofence({ lat: 4.263, lng: 15.28, precision: 100 }, { ...campus, precision: 10 }).ok).toBe(false);
   });
 
-  it("plafonne la marge de précision à 100m (ne peut pas déjouer le périmètre)", () => {
+  it("plafonne la marge de précision à la valeur réglée (ne peut pas déjouer le périmètre)", () => {
     // ~1110m du centre, largement hors rayon même avec une précision délibérément gonflée à 10km.
     const r = decisionGeofence({ lat: 4.27, lng: 15.28, precision: 10_000 }, campus);
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("limites du justificatif (RG24)", () => {
+  const absence = { heureValidation: new Date("2026-12-01T10:00:00Z"), statutValidationJustificatif: null, dateValidationJustificatif: null, nbDepotsJustificatif: 0 };
+
+  it("laisse 7 jours après l'absence, puis 7 jours après un refus", () => {
+    expect(limiteJustificatif(absence).getTime()).toBe(absence.heureValidation.getTime() + DELAI_JUSTIFICATIF_MS);
+    const refus = new Date("2026-12-10T09:00:00Z");
+    expect(limiteJustificatif({ ...absence, statutValidationJustificatif: "refuse", dateValidationJustificatif: refus, nbDepotsJustificatif: 1 })).toEqual(new Date(refus.getTime() + DELAI_JUSTIFICATIF_MS));
+  });
+
+  it("compte les dépôts restants, jamais en dessous de zéro", () => {
+    expect(etatJustificatif(absence).depotsRestants).toBe(3);
+    expect(etatJustificatif({ ...absence, nbDepotsJustificatif: 2 }).depotsRestants).toBe(1);
+    expect(etatJustificatif({ ...absence, nbDepotsJustificatif: 5 }).depotsRestants).toBe(0);
   });
 });
