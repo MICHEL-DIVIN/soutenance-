@@ -45,6 +45,7 @@ export class SeancesController {
   }
 
   @Roles("direction")
+  // CU52 : reporter une séance.
   @Post(":id/report")
   @HttpCode(HttpStatus.CREATED)
   reporter(@Param("id") id: string, @Body() dto: ReporterSeanceDto) {
@@ -52,6 +53,7 @@ export class SeancesController {
   }
 
   @Roles("direction")
+  // CU53 : changer la salle d'une séance.
   @Post(":id/salle")
   @HttpCode(HttpStatus.OK)
   changerSalle(@Param("id") id: string, @Body() dto: ChangerSalleDto) {

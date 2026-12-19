@@ -13,7 +13,7 @@ import { LIBELLE_ROLE_BUREAU, type RoleBureau } from "@/lib/domain";
 import { formatDate } from "@/lib/dates";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
-/** CU15 - Gérer le bureau de classe : enregistrer une élection, en conservant l'historique des mandats. */
+/** CU15 - Désigner le bureau de classe : enregistrer une élection, en conservant l'historique des mandats. */
 export default function PageBureaux() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();

@@ -408,8 +408,8 @@ export default function PageEnseignants() {
                   placeholder="Aucun"
                   options={[
                     { value: "", label: "Aucun" },
-                    { value: "Gestionnaire de scolarité", label: "Gestionnaire de scolarité" },
-                    { value: "Direction", label: "Direction" },
+                    { value: "Gestionnaire de scolarité", label: "Service de la scolarité et des examens" },
+                    { value: "Direction", label: "Service des affaires pédagogiques" },
                   ]}
                 />
               </FormField>

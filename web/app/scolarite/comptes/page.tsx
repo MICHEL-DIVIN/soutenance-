@@ -43,7 +43,7 @@ const TEXTES: Record<Action["type"], { titre: string; texte: string; bouton: str
   },
 };
 
-/** CU35 - Gérer le compte d'un étudiant : suspension, réactivation, appareil de pointage, et annulation d'une
+/** CU35 - Modifier le compte d'un étudiant : suspension, réactivation, appareil de pointage, et annulation d'une
  * activation signalée comme frauduleuse (CU24 se fait sans la Scolarité, avec le seul matricule). */
 export default function PageComptesEtudiants() {
   const notifier = useToast();

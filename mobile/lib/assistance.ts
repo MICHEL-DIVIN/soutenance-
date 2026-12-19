@@ -10,7 +10,7 @@ export const TITRES_ASSISTANCE: Record<PageAssistance, string> = {
 };
 
 const TEXTES_ENSEIGNANT: Record<PageAssistance, string> = {
-  aide: "Pour toute question sur votre emploi du temps, vos affectations ou l'utilisation de l'application, contactez la Direction des études. eduKa Enseignant sert à animer vos séances (appel par QR code, saisie manuelle de secours), à signer les fiches de cours et à suivre l'assiduité et la progression de vos UE : l'organisation de l'enseignement (créneaux, salles, remplacements) reste décidée par la Direction.",
+  aide: "Pour toute question sur votre emploi du temps, vos affectations ou l'utilisation de l'application, contactez le service des affaires pédagogiques. eduKa Enseignant sert à animer vos séances (appel par QR code, saisie manuelle de secours), à signer les fiches de cours et à suivre l'assiduité et la progression de vos UE : l'organisation de l'enseignement (créneaux, salles, remplacements) reste décidée par le service des affaires pédagogiques.",
   confidentialite:
     "eduKa Enseignant se connecte à la plateforme CIRAS de votre établissement : vos séances, les présences saisies et vos signatures sont enregistrées sur le serveur de l'établissement, pas sur ce téléphone. Vous n'accédez qu'aux séances dont vous êtes titulaire ou remplaçant désigné. Seule votre photo de profil reste locale à cet appareil.",
   apropos:

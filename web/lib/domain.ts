@@ -222,8 +222,8 @@ export const ROLE_ESPACE: Record<Role, string> = {
 export const ROLE_LIBELLE: Record<Role, string> = {
   etudiant: "Étudiant",
   enseignant: "Enseignant",
-  scolarite: "Gestionnaire de scolarité",
-  direction: "Direction pédagogique",
+  scolarite: "Service de la scolarité et des examens",
+  direction: "Service des affaires pédagogiques",
   administrateur: "Administrateur",
 };
 

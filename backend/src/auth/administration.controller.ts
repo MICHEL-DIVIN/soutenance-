@@ -46,7 +46,7 @@ export class AdministrationController {
     return { ok: true };
   }
 
-  /** CU46 : gérer les connexions d'un compte (sessions ouvertes, mot de passe). */
+  /** CU46 : fermer les sessions d'un compte ; CU56 : réinitialiser son mot de passe. */
   @Get("comptes/:id/sessions")
   sessions(@Param("id") id: string) {
     return this.administration.sessionsDe(id);
@@ -66,6 +66,7 @@ export class AdministrationController {
     return { ok: true };
   }
 
+  // CU56 : réinitialiser le mot de passe d'un compte.
   @Post("comptes/:id/mot-de-passe")
   @HttpCode(HttpStatus.OK)
   async reinitialiserMotDePasse(@Param("id") id: string, @CurrentUser() auteur: UtilisateurEntity) {

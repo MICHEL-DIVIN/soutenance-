@@ -98,7 +98,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     const journal = await http().get("/administration/journal").query({ recherche: enseignant.identifiant }).set("Cookie", cookieAdmin).expect(200);
     const actions = (journal.body as { action: string; details: string | null }[]).map((l) => l.action);
     expect(actions).toEqual(expect.arrayContaining(["compte_suspendu", "compte_reactive", "role_modifie"]));
-    const role = (journal.body as { action: string; auteur: string; details: string | null }[]).find((l) => l.action === "role_modifie" && l.details === "aucun → service de la scolarité");
+    const role = (journal.body as { action: string; auteur: string; details: string | null }[]).find((l) => l.action === "role_modifie" && l.details === "aucun → service de la scolarité et des examens");
     expect(role?.auteur).toContain("e2e_sys_dir_");
 
     const filtre = await http().get("/administration/journal").query({ action: "compte_suspendu", recherche: enseignant.identifiant }).set("Cookie", cookieAdmin).expect(200);

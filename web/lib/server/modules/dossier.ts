@@ -27,7 +27,7 @@ function etudiantOuErreur(base: Base, id: string): UtilisateurStocke {
   return u;
 }
 
-// ---------- CU9 - Gérer les inscriptions ----------
+// ---------- CU9 - Importer la liste des inscriptions ----------
 
 function listerEtudiants(ctx: Contexte): EtudiantVue[] {
   exigerRole(ctx, "scolarite");
@@ -212,7 +212,7 @@ function ajouterParent(ctx: Contexte) {
   });
 }
 
-// ---------- CU15 - Gérer le bureau de classe ----------
+// ---------- CU15 - Désigner le bureau de classe ----------
 
 function listerBureaux(ctx: Contexte): MandatVue[] {
   exigerRole(ctx, "scolarite");

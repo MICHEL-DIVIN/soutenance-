@@ -27,7 +27,7 @@ export default function PageProgression() {
         <FiltresEnseignement filtres={filtres} />
       </div>
       <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={progression !== null} onReessayer={recharger} accueil="/enseignant" />
-      {ues && ues.length === 0 && <EtatVide icone={<BookOpen size={20} />} titre="Aucune UE assurée" texte="Les UE dont vous êtes titulaire apparaîtront ici une fois affectées par la Direction." />}
+      {ues && ues.length === 0 && <EtatVide icone={<BookOpen size={20} />} titre="Aucune UE assurée" texte="Les UE dont vous êtes titulaire apparaîtront ici une fois affectées par le service des affaires pédagogiques." />}
       {ueId && !progression && !erreur && <Chargement />}
       {progression && (
         <div className="flex flex-col gap-6">
