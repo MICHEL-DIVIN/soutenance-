@@ -24,7 +24,7 @@ export class SystemeController {
     return this.journal.lister({ action, recherche, du: dateOuRien(du), au: dateOuRien(au) });
   }
 
-  /** CU45 : gérer les paramètres de la plateforme. */
+  /** CU45 : modifier les paramètres de la plateforme. */
   @Get("parametres")
   lireParametres() {
     return this.parametres.vue();

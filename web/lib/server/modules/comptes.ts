@@ -101,7 +101,7 @@ function connexion(ctx: Contexte) {
       throw new ErreurApi(403, "Votre compte est suspendu. Rapprochez-vous de la Scolarité.", "COMPTE_SUSPENDU");
     }
     if (client === "mobile" && utilisateur.type === "personnel") {
-      throw new ErreurApi(403, "La Scolarité et la Direction utilisent uniquement l'application web.", "CLIENT_NON_AUTORISE");
+      throw new ErreurApi(403, "Les services de la scolarité et des affaires pédagogiques utilisent uniquement l'application web.", "CLIENT_NON_AUTORISE");
     }
     const token = ouvrirSession(base, utilisateur, client, ctx.maintenant);
     return reponseSession(base, utilisateur, token, client, ctx.aujourdhui);
@@ -312,7 +312,7 @@ async function creerEnseignant(ctx: Contexte) {
   return { enseignant, sms };
 }
 
-// CU35 - Gérer le compte d'un étudiant
+// CU35 - Modifier le compte d'un étudiant
 function listerComptesEtudiants(ctx: Contexte): EtudiantVue[] {
   exigerRole(ctx, "scolarite");
   const q = (ctx.query.get("q") ?? "").toLowerCase();

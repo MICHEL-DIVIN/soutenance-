@@ -26,12 +26,12 @@ const LIBELLE_TYPE: Record<CompteAdministrationVue["type"], string> = {
 
 /** Les valeurs restent celles de la base (`fonction_administrative`) ; seuls les libellés suivent le mémoire. */
 const SERVICES = [
-  { value: "Gestionnaire de scolarité", label: "Service de la scolarité" },
-  { value: "Direction", label: "Service pédagogique" },
+  { value: "Gestionnaire de scolarité", label: "Service de la scolarité et des examens" },
+  { value: "Direction", label: "Service des affaires pédagogiques" },
 ];
 const libelleService = (v: string | null) => SERVICES.find((s) => s.value === v)?.label ?? v;
-/** Rôles affichés avec les noms de services du mémoire (« service pédagogique », « service de la scolarité »). */
-const libelleRole = (r: Role) => (r === "direction" ? "Service pédagogique" : r === "scolarite" ? "Service de la scolarité" : ROLE_LIBELLE[r]);
+/** Rôles affichés avec les noms de services du mémoire (« service des affaires pédagogiques », « service de la scolarité et des examens »). */
+const libelleRole = (r: Role) => (r === "direction" ? "Service des affaires pédagogiques" : r === "scolarite" ? "Service de la scolarité et des examens" : ROLE_LIBELLE[r]);
 
 type Filtres = { q: string; type: string; statut: string };
 const AUCUN_FILTRE: Filtres = { q: "", type: "", statut: "" };
@@ -131,7 +131,7 @@ export default function PageComptesEtRoles() {
       <PageHeader
         titre="Comptes et rôles"
         cas="CU40 à CU43, CU46"
-        description="Créer les comptes du service de la scolarité et du service pédagogique, attribuer un rôle administratif à un enseignant, suspendre ou réactiver un accès, fermer des sessions et réinitialiser un mot de passe. Aucune donnée pédagogique n'est visible ici."
+        description="Créer les comptes du service de la scolarité et des examens et du service des affaires pédagogiques, attribuer un rôle administratif à un enseignant, suspendre ou réactiver un accès, fermer des sessions et réinitialiser un mot de passe. Aucune donnée pédagogique n'est visible ici."
         actions={
           <Bouton icone={<UserPlus size={15} />} onClick={() => setCreation(true)}>
             Créer un compte du personnel

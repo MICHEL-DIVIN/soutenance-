@@ -16,7 +16,7 @@ import { useDeconnexion } from "./deconnexion";
 import { useVisiteGuidee } from "./VisiteGuidee";
 
 /** Libellés courts du bouton de changement d'espace (l'en-tête est étroit ; le menu du profil garde le libellé complet). */
-const ESPACE_COURT: Record<Role, string> = { etudiant: "Étudiant", enseignant: "Enseignant", scolarite: "Scolarité", direction: "Direction", administrateur: "Administration" };
+const ESPACE_COURT: Record<Role, string> = { etudiant: "Étudiant", enseignant: "Enseignant", scolarite: "Scolarité et examens", direction: "Affaires pédagogiques", administrateur: "Administration" };
 
 function dateDuJour() {
   const s = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });

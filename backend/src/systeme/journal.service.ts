@@ -40,8 +40,8 @@ export type EntreeJournalVue = {
 
 /** Rôle administratif cumulé par un enseignant, avec les noms du mémoire. */
 export function libelleRoleAdministratif(role: string | null | undefined): string {
-  if (role === "Direction") return "service pédagogique";
-  if (role === "Gestionnaire de scolarité") return "service de la scolarité";
+  if (role === "Direction") return "service des affaires pédagogiques";
+  if (role === "Gestionnaire de scolarité") return "service de la scolarité et des examens";
   return "aucun";
 }
 

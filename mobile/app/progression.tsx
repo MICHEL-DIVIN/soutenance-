@@ -219,7 +219,7 @@ export default function ProgressionScreen() {
             </View>
           )}
           {p.chapitres.length === 0 ? (
-            <EmptyState icon="list-outline" title="Aucun chapitre au programme" text="La Direction n'a pas encore décrit le programme de cette UE." />
+            <EmptyState icon="list-outline" title="Aucun chapitre au programme" text="Le service des affaires pédagogiques n'a pas encore décrit le programme de cette UE." />
           ) : visibles.length === 0 ? (
             <EmptyState icon="funnel-outline" title="Aucun chapitre dans cette catégorie" />
           ) : (

@@ -15,11 +15,13 @@ export class EvenementsAcademiquesController {
     return this.evenements.creer(dto);
   }
 
+  // CU54 : modifier un événement académique.
   @Patch(":id")
   modifier(@Param("id") id: string, @Body() dto: ModifierEvenementAcademiqueDto) {
     return this.evenements.modifier(id, dto);
   }
 
+  // CU55 : supprimer un événement académique.
   @Delete(":id")
   @HttpCode(HttpStatus.NO_CONTENT)
   supprimer(@Param("id") id: string) {

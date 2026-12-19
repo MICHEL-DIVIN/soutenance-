@@ -120,7 +120,7 @@ export class AdministrationService {
       this.logger.warn(`Création du compte ${identifiant} annulée : SMS non envoyé.`);
       throw erreur;
     }
-    await this.journal.noter(auteur, "compte_cree", `${identifiant} (${donnees.prenom} ${donnees.nom})`, donnees.fonction === "Direction" ? "Service pédagogique" : "Service de la scolarité");
+    await this.journal.noter(auteur, "compte_cree", `${identifiant} (${donnees.prenom} ${donnees.nom})`, donnees.fonction === "Direction" ? "Service des affaires pédagogiques" : "Service de la scolarité et des examens");
     return { identifiant };
   }
 
