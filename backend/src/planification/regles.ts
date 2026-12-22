@@ -132,6 +132,40 @@ export function dansValidite(v: Validite, date: string): boolean {
   return (!v.valableDu || v.valableDu <= date) && (!v.valableAu || date <= v.valableAu);
 }
 
+/** Durée d'une séance en heures (« 08:00 » → « 10:30 » = 2,5). */
+export function dureeEnHeures(heureDebut: string, heureFin: string): number {
+  const minutes = (h: string) => {
+    const [hh, mm] = h.split(":").map(Number);
+    return hh * 60 + mm;
+  };
+  return Math.max(0, minutes(heureFin) - minutes(heureDebut)) / 60;
+}
+
+/**
+ * Une séance « compte » dans le volume horaire tant qu'elle aura lieu ou a eu lieu : à venir, en cours ou
+ * effectuée. Une séance annulée, reportée (sa remplaçante compte à sa place) ou non assurée ne consomme rien.
+ */
+export function compteDansLeVolume(seance: { statut: string; date: string; heureFin: string }, maintenant: Date = new Date()): boolean {
+  return (seance.statut === "prevue" || seance.statut === "en_cours" || seance.statut === "effectuee") && !estNonAssuree(seance, maintenant);
+}
+
+/**
+ * Garde, dans l'ordre chronologique, les séances candidates d'une ECUE pour une classe jusqu'à atteindre son
+ * volume horaire : on en ajoute tant que les heures déjà planifiées n'atteignent pas le volume. La dernière
+ * séance retenue peut donc le compléter en le dépassant de moins d'une séance ; au-delà, rien n'est généré.
+ */
+export function plafonnerAuVolume<T extends { date: string; heureDebut: string; heureFin: string }>(candidates: T[], heuresDejaPlanifiees: number, volumeHoraire: number): T[] {
+  const triees = [...candidates].sort((a, b) => (a.date === b.date ? a.heureDebut.localeCompare(b.heureDebut) : a.date.localeCompare(b.date)));
+  const retenues: T[] = [];
+  let cumul = heuresDejaPlanifiees;
+  for (const c of triees) {
+    if (cumul >= volumeHoraire) break;
+    retenues.push(c);
+    cumul += dureeEnHeures(c.heureDebut, c.heureFin);
+  }
+  return retenues;
+}
+
 /** Deux créneaux du même semestre ne se gênent que si leurs périodes de validité se recouvrent. */
 export function validitesSeRecouvrent(a: Validite, b: Validite): boolean {
   return (!a.valableAu || !b.valableDu || b.valableDu <= a.valableAu) && (!b.valableAu || !a.valableDu || a.valableDu <= b.valableAu);
