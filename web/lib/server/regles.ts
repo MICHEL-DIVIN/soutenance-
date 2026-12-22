@@ -25,7 +25,7 @@ export function creneauDe(base: Base, seance: Seance): EmploiDuTemps {
   return edt;
 }
 
-/** Celui qui assure la séance : le remplaçant désigné (CU13) sinon le titulaire du créneau. */
+/** Celui qui assure la séance : le remplaçant désigné sinon le titulaire du créneau. */
 export function enseignantDeSeance(base: Base, seance: Seance): string {
   return seance.remplacantId ?? creneauDe(base, seance).enseignantId;
 }
@@ -73,7 +73,7 @@ export function mandatActif(base: Base, etudiantId: string, aujourdhui: string) 
   return mandatsEnExercice(base, annee?.id).find((m) => m.etudiantId === etudiantId && m.classeId === classeId) ?? null;
 }
 
-/** CU11 étape 5 : une séance « prévue » par occurrence hebdomadaire du créneau publié. */
+/** étape 5 : une séance « prévue » par occurrence hebdomadaire du créneau publié. */
 export function genererSeances(base: Base, edt: EmploiDuTemps, apres?: string): number {
   const semestre = base.semestres.find((s) => s.id === edt.semestreId);
   if (!semestre) return 0;
@@ -106,7 +106,7 @@ export function genererSeances(base: Base, edt: EmploiDuTemps, apres?: string): 
   return crees;
 }
 
-/** CU19 / CU28 : une Presence « absent » (mode automatique) par inscrit non pointé. */
+/** CU12, CU13 : une Presence « absent » (mode automatique) par inscrit non pointé. */
 export function materialiserAbsences(base: Base, seance: Seance, maintenant: Date): Presence[] {
   const dejaPointes = new Set(base.presences.filter((p) => p.seanceId === seance.id).map((p) => p.etudiantId));
   const creees: Presence[] = [];

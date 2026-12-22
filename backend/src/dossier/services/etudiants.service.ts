@@ -30,7 +30,7 @@ import { lireMatricule, MESSAGE_MATRICULE_ILLISIBLE, MESSAGE_MATRICULE_OBLIGATOI
 export const TAILLE_MAX_PHOTO = 3 * 1024 * 1024;
 
 /**
- * CU9 (le reste : compte étudiant, parents) + CU31 (dossier d'assiduité individuel) - scolarité uniquement,
+ * Compte étudiant, parents et CU16 (dossier d'assiduité individuel) - scolarité uniquement,
  * voir les guards des contrôleurs. Complète le sous-ensemble « inscriptions » déjà posé par
  * `InscriptionsService`/`InscriptionsController`.
  */
@@ -110,7 +110,7 @@ export class EtudiantsService {
     return classeId ? vues.filter((v) => v.inscription?.classeId === classeId) : vues;
   }
 
-  /** CU9 : première inscription - reprend le matricule de la liste de la Scolarité (obligatoire, jamais attribué par l'application), ouvre le compte en `en_attente_activation` (activé plus tard par l'étudiant lui-même, CU24), et
+  /** Première inscription - reprend le matricule de la liste de la Scolarité (obligatoire, jamais attribué par l'application), ouvre le compte en `en_attente_activation` (activé plus tard par l'étudiant lui-même,), et
    * envoie un SMS avec le matricule si un numéro est connu. Le téléphone est facultatif : la secrétaire n'en
    * note pas toujours. Le matricule reste affiché à l'écran même si le SMS échoue ou n'est pas envoyé : la
    * Scolarité le remet alors à l'étudiant. */
@@ -265,7 +265,7 @@ export class EtudiantsService {
   }
 
   /** Complète le numéro d'un étudiant inscrit sans téléphone (ou le corrige avant activation), puis lui envoie
-   * son matricule. Une fois le compte activé, c'est l'étudiant qui change son numéro lui-même (CU34). */
+   * son matricule. Une fois le compte activé, c'est l'étudiant qui change son numéro lui-même. */
   async renseignerTelephone(id: string, brut: string) {
     const contact = normaliserTelephone(brut);
     if (erreurFormatTelephone(contact)) throw new InvalideException(MESSAGE_FORMAT_TELEPHONE);
@@ -424,7 +424,7 @@ export class EtudiantsService {
 
   /** Détache un parent de CET étudiant uniquement - jamais de suppression de `ParentEntity`, potentiellement
    * partagée avec une fratrie. Un étudiant sans aucun parent reste un état valide (les absences ne seront
-   * simplement notifiées à personne, voir CU16) : pas de minimum imposé ici. */
+   * simplement notifiées à personne, voir CU19) : pas de minimum imposé ici. */
   async retirerParent(etudiantId: string, parentId: string): Promise<void> {
     const etudiant = await this.chargerEtudiant(etudiantId);
     if (!etudiant.parents.some((p) => p.id === parentId)) throw new IntrouvableException("Ce parent n'est pas rattaché à cet étudiant.");
@@ -438,7 +438,7 @@ export class EtudiantsService {
   async annulerMessage(etudiantId: string, envoiId: string) {
     const envoi = await this.envois.findOne({ where: { id: envoiId, etudiantId } });
     if (!envoi) throw new IntrouvableException("Message introuvable.");
-    // Volontairement restreint au message libre (CU36) : les notifications automatiques (absence, CU16) ne se
+    // Volontairement restreint au message libre : les notifications automatiques (absence, CU19) ne se
     // laissent pas interrompre par un appel direct, seul le mécanisme qui les déclenche en décide.
     if (envoi.objet !== "message_scolarite") throw new InterditException();
     if (envoi.statut !== "en_attente") throw new InvalideException("Seul un message encore en attente d'envoi peut être annulé.");
@@ -450,7 +450,7 @@ export class EtudiantsService {
 
   /**
    * Envoi libre d'un SMS ponctuel de la Scolarité vers un parent - en complément des notifications
-   * automatiques (absence CU16/28, régularisation), jamais à leur place : celles-ci restent immédiates/groupées
+   * automatiques (absence CU13, CU19, régularisation), jamais à leur place : celles-ci restent immédiates/groupées
    * sans intervention humaine (voir `PointageService.notifierAbsenceParent`). Même politique d'échec que le
    * reste (`inscrireNouvelEtudiant`) : un SMS qui échoue ne fait pas échouer la requête, le statut réel de
    * l'envoi est relu et renvoyé tel quel à l'appelant.
@@ -469,7 +469,7 @@ export class EtudiantsService {
     return dernierEnvoi ? { statut: dernierEnvoi.statut, erreur: dernierEnvoi.erreur } : { statut: "echec" as const, erreur: "Envoi introuvable." };
   }
 
-  /** CU31 : dossier d'assiduité individuel - toutes les présences de l'étudiant sur l'année (et, en option,
+  /** CU16 : dossier d'assiduité individuel - toutes les présences de l'étudiant sur l'année (et, en option,
    * la période) demandée. L'historique des notifications envoyées à ses parents est porté par `dossier()`,
    * affiché à côté de la fiche Parents plutôt qu'ici. */
   async assiduite(id: string, filtres: { anneeId?: string; du?: string; au?: string }) {

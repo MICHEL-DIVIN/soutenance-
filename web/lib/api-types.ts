@@ -17,6 +17,7 @@ import type {
   StatutSeance,
   StatutSignature,
   UE,
+  UniteEnseignement,
 } from "./domain";
 import type { SignatureManuscrite } from "./signature";
 
@@ -31,6 +32,7 @@ export type Referentiel = {
   semestres: Semestre[];
   departements: Departement[];
   classes: Classe[];
+  unites: UniteEnseignement[];
   ues: UE[];
   chapitres: Chapitre[];
   salles: Salle[];
@@ -78,7 +80,7 @@ export type QRCourant = {
   seanceId: string;
   statut: StatutSeance;
   // Distribué une seule fois au démarrage/à chaque lecture (jamais stocké côté serveur) : permet à l'appareil
-  // du prof de continuer à générer le QR localement s'il perd le réseau (mode hors ligne, CU18).
+  // du prof de continuer à générer le QR localement s'il perd le réseau (mode hors ligne, CU9).
   secretSeance: string | null;
   horodatageDemarrage: string | null;
   contenu: string | null;
@@ -285,7 +287,7 @@ export type StatutEnvoiSms = "en_attente" | "envoye" | "echec" | "non_configure"
 /** Ce que l'API dit d'un SMS qu'elle vient de provoquer : son état, jamais son contenu (code de vérification, mot de passe temporaire). */
 export type ReponseSms = { sms?: { destinataire: string | null; statut: StatutEnvoiSms | "sans_telephone"; erreur: string | null } };
 
-/** CU35 - ligne de `GET /comptes-etudiants` (pas une `EtudiantVue` : ni inscription ni parents). */
+/** Ligne de `GET /comptes-etudiants` (pas une `EtudiantVue` : ni inscription ni parents). */
 export type CompteEtudiantVue = {
   id: string;
   nom: string;
@@ -302,7 +304,7 @@ export type CompteEtudiantVue = {
   expire: boolean;
 };
 
-/** CU9 - verdict d'une ligne de la liste des inscriptions importée. */
+/** Verdict d'une ligne de la liste des inscriptions importée. */
 export type VerdictImport = "creation" | "reinscription" | "deja_inscrit" | "doublon" | "rejet";
 
 export type RapportImport = {
@@ -325,7 +327,7 @@ export type RapportImport = {
   totaux: Record<VerdictImport, number> & { sansTelephone: number };
 };
 
-/** CU40 - un compte vu par l'administrateur (tous types confondus). */
+/** Un compte vu par l'administrateur (tous types confondus). */
 export type CompteAdministrationVue = {
   id: string;
   type: "etudiant" | "enseignant" | "personnel" | "administrateur";
@@ -339,13 +341,13 @@ export type CompteAdministrationVue = {
   dernierAcces: string | null;
 };
 
-/** CU46 : session ouverte d'un compte (jamais le jeton). */
+/** Session ouverte d'un compte (jamais le jeton). */
 export type SessionAdministrationVue = { id: string; client: "web" | "mobile"; ouverteLe: string; expireLe: string };
 
-/** CU44 : une ligne du journal des actions. */
+/** Une ligne du journal des actions. */
 export type EntreeJournalVue = { id: string; date: string; auteur: string; action: string; libelle: string; cible: string | null; details: string | null };
 
-/** CU45 : réglages de la plateforme. */
+/** Réglages de la plateforme. */
 export type ParametreVue = {
   cle: "geofence" | "campus_lat" | "campus_lng" | "campus_rayon" | "campus_precision" | "sms_expediteur";
   libelle: string;
@@ -356,7 +358,7 @@ export type ParametreVue = {
 };
 export type ParametresVue = { parametres: ParametreVue[]; lectureSeule: { fuseau: string; fournisseurSms: string | null } };
 
-/** CU47 : état de la plateforme. */
+/** État de la plateforme. */
 export type SurveillanceVue = {
   serveur: { demarreLe: string; versionNode: string; memoireMo: number };
   base: { ok: boolean; latenceMs: number | null; tailleMo: number | null };
@@ -369,7 +371,7 @@ export type SurveillanceVue = {
   traitements: { cle: string; libelle: string; frequence: string; dernierSucces: string | null; derniereErreur: string | null; erreur: string | null }[];
 };
 
-/** CU48 : année académique vue par l'administrateur, pour l'archivage. */
+/** Année académique vue par l'administrateur, pour l'archivage. */
 /** RG45 : une sauvegarde automatique quotidienne conservée (les 14 plus récentes). */
 export type SauvegardeAutomatiqueVue = { date: string; faiteLe: string; details: string | null };
 

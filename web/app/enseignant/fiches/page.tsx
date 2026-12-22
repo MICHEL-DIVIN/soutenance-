@@ -26,7 +26,7 @@ export default function PageFichesASigner() {
   const [contestation, setContestation] = useState<FicheVue | null>(null);
   const [motif, setMotif] = useState("");
   const [action, setAction] = useState<string | null>(null);
-  // CU7 : on signe comme sur papier, en traçant sa signature dans un cadre avant de valider.
+  // CU3 : on signe comme sur papier, en traçant sa signature dans un cadre avant de valider.
   const [aSigner, setASigner] = useState<FicheVue | null>(null);
   const [traits, setTraits] = useState<number[][]>([]);
   const pad = useRef<PadSignatureHandle>(null);
@@ -62,7 +62,7 @@ export default function PageFichesASigner() {
     <div>
       <PageHeader
         titre="Fiches de cours"
-        cas="CU7"
+        cas="CU3"
         description="Le délégué déclare le contenu réellement traité ; vous le signez, ou le contestez s'il est inexact. Seules les fiches signées font foi."
       />
       <div className="mb-3">

@@ -7,7 +7,7 @@ import { exporterEtat, messageErreur, type FormatExport } from "@/lib/api";
 import { colors } from "@/theme/colors";
 
 /**
- * CU29 - Exporter l'état consulté : bouton rond d'en-tête, puis choix du format (PDF pour l'impression, CSV pour un retraitement).
+ * CU24 - Exporter l'état consulté : bouton rond d'en-tête, puis choix du format (PDF pour l'impression, CSV pour un retraitement).
  * `onErreur` reçoit le message quand il n'y a rien à exporter (périmètre vide) ou que le serveur refuse ; l'écran l'affiche dans son bandeau.
  */
 export function BoutonExport({ parametres, onErreur, desactive = false }: { parametres: Record<string, string | null | undefined>; onErreur: (message: string | null) => void; desactive?: boolean }) {

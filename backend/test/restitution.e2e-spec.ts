@@ -2,6 +2,7 @@ import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
 import type { DataSource, Repository } from "typeorm";
+import { connexionScolarite } from "./utils/scolarite.js";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
@@ -17,6 +18,10 @@ import { numeroTest } from "./utils/numeros.js";
 
 describe("Restitution (e2e)", () => {
   let app: INestApplication;
+
+  // Classes et salles : créées par la division de la scolarité et des examens (RG14).
+  let cookieSco: string | undefined;
+  const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   let departements: Repository<DepartementEntity>;
@@ -99,7 +104,7 @@ describe("Restitution (e2e)", () => {
 
     const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `E2ERS-${Date.now()}` }).expect(201);
     departementId = dep.body.id;
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
     const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESRS-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId }).expect(201);
     ueId = ue.body.id;
     const chapitre = await request(app.getHttpServer())
@@ -108,7 +113,7 @@ describe("Restitution (e2e)", () => {
       .send({ ueId, titre: "Introduction", objectifPedagogique: "Bases", ordre: 0 })
       .expect(201);
     chapitreId = chapitre.body.id;
-    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", cookieDirection).send({ nom: "A101RS", capacite: 30, batiment: "A" }).expect(201);
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "A101RS", capacite: 30, batiment: "A" }).expect(201);
     const annee = await request(app.getHttpServer()).post("/annees").set("Cookie", cookieDirection).send({ libelle: "Test", dateDebut: "2020-01-01", dateFin: "2030-12-31" }).expect(201);
     const semestre = await request(app.getHttpServer())
       .post("/semestres")
@@ -121,7 +126,7 @@ describe("Restitution (e2e)", () => {
       .send({ jour: "lundi", heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId: classe.body.id, salleId: salle.body.id, semestreId: semestre.body.id })
       .expect(201);
 
-    // `calculerProgression` (CU8/33) ne considère que les créneaux publiés - la séance est créée directement
+    // `calculerProgression` (CU21, CU23) ne considère que les créneaux publiés - la séance est créée directement
     // en base plus bas (peu importe la date exacte pour ce module), donc son créneau doit l'être aussi.
     await dataSource.getRepository(EmploiDuTempsEntity).update(creneau.body.id, { statut: "publie" });
 
@@ -235,7 +240,7 @@ describe("Restitution (e2e)", () => {
     expect(notifsEtuApres.body).toContainEqual(expect.objectContaining({ ton: "accent", texte: "Justificatif validé pour l'absence du 2024-01-08.", lien: "/etudiant/presences" }));
   });
 
-  it("CU27 : l'assiduité des cours de l'enseignant reflète le taux de présence réel", async () => {
+  it("CU15 : l'assiduité des cours de l'enseignant reflète le taux de présence réel", async () => {
     const r = await request(app.getHttpServer()).get("/assiduite-cours").set("Cookie", cookieEnseignant).expect(200);
     // 2 séances "effectuee" réelles sur ce créneau à ce stade : celle posée en `beforeAll` (2024-01-08) et
     // `seanceNonSignee` (2024-02-05, test précédent « notifications »), toutes deux dans la fenêtre du semestre.
@@ -244,7 +249,7 @@ describe("Restitution (e2e)", () => {
     expect(r.body.etudiants[0].taux).toBe(0); // absent sur l'unique séance où il a une présence enregistrée
   });
 
-  it("CU29 : export CSV avec le bon contrôle de rôle par état", async () => {
+  it("CU24 : export CSV avec le bon contrôle de rôle par état", async () => {
     const csvDashboard = await request(app.getHttpServer()).get("/export?etat=tableau-de-bord").set("Cookie", cookieDirection).expect(200);
     expect(csvDashboard.headers["content-type"]).toMatch(/text\/csv/);
     expect(csvDashboard.text.split("\n")[0]).toContain("Type");

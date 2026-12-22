@@ -38,7 +38,7 @@ function cheminSauvegarde(date: string): string {
   return `sauvegardes/eduka-${date}.json`;
 }
 
-/** Surveillance (CU47), sauvegarde et archivage (CU48) : la marche de la plateforme, jamais ses données pédagogiques. */
+/** Surveillance, sauvegarde et archivage : la marche de la plateforme, jamais ses données pédagogiques. */
 @Injectable()
 export class SystemeService {
   private readonly logger = new Logger(SystemeService.name);

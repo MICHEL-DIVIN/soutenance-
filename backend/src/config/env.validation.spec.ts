@@ -54,6 +54,15 @@ describe("validate (env.validation)", () => {
     expect(() => validate({ ...base, CIRAS_SMS_FOURNISSEUR: "d7" })).toThrow();
   });
 
+  it("accepte Gesflow avec la seule clé API, sans compte ni expéditeur", () => {
+    const env = validate({ ...base, CIRAS_SMS_FOURNISSEUR: "gesflow", CIRAS_SMS_SECRET: "12|cle-test" });
+    expect(env.CIRAS_SMS_FOURNISSEUR).toBe("gesflow");
+  });
+
+  it("refuse Gesflow sans clé API", () => {
+    expect(() => validate({ ...base, CIRAS_SMS_FOURNISSEUR: "gesflow" })).toThrow();
+  });
+
   it("refuse une latitude de campus sans longitude", () => {
     expect(() => validate({ ...base, CIRAS_CAMPUS_LAT: "4.26" })).toThrow(/CIRAS_CAMPUS_LAT/);
   });

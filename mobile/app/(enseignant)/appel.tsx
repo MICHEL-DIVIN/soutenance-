@@ -18,7 +18,7 @@ import { ErreurChargement } from "@/components/EtatErreur";
 
 /**
  * Onglet central : l'appel du jour. Équivalent, côté enseignant, du scanner de l'étudiant -
- * CU23 (démarrer), CU18 (QR dynamique), CU6 (saisie manuelle) et CU19 (clôturer) partent tous d'ici.
+ * CU8 (démarrer), CU9 (QR dynamique), CU11 (saisie manuelle) et CU12 (clôturer) partent tous d'ici.
  */
 export default function AppelScreen() {
   const { profil } = useSession();

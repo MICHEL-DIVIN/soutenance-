@@ -3,7 +3,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { octetsVersBase64Url } from "./base64";
 
 /**
- * Génération locale du QR de pointage (CU18 hors ligne) - port de `backend/src/pointage/regles.ts` +
+ * Génération locale du QR de pointage (CU9 hors ligne) - port de `backend/src/pointage/regles.ts` +
  * `qr-code.ts` côté mobile, pour que le téléphone du prof puisse continuer à afficher un QR valide sans
  * réseau, tant qu'il a obtenu `secretSeance` au moins une fois (au démarrage ou à une lecture du QR en ligne).
  * Aucune dépendance à `Buffer` ni à un polyfill crypto natif : `@noble/hashes` est du JS pur, et l'encodage

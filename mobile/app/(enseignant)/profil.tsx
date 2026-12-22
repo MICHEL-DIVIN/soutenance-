@@ -24,7 +24,7 @@ import { fontFamily } from "@/theme/typography";
 
 type ModalKey = "photo" | null;
 
-/** Profil enseignant : carte d'identité, chiffres du semestre, raccourcis vers ses espaces (CU7, CU8, CU20, CU27) et son compte (CU25, CU34). */
+/** Profil enseignant : carte d'identité, chiffres du semestre, raccourcis vers ses espaces (CU3, CU4, CU15, CU21) et son compte. */
 export default function ProfilEnseignant() {
   const { profil } = useSession();
   const { uri: photoUri, save: saveAvatar } = useAvatar(profil?.matricule ?? null);
@@ -71,7 +71,7 @@ export default function ProfilEnseignant() {
           nom={profil.nom}
           prenom={profil.prenom}
           matricule={profil.matricule ?? profil.identifiant}
-          classe={ues ? `${ues.length} UE assurée${ues.length > 1 ? "s" : ""}` : null}
+          classe={ues ? `${ues.length} ECUE assuré${ues.length > 1 ? "s" : ""}` : null}
           photoUri={photoUri}
           academicYear={anneeAcademique}
           libelleCarte="CARTE ENSEIGNANT"
@@ -83,7 +83,7 @@ export default function ProfilEnseignant() {
         />
 
         <View style={styles.stats}>
-          <Stat value={String(ues?.length ?? "-")} label="UE assurées" icon="book-outline" tone={colors.primary} />
+          <Stat value={String(ues?.length ?? "-")} label="ECUE assurés" icon="book-outline" tone={colors.primary} />
           <Stat value={effectuees ? String(animees) : "-"} label="Séances animées" icon="school-outline" tone={colors.success} />
           <Stat value={fiches ? String(aSigner) : "-"} label="Fiches à signer" icon="create-outline" tone={colors.warning} />
         </View>
@@ -91,7 +91,7 @@ export default function ProfilEnseignant() {
         <GroupTitle>Informations</GroupTitle>
         <GroupCard>
           <InfoRow icon="id-card-outline" label="Matricule" value={profil.matricule ?? profil.identifiant} />
-          <InfoRow icon="library-outline" label="UE assurées" value={ues && ues.length > 0 ? ues.map((m) => m.ue.code).join(", ") : "-"} />
+          <InfoRow icon="library-outline" label="ECUE assurés" value={ues && ues.length > 0 ? ues.map((m) => m.ue.code).join(", ") : "-"} />
           <InfoRow icon="call-outline" label="Téléphone" value={profil.contact ?? "Non renseigné"} last />
         </GroupCard>
 

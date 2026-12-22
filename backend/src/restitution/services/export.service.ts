@@ -53,7 +53,7 @@ const TITRE_ETAT: Record<EtatExportable, string> = {
   presences: "Présences en détail",
 };
 
-/** CU29 : export d'un état (CSV ou PDF), avec le même contrôle de rôle que sa vue JSON d'origine. Les deux formats
+/** CU24 : export d'un état (CSV ou PDF), avec le même contrôle de rôle que sa vue JSON d'origine. Les deux formats
  * partagent la même construction de lignes (`construire`), seule la mise en forme finale diffère. */
 const ROLES_PAR_ETAT: Record<EtatExportable, Role[]> = {
   "tableau-de-bord": ["scolarite", "direction"],

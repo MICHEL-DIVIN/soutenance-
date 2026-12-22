@@ -14,7 +14,7 @@ const taux = (presents: number, total: number) => (total ? Math.round((presents 
 
 export type FiltresAssiduite = { du?: string; au?: string; classeId?: string; ueId?: string };
 
-/** Porte `calculerAssiduiteCours` de `lib/server/modules/restitution.ts` (CU27) : historique nominatif des
+/** Porte `calculerAssiduiteCours` de `lib/server/modules/restitution.ts` (CU15) : historique nominatif des
  * présences, limité aux séances que l'enseignant a assurées (titulaire ou remplaçant). */
 @Injectable()
 export class AssiduiteService {

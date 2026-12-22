@@ -111,7 +111,7 @@ export class SessionService {
     await this.sessions.delete({ tokenHash });
   }
 
-  /** Sessions encore valables d'un compte, de la plus récente à la plus ancienne (CU46). */
+  /** Sessions encore valables d'un compte, de la plus récente à la plus ancienne. */
   async listerDe(utilisateurId: string): Promise<SessionEntity[]> {
     return this.sessions.find({ where: { utilisateurId, expiresAt: MoreThan(new Date()) }, order: { creeLe: "DESC" } });
   }

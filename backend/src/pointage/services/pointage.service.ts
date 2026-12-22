@@ -83,7 +83,7 @@ export class PointageService {
     if (seance.emploiDuTemps.enseignantId !== utilisateurId && seance.remplacantId !== utilisateurId) throw new InterditException();
   }
 
-  // --- CU23 : démarrage ---
+  // --- CU8 : démarrage ---
   async demarrer(seanceId: string, utilisateurId: string, session?: { id?: string; client?: ClientSession }) {
     const seance = await this.chargerSeance(seanceId);
     this.verifierResponsable(seance, utilisateurId);
@@ -98,7 +98,7 @@ export class PointageService {
     return this.construireReponseQR(seance);
   }
 
-  // --- CU18 : QR courant, calculé (jamais réécrit en base - voir `regles.ts`) ---
+  // --- CU9 : QR courant, calculé (jamais réécrit en base - voir `regles.ts`) ---
   async qrCourant(seanceId: string, utilisateurId: string) {
     const seance = await this.chargerSeance(seanceId);
     this.verifierResponsable(seance, utilisateurId);
@@ -134,7 +134,7 @@ export class PointageService {
     };
   }
 
-  // --- CU17 : scan étudiant (en ligne) ---
+  // --- CU10 : scan étudiant (en ligne) ---
   async scanner(etudiant: EtudiantEntity, contenu: string, position: { lat?: number; lng?: number; precision?: number }, identifiantAppareil: string) {
     const analyse = analyserQRSigne(contenu);
     if (!analyse) throw new QrInvalideException();
@@ -167,7 +167,7 @@ export class PointageService {
     return { deja: resultat.deja, seance: await this.seanceVues.une(seance), heureValidation: heureHM(resultat.heureValidation) };
   }
 
-  // --- CU17/18 hors ligne : lot de scans mis en file par le mobile pendant une coupure réseau ---
+  // --- CU9, CU10 hors ligne : lot de scans mis en file par le mobile pendant une coupure réseau ---
   async scannerDiffere(etudiant: EtudiantEntity, scans: ScanDiffereItemDto[]): Promise<{ idLocal: string; ok: boolean; code?: string; deja?: boolean }[]> {
     // Trié par horodatage réel du scan (pas de réception) : c'est ce qui permet de rejouer les événements
     // dans leur ordre chronologique véritable, notamment pour que le pin d'appareil (premier arrivé, premier
@@ -305,7 +305,7 @@ export class PointageService {
     return { deja: false, heureValidation: maintenant };
   }
 
-  // --- CU20 : feuille d'appel ---
+  // --- CU4 : feuille d'appel ---
   async appel(seanceId: string, utilisateurId: string) {
     const seance = await this.chargerSeance(seanceId);
     this.verifierResponsable(seance, utilisateurId);
@@ -339,7 +339,7 @@ export class PointageService {
     return { seance: seanceVue, lignes };
   }
 
-  // --- CU6 : saisie manuelle de secours ---
+  // --- CU11 : saisie manuelle de secours ---
   async presenceManuelle(seanceId: string, utilisateurId: string, ligne: PresenceManuelleDto): Promise<{ ok: true; parentsNotifies: number }> {
     const seance = await this.chargerSeance(seanceId);
     this.verifierResponsable(seance, utilisateurId);
@@ -395,7 +395,7 @@ export class PointageService {
     return { ok: true, parentsNotifies };
   }
 
-  // --- CU19/CU28 : clôture (manuelle ou automatique) ---
+  // --- CU12, CU13 : clôture (manuelle ou automatique) ---
   /** Renvoie le nombre d'absences créées : le web et le mobile l'affichent (« Séance clôturée : 3 absences »). */
   async cloturer(seanceId: string, utilisateurId: string | null, session?: { id?: string; client?: ClientSession }): Promise<{ id: string; statut: SeanceEntity["statut"]; horodatageCloture: Date | null; absencesCreees: number }> {
     const seance = await this.chargerSeance(seanceId);
@@ -413,7 +413,7 @@ export class PointageService {
     return { id: cloturee.id, statut: cloturee.statut, horodatageCloture: cloturee.horodatageCloture, absencesCreees };
   }
 
-  /** CU16/CU28 : matérialise un `absent` pour chaque inscrit non encore pointé, puis notifie ses parents. */
+  /** CU13, CU19 : matérialise un `absent` pour chaque inscrit non encore pointé, puis notifie ses parents. */
   private async materialiserAbsences(seance: SeanceEntity): Promise<number> {
     const [inscritsIds, dejaPointes] = await Promise.all([
       this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId),
@@ -445,7 +445,7 @@ export class PointageService {
   }
 
   /**
-   * CU16/28 - jamais un SMS par séance manquée : la 1ʳᵉ absence de l'étudiant dans la journée prévient tout de
+   * CU13, CU19 - jamais un SMS par séance manquée : la 1ʳᵉ absence de l'étudiant dans la journée prévient tout de
    * suite son/ses parent(s) (signal rapide, cas le plus fréquent) ; les suivantes le même jour sont mises en
    * attente (`parentNotifie=false`) et regroupées en un seul récapitulatif, envoyé dès qu'il ne reste plus de
    * séance à venir aujourd'hui pour la classe - que ce soit à la clôture qui déclenche cette absence-ci ou,
@@ -513,7 +513,7 @@ export class PointageService {
     return envoyes;
   }
 
-  // --- CU3 : mes présences (étudiant) ---
+  // --- CU14 : mes présences (étudiant) ---
   async mesPresences(etudiantId: string) {
     const presences = await this.presences.find({ where: { etudiantId }, relations: { pieces: true }, order: { heureValidation: "DESC" } });
     if (presences.length === 0) return [];

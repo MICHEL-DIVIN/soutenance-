@@ -31,7 +31,7 @@ export function codeQR(): string {
   return randomBytes(12).toString("base64url");
 }
 
-/** Politique minimale de robustesse (CU25, CU26, CU24). */
+/** Politique minimale de robustesse. */
 export function erreurRobustesse(motDePasse: string): string | null {
   if (motDePasse.length < 8) return "Le mot de passe doit contenir au moins 8 caractères.";
   if (!/[A-Za-z]/.test(motDePasse) || !/\d/.test(motDePasse)) {

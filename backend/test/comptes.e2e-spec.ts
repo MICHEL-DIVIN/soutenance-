@@ -154,7 +154,7 @@ describe("Comptes (e2e)", () => {
     });
   });
 
-  describe("mot de passe oublié (CU26)", () => {
+  describe("mot de passe oublié", () => {
     it("répond toujours le même message générique, compte existant ou non", async () => {
       const etudiant = await creerEtudiant({ motDePasseHash: await hacherMotDePasse("Azerty12") });
       const r1 = await request(app.getHttpServer()).post("/auth/mot-de-passe-oublie").send({ identifiant: etudiant.identifiant, contact: etudiant.contact }).expect(200);
@@ -181,7 +181,7 @@ describe("Comptes (e2e)", () => {
     });
   });
 
-  describe("comptes-etudiants (CU35)", () => {
+  describe("comptes-etudiants", () => {
     it("refuse l'accès à un rôle qui n'est pas scolarité", async () => {
       const direction = await creerDirection();
       const cookie = await connexionCookie(direction.identifiant, "Azerty12");
@@ -212,7 +212,7 @@ describe("Comptes (e2e)", () => {
     });
   });
 
-  describe("enseignants (CU21)", () => {
+  describe("enseignants", () => {
     it("refuse la création à un rôle qui n'est pas direction", async () => {
       const scolarite = await creerScolarite();
       const cookie = await connexionCookie(scolarite.identifiant, "Azerty12");

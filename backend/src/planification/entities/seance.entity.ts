@@ -4,7 +4,7 @@ import { SalleEntity } from "./salle.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { STATUT_SEANCE, type StatutSeance } from "./enums.js";
 
-/** Occurrence concrète d'un créneau, une par semaine (CU11/CU12/CU13/CU23/CU28) - matérialisée par
+/** Occurrence concrète d'un créneau, une par semaine (CU8, CU13) - matérialisée par
  * `genererSeances` à la publication du semestre. Une seule séance par (créneau, date) - l'index unique est le
  * filet de sécurité qui empêche un report d'atterrir sur une date déjà occupée par ce même créneau. */
 @Entity({ name: "seances" })
@@ -39,19 +39,19 @@ export class SeanceEntity {
   @Column("timestamptz", { nullable: true })
   horodatageCloture!: Date | null;
 
-  /** Secret HMAC de la séance (CU18 hors ligne) - généré au démarrage, jamais réutilisé pour une autre
+  /** Secret HMAC de la séance (CU9 hors ligne) - généré au démarrage, jamais réutilisé pour une autre
    * séance. Permet au QR d'être généré/validé sans round-trip serveur, voir `pointage/qr-code.ts`. */
   @Column("text", { nullable: true })
   secretSeance!: string | null;
 
-  /** Enseignant remplaçant (CU13) - le titulaire vient de `emploiDuTemps.enseignant` si absent. */
+  /** Enseignant remplaçant - le titulaire vient de `emploiDuTemps.enseignant` si absent. */
   @Column("text", { nullable: true })
   remplacantId!: string | null;
   @ManyToOne(() => EnseignantEntity, { onDelete: "SET NULL", nullable: true })
   @JoinColumn({ name: "remplacantId" })
   remplacant!: EnseignantEntity | null;
 
-  /** Salle exceptionnelle (CU12) - celle du créneau si absente. */
+  /** Salle exceptionnelle - celle du créneau si absente. */
   @Column("text", { nullable: true })
   salleId!: string | null;
   @ManyToOne(() => SalleEntity, { onDelete: "SET NULL", nullable: true })

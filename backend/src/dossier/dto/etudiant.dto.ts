@@ -24,7 +24,7 @@ export class ParentSaisiDto {
   lienFiliation!: LienFiliation;
 }
 
-/** CU9 - première inscription : crée le compte étudiant (`en_attente_activation`) + sa première inscription,
+/** Première inscription : crée le compte étudiant (`en_attente_activation`) + sa première inscription,
  * lui attribue un matricule et envoie le SMS d'activation (voir `EtudiantsService.inscrireNouvelEtudiant`). */
 export class InscrireEtudiantDto {
   @TexteNettoye()

@@ -16,9 +16,10 @@ import { AssiduiteService } from "./services/assiduite.service.js";
 import { NotificationsService } from "./services/notifications.service.js";
 import { ExportService } from "./services/export.service.js";
 import { SuiviService } from "../suivi/services/suivi.service.js";
+import { ModeleLangageService } from "../suivi/modele-langage.service.js";
 import { RestitutionController } from "./restitution.controller.js";
 
-/** CU22/27/29 - tableau de bord, assiduité, notifications, export. Réutilise `SuiviService` (progression/
+/** CU15, CU22, CU24 - tableau de bord, assiduité, notifications, export. Réutilise `SuiviService` (progression/
  * avancement) directement plutôt que de le dupliquer. */
 @Module({
   imports: [
@@ -28,6 +29,6 @@ import { RestitutionController } from "./restitution.controller.js";
     TypeOrmModule.forFeature([EmploiDuTempsEntity, SeanceEntity, PresenceEntity, FicheDeCoursEntity, UeEntity, ChapitreEntity, AnneeAcademiqueEntity, BureauDeClasseEntity]),
   ],
   controllers: [RestitutionController],
-  providers: [TableauDeBordService, AssiduiteService, NotificationsService, ExportService, SuiviService],
+  providers: [TableauDeBordService, AssiduiteService, NotificationsService, ExportService, SuiviService, ModeleLangageService],
 })
 export class RestitutionModule {}

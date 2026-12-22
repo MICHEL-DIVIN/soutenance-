@@ -11,7 +11,7 @@ import { Alerte, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { GrilleEmploiDuTemps, NavigationSemaine } from "./GrilleEmploiDuTemps";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
-/** CU2 - Consulter son emploi du temps : créneaux publiés et séances de la semaine, avec annulations et reports. */
+/** CU5 - Consulter son emploi du temps : créneaux publiés et séances de la semaine, avec annulations et reports. */
 export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "etudiant" | "enseignant"; onSelection?: (s: SeanceVue) => void }) {
   const [lundi, setLundi] = useState(() => lundiDe(dateISO()));
   // Filtres UE / classe : réservés à l'enseignant, qui peut assurer plusieurs UE devant plusieurs classes.
@@ -24,7 +24,7 @@ export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "e
     <div>
       <PageHeader
         titre="Emploi du temps"
-        cas="CU2"
+        cas="CU5"
         description={perspective === "etudiant" ? "Les cours publiés de votre classe, semaine par semaine." : "Vos créneaux publiés, y compris les séances où vous êtes désigné remplaçant."}
         actions={<NavigationSemaine lundi={lundi} onChange={setLundi} />}
       />

@@ -3,7 +3,7 @@ import { AnneeAcademiqueEntity } from "./annee-academique.entity.js";
 import { PARITES_SEMESTRE, TYPES_EVENEMENT_ACADEMIQUE, type PariteSemestre, type TypeEvenementAcademique } from "./enums.js";
 
 /**
- * CU37 - une ligne du calendrier académique institutionnel (congés, sessions d'examens, conseils
+ * Une ligne du calendrier académique institutionnel (congés, sessions d'examens, conseils
  * pédagogiques, soutenances, concours d'entrée...), distincte d'un créneau d'emploi du temps : pas rattachée
  * à une classe précise, mais à une année académique et, le cas échéant, à une parité de semestres.
  */

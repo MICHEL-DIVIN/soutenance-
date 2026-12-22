@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Ban, FilterX, KeyRound, RotateCcw, Smartphone, SmartphoneNfc, Undo2 } from "lucide-react";
+import { Ban, FilterX, KeyRound, RotateCcw, ShieldCheck, Smartphone, SmartphoneNfc, Undo2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeCompte, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
@@ -43,8 +43,8 @@ const TEXTES: Record<Action["type"], { titre: string; texte: string; bouton: str
   },
 };
 
-/** CU35 - Modifier le compte d'un étudiant : suspension, réactivation, appareil de pointage, et annulation d'une
- * activation signalée comme frauduleuse (CU24 se fait sans la Scolarité, avec le seul matricule). */
+/** Modifier le compte d'un étudiant : suspension, réactivation, appareil de pointage, et annulation d'une
+ * activation signalée comme frauduleuse (se fait sans la Scolarité, avec le seul matricule). */
 export default function PageComptesEtudiants() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
@@ -54,6 +54,16 @@ export default function PageComptesEtudiants() {
   const { donnees: etudiants, erreur: erreurEtudiants } = useDonnees<EtudiantVue[]>("etudiants");
   const [filtres, setFiltres] = useState<Filtres>(AUCUN_FILTRE);
   const [action, setAction] = useState<Action | null>(null);
+  /** Code d'activation remis à un étudiant dont le dossier n'a pas de date de naissance (ou qui l'a oubliée). */
+  const [codeRemis, setCodeRemis] = useState<{ etudiant: CompteEtudiantVue; code: string; expireA: string } | null>(null);
+  const remettreCode = async (etudiant: CompteEtudiantVue) => {
+    try {
+      const r = await api<{ code: string; expireA: string }>(`comptes-etudiants/${etudiant.id}/code-activation`, { methode: "POST" });
+      setCodeRemis({ etudiant, ...r });
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+    }
+  };
   const [enCours, setEnCours] = useState(false);
 
   const changer = (cle: Exclude<keyof Filtres, "classe">) => (valeur: string) => setFiltres((f) => ({ ...f, [cle]: valeur }));
@@ -93,7 +103,6 @@ export default function PageComptesEtudiants() {
     <div>
       <PageHeader
         titre="Comptes étudiants"
-        cas="CU35"
         description="Suspendre ou réactiver l'accès d'un étudiant, réassocier son appareil de pointage lorsqu'il change de téléphone, ou annuler une activation qu'il ne reconnaît pas - actes administratifs qui protègent le contrôle anti-fraude du scan."
       />
       <BarreFiltres>
@@ -217,6 +226,11 @@ export default function PageComptesEtudiants() {
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
+                      {e.statutCompte === "en_attente_activation" && (
+                        <Bouton taille="sm" variante="secondaire" icone={<ShieldCheck size={13} />} onClick={() => remettreCode(e)}>
+                          Code d&apos;activation
+                        </Bouton>
+                      )}
                       {e.statutCompte === "actif" && (
                         <Bouton taille="sm" variante="secondaire" icone={<Ban size={13} />} onClick={() => setAction({ etudiant: e, type: "suspension" })}>
                           Suspendre
@@ -245,6 +259,28 @@ export default function PageComptesEtudiants() {
           </table>
         </Card>
       )}
+
+      <Modal
+        open={codeRemis !== null}
+        onClose={() => setCodeRemis(null)}
+        title="Code d'activation"
+        description={codeRemis ? `${codeRemis.etudiant.prenom} ${codeRemis.etudiant.nom} · ${codeRemis.etudiant.matricule}` : undefined}
+      >
+        {codeRemis && (
+          <div className="flex flex-col gap-3 text-sm text-ink">
+            <p className="tabular text-center text-4xl font-bold tracking-[0.3em] text-accent">{codeRemis.code}</p>
+            <p>
+              Remettez ce code à l&apos;étudiant, en main propre : avec son matricule, il lui permet d&apos;activer son compte dans
+              l&apos;application mobile. Il reste valable jusqu&apos;au {formatHorodatage(codeRemis.expireA)} et ne sert qu&apos;une fois ;
+              un nouveau code remplace celui-ci.
+            </p>
+            <p className="text-xs text-ink-muted">Ce code ne s&apos;affiche qu&apos;ici, une seule fois. La remise est inscrite au journal.</p>
+          </div>
+        )}
+        <ModalFooter>
+          <Bouton onClick={() => setCodeRemis(null)}>Fermer</Bouton>
+        </ModalFooter>
+      </Modal>
 
       <Modal open={action !== null} onClose={() => setAction(null)} title={action ? TEXTES[action.type].titre : ""} description={action ? `${action.etudiant.prenom} ${action.etudiant.nom} · ${action.etudiant.matricule}` : undefined}>
         {action && <p className="text-sm text-ink">{TEXTES[action.type].texte}</p>}

@@ -137,14 +137,14 @@ function FicheCarte({ f, enCours, onSigner, onContester }: { f: FicheVue; enCour
   );
 }
 
-/** CU7 - Signer ou contester les fiches de cours rédigées par les délégués. */
+/** CU3 - Signer ou contester les fiches de cours rédigées par les délégués. */
 export default function FichesScreen() {
   const { donnees, erreur, nature, recharger } = useApi<FicheVue[]>("fiches?statut=toutes");
   const [onglet, setOnglet] = useState<StatutSignature>("en_attente");
   // Un enseignant signe les fiches de plusieurs UE et classes : les mêmes filtres que partout ailleurs.
   const filtres = useFiltresEnseignement();
   const [contestation, setContestation] = useState<FicheVue | null>(null);
-  // CU7 : on signe comme sur papier, en traçant sa signature du doigt avant de valider.
+  // CU3 : on signe comme sur papier, en traçant sa signature du doigt avant de valider.
   const [aSigner, setASigner] = useState<FicheVue | null>(null);
   const [motif, setMotif] = useState("");
   const [action, setAction] = useState<string | null>(null);

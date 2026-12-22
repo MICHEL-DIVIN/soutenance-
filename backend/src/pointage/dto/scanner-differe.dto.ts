@@ -2,7 +2,7 @@ import { Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsISO8601, IsNotEmpty, IsString, ValidateNested } from "class-validator";
 import { ScannerDto } from "./scanner.dto.js";
 
-/** Un scan tenté hors ligne, mis en file côté mobile puis rejoué au retour du réseau (CU17/18 hors ligne). */
+/** Un scan tenté hors ligne, mis en file côté mobile puis rejoué au retour du réseau (CU9, CU10 hors ligne). */
 export class ScanDiffereItemDto extends ScannerDto {
   /** Identifiant local de la file d'attente mobile - sert à corréler la réponse et à retirer l'item traité. */
   @IsString()

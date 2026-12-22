@@ -16,12 +16,12 @@ const PARTIES = [
   { value: "tout", label: "Tout le tableau" },
   { value: "synthese", label: "La synthèse seule" },
   { value: "classes", label: "Par classe" },
-  { value: "ues", label: "Par cours (UE)" },
+  { value: "ues", label: "Par cours (ECUE)" },
   { value: "etudiants", label: "Étudiants les plus absents" },
 ];
 
 /**
- * CU29 - Fenêtre d'export : on choisit QUOI exporter (un état, éventuellement une seule de ses parties) et POUR QUI
+ * CU24 - Fenêtre d'export : on choisit QUOI exporter (un état, éventuellement une seule de ses parties) et POUR QUI
  * (un cours, une classe, un enseignant, une période) au lieu de tout recevoir regroupé dans un même fichier. Les
  * filtres proposés dépendent de la page ; ceux qu'elle impose (`fixes`, ex. une séance précise) partent toujours.
  * Le fichier reste construit par le serveur, avec les droits de l'utilisateur (RG31).
@@ -116,7 +116,7 @@ export function FenetreExport({
               </FormField>
             )}
             {filtres.includes("ue") && (
-              <FormField label="Cours (UE)">
+              <FormField label="Cours (ECUE)">
                 <Select value={valeurs.ueId ?? ""} onChange={(v) => changer("ueId", v)} options={[{ value: "", label: "Tous les cours" }, ...trierUes(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: `${libelleUe(u)} (${u.code})` }))]} />
               </FormField>
             )}

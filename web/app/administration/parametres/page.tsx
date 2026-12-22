@@ -32,7 +32,7 @@ const versApi = (cle: Cle, v: string): string | number | null => {
 };
 
 /**
- * CU45 - Réglages de la plateforme (RG42). Une valeur saisie ici remplace celle de la configuration du serveur,
+ * Réglages de la plateforme (RG42). Une valeur saisie ici remplace celle de la configuration du serveur,
  * sans redéploiement ; « Valeur du serveur » l'efface. Les secrets (clé de chiffrement, jetons SMS) n'y sont pas.
  */
 export default function PageParametres() {
@@ -99,7 +99,6 @@ export default function PageParametres() {
     <div>
       <PageHeader
         titre="Paramètres de la plateforme"
-        cas="CU45"
         description="Une valeur saisie ici remplace celle de la configuration du serveur, sans redéploiement. Chaque changement est inscrit au journal."
       />
       <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={donnees !== null} onReessayer={recharger} accueil="/administration" />

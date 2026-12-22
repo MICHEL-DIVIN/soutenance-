@@ -59,7 +59,10 @@ export class AuthController {
   @Post("activation")
   @HttpCode(HttpStatus.OK)
   async activation(@Body() corps: ActivationDto) {
-    const resultat = await this.auth.activation(corps.matricule, corps.motDePasse, corps.identifiantAppareil, corps.appareilDecrit ?? "");
+    const resultat = await this.auth.activation(corps.matricule, corps.motDePasse, corps.identifiantAppareil, corps.appareilDecrit ?? "", {
+      dateNaissance: corps.dateNaissance,
+      code: corps.code,
+    });
     return { profil: resultat.profil, token: resultat.jeton };
   }
 

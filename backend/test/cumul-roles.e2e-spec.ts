@@ -2,6 +2,7 @@ import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
 import type { DataSource, Repository } from "typeorm";
+import { connexionScolarite } from "./utils/scolarite.js";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
@@ -26,6 +27,10 @@ const formatHeure = (d: Date) => `${deux(d.getHours())}:${deux(d.getMinutes())}`
 // (`JOURS` du backend), donc, comme pour le pointage et le suivi, ce fichier est sauté ce jour précis.
 describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administratif (e2e)", () => {
   let app: INestApplication;
+
+  // Classes et salles : créées par la division de la scolarité et des examens (RG14).
+  let cookieSco: string | undefined;
+  const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   const idsUtilisateurs: string[] = [];
@@ -59,7 +64,7 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
     return { id: e.id, identifiant };
   }
 
-  /** Change le rôle administratif de A par l'espace de l'administrateur (CU42), comme dans l'application. */
+  /** Change le rôle administratif de A par l'espace de l'administrateur, comme dans l'application. */
   async function donnerRole(roleAdministratif: "Gestionnaire de scolarité" | "Direction" | null) {
     await http().patch(`/administration/enseignants/${enseignantA.id}/role`).set("Cookie", cookieAdmin).send({ roleAdministratif }).expect(200);
   }
@@ -95,12 +100,12 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
 
     const dep = await http().post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `CUM-${Date.now()}` }).expect(201);
     departementId = dep.body.id;
-    const classe1 = await http().post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L3 GL cumul", filiere: "GL", niveau: "L3", departementId }).expect(201);
-    const classe2 = await http().post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L2 GL cumul", filiere: "GL", niveau: "L2", departementId }).expect(201);
+    const classe1 = await http().post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L3 GL cumul", filiere: "GL", niveau: "L3", departementId }).expect(201);
+    const classe2 = await http().post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L2 GL cumul", filiere: "GL", niveau: "L2", departementId }).expect(201);
     const ue = await http().post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `CUM-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId }).expect(201);
     const ueL2 = await http().post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux L2", code: `CUM2-${Date.now()}`, volumeHoraire: 40, semestreLmd: 3, departementId }).expect(201);
-    const salle1 = await http().post("/salles").set("Cookie", cookieDirection).send({ nom: "CUM1", capacite: 30, batiment: "A" }).expect(201);
-    const salle2 = await http().post("/salles").set("Cookie", cookieDirection).send({ nom: "CUM2", capacite: 30, batiment: "A" }).expect(201);
+    const salle1 = await http().post("/salles").set("Cookie", await sco()).send({ nom: "CUM1", capacite: 30, batiment: "A" }).expect(201);
+    const salle2 = await http().post("/salles").set("Cookie", await sco()).send({ nom: "CUM2", capacite: 30, batiment: "A" }).expect(201);
     const annee = await http().post("/annees").set("Cookie", cookieDirection).send({ libelle: "Test cumul", dateDebut: "2020-01-01", dateFin: "2030-12-31" }).expect(201);
     const semestre = await http().post("/semestres").set("Cookie", cookieDirection)
       .send({ anneeId: annee.body.id, libelle: "S-cumul", cycle: "licence", ordre: 1, dateDebut: aujourdhui, dateFin: aujourdhui }).expect(201);
@@ -231,7 +236,7 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
     expect(moi.body.roles).toEqual(["enseignant"]);
   });
 
-  it("11. le service pédagogique attribue aussi le rôle depuis la fiche enseignant (RG39)", async () => {
+  it("11. la division des affaires pédagogiques attribue aussi le rôle depuis la fiche enseignant (RG39)", async () => {
     await http().patch(`/enseignants/${enseignantA.id}`).set("Cookie", cookieDirection).send({ roleAdministratif: "Gestionnaire de scolarité" }).expect(200);
     expect((await http().get("/auth/moi").set("Cookie", cookieA).expect(200)).body.roles).toEqual(["enseignant", "scolarite"]);
     await http().patch(`/enseignants/${enseignantA.id}`).set("Cookie", cookieDirection).send({ roleAdministratif: null }).expect(200);

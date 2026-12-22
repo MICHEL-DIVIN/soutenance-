@@ -2,6 +2,7 @@ import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
 import type { DataSource, Repository } from "typeorm";
+import { connexionScolarite } from "./utils/scolarite.js";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
@@ -14,6 +15,10 @@ import { numeroTest } from "./utils/numeros.js";
 
 describe("Structure académique (e2e)", () => {
   let app: INestApplication;
+
+  // Classes et salles : créées par la division de la scolarité et des examens (RG14).
+  let cookieSco: string | undefined;
+  const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   let departements: Repository<DepartementEntity>;
@@ -104,7 +109,7 @@ describe("Structure académique (e2e)", () => {
 
     const classe = await request(app.getHttpServer())
       .post("/classes")
-      .set("Cookie", cookie)
+      .set("Cookie", await sco())
       .send({ codeMatricule: "LC", nom: "L3 GL", filiere: "Génie Logiciel", niveau: "L3", departementId })
       .expect(201);
 
@@ -112,12 +117,12 @@ describe("Structure académique (e2e)", () => {
     const echec = await request(app.getHttpServer()).delete(`/departements/${departementId}`).set("Cookie", cookie).expect(409);
     expect(echec.body.code).toBe("CONFLIT");
 
-    await request(app.getHttpServer()).delete(`/classes/${classe.body.id}`).set("Cookie", cookie).expect(204);
+    await request(app.getHttpServer()).delete(`/classes/${classe.body.id}`).set("Cookie", await sco()).expect(204);
     await request(app.getHttpServer()).delete(`/departements/${departementId}`).set("Cookie", cookie).expect(204);
     idsDepartements.pop(); // déjà supprimé, ne pas retenter dans afterAll
   });
 
-  it("crée une UE puis un chapitre, et réordonne le chapitre (CU8/CU33)", async () => {
+  it("crée une UE puis un chapitre, et réordonne le chapitre (CU21, CU23)", async () => {
     const cookie = await creerDirection();
     const departement = await request(app.getHttpServer()).post("/departements").set("Cookie", cookie).send({ nom: "Réseaux", code: `E2E-${Date.now()}` }).expect(201);
     idsDepartements.push(departement.body.id);
@@ -138,5 +143,54 @@ describe("Structure académique (e2e)", () => {
 
     const deplace = await request(app.getHttpServer()).post(`/chapitres/${chapitre.body.id}/deplacement`).set("Cookie", cookie).send({ ordre: 3 }).expect(200);
     expect(deplace.body.ordre).toBe(3);
+  });
+
+  it("RG14 : seule la division de la scolarité et des examens crée, modifie et supprime les classes et les salles ; chaque action est journalisée", async () => {
+    const direction = await creerDirection();
+    const scolarite = await sco();
+    const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", direction).send({ nom: `Dep RG14 ${Date.now()}` }).expect(201);
+    idsDepartements.push(dep.body.id);
+    const nomClasse = `L1 RG14 ${Date.now()}`;
+    const classe = { codeMatricule: "LC", nom: nomClasse, filiere: "Génie Logiciel", niveau: "L1", departementId: dep.body.id };
+    await request(app.getHttpServer()).post("/classes").set("Cookie", direction).send(classe).expect(403);
+    await request(app.getHttpServer()).post("/salles").set("Cookie", direction).send({ nom: `S RG14 ${Date.now()}`, capacite: 30, batiment: "A" }).expect(403);
+    const c = await request(app.getHttpServer()).post("/classes").set("Cookie", scolarite).send(classe).expect(201);
+    await request(app.getHttpServer()).patch(`/classes/${c.body.id}`).set("Cookie", direction).send({ niveau: "L2" }).expect(403);
+    await request(app.getHttpServer()).patch(`/classes/${c.body.id}`).set("Cookie", scolarite).send({ niveau: "L2" }).expect(200);
+    // La division des affaires pédagogiques consulte les classes pour l'emploi du temps.
+    const ref = await request(app.getHttpServer()).get("/referentiel").set("Cookie", direction).expect(200);
+    expect(ref.body.classes.map((x: { id: string }) => x.id)).toContain(c.body.id);
+    await request(app.getHttpServer()).delete(`/classes/${c.body.id}`).set("Cookie", scolarite).expect(204);
+    const traces = await dataSource.query(`SELECT "action", "cible" FROM "journal_actions" WHERE "cible" = $1 ORDER BY "date"`, [nomClasse]);
+    expect(traces.map((t: { action: string }) => t.action)).toEqual(["classe_ajoutee", "classe_modifiee", "classe_supprimee"]);
+  });
+
+  it("RG3 : une UE regroupe des ECUE ; elle ne se supprime pas tant qu'elle en a ; les ajouts sont journalisés", async () => {
+    const direction = await creerDirection();
+    const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", direction).send({ nom: `Dep RG3 ${Date.now()}` }).expect(201);
+    idsDepartements.push(dep.body.id);
+    const nomUe = `Programmation ${Date.now()}`;
+    const ue = await request(app.getHttpServer()).post("/unites").set("Cookie", direction).send({ nom: nomUe, departementId: dep.body.id }).expect(201);
+    await request(app.getHttpServer()).post("/unites").set("Cookie", direction).send({ nom: ` ${nomUe.toUpperCase()} `, departementId: dep.body.id }).expect(409);
+    await request(app.getHttpServer()).post("/unites").set("Cookie", await sco()).send({ nom: "Refusée", departementId: dep.body.id }).expect(403);
+    await request(app.getHttpServer())
+      .post("/ues")
+      .set("Cookie", direction)
+      .send({ nom: `ECUE orphelin ${Date.now()}`, volumeHoraire: 20, semestreLmd: 1, departementId: dep.body.id, uniteId: "uni_inconnue" })
+      .expect(404);
+    const ecue = await request(app.getHttpServer())
+      .post("/ues")
+      .set("Cookie", direction)
+      .send({ nom: `Algorithmique ${Date.now()}`, volumeHoraire: 30, semestreLmd: 1, departementId: dep.body.id, uniteId: ue.body.id })
+      .expect(201);
+    expect(ecue.body.uniteId).toBe(ue.body.id);
+    const ref = await request(app.getHttpServer()).get("/referentiel").set("Cookie", direction).expect(200);
+    expect(ref.body.unites.map((x: { id: string }) => x.id)).toContain(ue.body.id);
+    const refus = await request(app.getHttpServer()).delete(`/unites/${ue.body.id}`).set("Cookie", direction).expect(409);
+    expect(refus.body.erreur).toContain("regroupe encore des ECUE");
+    await request(app.getHttpServer()).delete(`/ues/${ecue.body.id}`).set("Cookie", direction).expect(204);
+    await request(app.getHttpServer()).delete(`/unites/${ue.body.id}`).set("Cookie", direction).expect(204);
+    const traces = await dataSource.query(`SELECT "action" FROM "journal_actions" WHERE "cible" = $1 ORDER BY "date"`, [nomUe]);
+    expect(traces.map((t: { action: string }) => t.action)).toEqual(["ue_ajoutee", "ue_supprimee"]);
   });
 });

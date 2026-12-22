@@ -4,12 +4,12 @@ import { clotureAutomatiqueRequise, executerOrdonnanceur } from "./ordonnanceur"
 
 const globalCiras = globalThis as unknown as { __cirasOrdonnanceur?: ReturnType<typeof setInterval> };
 
-/** Processus persistant de l'acteur Système : sans lui, une séance oubliée ne serait jamais clôturée (CU28), ni un SMS en échec renvoyé. */
+/** Processus persistant de l'acteur Système : sans lui, une séance oubliée ne serait jamais clôturée (CU13), ni un SMS en échec renvoyé. */
 export function demarrerOrdonnanceur() {
   if (globalCiras.__cirasOrdonnanceur) return;
   globalCiras.__cirasOrdonnanceur = setInterval(() => {
     try {
-      // La rotation du QR (CU18) est paresseuse : faite à la lecture du code courant.
+      // La rotation du QR (CU9) est paresseuse : faite à la lecture du code courant.
       if (lire((base) => clotureAutomatiqueRequise(base))) {
         ecrireSiModifie((base) => executerOrdonnanceur(base));
       }

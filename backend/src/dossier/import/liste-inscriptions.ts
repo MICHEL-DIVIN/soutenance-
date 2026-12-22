@@ -4,7 +4,7 @@ import { lireMatricule, MESSAGE_MATRICULE_ILLISIBLE } from "../matricule.js";
 import type { LienFiliation } from "../entities/enums.js";
 
 /**
- * CU9 - lecture de la liste des inscriptions tenue par la secrétaire (CSV enregistré depuis Excel). Fonctions pures,
+ * Lecture de la liste des inscriptions tenue par la secrétaire (CSV enregistré depuis Excel). Fonctions pures,
  * sans base : la confrontation aux classes et aux étudiants déjà connus se fait dans `ImportInscriptionsService`.
  * Les cas traités ici ont été relevés sur de vrais fichiers produits par Excel (voir `fixtures/`).
  */

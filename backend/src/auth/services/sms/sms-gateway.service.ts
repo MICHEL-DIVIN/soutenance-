@@ -79,7 +79,7 @@ export class SmsGatewayService {
       return;
     }
 
-    const resultat = await this.fournisseur.envoyer(numero, message);
+    const resultat = await this.fournisseur.envoyer(numero, message, envoi.id);
     if (resultat.ok) {
       envoi.statut = "envoye";
       envoi.envoyeLe = new Date();
@@ -99,7 +99,7 @@ export class SmsGatewayService {
   }
 
   /**
-   * Envoi différé, pour les envois en nombre (import de la liste des inscriptions, CU9) : rien n'est envoyé
+   * Envoi différé, pour les envois en nombre (import de la liste des inscriptions) : rien n'est envoyé
    * pendant la requête, la ligne part `en_attente` et `drainer` l'expédie au prochain passage. Mêmes états
    * terminaux qu'`envoyer` pour un numéro invalide, hors liste démo ou une passerelle absente.
    */
@@ -135,7 +135,7 @@ export class SmsGatewayService {
     for (const envoi of enAttente) {
       if (envoi.prochaineTentative && envoi.prochaineTentative > maintenant) continue;
 
-      const resultat = await this.fournisseur.envoyer(envoi.destinataire, envoi.message);
+      const resultat = await this.fournisseur.envoyer(envoi.destinataire, envoi.message, envoi.id);
       if (resultat.ok) {
         envoi.statut = "envoye";
         envoi.envoyeLe = maintenant;

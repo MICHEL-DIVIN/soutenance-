@@ -1,7 +1,7 @@
 import PDFDocument from "pdfkit";
 
 /**
- * CU29 : rendu tabulaire des exports - même forme de données que `versCsv` (lignes = objets plats, entête tirée des
+ * CU24 : rendu tabulaire des exports - même forme de données que `versCsv` (lignes = objets plats, entête tirée des
  * clés du premier enregistrement), mis en page pour être lu et imprimé :
  * - largeur de chaque colonne proportionnelle à son contenu (un nom d'UE n'est pas tassé comme un statut) ;
  * - hauteur de ligne calculée sur la cellule la plus haute : un texte qui passe à la ligne ne chevauche jamais la

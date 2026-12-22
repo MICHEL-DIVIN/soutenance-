@@ -34,7 +34,7 @@ const aujourdhui = () => dateDuJour();
 /** Délai après l'heure de début au-delà duquel une séance non démarrée est signalée à la direction. */
 const RETARD_DEMARRAGE_SIGNALE_MS = 15 * 60_000;
 
-/** Porte `notifications` de `lib/server/modules/restitution.ts` (CU4, CU28) - fil de notifications, propre à
+/** Porte `notifications` de `lib/server/modules/restitution.ts` (CU13, CU17) - fil de notifications, propre à
  * chaque rôle que porte l'utilisateur (cumulables, voir `deriverRoles`). */
 @Injectable()
 export class NotificationsService {

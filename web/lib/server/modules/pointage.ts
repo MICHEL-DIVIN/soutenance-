@@ -45,7 +45,7 @@ function seanceDeLEnseignant(base: Base, ctx: Contexte, id: string) {
   return seance;
 }
 
-// CU23 - Démarrer une séance (inclut CU18)
+// CU8 - Démarrer une séance (inclut CU9)
 const demarrer = (ctx: Contexte) =>
   ecrire((base) => {
     const seance = seanceDeLEnseignant(base, ctx, ctx.params.id);
@@ -64,7 +64,7 @@ const demarrer = (ctx: Contexte) =>
     return seanceVue(base, seance);
   });
 
-// CU18 - QR courant affiché sur la tablette de la salle
+// CU9 - QR courant affiché sur la tablette de la salle
 function qrCourant(ctx: Contexte): QRCourant {
   const aRenouveler = lire((base) => {
     const seance = seanceDeLEnseignant(base, ctx, ctx.params.id);
@@ -77,7 +77,7 @@ function qrCourant(ctx: Contexte): QRCourant {
     return {
       seanceId: seance.id,
       statut: seance.statut,
-      // Backend historique (remplacé par ciras-api/NestJS) : pas de schéma HMAC ici, mode hors ligne (CU18)
+      // Backend historique (remplacé par ciras-api/NestJS) : pas de schéma HMAC ici, mode hors ligne (CU9)
       // non supporté sur cette route - champs conservés à null uniquement pour respecter le contrat de type.
       secretSeance: null,
       horodatageDemarrage: seance.horodatageDemarrage ?? null,
@@ -98,7 +98,7 @@ function distanceMetres(lat1: number, lon1: number, lat2: number, lon2: number):
 }
 
 /**
- * Périmètre de l'établissement (CU17, étape 3). Le contrôle est actif dès que les coordonnées du campus sont renseignées
+ * Périmètre de l'établissement (CU10, étape 3). Le contrôle est actif dès que les coordonnées du campus sont renseignées
  * (CIRAS_CAMPUS_LAT et CIRAS_CAMPUS_LNG, rayon CIRAS_CAMPUS_RAYON en mètres, 300 par défaut) ; CIRAS_GEOFENCE=off le suspend.
  */
 function perimetreCampus(): { latitude: number; longitude: number; rayon: number } | null {
@@ -122,7 +122,7 @@ function nombreOuNull(valeur: unknown): number | null {
   return null;
 }
 
-// CU17 - Se signaler présent (scan QR), depuis l'application mobile uniquement
+// CU10 - Se signaler présent (scan QR), depuis l'application mobile uniquement
 function scanner(ctx: Contexte) {
   const etudiant = exigerRole(ctx, "etudiant");
   const contenu = texte(ctx, "qr");
@@ -162,7 +162,7 @@ function scanner(ctx: Contexte) {
     if (compte.identifiantAppareil && compte.identifiantAppareil !== identifiantAppareil) {
       throw new ErreurApi(403, "Appareil non reconnu : ce compte est associé à un autre téléphone. Rapprochez-vous de la Scolarité.", "APPAREIL_NON_RECONNU");
     }
-    // Après une réinitialisation (CU35), le premier scan valide associe le nouvel appareil.
+    // Après une réinitialisation, le premier scan valide associe le nouvel appareil.
     if (!compte.identifiantAppareil) compte.identifiantAppareil = identifiantAppareil;
 
     const existante = base.presences.find((p) => p.seanceId === seance.id && p.etudiantId === etudiant.id);
@@ -188,7 +188,7 @@ function scanner(ctx: Contexte) {
   });
 }
 
-// Feuille d'appel : base de CU6 et de CU19 (liste des inscrits et de leur pointage)
+// Feuille d'appel : base de CU11 et de CU12 (liste des inscrits et de leur pointage)
 function feuilleAppel(ctx: Contexte): FeuilleAppel {
   return lire((base) => {
     const seance = seanceDeLEnseignant(base, ctx, ctx.params.id);
@@ -218,7 +218,7 @@ function feuilleAppel(ctx: Contexte): FeuilleAppel {
   });
 }
 
-// CU6 - Enregistrer manuellement la présence (cas de secours), étendu par CU16
+// CU11 - Enregistrer manuellement la présence (cas de secours), étendu par CU19
 function saisieManuelle(ctx: Contexte) {
   const etudiantId = texte(ctx, "etudiantId");
   const statut = texte(ctx, "statut");
@@ -264,7 +264,7 @@ function saisieManuelle(ctx: Contexte) {
   });
 }
 
-// CU19 - Clôturer manuellement une séance, étendu par CU16
+// CU12 - Clôturer manuellement une séance, étendu par CU19
 const cloturer = (ctx: Contexte) =>
   ecrire((base) => {
     const seance = seanceDeLEnseignant(base, ctx, ctx.params.id);
@@ -273,7 +273,7 @@ const cloturer = (ctx: Contexte) =>
     return { seance: seanceVue(base, seance), absencesCreees: absences.length };
   });
 
-// CU3 - Consulter ses présences
+// CU14 - Consulter ses présences
 function mesPresences(ctx: Contexte): PresenceEtudiantVue[] {
   const etudiant = exigerRole(ctx, "etudiant");
   return lire((base) =>
@@ -284,7 +284,7 @@ function mesPresences(ctx: Contexte): PresenceEtudiantVue[] {
   );
 }
 
-// CU4 - Justifier une absence (extension de CU3)
+// CU17 - Justifier une absence (extension de CU14)
 async function justifier(ctx: Contexte) {
   const etudiant = exigerRole(ctx, "etudiant");
   const motif = texte(ctx, "motif");
@@ -321,7 +321,7 @@ function verifierJustifiable(base: Base, presenceId: string, etudiantId: string)
   return presence;
 }
 
-// CU14 - Valider un justificatif d'absence
+// CU18 - Valider un justificatif d'absence
 function listerJustificatifs(ctx: Contexte): JustificatifVue[] {
   exigerRole(ctx, "scolarite");
   const statut = ctx.query.get("statut") as StatutJustificatif | "tous" | null;

@@ -3,7 +3,7 @@ import { dateHeure, dateISO } from "@/lib/dates";
 
 const TOLERANCE_MS = 30 * 60_000;
 
-/** Même règle que l'API (CU23) : le jour même, à partir de 30 minutes avant le début et avant la fin. */
+/** Même règle que l'API (CU8) : le jour même, à partir de 30 minutes avant le début et avant la fin. */
 export function peutDemarrer(seance: SeanceVue, maintenant = new Date()): boolean {
   if (seance.statut !== "prevue" || seance.date !== dateISO(maintenant)) return false;
   const debut = dateHeure(seance.date, seance.heureDebut).getTime();
@@ -11,7 +11,7 @@ export function peutDemarrer(seance: SeanceVue, maintenant = new Date()): boolea
   return maintenant.getTime() >= debut - TOLERANCE_MS && maintenant.getTime() < fin;
 }
 
-/** CU6 / CU19 : saisie de secours pendant la séance ou dans les 24 h suivant sa clôture. */
+/** CU11, CU12 : saisie de secours pendant la séance ou dans les 24 h suivant sa clôture. */
 export function saisieOuverte(seance: SeanceVue, maintenant = new Date()): boolean {
   if (seance.statut === "en_cours") return true;
   if (seance.statut !== "effectuee" || !seance.horodatageCloture) return false;

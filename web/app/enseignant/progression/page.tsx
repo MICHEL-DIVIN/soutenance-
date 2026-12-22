@@ -4,6 +4,7 @@ import { BookOpen } from "lucide-react";
 import { ArbreProgression, ResumeProgression } from "@/components/suivi/ArbreProgression";
 import { ActionsExport, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { FiltresEnseignement } from "@/components/suivi/FiltresEnseignement";
+import { AssistantAvancement } from "@/components/suivi/AssistantAvancement";
 import { useDonnees } from "@/lib/client/api";
 import { useFiltresEnseignement } from "@/lib/client/filtres-enseignement";
 import type { ProgressionUE } from "@/lib/api-types";
@@ -19,15 +20,20 @@ export default function PageProgression() {
     <div>
       <PageHeader
         titre="Progression des chapitres"
-        cas="CU8 · CU29"
-        description="Pour une UE que vous assurez : chapitres prévus au programme comparés aux chapitres réellement traités en séance."
-        actions={ueId ? <ActionsExport parametres={{ etat: "progression", ueId, classeId }} /> : undefined}
+        cas="CU21 · CU24 · CU25"
+        description="Pour un ECUE que vous assurez : chapitres prévus au programme comparés aux chapitres réellement traités en séance."
+        actions={
+          <>
+            <AssistantAvancement />
+            {ueId && <ActionsExport parametres={{ etat: "progression", ueId, classeId }} />}
+          </>
+        }
       />
       <div className="mb-5 flex flex-wrap gap-2 print:hidden">
         <FiltresEnseignement filtres={filtres} />
       </div>
       <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={progression !== null} onReessayer={recharger} accueil="/enseignant" />
-      {ues && ues.length === 0 && <EtatVide icone={<BookOpen size={20} />} titre="Aucune UE assurée" texte="Les UE dont vous êtes titulaire apparaîtront ici une fois affectées par le service des affaires pédagogiques." />}
+      {ues && ues.length === 0 && <EtatVide icone={<BookOpen size={20} />} titre="Aucun ECUE assuré" texte="Les ECUE dont vous êtes titulaire apparaîtront ici une fois affectés par la division des affaires pédagogiques." />}
       {ueId && !progression && !erreur && <Chargement />}
       {progression && (
         <div className="flex flex-col gap-6">

@@ -13,7 +13,7 @@ import { LIBELLE_ROLE_BUREAU, type RoleBureau } from "@/lib/domain";
 import { formatDate } from "@/lib/dates";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
-/** CU15 - Désigner le bureau de classe : enregistrer une élection, en conservant l'historique des mandats. */
+/** CU7 - Désigner le bureau de classe : enregistrer une élection, en conservant l'historique des mandats. */
 export default function PageBureaux() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
@@ -48,7 +48,7 @@ export default function PageBureaux() {
 
   return (
     <div>
-      <PageHeader titre="Bureaux de classe" cas="CU15" description={`Délégués et sous-délégués élus pour l'année ${annee?.libelle ?? ""}. Le délégué en exercice rédige les fiches de cours de sa classe.`} />
+      <PageHeader titre="Bureaux de classe" cas="CU7" description={`Délégués et sous-délégués élus pour l'année ${annee?.libelle ?? ""}. Le délégué en exercice rédige les fiches de cours de sa classe.`} />
       <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={mandats !== null} onReessayer={recharger} accueil="/scolarite" />
       {!mandats && !erreur && <Chargement />}
       <div className="grid gap-4 xl:grid-cols-3">

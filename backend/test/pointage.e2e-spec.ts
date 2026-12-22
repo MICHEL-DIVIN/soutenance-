@@ -2,6 +2,7 @@ import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
 import type { DataSource, Repository } from "typeorm";
+import { connexionScolarite } from "./utils/scolarite.js";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
@@ -38,6 +39,10 @@ const LOIN_DU_CAMPUS = { lat: 4.27, lng: 15.28 };
 // n'autorise pas de cours ce jour-là - plutôt que fausser le scénario, ce fichier est sauté ce jour précis.
 describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
   let app: INestApplication;
+
+  // Classes et salles : créées par la division de la scolarité et des examens (RG14).
+  let cookieSco: string | undefined;
+  const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   let departements: Repository<DepartementEntity>;
@@ -135,10 +140,10 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `E2EPT-${Date.now()}` }).expect(201);
     departementId = dep.body.id;
 
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
     classeId = classe.body.id;
     const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESPT-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId }).expect(201);
-    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", cookieDirection).send({ nom: "A101PT", capacite: 30, batiment: "A" }).expect(201);
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "A101PT", capacite: 30, batiment: "A" }).expect(201);
     const annee = await request(app.getHttpServer()).post("/annees").set("Cookie", cookieDirection).send({ libelle: "Test", dateDebut: "2020-01-01", dateFin: "2030-12-31" }).expect(201);
     anneeId = annee.body.id;
 
@@ -204,7 +209,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
   it("l'enseignant démarre la séance et obtient un QR", async () => {
     const demarrage = await request(app.getHttpServer()).post(`/seances/${seanceId}/demarrage`).set("Cookie", cookieEnseignant).expect(200);
     expect(demarrage.body.statut).toBe("en_cours");
-    // Distribué au démarrage (CU18 hors ligne) : c'est le seul point de distribution du secret qui permettra
+    // Distribué au démarrage (CU9 hors ligne) : c'est le seul point de distribution du secret qui permettra
     // au mobile enseignant de continuer à générer le QR localement s'il perd le réseau.
     expect(typeof demarrage.body.secretSeance).toBe("string");
     expect(demarrage.body.secretSeance.length).toBeGreaterThan(20);
@@ -271,7 +276,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
       .expect(200);
     expect(premier.body.deja).toBe(false);
 
-    // Étudiant 3 reste volontairement non pointé ici : le test CU19/28 plus bas vérifie qu'il devient "absent"
+    // Étudiant 3 reste volontairement non pointé ici : le test CU12, CU13 plus bas vérifie qu'il devient "absent"
     // à la clôture, ce qui confirme que ce scan a bien été refusé sans laisser de trace de présence.
     const qrB = await request(app.getHttpServer()).get(`/seances/${seanceId}/qr`).set("Cookie", cookieEnseignant).expect(200);
     const second = await request(app.getHttpServer())
@@ -304,7 +309,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     }
   });
 
-  it("CU6 : saisie manuelle avec la case « sans téléphone », refusée si l'étudiant n'est pas présent", async () => {
+  it("CU11 : saisie manuelle avec la case « sans téléphone », refusée si l'étudiant n'est pas présent", async () => {
     const refus = await request(app.getHttpServer())
       .post(`/seances/${seanceId}/presences`)
       .set("Cookie", cookieEnseignant)
@@ -318,6 +323,9 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
       .send({ etudiantId: etudiant2.id, statut: "present", sansTelephone: true })
       .expect(200);
     expect(marque.body).toHaveProperty("parentsNotifies");
+    // Saisie à la main : tracée au journal avec l'étudiant visé ; le refus ci-dessus n'a rien écrit.
+    const traces = await dataSource.query(`SELECT "details" FROM "journal_actions" WHERE "action" = 'presence_saisie' AND "cible" LIKE $1`, [`${etudiant2.identifiant}%`]);
+    expect(traces).toEqual([{ details: "présent" }]);
 
     const appel = await request(app.getHttpServer()).get(`/seances/${seanceId}/appel`).set("Cookie", cookieEnseignant).expect(200);
     expect(appel.body.seance.id).toBe(seanceId);
@@ -327,7 +335,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     expect(ligne.presence.modeValidation).toBe("manuel");
   });
 
-  it("CU19/28 : la clôture matérialise un absent pour l'étudiant non pointé, refuse une seconde clôture", async () => {
+  it("CU12, CU13 : la clôture matérialise un absent pour l'étudiant non pointé, refuse une seconde clôture", async () => {
     const cloture = await request(app.getHttpServer()).post(`/seances/${seanceId}/cloture`).set("Cookie", cookieEnseignant).expect(200);
     expect(cloture.body.statut).toBe("effectuee");
     // Le message « Séance clôturée : N absence(s) » du web et du mobile lit ce nombre.
@@ -343,7 +351,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     expect(echec.body.code).toBe("INVALIDE");
   });
 
-  it("CU4/14 : l'étudiant absent justifie, la scolarité valide, le fichier est protégé", async () => {
+  it("CU17, CU18 : l'étudiant absent justifie, la scolarité valide, le fichier est protégé", async () => {
     const cookieEtu3 = await connexion(etudiant3.identifiant);
     const mesPresences = await request(app.getHttpServer()).get("/presences/moi").set("Cookie", cookieEtu3).expect(200);
     const presenceId = mesPresences.body[0].id as string;
@@ -372,7 +380,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     await request(app.getHttpServer()).get(`/fichiers/justificatifs/${presenceId}`).set("Cookie", cookieScolarite).expect(200);
   });
 
-  describe("CU4 : justificatif à plusieurs pièces", () => {
+  describe("CU17 : justificatif à plusieurs pièces", () => {
     const pdf = (texte: string) => Buffer.from(`%PDF-1.4 ${texte}`);
     // Un JPEG minimal (la signature d'octets magiques suffit à la détection du type réel).
     const jpeg = () => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
@@ -543,7 +551,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     });
   });
 
-  it("CU28 : le planificateur clôture automatiquement une séance dont l'heure de fin est dépassée", async () => {
+  it("CU13 : le planificateur clôture automatiquement une séance dont l'heure de fin est dépassée", async () => {
     const seances = dataSource.getRepository(SeanceEntity);
     const enRetard = await seances.save(
       seances.create({

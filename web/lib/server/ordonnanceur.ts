@@ -10,7 +10,7 @@ export function messageAbsence(base: Base, presence: Presence, seance: Seance): 
   return `CIRAS : ${etudiant?.prenom ?? ""} ${etudiant?.nom ?? ""} a été absent(e) au cours ${libelleSeance(base, seance)} du ${formatDateLongue(seance.date).toLowerCase()} (${seance.heureDebut}-${seance.heureFin}).`;
 }
 
-/** CU18 : renouvelle le code courant s'il a plus de 30 secondes. */
+/** CU9 : renouvelle le code courant s'il a plus de 30 secondes. */
 export function renouvelerQR(seance: Seance, maintenant: Date): boolean {
   if (seance.statut !== "en_cours") return false;
   const genere = seance.qrGenereA ? new Date(seance.qrGenereA).getTime() : 0;
@@ -20,7 +20,7 @@ export function renouvelerQR(seance: Seance, maintenant: Date): boolean {
   return true;
 }
 
-/** Clôture commune à CU19 (manuelle) et CU28 (automatique) : mêmes effets, étendue par CU16. */
+/** Clôture commune à CU12 (manuelle) et CU13 (automatique) : mêmes effets, étendue par CU19. */
 export function cloturerSeance(base: Base, seance: Seance, maintenant: Date): Presence[] {
   seance.statut = "effectuee";
   seance.horodatageCloture = maintenant.toISOString();
@@ -31,12 +31,12 @@ export function cloturerSeance(base: Base, seance: Seance, maintenant: Date): Pr
   return absences;
 }
 
-/** Vrai si une séance en cours a atteint son heure de fin (CU28) : évite toute écriture inutile. */
+/** Vrai si une séance en cours a atteint son heure de fin (CU13) : évite toute écriture inutile. */
 export function clotureAutomatiqueRequise(base: Base, maintenant: Date = new Date()): boolean {
   return base.seances.some((s) => s.statut === "en_cours" && finDeSeance(s).getTime() <= maintenant.getTime());
 }
 
-/** Acteur Système : rotation du QR (CU18) et clôture à l'heure de fin (CU28). Renvoie vrai si la base a changé. */
+/** Acteur Système : rotation du QR (CU9) et clôture à l'heure de fin (CU13). Renvoie vrai si la base a changé. */
 export function executerOrdonnanceur(base: Base, maintenant: Date = new Date()): boolean {
   let modifie = false;
   for (const seance of base.seances) {

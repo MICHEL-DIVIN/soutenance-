@@ -21,9 +21,9 @@ import { ErreurChargement } from "@/components/EtatErreur";
 
 type Vue = "liste" | "livre";
 
-/** CU30 - Cahier de texte de la classe : seules les fiches signées par l'enseignant sont diffusées. */
+/** CU6 - Cahier de texte de la classe : seules les fiches signées par l'enseignant sont diffusées. */
 export default function CahierDeTexteScreen() {
-  // Étape 2 du CU30 : on choisit une UE ou une période. La période est bornée côté serveur, l'UE filtre les entrées reçues.
+  // Étape 2 du CU6 : on choisit une UE ou une période. La période est bornée côté serveur, l'UE filtre les entrées reçues.
   const [periode, setPeriode] = useState<"tout" | "30j" | "7j">("tout");
   const [ueCode, setUeCode] = useState("");
   const [vue, setVue] = useState<Vue>("liste");
@@ -71,7 +71,7 @@ export default function CahierDeTexteScreen() {
         <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!donnees} onReessayer={recharger} />
         {!donnees && !erreur && <SqueletteLignes lignes={3} />}
         {donnees && entrees.length === 0 && (
-          <EmptyState icon="book-outline" title="Aucune séance documentée" text={periode !== "tout" || ueCode ? "Essayez une période plus large ou une autre UE." : undefined} />
+          <EmptyState icon="book-outline" title="Aucune séance documentée" text={periode !== "tout" || ueCode ? "Essayez une période plus large ou un autre ECUE." : undefined} />
         )}
 
         {entrees.length > 0 && (
@@ -111,14 +111,14 @@ function SelectUE({ valeur, ues, onChange }: { valeur: string; ues: { code: stri
       >
         <Ionicons name="library-outline" size={18} color={valeur ? colors.primary : colors.inkSecondary} />
         <Text style={[styles.selectTexte, !!valeur && styles.selectTexteActif]} numberOfLines={1}>
-          {actif ? `${actif.code} · ${actif.nom}` : "Toutes les UE"}
+          {actif ? `${actif.code} · ${actif.nom}` : "Tous les ECUE"}
         </Text>
         <Ionicons name="chevron-down" size={16} color={valeur ? colors.primary : colors.inkMuted} />
       </Pressable>
 
       <PopupSheet visible={ouvert} onClose={() => setOuvert(false)} anchor={ancre} title="Unité d'enseignement" maxWidth={360}>
         <SheetOption
-          label="Toutes les UE"
+          label="Tous les ECUE"
           selected={valeur === ""}
           onPress={() => {
             onChange("");

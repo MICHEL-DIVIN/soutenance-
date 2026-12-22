@@ -9,13 +9,15 @@ import { genererId } from "../../common/util/id-generator.js";
 
 const DUREE_CODE_MS = 10 * 60 * 1000; // 10 minutes, identique à lib/server/modules/comptes.ts
 const TENTATIVES_MAX = 5;
+/** Un code d'activation est remis en main propre par la scolarité : il reste valable 7 jours. */
+export const DUREE_CODE_ACTIVATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class OtpService {
   constructor(@InjectRepository(CodeVerificationEntity) private readonly codes: Repository<CodeVerificationEntity>) {}
 
   /** Retourne le code EN CLAIR (à envoyer par SMS) - seul son hash est persisté. */
-  async creer(utilisateurId: string, objet: ObjetCode, nouveauContact: string | null = null): Promise<string> {
+  async creer(utilisateurId: string, objet: ObjetCode, nouveauContact: string | null = null, dureeMs = DUREE_CODE_MS): Promise<string> {
     const code = codeUsageUnique();
     await this.codes.save(
       this.codes.create({
@@ -24,7 +26,7 @@ export class OtpService {
         utilisateurId,
         codeHash: hacherCode(code),
         nouveauContact,
-        expireA: new Date(Date.now() + DUREE_CODE_MS),
+        expireA: new Date(Date.now() + dureeMs),
       }),
     );
     return code;

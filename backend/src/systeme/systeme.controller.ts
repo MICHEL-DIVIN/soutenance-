@@ -8,7 +8,7 @@ import { ParametresService } from "./parametres.service.js";
 import { SystemeService } from "./systeme.service.js";
 import { ModifierParametresDto } from "./dto/systeme.dto.js";
 
-/** Administrateur uniquement : la gestion du système (CU44 à CU48), jamais les données pédagogiques. */
+/** Administrateur uniquement : la gestion du système, jamais les données pédagogiques. */
 @Roles("administrateur")
 @Controller("administration")
 export class SystemeController {
@@ -18,13 +18,13 @@ export class SystemeController {
     private readonly systeme: SystemeService,
   ) {}
 
-  /** CU44 : consulter le journal des actions. Lecture seule : aucune route ne le modifie (RG41). */
+  /** Consulter le journal des actions. Lecture seule : aucune route ne le modifie (RG41). */
   @Get("journal")
   lireJournal(@Query("action") action?: string, @Query("recherche") recherche?: string, @Query("du") du?: string, @Query("au") au?: string) {
     return this.journal.lister({ action, recherche, du: dateOuRien(du), au: dateOuRien(au) });
   }
 
-  /** CU45 : modifier les paramètres de la plateforme. */
+  /** Modifier les paramètres de la plateforme. */
   @Get("parametres")
   lireParametres() {
     return this.parametres.vue();
@@ -35,7 +35,7 @@ export class SystemeController {
     return this.parametres.modifier(corps, auteur);
   }
 
-  /** CU47 : surveiller la plateforme. */
+  /** Surveiller la plateforme. */
   @Get("surveillance")
   surveiller() {
     return this.systeme.surveillance();
@@ -47,7 +47,7 @@ export class SystemeController {
     return this.systeme.relancerSms(auteur);
   }
 
-  /** CU48 : sauvegarder les données et archiver une année terminée. */
+  /** Sauvegarder les données et archiver une année terminée. */
   @Get("sauvegarde")
   async sauvegarder(@CurrentUser() auteur: UtilisateurEntity, @Res({ passthrough: true }) reponse: Response) {
     const { nomFichier, contenu } = await this.systeme.sauvegarde(auteur);

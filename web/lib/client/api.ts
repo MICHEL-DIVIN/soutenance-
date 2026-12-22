@@ -175,7 +175,7 @@ export function useReferentiel() {
   return { referentiel, rafraichir };
 }
 
-/** CU29 : tout export (CSV, PDF) est généré côté backend (`GET /export?format=...`), jamais côté client -
+/** CU24 : tout export (CSV, PDF) est généré côté backend (`GET /export?format=...`), jamais côté client -
  * `format` par défaut `"csv"` si omis. */
 export function telechargerExport(parametres: Record<string, string | null | undefined>, format: "csv" | "pdf" = "csv") {
   const tousLesParametres: Record<string, string | null | undefined> = { ...parametres, format };
@@ -199,7 +199,7 @@ export function telechargerExport(parametres: Record<string, string | null | und
   });
 }
 
-/** Télécharge un fichier produit par l'API (ex. la sauvegarde de l'administrateur, CU48). */
+/** Télécharge un fichier produit par l'API (ex. la sauvegarde de l'administrateur). */
 export async function telechargerFichier(chemin: string, nomParDefaut: string): Promise<void> {
   let reponse: Response;
   try {

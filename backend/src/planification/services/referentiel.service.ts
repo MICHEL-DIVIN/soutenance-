@@ -4,6 +4,7 @@ import { Repository } from "typeorm";
 import { DepartementEntity } from "../entities/departement.entity.js";
 import { ClasseEntity } from "../entities/classe.entity.js";
 import { UeEntity } from "../entities/ue.entity.js";
+import { UniteEnseignementEntity } from "../entities/unite-enseignement.entity.js";
 import { ChapitreEntity } from "../entities/chapitre.entity.js";
 import { SalleEntity } from "../entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
@@ -23,6 +24,7 @@ export class ReferentielService {
     @InjectRepository(DepartementEntity) private readonly departements: Repository<DepartementEntity>,
     @InjectRepository(ClasseEntity) private readonly classes: Repository<ClasseEntity>,
     @InjectRepository(UeEntity) private readonly ues: Repository<UeEntity>,
+    @InjectRepository(UniteEnseignementEntity) private readonly unites: Repository<UniteEnseignementEntity>,
     @InjectRepository(ChapitreEntity) private readonly chapitres: Repository<ChapitreEntity>,
     @InjectRepository(SalleEntity) private readonly salles: Repository<SalleEntity>,
     @InjectRepository(EnseignantEntity) private readonly enseignants: Repository<EnseignantEntity>,
@@ -31,11 +33,12 @@ export class ReferentielService {
 
   async obtenir() {
     const maintenant = dateDuJour();
-    const [annees, semestres, departements, classes, ues, chapitres, salles, enseignants, evenementsAcademiques] = await Promise.all([
+    const [annees, semestres, departements, classes, unites, ues, chapitres, salles, enseignants, evenementsAcademiques] = await Promise.all([
       this.annees.find({ order: { dateDebut: "DESC" } }),
       this.semestres.find({ order: { dateDebut: "DESC" } }),
       this.departements.find({ order: { nom: "ASC" } }),
       this.classes.find({ order: { nom: "ASC" } }),
+      this.unites.find({ order: { nom: "ASC" } }),
       this.ues.find({ order: { code: "ASC" } }),
       this.chapitres.find({ order: { ordre: "ASC" } }),
       this.salles.find({ order: { nom: "ASC" } }),
@@ -49,6 +52,7 @@ export class ReferentielService {
       semestres,
       departements,
       classes,
+      unites,
       ues,
       chapitres,
       salles,

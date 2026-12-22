@@ -28,10 +28,10 @@ function service(options: { panne?: boolean; lignes?: Partial<JournalActionEntit
   return { svc: new JournalService(journal as never, utilisateurs as never), inscrites, conditions };
 }
 
-describe("Journal des actions (CU44, RG41)", () => {
+describe("Journal des actions (RG41)", () => {
   it("nomme les rôles administratifs et les comptes comme l'écran", () => {
-    expect(libelleRoleAdministratif("Direction")).toBe("service des affaires pédagogiques");
-    expect(libelleRoleAdministratif("Gestionnaire de scolarité")).toBe("service de la scolarité et des examens");
+    expect(libelleRoleAdministratif("Direction")).toBe("division des affaires pédagogiques");
+    expect(libelleRoleAdministratif("Gestionnaire de scolarité")).toBe("division de la scolarité et des examens");
     expect(libelleRoleAdministratif(null)).toBe("aucun");
     expect(decrireCompte(ADMIN)).toBe("ADMIN (CIRAS Administrateur)");
   });
@@ -55,7 +55,7 @@ describe("Journal des actions (CU44, RG41)", () => {
 
   it("décrit le compte visé, ou garde son identifiant technique s'il est introuvable", async () => {
     const { svc, inscrites } = service();
-    await svc.noterSurCompte(ADMIN, "role_modifie", "usr_ens", "aucun → service des affaires pédagogiques");
+    await svc.noterSurCompte(ADMIN, "role_modifie", "usr_ens", "aucun → division des affaires pédagogiques");
     await svc.noterSurCompte(ADMIN, "compte_reactive", "usr_inconnu");
     expect(inscrites.map((l) => l.cible)).toEqual(["ENS01 (Jean Mabiala)", "usr_inconnu"]);
   });

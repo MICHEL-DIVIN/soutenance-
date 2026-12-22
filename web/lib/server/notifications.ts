@@ -37,7 +37,7 @@ export function envoyerSms(
   return envoi;
 }
 
-/** CU16 : met en file la notification du ou des parents rattachés à l'étudiant. Renvoie le nombre de parents visés. */
+/** CU19 : met en file la notification du ou des parents rattachés à l'étudiant. Renvoie le nombre de parents visés. */
 export function notifierParents(base: Base, etudiantId: string, message: string, objet: "absence" | "regularisation"): number {
   const parents = base.parents.filter((p) => p.etudiantIds.includes(etudiantId) && p.contact);
   for (const parent of parents) envoyerSms(base, parent.contact, message, objet, etudiantId);

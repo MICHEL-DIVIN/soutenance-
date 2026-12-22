@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { TraceSignature } from "@/components/ui/BlocSignature";
 import { ArbreProgression, ResumeProgression } from "@/components/suivi/ArbreProgression";
 import { FenetreExport } from "@/components/restitution/FenetreExport";
+import { AssistantAvancement } from "@/components/suivi/AssistantAvancement";
 import { BadgeSignature, BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
@@ -15,7 +16,7 @@ import { periodeDe, periodeParDefaut } from "@/lib/client/periodes";
 import type { FicheVue, LigneAvancement, ProgressionUE, SeanceVue } from "@/lib/api-types";
 import { formatDateLongue } from "@/lib/dates";
 import { retardProgramme } from "@/lib/progression";
-import { NIVEAUX } from "@/lib/domain";
+import { LIBELLE_NIVEAU, NIVEAUX } from "@/lib/domain";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
@@ -23,7 +24,7 @@ type Detail = { progression: ProgressionUE; seances: { seance: SeanceVue; fiche:
 
 const retardDe = (l: LigneAvancement) => retardProgramme(l.taux, l.heuresEffectuees, l.ue.volumeHoraire);
 
-/** CU33 - Contrôler l'avancement des programmes à partir des fiches de cours signées. */
+/** CU23 - Contrôler l'avancement des programmes à partir des fiches de cours signées. */
 export default function PageAvancement() {
   const { referentiel } = useReferentiel();
   const [filtresOuverts, setFiltresOuverts] = useState(false);
@@ -67,10 +68,11 @@ export default function PageAvancement() {
     <div>
       <PageHeader
         titre="Avancement des programmes"
-        cas="CU33 · CU29"
+        cas="CU23 · CU24 · CU25"
         description="Chapitres prévus au référentiel confrontés aux fiches de cours signées. Les fiches en attente ou contestées sont comptées à part : seul le contenu validé fait foi."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <AssistantAvancement />
             <div ref={filtresRef} className="relative">
               <button type="button" aria-expanded={filtresOuverts} onClick={() => setFiltresOuverts((ouvert) => !ouvert)} className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition ${filtresOuverts ? "border-accent/40 bg-accent-soft/50 text-accent" : "border-border bg-surface text-ink hover:bg-paper"}`}>
                 <SlidersHorizontal size={15} /><span>Filtres</span>
@@ -87,7 +89,7 @@ export default function PageAvancement() {
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="min-w-0"><LibelleFiltre>Département</LibelleFiltre><Select className="w-full" variant="pill" value={departementId} onChange={(id) => { setDepartementId(id); setClasseId(""); }} options={[{ value: "", label: "Tous les départements" }, ...(referentiel?.departements ?? []).map((d) => ({ value: d.id, label: d.nom }))]} /></div>
-                    <div className="min-w-0"><LibelleFiltre>Niveau</LibelleFiltre><Select className="w-full" variant="pill" value={niveau} onChange={(n) => { setNiveau(n); setClasseId(""); }} options={[{ value: "", label: "Tous les niveaux" }, ...niveaux.map((n) => ({ value: n, label: n }))]} /></div>
+                    <div className="min-w-0"><LibelleFiltre>Niveau</LibelleFiltre><Select className="w-full" variant="pill" value={niveau} onChange={(n) => { setNiveau(n); setClasseId(""); }} options={[{ value: "", label: "Tous les niveaux" }, ...niveaux.map((n) => ({ value: n, label: LIBELLE_NIVEAU[n] }))]} /></div>
                     <div className="min-w-0 sm:col-span-2"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).filter((c) => (!departementId || c.departementId === departementId) && (!niveau || c.niveau === niveau)).sort((a, b) => a.nom.localeCompare(b.nom)).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
                     {du && <div className="sm:col-span-2"><FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} /></div>}
                   </div>
@@ -109,13 +111,13 @@ export default function PageAvancement() {
 
       <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={lignesServeur !== null} onReessayer={recharger} accueil="/direction" />
       {!lignes && !erreur && <Chargement />}
-      {lignes && lignes.length === 0 && <EtatVide icone={<BarChart3 size={20} />} titre="Aucune UE planifiée sur ce périmètre" />}
+      {lignes && lignes.length === 0 && <EtatVide icone={<BarChart3 size={20} />} titre="Aucun ECUE planifié sur ce périmètre" />}
       {lignes && lignes.length > 0 && (
         <Card className="overflow-x-auto p-0">
           <table className="data-table table-cartes w-full min-w-[980px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
-                <th className="px-5 py-3 font-medium">Classe · UE</th>
+                <th className="px-5 py-3 font-medium">Classe · ECUE</th>
                 <th className="px-3 py-3 font-medium">Avancement</th>
                 <th className="px-3 py-3 text-right font-medium">Heures</th>
                 <th className="px-3 py-3 text-right font-medium">Chapitres non traités</th>
@@ -140,7 +142,7 @@ export default function PageAvancement() {
                       <BarreProgression valeur={l.taux} ton={retardDe(l) ? "warning" : "accent"} />
                       <span className="tabular w-10 text-right font-semibold text-ink">{l.taux}%</span>
                     </div>
-                    {/* CU33, alternative 3 : le retard est signalé, sans qu'aucune action n'en découle. */}
+                    {/* CU23, alternative 3 : le retard est signalé, sans qu'aucune action n'en découle. */}
                     {retardDe(l) > 0 && (
                       <p className="mt-1 text-xs font-medium text-warning">
                         Programme en retard de {retardDe(l)} points sur les heures consommées

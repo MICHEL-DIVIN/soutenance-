@@ -27,7 +27,7 @@ export class BureauService {
   ) {}
 
   /**
-   * CU15. L'élu est un ÉTUDIANT inscrit (actif ou redoublant) dans cette classe pour cette année ; la date
+   * CU7. L'élu est un ÉTUDIANT inscrit (actif ou redoublant) dans cette classe pour cette année ; la date
    * d'élection tombe dans l'année et n'est pas dans le futur (une élection datée de demain évincerait dès
    * aujourd'hui le délégué en place). Pas de doublon : une seule élection par rôle et par jour, pas de
    * réélection du titulaire déjà en exercice, et le délégué ne peut pas être en même temps sous-délégué.
@@ -98,7 +98,7 @@ export class BureauService {
     return election?.etudiantId ?? null;
   }
 
-  /** CU5 : un délégué OU un sous-délégué de sa classe actuelle peut soumettre la fiche de cours. */
+  /** CU2 : un délégué OU un sous-délégué de sa classe actuelle peut soumettre la fiche de cours. */
   async detientUnMandat(etudiantId: string, classeId: string, anneeId: string): Promise<boolean> {
     const [delegue, sousDelegue] = await Promise.all([
       this.detenteurActuel(classeId, anneeId, "delegue"),

@@ -27,7 +27,7 @@ function etudiantOuErreur(base: Base, id: string): UtilisateurStocke {
   return u;
 }
 
-// ---------- CU9 - Importer la liste des inscriptions ----------
+// ---------- Importer la liste des inscriptions ----------
 
 function listerEtudiants(ctx: Contexte): EtudiantVue[] {
   exigerRole(ctx, "scolarite");
@@ -81,7 +81,7 @@ async function inscrireNouvelEtudiant(ctx: Contexte) {
     if (!annee) throw conflit("Aucune année académique n'est configurée.");
     if (telephoneDejaUtilise(base, contact)) throw conflit("Ce numéro de téléphone est déjà associé à un compte.");
 
-    // Première inscription : attribution automatique d'un matricule unique (effet système de CU9).
+    // Première inscription : attribution automatique d'un matricule unique (effet système de l'inscription).
     const prefixe = `CIRAS-${annee.libelle.slice(0, 4)}-`;
     const sequence = Math.max(
       0,
@@ -212,7 +212,7 @@ function ajouterParent(ctx: Contexte) {
   });
 }
 
-// ---------- CU15 - Désigner le bureau de classe ----------
+// ---------- CU7 - Désigner le bureau de classe ----------
 
 function listerBureaux(ctx: Contexte): MandatVue[] {
   exigerRole(ctx, "scolarite");
@@ -259,7 +259,7 @@ function enregistrerElection(ctx: Contexte) {
   });
 }
 
-// ---------- CU31 - Dossier d'assiduité d'un étudiant ----------
+// ---------- CU16 - Dossier d'assiduité d'un étudiant ----------
 
 function assiduite(ctx: Contexte): AssiduiteEtudiant {
   exigerRole(ctx, "scolarite");

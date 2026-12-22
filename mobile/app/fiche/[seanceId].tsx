@@ -12,7 +12,7 @@ import type { Chapitre, FicheVue, Referentiel, SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { fontFamily } from "@/theme/typography";
 
-/** CU5 - Rédiger (ou corriger après contestation) la fiche de cours d'une séance effectuée. */
+/** CU2 - Rédiger (ou corriger après contestation) la fiche de cours d'une séance effectuée. */
 export default function FicheScreen() {
   const { seanceId } = useLocalSearchParams<{ seanceId: string }>();
   const { donnees: seance } = useApi<SeanceVue>(`seances/${seanceId}`);
@@ -63,7 +63,7 @@ export default function FicheScreen() {
       <Text style={styles.label}>Chapitre(s) traité(s) (facultatif)</Text>
       <Text style={styles.aide}>Les chapitres cochés comptent dans l&apos;avancement du programme.</Text>
       <Carte style={{ paddingVertical: 6, marginBottom: 16 }}>
-        {ordonnes.length === 0 && <Text style={styles.aucun}>Aucun chapitre n&apos;est encore défini pour cette UE : décrivez simplement le contenu ci-dessous.</Text>}
+        {ordonnes.length === 0 && <Text style={styles.aucun}>Aucun chapitre n&apos;est encore défini pour cet ECUE : décrivez simplement le contenu ci-dessous.</Text>}
         {ordonnes.map(({ c, sous }) => {
           const coche = selection.includes(c.id);
           return (

@@ -39,7 +39,7 @@ function etatTraitement(t: SurveillanceVue["traitements"][number]): { ton: "succ
   return { ton: "success", libelle: "Normal" };
 }
 
-/** CU47 - État de la plateforme : serveur, base, file des SMS et traitements automatiques. Rafraîchi toutes les 30 s. */
+/** État de la plateforme : serveur, base, file des SMS et traitements automatiques. Rafraîchi toutes les 30 s. */
 export default function PageSurveillance() {
   const notifier = useToast();
   const { donnees, erreur, nature, recharger } = useDonnees<SurveillanceVue>("administration/surveillance", 30_000);
@@ -60,7 +60,7 @@ export default function PageSurveillance() {
 
   return (
     <div>
-      <PageHeader titre="Surveillance de la plateforme" cas="CU47" description="L'état du serveur, de la base de données, de la file des SMS et des traitements automatiques. La page se met à jour toute seule." />
+      <PageHeader titre="Surveillance de la plateforme" description="L'état du serveur, de la base de données, de la file des SMS et des traitements automatiques. La page se met à jour toute seule." />
       <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={donnees !== null} onReessayer={recharger} accueil="/administration" />
       {!donnees && !erreur && <Chargement />}
       {donnees && (

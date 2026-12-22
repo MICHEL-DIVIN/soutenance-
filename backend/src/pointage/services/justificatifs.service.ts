@@ -26,7 +26,7 @@ export class JustificatifsService {
   ) {}
 
   /**
-   * CU4 : un étudiant ne peut justifier que SA propre absence, non encore décidée - ou refusée : il peut alors
+   * CU17 : un étudiant ne peut justifier que SA propre absence, non encore décidée - ou refusée : il peut alors
    * déposer un nouveau justificatif, qui remplace l'ancien (le site l'annonce déjà). Un justificatif compte
    * de 1 à `NB_MAX_PIECES` pièces (photos ou PDF), toutes contrôlées avant le moindre envoi.
    */
@@ -96,7 +96,7 @@ export class JustificatifsService {
     return Object.assign(relue, vuePieces(presenceId, relue.pieces));
   }
 
-  /** CU4 (retrait avant décision) : symétrique de `justifier` - l'étudiant s'est trompé de fichier/motif et
+  /** CU17 (retrait avant décision) : symétrique de `justifier` - l'étudiant s'est trompé de fichier/motif et
    * veut le retirer avant que la scolarité ne tranche. Une fois décidé, plus de retour en arrière (même
    * verrou que `decider`) : toutes les pièces sont supprimées du stockage, l'absence redevient une absence
    * simple non justifiée (comme si le justificatif n'avait jamais été déposé). */
@@ -125,7 +125,7 @@ export class JustificatifsService {
     resultats.forEach((r, i) => r.status === "rejected" && this.logger.warn(`Suppression impossible de ${chemins[i]} : ${String(r.reason)}`));
   }
 
-  /** CU14, lecture - par défaut les justificatifs encore en attente ; scolarité uniquement (voir le guard). */
+  /** CU18, lecture - par défaut les justificatifs encore en attente ; scolarité uniquement (voir le guard). */
   async lister(statut: "en_attente" | "valide" | "refuse" | "tous" = "en_attente") {
     const presences = await this.presences.find({
       where: statut === "tous" ? undefined : { statutValidationJustificatif: statut },
@@ -148,7 +148,7 @@ export class JustificatifsService {
       .sort((a, b) => (a.statut === "en_attente" ? -1 : 0) - (b.statut === "en_attente" ? -1 : 0) || b.seance.date.localeCompare(a.seance.date));
   }
 
-  /** CU14 : verrouillé une fois décidé - voir la note de sécurité du plan (jamais de re-décision silencieuse).
+  /** CU18 : verrouillé une fois décidé - voir la note de sécurité du plan (jamais de re-décision silencieuse).
    * Une validation/refus se répercute uniquement via la notification in-app de l'étudiant (dérivée de
    * `statutValidationJustificatif`/`dateValidationJustificatif`, voir `NotificationsService`) - pas de SMS :
    * les parents ont déjà été alertés au moment de l'absence elle-même. */

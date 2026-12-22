@@ -23,7 +23,7 @@ function successeurs(charges: ChargeEnseignant[], partant: ChargeEnseignant) {
 
 function resume(b: Bilan): string {
   const morceaux = [`${b.seances} séance${b.seances > 1 ? "s" : ""} à venir transférée${b.seances > 1 ? "s" : ""}`];
-  if (b.uesTitulaire > 0) morceaux.push(`${b.uesTitulaire} UE change${b.uesTitulaire > 1 ? "nt" : ""} de titulaire`);
+  if (b.uesTitulaire > 0) morceaux.push(`${b.uesTitulaire} ECUE change${b.uesTitulaire > 1 ? "nt" : ""} de titulaire`);
   if (b.remplacementsLiberes) morceaux.push(`${b.remplacementsLiberes} remplacement${b.remplacementsLiberes > 1 ? "s" : ""} rendu${b.remplacementsLiberes > 1 ? "s" : ""} au titulaire`);
   return morceaux.join(" · ");
 }
@@ -110,8 +110,8 @@ export function FenetreTransfert({
             options={[{ value: "", label: "Toute l'année" }, ...semestres.map((s) => ({ value: s.id, label: nomSemestre(s) }))]}
           />
         </FormField>
-        <FormField label="UE concernée">
-          <Select value={valeurs.ueId} onChange={(v) => setValeurs({ ...valeurs, ueId: v })} options={[{ value: "", label: "Toutes ses UE" }, ...[...ues].map(([id, n]) => ({ value: id, label: n }))]} />
+        <FormField label="ECUE concerné">
+          <Select value={valeurs.ueId} onChange={(v) => setValeurs({ ...valeurs, ueId: v })} options={[{ value: "", label: "Tous ses ECUE" }, ...[...ues].map(([id, n]) => ({ value: id, label: n }))]} />
         </FormField>
         <FormField label="Classe concernée">
           <Select value={valeurs.classeId} onChange={(v) => setValeurs({ ...valeurs, classeId: v })} options={[{ value: "", label: "Toutes ses classes" }, ...[...classes].map(([id, n]) => ({ value: id, label: n }))]} />
@@ -121,7 +121,7 @@ export function FenetreTransfert({
         </FormField>
         <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-ink">
           <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={valeurs.devenirTitulaire} onChange={(e) => setValeurs({ ...valeurs, devenirTitulaire: e.target.checked })} />
-          Il devient titulaire des UE concernées
+          Il devient titulaire des ECUE concernés
         </label>
       </div>
       <p className="mt-4 text-xs text-ink-muted">
@@ -182,7 +182,7 @@ export function FenetreRetrait({
         </div>
       )}
       <ul className="mb-5 list-disc space-y-1 pl-5 text-sm text-ink">
-        <li>Ses cours à venir passent à l&apos;enseignant choisi, qui devient aussi titulaire de ses UE.</li>
+        <li>Ses cours à venir passent à l&apos;enseignant choisi, qui devient aussi titulaire de ses ECUE.</li>
         <li>Les séances qu&apos;il devait faire en remplacement reviennent à leur titulaire.</li>
         <li>Son compte est suspendu ; ses séances passées et ses fiches signées restent à son nom.</li>
       </ul>

@@ -49,7 +49,7 @@ function rapportCsv(r: RapportImport): string {
 }
 
 /**
- * CU9 - Importer la liste des inscriptions tenue par la secrétaire : modèle, aperçu (rien n'est écrit), import,
+ * Importer la liste des inscriptions tenue par la secrétaire : modèle, aperçu (rien n'est écrit), import,
  * puis rapport téléchargeable avec les matricules à remettre à ceux qui n'ont pas de téléphone.
  */
 export function ImportInscriptions({ ouvert, onFermer, onImporte }: { ouvert: boolean; onFermer: () => void; onImporte: () => void }) {

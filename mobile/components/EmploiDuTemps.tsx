@@ -36,7 +36,7 @@ function indexJourInitial(aujourdhui: string) {
   return index <= 4 ? index : 0;
 }
 
-/** CU2 - Consulter son emploi du temps (grille horaire hebdomadaire) : mise en page timeline de l'étudiant, sur les créneaux de l'enseignant. */
+/** CU5 - Consulter son emploi du temps (grille horaire hebdomadaire) : mise en page timeline de l'étudiant, sur les créneaux de l'enseignant. */
 export function EmploiDuTemps() {
   const { profil } = useSession();
   const aujourdhui = dateISO();

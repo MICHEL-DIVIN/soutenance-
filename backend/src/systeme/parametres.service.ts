@@ -8,7 +8,7 @@ import { InvalideException } from "../common/exceptions/domain-exception.js";
 import { ParametreEntity } from "./entities/parametre.entity.js";
 import { JournalService, type AuteurAction } from "./journal.service.js";
 
-/** Réglages modifiables depuis l'écran de l'administrateur (CU45). Aucun secret n'y figure. */
+/** Réglages modifiables depuis l'écran de l'administrateur. Aucun secret n'y figure. */
 export const PARAMETRES = {
   geofence: "Contrôle de la position au pointage",
   campus_lat: "Latitude du campus",
@@ -88,7 +88,7 @@ export class ParametresService {
     return fusionner(this.serveur(), await this.lignes());
   }
 
-  /** Périmètre du campus pour le pointage (CU17) ; `null` si désactivé ou si la position n'est pas connue. */
+  /** Périmètre du campus pour le pointage (CU10) ; `null` si désactivé ou si la position n'est pas connue. */
   async campus(): Promise<Campus | null> {
     const p = await this.effectifs();
     if (p.geofence === "off" || p.campus_lat === null || p.campus_lng === null) return null;

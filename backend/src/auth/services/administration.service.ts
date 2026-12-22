@@ -41,7 +41,7 @@ export type CompteVue = {
 /**
  * Espace de l'administrateur : les comptes et les droits, rien du métier. Il ne voit ni présences, ni notes de
  * séance, ni justificatifs ; il ne fait ni appel ni inscription. Chaque action est la seule voie pour ce qu'elle
- * fait : avant lui, les comptes du service de la scolarité et du service pédagogique ne se créaient que par script
+ * fait : avant lui, les comptes de la division de la scolarité et de la division des affaires pédagogiques ne se créaient que par script
  * (limite n° 3 du cahier des charges).
  */
 @Injectable()
@@ -81,9 +81,9 @@ export class AdministrationService {
   }
 
   /**
-   * Crée le compte d'un membre du service de la scolarité ou du service pédagogique. Identifiant `PERS-{n}`
+   * Crée le compte d'un membre de la division de la scolarité ou de la division des affaires pédagogiques. Identifiant `PERS-{n}`
    * (compteur global) ; mot de passe temporaire envoyé par SMS, à changer à la première connexion. Même règle
-   * que pour un enseignant (CU21) : si le SMS ne part pas, la création est annulée.
+   * que pour un enseignant : si le SMS ne part pas, la création est annulée.
    */
   async creerPersonnel(donnees: { nom: string; prenom: string; contact: string; fonction: FonctionAdministrative }, auteur: AuteurAction): Promise<{ identifiant: string }> {
     const contact = normaliserTelephone(donnees.contact);
@@ -120,7 +120,7 @@ export class AdministrationService {
       this.logger.warn(`Création du compte ${identifiant} annulée : SMS non envoyé.`);
       throw erreur;
     }
-    await this.journal.noter(auteur, "compte_cree", `${identifiant} (${donnees.prenom} ${donnees.nom})`, donnees.fonction === "Direction" ? "Service des affaires pédagogiques" : "Service de la scolarité et des examens");
+    await this.journal.noter(auteur, "compte_cree", `${identifiant} (${donnees.prenom} ${donnees.nom})`, donnees.fonction === "Direction" ? "Division des affaires pédagogiques" : "Division de la scolarité et des examens");
     return { identifiant };
   }
 
@@ -157,7 +157,7 @@ export class AdministrationService {
     await this.journal.noter(auteur, "compte_reactive", decrireCompte(compte));
   }
 
-  /** CU46 : sessions ouvertes d'un compte. Le jeton n'est jamais renvoyé, seulement l'identifiant de la session. */
+  /** Sessions ouvertes d'un compte. Le jeton n'est jamais renvoyé, seulement l'identifiant de la session. */
   async sessionsDe(id: string): Promise<SessionVue[]> {
     const compte = await this.trouver(id);
     return (await this.sessions.listerDe(compte.id)).map((s) => ({ id: s.id, client: s.client, ouverteLe: s.creeLe.toISOString(), expireLe: s.expiresAt.toISOString() }));
@@ -176,9 +176,9 @@ export class AdministrationService {
   }
 
   /**
-   * CU46, RG43 : nouveau mot de passe temporaire pour un enseignant ou un membre du personnel, envoyé par SMS à son
+   * RG43 : nouveau mot de passe temporaire pour un enseignant ou un membre du personnel, envoyé par SMS à son
    * numéro et à changer à la connexion suivante ; toutes ses sessions sont fermées. L'étudiant passe par
-   * « mot de passe oublié » (CU26), l'administrateur par le script. Si le SMS ne part pas, rien ne change.
+   * « mot de passe oublié », l'administrateur par le script. Si le SMS ne part pas, rien ne change.
    */
   async reinitialiserMotDePasse(id: string, auteur: AuteurAction): Promise<void> {
     const compte = await this.trouver(id);

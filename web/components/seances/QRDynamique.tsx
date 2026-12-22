@@ -8,7 +8,7 @@ import { lireSecretSeance, memoriserSecretSeance } from "@/lib/client/qrCache";
 import { qrLocal } from "@/lib/client/qrHorsLigne";
 import { useEnLigne } from "@/lib/client/reseau";
 
-/** CU18 - Affiche le code courant et le temps restant avant son renouvellement (30 s). Hors ligne (CU18 hors
+/** CU9 - Affiche le code courant et le temps restant avant son renouvellement (30 s). Hors ligne (CU9 hors
  * ligne), bascule sur une génération locale à partir du secret de séance mis en cache (voir
  * `lib/client/qrHorsLigne.ts`/`qrCache.ts`) dès que `qr` a été reçu au moins une fois avec un secret. */
 export function QRDynamique({ qr, seanceId, taille = 320 }: { qr: QRCourant | null; seanceId: string; taille?: number }) {

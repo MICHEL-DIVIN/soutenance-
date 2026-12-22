@@ -16,7 +16,7 @@ const MARGE = 32;
 const AGRANDISSEMENT_MAX = 2;
 
 /**
- * Visionneuse plein écran des pièces d'un justificatif (Scolarité, CU14).
+ * Visionneuse plein écran des pièces d'un justificatif (Scolarité, CU18).
  *
  * Chaque pièce est téléchargée une fois (avec le cookie de session : l'API contrôle l'accès) puis affichée selon son
  * vrai type : une image est AJUSTÉE à l'écran (on voit tout le document d'un coup), avec zoom et rotation (une

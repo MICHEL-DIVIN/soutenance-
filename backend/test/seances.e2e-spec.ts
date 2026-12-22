@@ -2,6 +2,7 @@ import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
 import type { DataSource, Repository } from "typeorm";
+import { connexionScolarite } from "./utils/scolarite.js";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
@@ -58,6 +59,9 @@ const aVenir = (seances: { id: string; statut: string; date: string }[]) => sean
 
 describe("Créneaux & séances (e2e)", () => {
   let app: INestApplication;
+  // Classes et salles : créées par la division de la scolarité et des examens (RG14).
+  let cookieSco: string | undefined;
+  const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   let departements: Repository<DepartementEntity>;
@@ -129,7 +133,7 @@ describe("Créneaux & séances (e2e)", () => {
 
     const classe = await request(app.getHttpServer())
       .post("/classes")
-      .set("Cookie", cookieDirection)
+      .set("Cookie", await sco())
       .send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId })
       .expect(201);
     classeId = classe.body.id;
@@ -141,9 +145,9 @@ describe("Créneaux & séances (e2e)", () => {
       .expect(201);
     ueId = ue.body.id;
 
-    const salleA = await request(app.getHttpServer()).post("/salles").set("Cookie", cookieDirection).send({ nom: "A101", capacite: 30, batiment: "A" }).expect(201);
+    const salleA = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "A101", capacite: 30, batiment: "A" }).expect(201);
     salleAId = salleA.body.id;
-    const salleB = await request(app.getHttpServer()).post("/salles").set("Cookie", cookieDirection).send({ nom: "B101", capacite: 30, batiment: "B" }).expect(201);
+    const salleB = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "B101", capacite: 30, batiment: "B" }).expect(201);
     salleBId = salleB.body.id;
 
     const annee = await request(app.getHttpServer())
@@ -257,10 +261,17 @@ describe("Créneaux & séances (e2e)", () => {
   it("annule une séance puis refuse une seconde annulation", async () => {
     const liste = await request(app.getHttpServer()).get(`/seances?semestreId=${semestreId}&du=${DATE_DEBUT_SEMESTRE}&au=${DATE_FIN_SEMESTRE}`).set("Cookie", cookieDirection).expect(200);
     const cible = aVenir(liste.body);
+    const tracesAnnulation = async () =>
+      (await dataSource.query(`SELECT 1 FROM "journal_actions" WHERE "action" = 'seance_annulee' AND "cible" LIKE $1`, [`Réseaux, L3 GL, ${cible.date}%`])).length as number;
+    const avant = await tracesAnnulation();
 
     await request(app.getHttpServer()).post(`/seances/${cible.id}/annulation`).set("Cookie", cookieDirection).expect(200);
     const echec = await request(app.getHttpServer()).post(`/seances/${cible.id}/annulation`).set("Cookie", cookieDirection).expect(400);
     expect(echec.body.code).toBe("INVALIDE");
+    // Journal de tous les utilisateurs : l'annulation réussie est tracée une seule fois (le refus n'écrit rien).
+    expect(await tracesAnnulation()).toBe(avant + 1);
+    const [derniere] = await dataSource.query(`SELECT "auteur" FROM "journal_actions" WHERE "action" = 'seance_annulee' ORDER BY "date" DESC LIMIT 1`);
+    expect(derniere.auteur).toContain("Direction");
   });
 
   it("change la salle d'une séance", async () => {

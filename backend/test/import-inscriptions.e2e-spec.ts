@@ -2,6 +2,7 @@ import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
 import type { DataSource, Repository } from "typeorm";
+import { connexionScolarite } from "./utils/scolarite.js";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
@@ -23,11 +24,14 @@ const SUFFIXE = Date.now().toString().slice(-6);
 const tel = (n: number) => `+24206${SUFFIXE}${n}`;
 
 /**
- * CU9 (import de la liste de la secrétaire) et CU24 (activation par matricule seul, immédiate).
+ * (import de la liste de la secrétaire) et (activation par matricule seul, immédiate).
  * Toutes les requêtes d'import passent `anneeId` : d'autres fichiers e2e créent aussi des années « en cours ».
  */
 describe("Import des inscriptions et activation validée (e2e)", () => {
   let app: INestApplication;
+  // Classes et salles : créées par la division de la scolarité et des examens (RG14).
+  let cookieSco: string | undefined;
+  const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   let etudiants: Repository<EtudiantEntity>;
@@ -86,7 +90,7 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
     const departement = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Import", code: `E2E-IMP-${SUFFIXE}` }).expect(201);
     idsDepartements.push(departement.body.id);
     classeNom = `L1 Import ${SUFFIXE}`;
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: classeNom, filiere: "GL", niveau: "L1", departementId: departement.body.id }).expect(201);
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: classeNom, filiere: "GL", niveau: "L1", departementId: departement.body.id }).expect(201);
     idsClasses.push(classe.body.id);
     const annee = await request(app.getHttpServer())
       .post("/annees")
@@ -211,17 +215,27 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
     expect(r.body.sms.statut).toBe("non_configure");
   });
 
-  describe("CU24 : activation par matricule seul, immédiate", () => {
+  describe("Activation par matricule et date de naissance, immédiate", () => {
     let etudiant: EtudiantEntity;
-    const activer = (identifiantAppareil: string, motDePasse = "Etudiant1") =>
-      request(app.getHttpServer()).post("/auth/activation").send({ matricule: etudiant.matricule.toLowerCase(), motDePasse, identifiantAppareil, appareilDecrit: "Tecno Spark 10 · Android 14" });
+    // Au plus 10 activations par minute (Throttle de la route) : ce fichier en fait 10, pas une de plus.
+    const activer = (identifiantAppareil: string, motDePasse = "Etudiant1", dateNaissance: string | null = "2005-03-12") =>
+      request(app.getHttpServer())
+        .post("/auth/activation")
+        .send({ matricule: etudiant.matricule.toLowerCase(), motDePasse, identifiantAppareil, appareilDecrit: "Tecno Spark 10 · Android 14", ...(dateNaissance ? { dateNaissance } : {}) });
     const connexion = () => request(app.getHttpServer()).post("/auth/connexion").send({ identifiant: etudiant.matricule, motDePasse: "Etudiant1", client: "mobile" });
 
     beforeAll(async () => {
       etudiant = (await etudiantNomme(`IMP${SUFFIXE}A`))!;
     });
 
-    it("le matricule suffit : le compte s'ouvre aussitôt, sans validation, et l'étudiant est prévenu par SMS", async () => {
+    it("le matricule seul ne suffit pas, ni une fausse date de naissance", async () => {
+      const seul = await activer("appareil-1", "Etudiant1", null).expect(400);
+      expect(seul.body.erreur).toContain("date de naissance ou code incorrect");
+      await activer("appareil-1", "Etudiant1", "2005-12-03").expect(400);
+      expect((await etudiants.findOneByOrFail({ id: etudiant.id })).statutCompte).toBe("en_attente_activation");
+    });
+
+    it("matricule et date de naissance : le compte s'ouvre aussitôt, sans validation, et l'étudiant est prévenu par SMS", async () => {
       const r = await activer("appareil-1").expect(200);
       expect(r.body.token).toEqual(expect.any(String));
       expect(r.body.profil.matricule).toBe(etudiant.matricule);
@@ -254,12 +268,12 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
 
       await envoyer("", csv(`IMP${SUFFIXE}H;Noé;03/03/2004;${classeNom};;;;;`)).expect(200);
       const h = (await etudiantNomme(`IMP${SUFFIXE}H`))!;
-      await request(app.getHttpServer()).post("/auth/activation").send({ matricule: h.matricule, motDePasse: "Etudiant1", identifiantAppareil: "appareil-h" }).expect(200);
+      await request(app.getHttpServer()).post("/auth/activation").send({ matricule: h.matricule, motDePasse: "Etudiant1", identifiantAppareil: "appareil-h", dateNaissance: "2004-03-03" }).expect(200);
       expect(await dataSource.query('SELECT 1 FROM "envois_sms" WHERE "etudiantId" = $1', [h.id])).toHaveLength(0);
     });
 
     it("un matricule inconnu est refusé", async () => {
-      await request(app.getHttpServer()).post("/auth/activation").send({ matricule: "CIRAS-0000-0000", motDePasse: "Etudiant1", identifiantAppareil: "x" }).expect(400);
+      await request(app.getHttpServer()).post("/auth/activation").send({ matricule: "CIRAS-0000-0000", motDePasse: "Etudiant1", identifiantAppareil: "x", dateNaissance: "2004-03-03" }).expect(400);
     });
   });
 
@@ -292,7 +306,7 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
 
     it("activation et connexion : le matricule tapé en minuscules avec des espaces est reconnu", async () => {
       const tape = `lic ${code.toLowerCase()} ii 01 26`;
-      await request(app.getHttpServer()).post("/auth/activation").send({ matricule: tape, motDePasse: "Etudiant1", identifiantAppareil: "appareil-i" }).expect(200);
+      await request(app.getHttpServer()).post("/auth/activation").send({ matricule: tape, motDePasse: "Etudiant1", identifiantAppareil: "appareil-i", dateNaissance: "2004-04-04" }).expect(200);
       await request(app.getHttpServer()).post("/auth/connexion").send({ identifiant: tape, motDePasse: "Etudiant1", client: "mobile" }).expect(200);
       await request(app.getHttpServer()).post("/auth/connexion").send({ identifiant: matI, motDePasse: "Etudiant1", client: "mobile" }).expect(200);
     });
@@ -373,8 +387,19 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
       expect(r.body.lignes[1].motifs[0]).toContain("ligne 3");
     });
 
-    it("l'étudiant importé sans date de naissance active son compte et se connecte", async () => {
-      await request(app.getHttpServer()).post("/auth/activation").send({ matricule: matQ, motDePasse: "Etudiant1", identifiantAppareil: "appareil-q" }).expect(200);
+    it("l'étudiant importé sans date de naissance active son compte avec le code remis par la scolarité, puis se connecte", async () => {
+      const q = (await etudiantNomme(`IMP${SUFFIXE}Q`))!;
+      const activerQ = (preuve: Record<string, string>) =>
+        request(app.getHttpServer()).post("/auth/activation").send({ matricule: matQ, motDePasse: "Etudiant1", identifiantAppareil: "appareil-q", ...preuve });
+      await request(app.getHttpServer()).post(`/comptes-etudiants/${q.id}/code-activation`).set("Cookie", cookieScolarite).expect(200);
+      const second = await request(app.getHttpServer()).post(`/comptes-etudiants/${q.id}/code-activation`).set("Cookie", cookieScolarite).expect(200);
+      expect(second.body.code).toMatch(/^\d{6}$/);
+      // Sans date de naissance au dossier, une date ne prouve rien : seul le code (le plus récent) ouvre le compte.
+      await activerQ({ dateNaissance: "2004-01-01" }).expect(400);
+      await activerQ({ code: second.body.code }).expect(200);
+      await request(app.getHttpServer()).post(`/comptes-etudiants/${q.id}/code-activation`).set("Cookie", cookieScolarite).expect(409);
+      const journal = await dataSource.query(`SELECT 1 FROM "journal_actions" WHERE "action" = 'code_activation_remis' AND "cible" LIKE $1`, [`%${matQ}%`]);
+      expect(journal.length).toBe(2);
       await request(app.getHttpServer()).post("/auth/connexion").send({ identifiant: matQ.toLowerCase(), motDePasse: "Etudiant1", client: "mobile" }).expect(200);
     });
   });

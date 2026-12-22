@@ -1,4 +1,4 @@
-// Signature manuscrite (CU7) : le tracé du doigt ou du stylet, conservé sous forme de traits vectoriels dans un repère
+// Signature manuscrite (CU3) : le tracé du doigt ou du stylet, conservé sous forme de traits vectoriels dans un repère
 // fixe de 1000 × 400 unités. Module sans dépendance, partagé par le serveur (validation) et le web ; l'application mobile,
 // projet Expo séparé, en garde une copie identique (mobile/lib/signature.ts).
 

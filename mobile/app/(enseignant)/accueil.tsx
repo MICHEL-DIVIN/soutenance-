@@ -31,7 +31,7 @@ const IMG_AGENDA_RATIO = 900 / 530;
 
 const pourcentage = (presents: number, inscrits: number) => (inscrits ? Math.round((presents / inscrits) * 100) : null);
 
-/** Accueil enseignant : la séance du moment (CU23), les fiches à signer (CU7), l'assiduité (CU27), puis les séances du jour (CU20), ses classes (chacune ouvre l'appel du jour et ses UE) et les raccourcis (CU8, CU27). */
+/** Accueil enseignant : la séance du moment (CU8), les fiches à signer (CU3), l'assiduité (CU15), puis les séances du jour (CU4), ses classes (chacune ouvre l'appel du jour et ses UE) et les raccourcis (CU15, CU21). */
 export default function AccueilEnseignant() {
   const { profil } = useSession();
   const { uri: photoUri } = useAvatar(profil?.matricule ?? null);

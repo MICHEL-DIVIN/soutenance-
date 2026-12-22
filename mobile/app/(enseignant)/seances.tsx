@@ -20,7 +20,7 @@ import { cardRaised, radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
 /**
- * CU20/CU23 - Premier niveau, comme la page web « Mes classes » : l'enseignant voit d'abord ses classes, avec la séance
+ * CU4, CU8 - Premier niveau, comme la page web « Mes classes » : l'enseignant voit d'abord ses classes, avec la séance
  * à lancer maintenant mise en avant. Une classe ouvre son écran (`/classe/[id]`) : l'appel du jour et le suivi de la
  * classe. L'emploi du temps reste sur son onglet.
  */
@@ -85,7 +85,7 @@ export default function MesClassesScreen() {
                       {c.nom}
                     </Text>
                     <Text style={styles.sous}>
-                      {c.ues.length} UE · {aujourdhuiIci === 0 ? "pas de cours aujourd'hui" : `${aujourdhuiIci} séance${aujourdhuiIci > 1 ? "s" : ""} aujourd'hui`}
+                      {c.ues.length} ECUE · {aujourdhuiIci === 0 ? "pas de cours aujourd'hui" : `${aujourdhuiIci} séance${aujourdhuiIci > 1 ? "s" : ""} aujourd'hui`}
                     </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />

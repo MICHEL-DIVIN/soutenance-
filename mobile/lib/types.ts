@@ -9,7 +9,7 @@ export type StatutPresence = "present" | "absent" | "absent_justifie";
 export type ModeValidation = "automatique" | "automatique_differe" | "manuel";
 export type StatutJustificatif = "en_attente" | "valide" | "refuse";
 export type StatutSignature = "en_attente" | "signe" | "conteste";
-export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2" | "D1" | "D2" | "D3";
+export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2";
 /** CIRAS : les licences (L1/L2/L3) partagent un calendrier de semestre, les masters (M1/M2) le leur - voir
  * `lib/lmd.ts`. */
 export type Cycle = "licence" | "master";
@@ -59,7 +59,7 @@ export type QRCourant = {
   seanceId: string;
   statut: StatutSeance;
   // Distribué une seule fois au démarrage/à chaque lecture (jamais stocké côté serveur) : permet au téléphone
-  // du prof de continuer à générer le QR localement s'il perd le réseau (mode hors ligne, CU18).
+  // du prof de continuer à générer le QR localement s'il perd le réseau (mode hors ligne, CU9).
   secretSeance: string | null;
   horodatageDemarrage: string | null;
   contenu: string | null;

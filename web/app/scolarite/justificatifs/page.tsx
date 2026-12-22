@@ -84,7 +84,7 @@ export default function PageJustificatifs() {
     <div>
       <PageHeader
         titre="Justificatifs d'absence"
-        cas="CU14"
+        cas="CU18"
         description="Examinez le motif et la pièce jointe. Une validation régularise l'absence (l'étudiant en est notifié) ; un refus laisse l'absence comptabilisée."
       />
       <BarreFiltres>

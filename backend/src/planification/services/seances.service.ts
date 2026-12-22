@@ -21,7 +21,7 @@ import type { Role } from "../../auth/roles.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "./seance-vue.service.js";
 import { voitToutEtablissement, type Perimetre } from "../perimetre.js";
 
-/** Rôles/identité de l'appelant, pour la visibilité (CU2/CU20) : un étudiant ne voit que sa classe, un
+/** Rôles/identité de l'appelant, pour la visibilité (CU4, CU5) : un étudiant ne voit que sa classe, un
  * enseignant ne voit que ses propres séances, sauf s'il cumule un rôle administratif ET demande le périmètre
  * `etablissement` (écrans Scolarité/Direction) - voir `voitToutEtablissement`. */
 export type ContexteAppelant = { roles: Role[]; utilisateurId?: string; perimetre?: Perimetre };
@@ -55,7 +55,7 @@ export class SeancesService {
     return inscription && (inscription.statut === "actif" || inscription.statut === "redoublant") ? inscription.classeId : null;
   }
 
-  /** CU2/CU20 : un créneau au brouillon n'est visible ni des étudiants ni des enseignants ; un étudiant ne
+  /** CU4, CU5 : un créneau au brouillon n'est visible ni des étudiants ni des enseignants ; un étudiant ne
    * voit que sa classe ; un enseignant sans rôle administratif ne voit que ses propres séances. */
   async lister(filtres: { semestreId?: string; enseignantId?: string; classeId?: string; ueId?: string; statut?: string; du?: string; au?: string } = {}, appelant: ContexteAppelant) {
     const du = filtres.du ?? lundiDe(dateDuJour());
@@ -121,9 +121,9 @@ export class SeancesService {
     return this.seanceVues.une(seance);
   }
 
-  /** CU11/CU37 : publie tous les créneaux `brouillon` du semestre puis matérialise les séances manquantes de
+  /** Publie tous les créneaux `brouillon` du semestre puis matérialise les séances manquantes de
    * TOUS ses créneaux (déjà publiés ou tout juste publiés) - idempotent, ne régénère jamais une date existante.
-   * Saute les dates couvertes par un congé/une session d'examens/de rattrapage (calendrier académique, CU37)
+   * Saute les dates couvertes par un congé/une session d'examens/de rattrapage (calendrier académique)
    * qui concerne la parité LMD de la classe du créneau (ou tout le monde) : pas de séance générée un jour où
    * les cours sont officiellement suspendus. */
   async publierSemestre(semestreId: string): Promise<{ creneauxPublies: number; seancesCreees: number; datesSuspendues: number }> {
@@ -185,7 +185,7 @@ export class SeancesService {
     return annulee;
   }
 
-  /** CU12 : ne mute jamais la séance d'origine au-delà de son statut - crée une nouvelle ligne, trace d'audit
+  /** Ne mute jamais la séance d'origine au-delà de son statut - crée une nouvelle ligne, trace d'audit
    * complète. Refuse un report dans le passé ou au-delà de la fin du semestre du créneau. */
   async reporter(id: string, nouvelleDate: string, motif?: string): Promise<SeanceEntity> {
     const nouvelle = await this.dataSource.transaction(async (manager) => {
@@ -282,7 +282,7 @@ export class SeancesService {
     }
   }
 
-  /** CU13, lecture : enseignants sans conflit d'horaire ce jour-là (hors titulaire du créneau). */
+  /** lecture : enseignants sans conflit d'horaire ce jour-là (hors titulaire du créneau). */
   async remplacantsPossibles(id: string): Promise<EnseignantEntity[]> {
     const seance = await this.obtenir(id);
     const occupes = await this.seances

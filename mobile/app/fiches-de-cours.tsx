@@ -15,7 +15,7 @@ import { ErreurChargement } from "@/components/EtatErreur";
 
 type Onglet = "a_rediger" | "conteste" | "en_attente" | "signe";
 
-/** CU5 - Séances effectuées de la classe, à documenter par le délégué. */
+/** CU2 - Séances effectuées de la classe, à documenter par le délégué. */
 export default function FichesDeCoursScreen() {
   const { profil } = useSession();
   const { donnees, erreur, nature, recharger } = useApi<SeanceVue[]>(profil?.estDelegue ? "delegue/seances" : null);

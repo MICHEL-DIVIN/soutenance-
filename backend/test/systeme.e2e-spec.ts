@@ -18,8 +18,8 @@ import { SystemeService } from "../src/systeme/systeme.service.js";
 import { chiffrerOctets } from "../src/common/util/chiffrement.js";
 import { lireSauvegarde, restaurer, type Sauvegarde } from "../src/database/restauration.js";
 
-/** Gestion du système par l'administrateur : journal (CU44), paramètres (CU45), connexions (CU46),
- * surveillance (CU47), sauvegarde et archivage (CU48). */
+/** Gestion du système par l'administrateur : journal, paramètres, connexions,
+ * surveillance, sauvegarde et archivage. */
 describe("Administrateur : gestion du système (e2e)", () => {
   let app: INestApplication;
   let dataSource: DataSource;
@@ -88,17 +88,17 @@ describe("Administrateur : gestion du système (e2e)", () => {
     await http().get("/administration/journal").expect(401);
   });
 
-  it("CU44 : chaque action sensible est inscrite au journal, qui ne se modifie ni ne s'efface (RG41)", async () => {
+  it("Chaque action sensible est inscrite au journal, qui ne se modifie ni ne s'efface (RG41)", async () => {
     await http().post(`/administration/comptes/${enseignant.id}/suspension`).set("Cookie", cookieAdmin).expect(200);
     await http().post(`/administration/comptes/${enseignant.id}/reactivation`).set("Cookie", cookieAdmin).expect(200);
-    // Le service pédagogique donne un rôle (RG39) : tracé lui aussi.
+    // La division des affaires pédagogiques donne un rôle (RG39) : tracé lui aussi.
     await http().patch(`/enseignants/${enseignant.id}`).set("Cookie", cookieDirection).send({ roleAdministratif: "Gestionnaire de scolarité" }).expect(200);
     await http().patch(`/enseignants/${enseignant.id}`).set("Cookie", cookieDirection).send({ roleAdministratif: null }).expect(200);
 
     const journal = await http().get("/administration/journal").query({ recherche: enseignant.identifiant }).set("Cookie", cookieAdmin).expect(200);
     const actions = (journal.body as { action: string; details: string | null }[]).map((l) => l.action);
     expect(actions).toEqual(expect.arrayContaining(["compte_suspendu", "compte_reactive", "role_modifie"]));
-    const role = (journal.body as { action: string; auteur: string; details: string | null }[]).find((l) => l.action === "role_modifie" && l.details === "aucun → service de la scolarité et des examens");
+    const role = (journal.body as { action: string; auteur: string; details: string | null }[]).find((l) => l.action === "role_modifie" && l.details === "aucun → division de la scolarité et des examens");
     expect(role?.auteur).toContain("e2e_sys_dir_");
 
     const filtre = await http().get("/administration/journal").query({ action: "compte_suspendu", recherche: enseignant.identifiant }).set("Cookie", cookieAdmin).expect(200);
@@ -108,7 +108,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     await expect(dataSource.query(`DELETE FROM "journal_actions"`)).rejects.toThrow(/ne se modifie pas/);
   });
 
-  it("CU45 : un paramètre saisi remplace la configuration du serveur, et revient à elle une fois effacé (RG42)", async () => {
+  it("Un paramètre saisi remplace la configuration du serveur, et revient à elle une fois effacé (RG42)", async () => {
     const avant = await http().get("/administration/parametres").set("Cookie", cookieAdmin).expect(200);
     expect((avant.body.parametres as { cle: string }[]).map((p) => p.cle)).toEqual(["geofence", "campus_lat", "campus_lng", "campus_rayon", "campus_precision", "sms_expediteur"]);
     expect(JSON.stringify(avant.body)).not.toMatch(/SECRET|CLE_CHIFFREMENT/);
@@ -137,7 +137,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     await http().patch("/administration/parametres").set("Cookie", cookieAdmin).send({ campus_rayon: null, campus_precision: null, campus_lat: null, campus_lng: null }).expect(200);
   });
 
-  it("CU46 : voir et fermer les sessions d'un compte, une à une ou toutes", async () => {
+  it("Voir et fermer les sessions d'un compte, une à une ou toutes", async () => {
     const cookie1 = await cookieDe(enseignant.identifiant);
     const sessions = await http().get(`/administration/comptes/${enseignant.id}/sessions`).set("Cookie", cookieAdmin).expect(200);
     expect(sessions.body.length).toBeGreaterThanOrEqual(1);
@@ -155,7 +155,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     await http().get("/auth/moi").set("Cookie", cookie3).expect(401);
   });
 
-  it("CU46 : réinitialiser le mot de passe d'un enseignant (RG43), jamais celui d'un étudiant ou d'un administrateur", async () => {
+  it("Réinitialiser le mot de passe d'un enseignant (RG43), jamais celui d'un étudiant ou d'un administrateur", async () => {
     const cookie = await cookieDe(enseignant.identifiant);
     await http().post(`/administration/comptes/${enseignant.id}/mot-de-passe`).set("Cookie", cookieAdmin).expect(200);
     await http().get("/auth/moi").set("Cookie", cookie).expect(401);
@@ -174,7 +174,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     await http().post(`/administration/comptes/${autreAdmin.id}/mot-de-passe`).set("Cookie", cookieAdmin).expect(409);
   });
 
-  it("CU47 : la surveillance montre le serveur, la base, la file des SMS et les traitements, sans numéro ni contenu de SMS", async () => {
+  it("La surveillance montre le serveur, la base, la file des SMS et les traitements, sans numéro ni contenu de SMS", async () => {
     const r = await http().get("/administration/surveillance").set("Cookie", cookieAdmin).expect(200);
     expect(r.body.base.ok).toBe(true);
     expect(r.body.serveur.versionNode).toMatch(/^v\d+/);
@@ -188,7 +188,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     expect(typeof relance.body.relances).toBe("number");
   });
 
-  it("CU48 : la sauvegarde est un fichier JSON de toutes les tables, sans sessions ni codes", async () => {
+  it("La sauvegarde est un fichier JSON de toutes les tables, sans sessions ni codes", async () => {
     const r = await http().get("/administration/sauvegarde").set("Cookie", cookieAdmin).buffer(true).parse((res, fin) => {
       const morceaux: Buffer[] = [];
       res.on("data", (m: Buffer) => morceaux.push(m));
@@ -198,7 +198,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     expect(r.headers["content-disposition"]).toMatch(/attachment; filename="eduka-sauvegarde-.*\.json"/);
     const sauvegarde = JSON.parse(r.body as string) as { application: string; schema: string; tables: Record<string, unknown[]> };
     expect(sauvegarde.application).toBe("eduKa");
-    expect(sauvegarde.schema).toMatch(/^LimitesJustificatifsFiches/);
+    expect(sauvegarde.schema).toMatch(/^NiveauxLmd/);
     expect(Object.keys(sauvegarde.tables)).toEqual(expect.arrayContaining(["utilisateurs", "presences", "journal_actions"]));
     for (const exclue of ["sessions", "codes_verification", "jetons_push", "migrations"]) expect(sauvegarde.tables).not.toHaveProperty(exclue);
   });
@@ -229,7 +229,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     expect((journal.body as { auteur: string; cible: string }[])[0]).toMatchObject({ auteur: "système", cible: jour });
   });
 
-  it("CU48 : seule une année terminée s'archive ; archivée, elle ne se modifie plus (RG44)", async () => {
+  it("Seule une année terminée s'archive ; archivée, elle ne se modifie plus (RG44)", async () => {
     const passee = await creerAnnee(1900 + randomInt(90));
     const future = await creerAnnee(2100 + randomInt(90));
 
@@ -242,7 +242,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     const annees = await http().get("/administration/annees").set("Cookie", cookieAdmin).expect(200);
     expect((annees.body as { id: string; terminee: boolean }[]).find((a) => a.id === passee)?.terminee).toBe(true);
 
-    // Le service pédagogique ne peut plus rien écrire sur l'année archivée.
+    // La division des affaires pédagogiques ne peut plus rien écrire sur l'année archivée.
     const annee = (annees.body as { id: string; dateDebut: string }[]).find((a) => a.id === passee)!;
     const evenement = { anneeId: passee, type: "conge", libelle: "Congé E2E", dateDebut: annee.dateDebut, dateFin: annee.dateDebut };
     const refus = await http().post("/evenements-academiques").set("Cookie", cookieDirection).send(evenement).expect(409);

@@ -48,21 +48,35 @@ export type Parent = {
 /** `chefId` : chef de département, un enseignant rattaché à ce département (information seulement). */
 export type Departement = { id: string; nom: string; code: string; chefId?: string | null };
 
-export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2" | "D1" | "D2" | "D3";
-export const NIVEAUX: Niveau[] = ["L1", "L2", "L3", "M1", "M2", "D1", "D2", "D3"];
+export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2";
+export const NIVEAUX: Niveau[] = ["L1", "L2", "L3", "M1", "M2"];
+/** Libellé affiché d'un niveau : « Licence 1 » pour L1, « Master 2 » pour M2. */
+export const LIBELLE_NIVEAU: Record<Niveau, string> = { L1: "Licence 1", L2: "Licence 2", L3: "Licence 3", M1: "Master 1", M2: "Master 2" };
 
 /** `codeMatricule` : ancien code filière des matricules (« 24LC05 » : LC), conservé en base ; plus saisi, l'application n'attribuant jamais de matricule. */
 export type Classe = { id: string; nom: string; filiere: string; niveau: Niveau; departementId: string; codeMatricule?: string | null };
 
+/** ECUE (élément constitutif d'une UE) : ce qu'on planifie et enseigne. Le type garde son nom technique
+ * d'origine, `UE`, comme la table `ues` de la base. */
 export type UE = {
   id: string;
   nom: string;
   code: string;
   volumeHoraire: number;
-  /** S1…S10 de la maquette LMD ; `null` : UE pas encore classée. */
+  /** S1…S10 de la maquette LMD ; `null` : ECUE pas encore classé. */
   semestreLmd?: number | null;
   departementId: string;
   titulaireId: string | null;
+  /** UE qui regroupe cet ECUE (RG3) ; `null` : ECUE pas encore rangé. */
+  uniteId?: string | null;
+};
+
+/** Unité d'enseignement : regroupe un ou plusieurs ECUE (RG3). */
+export type UniteEnseignement = {
+  id: string;
+  nom: string;
+  code: string;
+  departementId: string;
 };
 
 export type Chapitre = {
@@ -81,7 +95,7 @@ export type AnneeAcademique = { id: string; libelle: string; dateDebut: string; 
 export type Cycle = "licence" | "master";
 export type Semestre = { id: string; anneeId: string; libelle: string; cycle: Cycle; ordre: 1 | 2; dateDebut: string; dateFin: string };
 
-/** CU37 - calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
+/** Calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
  * soutenances, concours d'entrée...), distinct de l'emploi du temps par classe. */
 export const TYPES_EVENEMENT_ACADEMIQUE = ["conge", "session_examens", "session_rattrapage", "soutenances", "conseil_pedagogique", "concours_entree", "resultats", "autre"] as const;
 export type TypeEvenementAcademique = (typeof TYPES_EVENEMENT_ACADEMIQUE)[number];
@@ -170,7 +184,7 @@ export type Presence = {
   statut: StatutPresence;
   heureValidation: string;
   modeValidation: ModeValidation;
-  /** Coché par l'enseignant lors d'une saisie de secours (CU6) : l'étudiant n'a pas de téléphone pour scanner. */
+  /** Coché par l'enseignant lors d'une saisie de secours (CU11) : l'étudiant n'a pas de téléphone pour scanner. */
   sansTelephone: boolean;
   motifJustificatif: string | null;
   fichierJustificatif: string | null;
@@ -193,7 +207,7 @@ export type FicheDeCours = {
   statutSignature: StatutSignature;
   motifContestation: string | null;
   chapitreIds: string[];
-  /** Tracé manuscrit de l'enseignant (CU7) et empreinte qui le lie au contenu signé ; absents des fiches signées avant la signature manuscrite. */
+  /** Tracé manuscrit de l'enseignant (CU3) et empreinte qui le lie au contenu signé ; absents des fiches signées avant la signature manuscrite. */
   signature?: SignatureManuscrite | null;
   empreinteSignature?: string | null;
 };
@@ -222,8 +236,8 @@ export const ROLE_ESPACE: Record<Role, string> = {
 export const ROLE_LIBELLE: Record<Role, string> = {
   etudiant: "Étudiant",
   enseignant: "Enseignant",
-  scolarite: "Service de la scolarité et des examens",
-  direction: "Service des affaires pédagogiques",
+  scolarite: "Division de la scolarité et des examens",
+  direction: "Division des affaires pédagogiques",
   administrateur: "Administrateur",
 };
 

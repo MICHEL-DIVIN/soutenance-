@@ -9,7 +9,7 @@ import { periodeFiltre } from "../common/validation/decorateurs.js";
 import { EtudiantsService } from "./services/etudiants.service.js";
 import { AjouterParentDto, InscrireEtudiantDto, MessageParentDto, ModifierEtudiantDto, ModifierParentDto, RenseignerTelephoneDto } from "./dto/etudiant.dto.js";
 
-/** CU9 (comptes étudiants, parents) / CU31 (dossier d'assiduité) - scolarité uniquement. */
+/** Comptes étudiants, parents et CU16 (dossier d'assiduité) - scolarité uniquement. */
 @Roles("scolarite")
 @Controller("etudiants")
 export class EtudiantsController {

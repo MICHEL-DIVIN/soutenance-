@@ -2,6 +2,7 @@ import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
 import type { DataSource, Repository } from "typeorm";
+import { connexionScolarite } from "./utils/scolarite.js";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
@@ -38,6 +39,10 @@ type SeanceVue = { id: string; date: string; enseignant: { id: string }; emploiD
 
 describe("Affectation des enseignants : changement, retrait, suppression (e2e)", () => {
   let app: INestApplication;
+
+  // Classes et salles : créées par la division de la scolarité et des examens (RG14).
+  let cookieSco: string | undefined;
+  const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   const idsUtilisateurs: string[] = [];
@@ -101,9 +106,9 @@ describe("Affectation des enseignants : changement, retrait, suppression (e2e)",
     troisieme = await creerEnseignant();
 
     departementId = (await http().post("/departements").set("Cookie", cookie).send({ nom: "Info", code: `AFF-${Date.now()}` }).expect(201)).body.id;
-    const classeId = (await http().post("/classes").set("Cookie", cookie).send({ codeMatricule: "LC", nom: "L2 AFF", filiere: "GL", niveau: "L2", departementId }).expect(201)).body.id;
+    const classeId = (await http().post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L2 AFF", filiere: "GL", niveau: "L2", departementId }).expect(201)).body.id;
     ueId = (await http().post("/ues").set("Cookie", cookie).send({ nom: "Algorithmique", code: `ALG-${Date.now()}`, volumeHoraire: 40, semestreLmd: 3, departementId, titulaireId: ancien }).expect(201)).body.id;
-    const salleId = (await http().post("/salles").set("Cookie", cookie).send({ nom: `S-${Date.now()}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
+    const salleId = (await http().post("/salles").set("Cookie", await sco()).send({ nom: `S-${Date.now()}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
     anneeId = (await http().post("/annees").set("Cookie", cookie).send({ libelle: `Aff-${Date.now()}`, dateDebut: DEBUT, dateFin: FIN }).expect(201)).body.id;
     semestreId = (await http().post("/semestres").set("Cookie", cookie).send({ anneeId, libelle: "S1-aff", cycle: "licence", ordre: 1, dateDebut: DEBUT, dateFin: FIN }).expect(201)).body.id;
 

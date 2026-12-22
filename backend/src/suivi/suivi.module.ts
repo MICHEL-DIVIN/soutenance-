@@ -10,9 +10,11 @@ import { UeEntity } from "../planification/entities/ue.entity.js";
 import { AnneeAcademiqueEntity } from "../planification/entities/annee-academique.entity.js";
 import { EmploiDuTempsEntity } from "../planification/entities/emploi-du-temps.entity.js";
 import { SuiviService } from "./services/suivi.service.js";
+import { ModeleLangageService } from "./modele-langage.service.js";
 import { SuiviController } from "./suivi.controller.js";
 
-/** CU5/7/8/30/33 - fiches de cours, signature, progression, cahier de texte, avancement des programmes. */
+/** CU2, CU3, CU6, CU21, CU23, CU25 - fiches de cours, signature, progression, cahier de texte, avancement des programmes,
+ * assistant d'avancement. */
 @Module({
   imports: [
     IdentityModule,
@@ -21,6 +23,6 @@ import { SuiviController } from "./suivi.controller.js";
     TypeOrmModule.forFeature([FicheDeCoursEntity, SeanceEntity, ChapitreEntity, UeEntity, AnneeAcademiqueEntity, EmploiDuTempsEntity]),
   ],
   controllers: [SuiviController],
-  providers: [SuiviService],
+  providers: [SuiviService, ModeleLangageService],
 })
 export class SuiviModule {}

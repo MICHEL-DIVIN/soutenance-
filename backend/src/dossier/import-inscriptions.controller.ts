@@ -3,6 +3,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
 import { IsOptional, IsString } from "class-validator";
 import { Roles } from "../auth/decorators/roles.decorator.js";
+import { Journaliser } from "../systeme/journaliser.js";
 import { InvalideException } from "../common/exceptions/domain-exception.js";
 import { ImportInscriptionsService } from "./services/import-inscriptions.service.js";
 
@@ -28,7 +29,7 @@ function contenu(fichier?: Express.Multer.File): Buffer {
   return fichier.buffer;
 }
 
-/** CU9 - importer la liste des inscriptions de la secrétaire. Scolarité uniquement. */
+/** Importer la liste des inscriptions de la secrétaire. Scolarité uniquement. */
 @Roles("scolarite")
 @Controller("inscriptions/import")
 export class ImportInscriptionsController {
@@ -45,6 +46,18 @@ export class ImportInscriptionsController {
   @Post()
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(fichierCsv)
+  @Journaliser({
+    action: "inscriptions_importees",
+    cible: async (c) => {
+      const r = c.resultat as { annee?: { libelle?: string } } | undefined;
+      const classe = c.body.classeId ? await c.decrire.nom("classes", String(c.body.classeId)) : null;
+      return [r?.annee?.libelle, classe].filter(Boolean).join(", ") || null;
+    },
+    details: (c) => {
+      const t = (c.resultat as { totaux?: Record<string, number> } | undefined)?.totaux;
+      return t ? `${t.creation} créations, ${t.reinscription} réinscriptions, ${t.deja_inscrit} déjà inscrits, ${t.doublon} doublons, ${t.rejet} rejets` : null;
+    },
+  })
   importer(@Body() dto: ImportDto, @UploadedFile() fichier?: Express.Multer.File) {
     return this.imports.importer(contenu(fichier), dto.anneeId || undefined, dto.classeId || undefined);
   }

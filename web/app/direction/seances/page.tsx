@@ -40,7 +40,7 @@ type Action =
   | { type: "salle"; seance: SeanceVue; salleId: string }
   | { type: "remplacant"; seance: SeanceVue; enseignantId: string };
 
-/** CU12 - Séance exceptionnelle (annulation, report, salle) ; CU13 - Enseignant remplaçant. */
+/** Séance exceptionnelle (annulation, report, salle) ; Enseignant remplaçant. */
 export default function PageSeancesDirection() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
@@ -113,7 +113,6 @@ export default function PageSeancesDirection() {
     <div>
       <PageHeader
         titre="Séances"
-        cas="CU12 · CU13"
         description="Traiter une séance précise sans toucher au créneau récurrent : annulation, report, changement de salle exceptionnel ou désignation d'un remplaçant."
         actions={periode === "semaine" ? <NavigationSemaine lundi={lundi} onChange={setLundi} /> : undefined}
       />

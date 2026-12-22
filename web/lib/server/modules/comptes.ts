@@ -101,7 +101,7 @@ function connexion(ctx: Contexte) {
       throw new ErreurApi(403, "Votre compte est suspendu. Rapprochez-vous de la Scolarité.", "COMPTE_SUSPENDU");
     }
     if (client === "mobile" && utilisateur.type === "personnel") {
-      throw new ErreurApi(403, "Les services de la scolarité et des affaires pédagogiques utilisent uniquement l'application web.", "CLIENT_NON_AUTORISE");
+      throw new ErreurApi(403, "Les divisions de la scolarité et des affaires pédagogiques utilisent uniquement l'application web.", "CLIENT_NON_AUTORISE");
     }
     const token = ouvrirSession(base, utilisateur, client, ctx.maintenant);
     return reponseSession(base, utilisateur, token, client, ctx.aujourdhui);
@@ -122,7 +122,7 @@ function moi(ctx: Contexte) {
   return lire((base) => ({ profil: profilDe(base, utilisateur, ctx.aujourdhui), roles: rolesDe(utilisateur) }));
 }
 
-// CU24 - Activer son compte (mobile uniquement : l'appareil est associé à l'activation)
+// Activer son compte (mobile uniquement : l'appareil est associé à l'activation)
 function activation(ctx: Contexte) {
   const matricule = texte(ctx, "matricule");
   const contact = texte(ctx, "contact");
@@ -145,7 +145,7 @@ function activation(ctx: Contexte) {
   });
 }
 
-// CU25 - Changer son mot de passe
+// Changer son mot de passe
 function changerMotDePasse(ctx: Contexte) {
   const utilisateur = exigerUtilisateur(ctx);
   const actuel = texte(ctx, "actuel");
@@ -164,7 +164,7 @@ function changerMotDePasse(ctx: Contexte) {
   return reponse;
 }
 
-// CU26 - Réinitialiser son mot de passe oublié
+// Réinitialiser son mot de passe oublié
 function demandeReinitialisation(ctx: Contexte) {
   const identifiant = texte(ctx, "identifiant");
   const contact = texte(ctx, "contact");
@@ -217,7 +217,7 @@ function confirmationReinitialisation(ctx: Contexte) {
   return { ok: true };
 }
 
-// CU34 - Mettre à jour son numéro de téléphone
+// Mettre à jour son numéro de téléphone
 async function demandeTelephone(ctx: Contexte) {
   const utilisateur = exigerUtilisateur(ctx);
   const nouveau = verifierFormatTelephone(texte(ctx, "contact"));
@@ -265,7 +265,7 @@ function confirmationTelephone(ctx: Contexte) {
   return resultat;
 }
 
-// CU21 - Créer le compte d'un enseignant
+// Créer le compte d'un enseignant
 async function creerEnseignant(ctx: Contexte) {
   exigerRole(ctx, "direction");
   const nom = texte(ctx, "nom");
@@ -312,7 +312,7 @@ async function creerEnseignant(ctx: Contexte) {
   return { enseignant, sms };
 }
 
-// CU35 - Modifier le compte d'un étudiant
+// Modifier le compte d'un étudiant
 function listerComptesEtudiants(ctx: Contexte): EtudiantVue[] {
   exigerRole(ctx, "scolarite");
   const q = (ctx.query.get("q") ?? "").toLowerCase();

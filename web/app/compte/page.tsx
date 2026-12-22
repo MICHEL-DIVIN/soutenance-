@@ -21,7 +21,7 @@ function LigneIdentite({ libelle, valeur }: { libelle: string; valeur: string | 
   );
 }
 
-/** CU34 - Mettre à jour son numéro de téléphone, vérifié par un code à usage unique. */
+/** Mettre à jour son numéro de téléphone, vérifié par un code à usage unique. */
 function ChangementTelephone({ actuel, onChange }: { actuel: string; onChange: (profil: ProfilSession) => void }) {
   const notifier = useToast();
   const [etape, setEtape] = useState<"saisie" | "code">("saisie");
@@ -109,7 +109,6 @@ export default function PageCompte() {
     <div className="flex flex-col">
       <PageHeader
         titre="Mon compte"
-        cas="CU25 · CU34"
         description="Seuls le mot de passe et le numéro de téléphone vous appartiennent : les autres informations sont tenues par l'établissement."
       />
       <div className="grid gap-6 xl:grid-cols-3">

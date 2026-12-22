@@ -24,7 +24,7 @@ import { colors, tints } from "@/theme/colors";
 import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-/** CU18 hors ligne : régénère localement le contenu/l'expiration du QR à partir du secret mis en cache, sans
+/** CU9 hors ligne : régénère localement le contenu/l'expiration du QR à partir du secret mis en cache, sans
  * aucun appel réseau - `null` tant que le secret n'est pas encore connu (ni provenant du fetch en ligne, ni du
  * cache local d'une lecture précédente). */
 function useQrHorsLigne(actif: boolean, seanceId: string | undefined, secretSeance: string | null): { contenu: string; genereA: string; expireA: string } | null {
@@ -57,7 +57,7 @@ function useSecondesRestantes(expireA: string | null | undefined) {
   return restant;
 }
 
-/** CU18 - QR dynamique renouvelé toutes les 30 s ; affichable en plein écran sur la tablette ou le téléphone. */
+/** CU9 - QR dynamique renouvelé toutes les 30 s ; affichable en plein écran sur la tablette ou le téléphone. */
 function BlocQR({ qr, taille, surFondBleu = false }: { qr: QRCourant | null; taille: number; surFondBleu?: boolean }) {
   const restant = useSecondesRestantes(qr?.expireA);
   if (!qr?.contenu) return surFondBleu ? <ActivityIndicator color={colors.white} style={{ height: taille }} /> : <Chargement />;
@@ -86,7 +86,7 @@ export default function SeanceScreen() {
   const seance = appel?.seance;
   const { donnees: qr, recharger: rechargerQR } = useApi<QRCourant>(enCours ? `seances/${id}/qr` : null, 2_000);
 
-  // --- CU18 hors ligne : mémorise le secret dès qu'il est connu, régénère le QR localement si le réseau tombe.
+  // --- CU9 hors ligne : mémorise le secret dès qu'il est connu, régénère le QR localement si le réseau tombe.
   const horsLigne = !useEnLigne();
   const [dernierQrConnu, setDernierQrConnu] = useState<QRCourant | null>(null);
   const [secretCache, setSecretCache] = useState<string | null>(null);
@@ -117,13 +117,13 @@ export default function SeanceScreen() {
         ? { ...dernierQrConnu, contenu: qrGenereLocalement.contenu, genereA: qrGenereLocalement.genereA, expireA: qrGenereLocalement.expireA }
         : null;
 
-  // CU7 : une fois la séance effectuée, la fiche rédigée par le délégué se lit et se signe ici même.
+  // CU3 : une fois la séance effectuée, la fiche rédigée par le délégué se lit et se signe ici même.
   const { donnees: fiche, recharger: rechargerFiche } = useApi<FicheVue>(seance?.statut === "effectuee" && seance.fiche ? `seances/${id}/fiche` : null);
   const [aSigner, setASigner] = useState<FicheVue | null>(null);
   const [pleinEcran, setPleinEcran] = useState(false);
   const [filtreChoisi, setFiltreChoisi] = useState<FiltreAppel | null>(null);
   const [action, setAction] = useState<string | null>(null);
-  // Étudiants pour lesquels « Sans téléphone » est coché avant le marquage présent (CU6).
+  // Étudiants pour lesquels « Sans téléphone » est coché avant le marquage présent (CU11).
   const [sansTelephone, setSansTelephone] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<{ texte: string; ton: "danger" | "success" } | null>(null);
 
@@ -196,7 +196,7 @@ export default function SeanceScreen() {
   const presents = appel.lignes.filter((l) => l.presence?.statut === "present").length;
   const absents = appel.lignes.filter((l) => l.presence && l.presence.statut !== "present").length;
   const nonPointes = appel.lignes.length - presents - absents;
-  // CU6 : pendant la séance, on regarde d'abord les étudiants qui ne se sont pas signalés.
+  // CU11 : pendant la séance, on regarde d'abord les étudiants qui ne se sont pas signalés.
   const filtre = filtreChoisi ?? (seance.statut === "en_cours" && nonPointes > 0 ? "non_pointes" : "tous");
   const lignes = appel.lignes.filter((l) => (filtre === "non_pointes" ? !l.presence : filtre === "presents" ? l.presence?.statut === "present" : filtre === "absents" ? l.presence && l.presence.statut !== "present" : true));
   const tint = tints[teinteUE(seance.ue.code)];

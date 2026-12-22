@@ -3,13 +3,13 @@ import type { Cycle, Niveau, Referentiel } from "./types";
 // Copie de web/lib/lmd.ts : l'application mobile est un projet Expo séparé, qui ne peut pas importer ce
 // fichier (voir la note en tête de lib/types.ts).
 
-const CYCLE_PAR_NIVEAU: Record<Niveau, Cycle> = { L1: "licence", L2: "licence", L3: "licence", M1: "master", M2: "master", D1: "master", D2: "master", D3: "master" };
+const CYCLE_PAR_NIVEAU: Record<Niveau, Cycle> = { L1: "licence", L2: "licence", L3: "licence", M1: "master", M2: "master" };
 export function cycleDuNiveau(niveau: Niveau): Cycle {
   return CYCLE_PAR_NIVEAU[niveau];
 }
 
 /** Numéro LMD du 1er semestre de chaque niveau (le 2e est `+1`) : L1→S1/S2, L2→S3/S4, L3→S5/S6, M1→S7/S8,
- * M2→S9/S10. Le doctorat (D1-D3) n'a pas de numérotation semestrielle standard en LMD : `null`. */
+ * M2→S9/S10. */
 const BASE_SEMESTRE_LMD: Partial<Record<Niveau, number>> = { L1: 1, L2: 3, L3: 5, M1: 7, M2: 9 };
 
 export function numeroSemestreLmd(niveau: Niveau, ordre: 1 | 2): number | null {
@@ -17,7 +17,7 @@ export function numeroSemestreLmd(niveau: Niveau, ordre: 1 | 2): number | null {
   return base === undefined ? null : base + (ordre - 1);
 }
 
-/** Étiquette prête à afficher - « S5 » pour un L3 sur le semestre d'ordre 1, ou `null` pour un doctorat. */
+/** Étiquette prête à afficher - « S5 » pour un L3 sur le semestre d'ordre 1, ou `null` si le niveau est inconnu. */
 export function libelleSemestreLmd(niveau: Niveau, ordre: 1 | 2): string | null {
   const n = numeroSemestreLmd(niveau, ordre);
   return n === null ? null : `S${n}`;

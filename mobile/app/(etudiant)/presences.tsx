@@ -32,7 +32,7 @@ const MESSAGES_VIDES: Record<Filtre, { titre: string; texte: string }> = {
   a_justifier: { titre: "Rien à justifier", texte: "Toutes vos absences sont couvertes ou en cours de traitement." },
 };
 
-/** CU3 - Consulter ses présences ; point d'extension vers CU4 sur une absence non justifiée. */
+/** CU14 - Consulter ses présences ; point d'extension vers CU17 sur une absence non justifiée. */
 export default function PresencesScreen() {
   const { donnees: toutes, erreur, nature, recharger } = useApi<PresenceEtudiantVue[]>("presences/moi");
   const manuel = useRafraichissementManuel(recharger);

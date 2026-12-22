@@ -55,7 +55,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
   const [enCours, setEnCours] = useState(false);
   const [telephone, setTelephone] = useState<string | null>(null);
   const [smsTelephone, setSmsTelephone] = useState<ReponseSms["sms"]>();
-  // Avant activation, la Scolarité complète ou corrige le numéro ; après, l'étudiant le change lui-même (CU34).
+  // Avant activation, la Scolarité complète ou corrige le numéro ; après, l'étudiant le change lui-même.
   const telephoneModifiable = dossier.statutCompte === "en_attente_activation";
 
   const enregistrerTelephone = async () => {
@@ -474,11 +474,11 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
   );
 }
 
-/** CU31 - Dossier d'assiduité individuel, avec enchaînement possible sur CU14. */
+/** CU16 - Dossier d'assiduité individuel, avec enchaînement possible sur CU18. */
 function OngletAssiduite({ etudiantId }: { etudiantId: string }) {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
-  // CU31, étape 2 : le gestionnaire choisit une année académique et, au besoin, restreint à une période.
+  // CU16, étape 2 : le gestionnaire choisit une année académique et, au besoin, restreint à une période.
   const [anneeId, setAnneeId] = useState("");
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
   const annee = referentiel?.annees.find((a) => a.id === (anneeId || referentiel.anneeCouranteId));
@@ -628,7 +628,7 @@ export default function PageDossierEtudiant() {
       <EnteteFicheEtudiant
         dossier={dossier}
         recharger={() => void recharger()}
-        cas={onglet === "dossier" ? "CU9" : "CU31"}
+        cas={onglet === "dossier" ? "" : "CU16"}
         actions={
           <Onglets
             valeur={onglet}

@@ -31,7 +31,7 @@ const DELAI_REQUETE_MS = 25_000;
 /** L'envoi d'un fichier (justificatif) sur une connexion mobile lente peut légitimement être plus long. */
 const DELAI_ENVOI_MS = 90_000;
 /** Écritures qui ne changent rien à ce que les écrans affichent : elles ne doivent pas invalider le cache. */
-const SANS_EFFET_SUR_LE_CACHE = /^(?:notifications\/push-token|auth\/)/;
+const SANS_EFFET_SUR_LE_CACHE = /^(?:notifications\/push-token|auth\/|assistant\/)/;
 
 export async function api<T>(chemin: string, { methode = "GET", corps, formulaire }: Options = {}): Promise<T> {
   const token = tokenCourant();
@@ -96,7 +96,7 @@ export const natureErreur = (e: unknown): NatureErreur => (e instanceof ErreurAp
 export type FormatExport = "csv" | "pdf";
 
 /**
- * CU29 - Exporter un état consulté. L'API reconstruit l'état sur le périmètre demandé (CSV) ; on le confie ensuite à la feuille
+ * CU24 - Exporter un état consulté. L'API reconstruit l'état sur le périmètre demandé (CSV) ; on le confie ensuite à la feuille
  * de partage du téléphone (CSV) ou à l'impression du système, qui permet d'enregistrer en PDF.
  */
 export async function exporterEtat(parametres: Record<string, string | null | undefined>, format: FormatExport = "csv"): Promise<void> {

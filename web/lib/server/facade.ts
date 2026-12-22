@@ -11,7 +11,7 @@ import { clotureAutomatiqueRequise, executerOrdonnanceur } from "./ordonnanceur"
 
 const ROUTES: Route[] = [...routesComptes, ...routesPlanification, ...routesPointage, ...routesSuivi, ...routesDossier, ...routesRestitution];
 
-// CU25, exception 2 : tant que le mot de passe temporaire n'est pas changé, aucune autre action.
+// exception 2 : tant que le mot de passe temporaire n'est pas changé, aucune autre action.
 const PERMISES_AVANT_CHANGEMENT = new Set(["GET auth/moi", "POST auth/mot-de-passe", "POST auth/deconnexion"]);
 
 function correspondance(motif: string, segments: string[]): Record<string, string> | null {

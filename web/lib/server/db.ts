@@ -130,7 +130,7 @@ function charger(): Base {
     if (base.version === VERSION_SCHEMA) {
       // Envois antérieurs à la passerelle réelle : ils n'ont pas d'état et ne doivent jamais repartir.
       for (const envoi of base.envois) envoi.statut ??= "simule";
-      // Présences antérieures à la case « sans téléphone » (CU6).
+      // Présences antérieures à la case « sans téléphone » (CU11).
       for (const presence of base.presences) presence.sansTelephone ??= false;
       globalCiras.__cirasBase = { base, mtime };
       return base;

@@ -5,7 +5,7 @@ import { colors } from "@/theme/colors";
 import { cardPressed, cardRaised } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
-/** Statut affiché : une justification reste "Absent" tant qu'elle n'est pas validée par la Scolarité (CU14). */
+/** Statut affiché : une justification reste "Absent" tant qu'elle n'est pas validée par la Scolarité (CU18). */
 export function libelleStatut(e: PresenceEtudiantVue): string {
   if (e.statut === "present") return "Présent";
   if (e.statut === "absent_justifie") return "Justifié";

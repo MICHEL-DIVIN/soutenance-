@@ -160,7 +160,7 @@ function LigneEtudiant({ e, seances }: { e: Etudiant; seances: AssiduiteCours["s
   );
 }
 
-/** CU27 - Assiduité nominative des séances assurées, en lecture seule ; exportable en CSV (CU29). */
+/** CU15 - Assiduité nominative des séances assurées, en lecture seule ; exportable en CSV (CU24). */
 export default function AssiduiteScreen() {
   const { ueId: ueDemandee, classeId: classeDemandee } = useLocalSearchParams<{ ueId?: string; classeId?: string }>();
   const filtres = useFiltresEnseignement({ ueInitiale: ueDemandee ?? "", classeInitiale: classeDemandee ?? "" });

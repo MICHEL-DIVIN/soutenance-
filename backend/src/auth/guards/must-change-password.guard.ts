@@ -5,7 +5,7 @@ import { MotDePasseAChangerException } from "../../common/exceptions/domain-exce
 import type { RequeteAuthentifiee } from "../types.js";
 
 /**
- * Porte `PERMISES_AVANT_CHANGEMENT` de `lib/server/facade.ts` (CU25, exception 2) : tant que
+ * Porte `PERMISES_AVANT_CHANGEMENT` de `lib/server/facade.ts` (exception 2) : tant que
  * `motDePasseAChanger` est vrai, tout est refusé sauf les routes marquées `@AllowWhilePasswordChangeRequired()`.
  * Liste blanche à défaut-refus (contrairement à l'ancienne liste blanche implicite de `facade.ts`).
  */

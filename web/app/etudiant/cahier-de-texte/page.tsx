@@ -10,7 +10,7 @@ import type { CahierEntree } from "@/lib/api-types";
 import { formatDate, formatDateLongue } from "@/lib/dates";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
-/** CU30 - Cahier de texte de la classe : seul le contenu signé par l'enseignant est diffusé. */
+/** CU6 - Cahier de texte de la classe : seul le contenu signé par l'enseignant est diffusé. */
 export default function PageCahierDeTexte() {
   const [ueId, setUeId] = useState("");
   const { donnees, erreur, nature, recharger } = useDonnees<CahierEntree[]>(`cahier-de-texte${ueId ? `?ueId=${ueId}` : ""}`);
@@ -21,10 +21,10 @@ export default function PageCahierDeTexte() {
     <div>
       <PageHeader
         titre="Cahier de texte"
-        cas="CU30"
+        cas="CU6"
         description="Le contenu réellement traité en cours, séance par séance, tel que validé par vos enseignants."
         actions={
-          <Select variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...uesVues.map((u) => ({ value: u.id, label: u.nom }))]} />
+          <Select variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Tous les ECUE" }, ...uesVues.map((u) => ({ value: u.id, label: u.nom }))]} />
         }
       />
       <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={donnees !== null} onReessayer={recharger} accueil="/etudiant" />

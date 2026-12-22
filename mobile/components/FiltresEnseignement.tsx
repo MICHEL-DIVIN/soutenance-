@@ -23,8 +23,8 @@ export function FiltresEnseignement({ filtres: f, avant = [], remplir = false }:
             titre: "Unité d'enseignement",
             valeur: f.ueId,
             parDefaut: ueParDefaut,
-            libelleDefaut: f.ueObligatoire ? undefined : "UE",
-            options: [...(f.ueObligatoire ? [] : [{ value: "", label: "Toutes les UE" }]), ...f.optionsUE.map((m) => ({ value: m.ue.id, label: m.ue.code, detail: m.ue.nom }))],
+            libelleDefaut: f.ueObligatoire ? undefined : "ECUE",
+            options: [...(f.ueObligatoire ? [] : [{ value: "", label: "Tous les ECUE" }]), ...f.optionsUE.map((m) => ({ value: m.ue.id, label: m.ue.code, detail: m.ue.nom }))],
             onChange: f.setUE,
           },
           {

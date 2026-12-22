@@ -48,7 +48,7 @@ export class AvisPushService {
     @InjectRepository(BureauDeClasseEntity) private readonly bureaux: Repository<BureauDeClasseEntity>,
   ) {}
 
-  /** CU14 : la Scolarité a validé ou refusé le justificatif d'une absence. */
+  /** CU18 : la Scolarité a validé ou refusé le justificatif d'une absence. */
   justificatifDecide(presenceId: string): Promise<void> {
     return this.sansErreur("justificatif", async () => {
       const p = await this.presences.findOne({ where: { id: presenceId }, relations: { seance: RELATIONS } });
@@ -66,7 +66,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU19/CU28/CU6 : une absence vient d'être enregistrée (clôture ou saisie de secours). */
+  /** CU11 à CU13 : une absence vient d'être enregistrée (clôture ou saisie de secours). */
   absenceEnregistree(presenceId: string): Promise<void> {
     return this.sansErreur("absence", async () => {
       const p = await this.presences.findOne({ where: { id: presenceId }, relations: { seance: RELATIONS } });
@@ -80,7 +80,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU5 : le délégué a soumis (ou corrigé) la fiche de cours d'une séance. */
+  /** CU2 : le délégué a soumis (ou corrigé) la fiche de cours d'une séance. */
   ficheASigner(ficheId: string): Promise<void> {
     return this.sansErreur("fiche à signer", async () => {
       const f = await this.fiches.findOne({ where: { id: ficheId }, relations: { seance: RELATIONS } });
@@ -95,7 +95,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU7 : l'enseignant a contesté la fiche ; le délégué qui l'a rédigée doit la corriger. */
+  /** CU3 : l'enseignant a contesté la fiche ; le délégué qui l'a rédigée doit la corriger. */
   ficheContestee(ficheId: string): Promise<void> {
     return this.sansErreur("fiche contestée", async () => {
       const f = await this.fiches.findOne({ where: { id: ficheId }, relations: { seance: RELATIONS } });
@@ -110,7 +110,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU28 : la séance a été clôturée par le serveur à l'heure de fin, faute de clôture par l'enseignant. */
+  /** CU13 : la séance a été clôturée par le serveur à l'heure de fin, faute de clôture par l'enseignant. */
   clotureAutomatique(seanceId: string): Promise<void> {
     return this.sansErreur("clôture automatique", async () => {
       const s = await this.charger(seanceId);
@@ -143,7 +143,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU12 : séance annulée - la classe et l'enseignant sont prévenus. */
+  /** Séance annulée - la classe et l'enseignant sont prévenus. */
   seanceAnnulee(seanceId: string): Promise<void> {
     return this.sansErreur("séance annulée", async () => {
       const s = await this.charger(seanceId);
@@ -152,7 +152,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU12 : séance reportée à une autre date. */
+  /** Séance reportée à une autre date. */
   seanceReportee(origineId: string, nouvelleId: string): Promise<void> {
     return this.sansErreur("séance reportée", async () => {
       const [origine, nouvelle] = await Promise.all([this.charger(origineId), this.charger(nouvelleId)]);
@@ -170,7 +170,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU13 : la séance change de salle. */
+  /** La séance change de salle. */
   salleChangee(seanceId: string): Promise<void> {
     return this.sansErreur("salle changée", async () => {
       const s = await this.charger(seanceId);
@@ -181,7 +181,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU13 : un enseignant est désigné remplaçant d'une séance. */
+  /** Un enseignant est désigné remplaçant d'une séance. */
   remplacantDesigne(seanceId: string): Promise<void> {
     return this.sansErreur("remplaçant désigné", async () => {
       const s = await this.charger(seanceId);
@@ -195,7 +195,7 @@ export class AvisPushService {
     });
   }
 
-  /** CU37 : un congé ou une session d'examens a annulé des séances déjà générées - un seul message par personne. */
+  /** Un congé ou une session d'examens a annulé des séances déjà générées - un seul message par personne. */
   seancesSuspendues(seanceIds: string[], libelleEvenement: string): Promise<void> {
     return this.sansErreur("séances suspendues", async () => {
       if (seanceIds.length === 0) return;

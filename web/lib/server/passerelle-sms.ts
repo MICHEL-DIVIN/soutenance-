@@ -1,4 +1,4 @@
-// Passerelle SMS : transmet un message à un fournisseur réel (composant « Service de notification », CU16/21/26/34).
+// Passerelle SMS : transmet un message à un fournisseur réel (composant « Service de notification », CU19).
 // Module autonome : il ne connaît ni la base ni l'API, seulement le protocole HTTP des fournisseurs (et la règle
 // des numéros congolais, module pur).
 //

@@ -33,7 +33,7 @@ function ajouterHeures(heure: string, h: number): string {
 
 type Formulaire = { id?: string; statut?: string; ueId: string; salleId: string; jour: Jour; heureDebut: string; heureFin: string };
 
-/** CU11 - Planifier puis publier l'emploi du temps, à partir des affectations actées par CU10. */
+/** Planifier puis publier l'emploi du temps, à partir des affectations actées par. */
 export default function PageEmploiDuTempsDirection() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
@@ -109,7 +109,7 @@ export default function PageEmploiDuTempsDirection() {
     setErreurFormulaire(null);
     const enseignant = referentiel.enseignants.find((e) => e.id === referentiel.ues.find((u) => u.id === formulaire.ueId)?.titulaireId);
     if (!enseignant) {
-      setErreurFormulaire("Cette UE doit avoir un enseignant titulaire avant de créer un créneau.");
+      setErreurFormulaire("Cet ECUE doit avoir un enseignant titulaire avant de créer un créneau.");
       return;
     }
     setEnCours(true);
@@ -163,7 +163,6 @@ export default function PageEmploiDuTempsDirection() {
     <div>
       <PageHeader
         titre="Emploi du temps"
-        cas="CU11"
         description="Les créneaux sont saisis au brouillon, invisibles des étudiants et des enseignants, puis publiés en une fois : la publication génère les séances de chaque semaine du semestre."
         actions={
           <>
@@ -259,7 +258,7 @@ export default function PageEmploiDuTempsDirection() {
         {formulaire && (
           <div className="flex flex-col gap-4">
             {erreurFormulaire && <Alerte>{erreurFormulaire}</Alerte>}
-            <FormField label="UE">
+            <FormField label="ECUE">
               <Select
                 value={formulaire.ueId}
                 disabled={Boolean(formulaire.id)}

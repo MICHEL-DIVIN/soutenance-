@@ -10,7 +10,7 @@ import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
 
 /**
- * Feuille de signature (CU7) : le professeur relit le contenu de la fiche puis signe du doigt, comme au bas d'une page.
+ * Feuille de signature (CU3) : le professeur relit le contenu de la fiche puis signe du doigt, comme au bas d'une page.
  * Utilisée depuis la liste des fiches et depuis la séance qui vient de se terminer. `onSigner` reçoit le tracé validé.
  */
 export function FeuilleSignature({ fiche, enCours, erreur, onFermer, onSigner }: { fiche: FicheVue | null; enCours: boolean; erreur?: string | null; onFermer: () => void; onSigner: (signature: { traits: number[][] }) => void }) {

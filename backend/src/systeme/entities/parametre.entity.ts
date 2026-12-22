@@ -1,7 +1,7 @@
 import { Column, Entity, PrimaryColumn } from "typeorm";
 
 /**
- * Réglage de la plateforme modifiable par l'administrateur (CU45, RG42). Une valeur enregistrée ici
+ * Réglage de la plateforme modifiable par l'administrateur (RG42). Une valeur enregistrée ici
  * remplace celle de la configuration du serveur ; sans ligne, c'est la configuration du serveur qui s'applique.
  * Les secrets (clé de chiffrement, jetons du fournisseur SMS) n'ont jamais de ligne ici.
  */

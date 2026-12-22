@@ -4,7 +4,7 @@ import { OBJET_CODE, type ObjetCode } from "./enums.js";
 import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
 
 /**
- * Remplace `CodeVerification` de `lib/server/db.ts` (mot de passe oublié CU26, changement de téléphone CU34).
+ * Remplace `CodeVerification` de `lib/server/db.ts` (mot de passe oublié, changement de téléphone).
  * `codeHash` (HMAC à clé serveur) plutôt que le code en clair - un dump de base ne suffit pas à tester les
  * 6 chiffres hors ligne. Les codes restent valides 10 min et limités à 5 tentatives.
  */

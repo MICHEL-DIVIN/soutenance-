@@ -1,5 +1,5 @@
 /**
- * Règles métier du pointage (CU6, 17, 18, 19, 23, 28) - logique pure, aucune dépendance DB/HTTP, portée de
+ * Règles métier du pointage (CU8 à CU13) - logique pure, aucune dépendance DB/HTTP, portée de
  * `lib/server/regles.ts` + `lib/server/modules/pointage.ts` (partie contrôles) côté Next.js.
  *
  * Le QR est un jeton signé (HMAC, voir `qr-code.ts`) plutôt qu'un jeton aléatoire comparé côté serveur - c'est
@@ -9,10 +9,10 @@
  * du scan (`qrRecentA`) - l'heure du serveur en ligne, l'heure relevée par le téléphone pour un scan différé.
  */
 
-export const DUREE_VALIDITE_QR_MS = 30_000; // durée d'une tranche temporelle (CU18)
+export const DUREE_VALIDITE_QR_MS = 30_000; // durée d'une tranche temporelle (CU9)
 const GRACE_QR_MS = 2_000; // tolère un décalage d'horloge de 2s avant le démarrage
 export const GRACE_HORLOGE_HORS_LIGNE_MS = 5 * 60_000; // absorbe la dérive d'horloge du téléphone du prof hors ligne, après heureFin
-export const MARGE_PRECISION_DEFAUT_M = 10; // marge de tolérance GPS par défaut (CU17), réglable par l'administrateur (CU45)
+export const MARGE_PRECISION_DEFAUT_M = 10; // marge de tolérance GPS par défaut (CU10), réglable par l'administrateur
 export const MARGE_PRECISION_MAX_M = 100; // plus grande marge que l'administrateur peut régler
 export const TOLERANCE_DEMARRAGE_MS = 30 * 60_000; // démarrage possible 30 min avant l'heure prévue
 export const DELAI_SAISIE_APRES_CLOTURE_MS = 24 * 60 * 60_000; // saisie manuelle jusqu'à 24h après clôture
@@ -35,7 +35,7 @@ export function dansFenetreDemarrage(seance: { date: string; heureDebut: string;
   return maintenant.getTime() >= debut.getTime() - TOLERANCE_DEMARRAGE_MS && maintenant.getTime() < fin.getTime();
 }
 
-/** Saisie manuelle (CU6) autorisée pendant la séance, ou jusqu'à 24h après sa clôture - jamais après. */
+/** Saisie manuelle (CU11) autorisée pendant la séance, ou jusqu'à 24h après sa clôture - jamais après. */
 export function dansFenetreSaisieManuelle(statut: string, horodatageCloture: Date | null, maintenant: Date): boolean {
   if (statut === "en_cours") return true;
   if (statut !== "effectuee" || !horodatageCloture) return false;
@@ -43,7 +43,7 @@ export function dansFenetreSaisieManuelle(statut: string, horodatageCloture: Dat
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// QR dynamique signé (CU18) - compatible génération/validation hors ligne
+// QR dynamique signé (CU9) - compatible génération/validation hors ligne
 // ---------------------------------------------------------------------------------------------------------
 
 /** Découpe le temps en tranches globales de 30s ancrées sur l'epoch : deux appareils indépendants (en ligne
@@ -104,7 +104,7 @@ export function qrRecentA(tranche: number, instant: Date): boolean {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Géolocalisation / périmètre du campus (CU17)
+// Géolocalisation / périmètre du campus (CU10)
 // ---------------------------------------------------------------------------------------------------------
 
 /** Distance en mètres entre deux points GPS (formule de Haversine). */

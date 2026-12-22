@@ -5,7 +5,7 @@ import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { PieceJustificatifEntity } from "./piece-justificatif.entity.js";
 import { STATUT_PRESENCE, MODE_VALIDATION, STATUT_JUSTIFICATIF, type StatutPresence, type ModeValidation, type StatutJustificatif } from "./enums.js";
 
-/** Porte `Presence` de `lib/domain.ts` (CU6, 14, 17, 27, 28, 31). Une ligne par (séance, étudiant). */
+/** Porte `Presence` de `lib/domain.ts` (CU10, CU11, CU13, CU15, CU16, CU18). Une ligne par (séance, étudiant). */
 @Entity({ name: "presences" })
 @Index(["seanceId", "etudiantId"], { unique: true })
 export class PresenceEntity {
@@ -35,11 +35,11 @@ export class PresenceEntity {
   @Column({ type: "enum", enum: MODE_VALIDATION, enumName: "mode_validation" })
   modeValidation!: ModeValidation;
 
-  /** Coché par l'enseignant lors d'une saisie de secours (CU6) : l'étudiant n'a pas de téléphone pour scanner. */
+  /** Coché par l'enseignant lors d'une saisie de secours (CU11) : l'étudiant n'a pas de téléphone pour scanner. */
   @Column("boolean", { default: false })
   sansTelephone!: boolean;
 
-  /** CU16/28 : `true` dès que cette absence a été couverte par un SMS aux parents - soit tout de suite (1ʳᵉ
+  /** CU13, CU19 : `true` dès que cette absence a été couverte par un SMS aux parents - soit tout de suite (1ʳᵉ
    * absence de l'étudiant ce jour-là), soit dans le récapitulatif envoyé à la dernière séance non close de sa
    * classe ce même jour (voir `PointageService.notifierAbsenceParent`) - jamais un SMS par séance manquée. */
   @Column("boolean", { default: false })
@@ -67,7 +67,7 @@ export class PresenceEntity {
   @Column("int", { default: 0 })
   nbDepotsJustificatif!: number;
 
-  // --- Traçabilité du scan (CU17/18 hors ligne) - absents pour une saisie manuelle. `horodatageScanClient`
+  // --- Traçabilité du scan (CU9, CU10 hors ligne) - absents pour une saisie manuelle. `horodatageScanClient`
   // est l'horodatage capturé côté téléphone au moment du scan (distinct de `heureValidation`, l'horodatage
   // serveur) : leur écart est une donnée d'audit exploitable, notamment pour un scan différé.
 

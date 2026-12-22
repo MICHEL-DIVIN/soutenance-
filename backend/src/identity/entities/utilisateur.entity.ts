@@ -38,7 +38,7 @@ export abstract class UtilisateurEntity {
   /** Chiffré au repos, mais de façon déterministe (même valeur → même chiffré) pour que `WHERE contact = ...`
    * continue de fonctionner (vérification d'unicité à la création/au changement de numéro) - voir
    * `chiffrerDeterministe` pour le compromis de sécurité que ce choix implique. `null` : étudiant inscrit sans
-   * téléphone (liste de la secrétaire), complété plus tard par la Scolarité ou par l'étudiant (CU34). */
+   * téléphone (liste de la secrétaire), complété plus tard par la Scolarité ou par l'étudiant. */
   @Column("text", { transformer: transformerChiffreDeterministe, nullable: true })
   contact!: string | null;
 
@@ -51,7 +51,7 @@ export abstract class UtilisateurEntity {
   @Column("text", { nullable: true })
   identifiantAppareil!: string | null;
 
-  /** CU24 : description lisible du téléphone qui a activé le compte (marque, modèle, système) et date de
+  /** Description lisible du téléphone qui a activé le compte (marque, modèle, système) et date de
    * l'activation - consultées par la Scolarité si un étudiant signale une activation qui n'est pas de lui. */
   @Column("text", { nullable: true })
   appareilDecrit!: string | null;
