@@ -150,7 +150,7 @@ export default function PageAvancement() {
                     )}
                   </td>
                   <td data-label="Heures" className="tabular px-3 py-3 text-right text-ink">
-                    {l.heuresEffectuees} / {l.ue.volumeHoraire}
+                    {l.heuresEffectuees} / {l.ue.volumeHoraire} h
                   </td>
                   <td data-label="Chapitres non traités" className="tabular px-3 py-3 text-right text-ink">
                     {l.chapitresNonTraites} / {l.chapitresTotal}

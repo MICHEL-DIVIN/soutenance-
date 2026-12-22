@@ -1,7 +1,7 @@
 import { AvisPushService } from "../../push/avis-push.service.js";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, Repository } from "typeorm";
+import { DataSource, EntityManager, In, Repository } from "typeorm";
 import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "../entities/seance.entity.js";
 import { SemestreEntity } from "../entities/semestre.entity.js";
@@ -9,13 +9,14 @@ import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
 import { ClasseEntity } from "../entities/classe.entity.js";
 import { EvenementAcademiqueEntity } from "../entities/evenement-academique.entity.js";
 import { SalleEntity } from "../entities/salle.entity.js";
+import { UeEntity } from "../entities/ue.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { ajouterJours, heureHM, lundiDe, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { ConflitException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
-import { chevauche, dansValidite, datesDesSeances, estNonAssuree, pariteSemestreLmd, periodeCourante } from "../regles.js";
+import { chevauche, compteDansLeVolume, dansValidite, datesDesSeances, dureeEnHeures, estNonAssuree, pariteSemestreLmd, periodeCourante, plafonnerAuVolume } from "../regles.js";
 import { suspendLesCours } from "../entities/enums.js";
 import type { Role } from "../../auth/roles.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "./seance-vue.service.js";
@@ -125,8 +126,10 @@ export class SeancesService {
    * TOUS ses créneaux (déjà publiés ou tout juste publiés) - idempotent, ne régénère jamais une date existante.
    * Saute les dates couvertes par un congé/une session d'examens/de rattrapage (calendrier académique)
    * qui concerne la parité LMD de la classe du créneau (ou tout le monde) : pas de séance générée un jour où
-   * les cours sont officiellement suspendus. */
-  async publierSemestre(semestreId: string): Promise<{ creneauxPublies: number; seancesCreees: number; datesSuspendues: number }> {
+   * les cours sont officiellement suspendus. Plafonnée au volume horaire : pour une ECUE et une classe, la
+   * génération s'arrête dès que les séances prévues ou faites couvrent le volume de l'ECUE ; les dates
+   * restantes du semestre sont comptées dans `horsVolume`. */
+  async publierSemestre(semestreId: string): Promise<{ creneauxPublies: number; seancesCreees: number; datesSuspendues: number; horsVolume: number }> {
     return this.dataSource.transaction(async (manager) => {
       const semestre = await manager.getRepository(SemestreEntity).findOne({ where: { id: semestreId } });
       if (!semestre) throw new IntrouvableException("Semestre introuvable.");
@@ -142,22 +145,52 @@ export class SeancesService {
       const evenementsSuspendants = (await repoEvenements.find({ where: { anneeId: semestre.anneeId } })).filter((e) => suspendLesCours(e.type));
       const classesParId = new Map((await repoClasses.find()).map((c) => [c.id, c]));
 
+      const volumeParUe = new Map((await manager.getRepository(UeEntity).find({ where: { id: In([...new Set(tousLesCreneaux.map((c) => c.ueId))]) } })).map((u) => [u.id, u.volumeHoraire]));
+      const seancesExistantes = tousLesCreneaux.length
+        ? await repoSeances.find({ where: { emploiDuTempsId: In(tousLesCreneaux.map((c) => c.id)) }, select: { emploiDuTempsId: true, date: true, heureDebut: true, heureFin: true, statut: true } })
+        : [];
+
       let seancesCreees = 0;
       let datesSuspendues = 0;
+      let horsVolume = 0;
 
+      // Le volume horaire se consomme par ECUE et par classe, tous créneaux confondus (deux cours par semaine,
+      // changement d'enseignant) : on regroupe les créneaux avant de plafonner.
+      const groupes = new Map<string, EmploiDuTempsEntity[]>();
       for (const creneau of tousLesCreneaux) {
-        const niveau = classesParId.get(creneau.classeId)?.niveau;
+        const cle = `${creneau.ueId}|${creneau.classeId}`;
+        groupes.set(cle, [...(groupes.get(cle) ?? []), creneau]);
+      }
+
+      const maintenant = new Date();
+      for (const creneaux of groupes.values()) {
+        const { ueId, classeId } = creneaux[0];
+        const niveau = classesParId.get(classeId)?.niveau;
         const parite = niveau ? pariteSemestreLmd(niveau, semestre.ordre) : null;
         const suspendueA = (date: string) => evenementsSuspendants.some((e) => e.dateDebut <= date && date <= e.dateFin && (e.semestresConcernes === null || e.semestresConcernes === parite));
 
-        const datesExistantes = new Set((await repoSeances.find({ where: { emploiDuTempsId: creneau.id }, select: { date: true } })).map((s) => s.date));
-        // Un créneau borné (changement d'enseignant) ne produit des séances que sur sa période de validité.
-        const datesPossibles = datesDesSeances(creneau.jour, semestre.dateDebut, semestre.dateFin).filter((d) => !datesExistantes.has(d) && dansValidite(creneau, d));
-        for (const date of datesPossibles) {
-          if (suspendueA(date)) {
-            datesSuspendues++;
-            continue;
+        const idsDuGroupe = new Set(creneaux.map((c) => c.id));
+        const dejaPlanifiees = seancesExistantes
+          .filter((s) => idsDuGroupe.has(s.emploiDuTempsId) && compteDansLeVolume(s, maintenant))
+          .reduce((t, s) => t + dureeEnHeures(s.heureDebut, s.heureFin), 0);
+
+        const candidates: { creneau: EmploiDuTempsEntity; date: string; heureDebut: string; heureFin: string }[] = [];
+        for (const creneau of creneaux) {
+          const datesExistantes = new Set(seancesExistantes.filter((s) => s.emploiDuTempsId === creneau.id).map((s) => s.date));
+          // Un créneau borné (changement d'enseignant) ne produit des séances que sur sa période de validité.
+          for (const date of datesDesSeances(creneau.jour, semestre.dateDebut, semestre.dateFin)) {
+            if (datesExistantes.has(date) || !dansValidite(creneau, date)) continue;
+            if (suspendueA(date)) {
+              datesSuspendues++;
+              continue;
+            }
+            candidates.push({ creneau, date, heureDebut: creneau.heureDebut, heureFin: creneau.heureFin });
           }
+        }
+
+        const retenues = plafonnerAuVolume(candidates, dejaPlanifiees, volumeParUe.get(ueId) ?? 0);
+        horsVolume += candidates.length - retenues.length;
+        for (const { creneau, date } of retenues) {
           await repoSeances.save(
             repoSeances.create({ id: genererId("sea"), emploiDuTempsId: creneau.id, date, heureDebut: creneau.heureDebut, heureFin: creneau.heureFin, statut: "prevue" }),
           );
@@ -165,7 +198,7 @@ export class SeancesService {
         }
       }
 
-      return { creneauxPublies: resultatMaj.affected ?? 0, seancesCreees, datesSuspendues };
+      return { creneauxPublies: resultatMaj.affected ?? 0, seancesCreees, datesSuspendues, horsVolume };
     });
   }
 

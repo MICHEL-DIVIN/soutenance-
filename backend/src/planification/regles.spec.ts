@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chevauche, dansValidite, datesDesSeances, estNonAssuree, numeroSemestreLmd, pariteSemestreLmd, ueCompatibleAvecClasse, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
+import { chevauche, compteDansLeVolume, dansValidite, dureeEnHeures, plafonnerAuVolume, datesDesSeances, estNonAssuree, numeroSemestreLmd, pariteSemestreLmd, ueCompatibleAvecClasse, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
 
 const annees = [
   { id: "a2024", dateDebut: "2024-09-01", dateFin: "2025-07-31" },
@@ -156,5 +156,45 @@ describe("validité d'un créneau (changement d'enseignant)", () => {
   it("deux périodes qui se chevauchent d'un jour se gênent", () => {
     expect(validitesSeRecouvrent({ valableAu: "2026-11-01" }, { valableDu: "2026-11-01" })).toBe(true);
     expect(validitesSeRecouvrent({ valableDu: "2026-09-01", valableAu: "2026-09-30" }, { valableDu: "2026-10-01", valableAu: "2026-12-31" })).toBe(false);
+  });
+});
+
+describe("plafonnerAuVolume (la génération s'arrête au volume horaire de l'ECUE)", () => {
+  const seances = (n: number, heureDebut = "08:00", heureFin = "10:00") =>
+    Array.from({ length: n }, (_, i) => ({ date: `2026-10-${String(i + 1).padStart(2, "0")}`, heureDebut, heureFin }));
+
+  it("30 h en séances de 2 h : 15 séances sur les 20 dates du semestre", () => {
+    expect(plafonnerAuVolume(seances(20), 0, 30)).toHaveLength(15);
+  });
+
+  it("la dernière séance complète le volume (5 h en séances de 2 h : 3 séances)", () => {
+    expect(plafonnerAuVolume(seances(10), 0, 5)).toHaveLength(3);
+  });
+
+  it("tient compte des heures déjà planifiées et ne génère plus rien une fois le volume couvert", () => {
+    expect(plafonnerAuVolume(seances(10), 24, 30)).toHaveLength(3);
+    expect(plafonnerAuVolume(seances(10), 30, 30)).toHaveLength(0);
+  });
+
+  it("garde les dates les plus proches, quel que soit l'ordre reçu (deux créneaux par semaine)", () => {
+    const retenues = plafonnerAuVolume([...seances(4)].reverse(), 0, 4);
+    expect(retenues.map((s) => s.date)).toEqual(["2026-10-01", "2026-10-02"]);
+  });
+});
+
+describe("dureeEnHeures et compteDansLeVolume", () => {
+  it("calcule la durée d'une séance en heures", () => {
+    expect(dureeEnHeures("08:00", "10:30")).toBe(2.5);
+    expect(dureeEnHeures("10:00", "08:00")).toBe(0);
+  });
+
+  it("une séance à venir, en cours ou effectuée compte ; annulée, reportée ou non assurée ne compte pas", () => {
+    const maintenant = new Date(2026, 9, 15, 12, 0);
+    const base = { date: "2026-10-20", heureFin: "10:00" };
+    expect(compteDansLeVolume({ ...base, statut: "prevue" }, maintenant)).toBe(true);
+    expect(compteDansLeVolume({ ...base, statut: "effectuee" }, maintenant)).toBe(true);
+    expect(compteDansLeVolume({ ...base, statut: "annulee" }, maintenant)).toBe(false);
+    expect(compteDansLeVolume({ ...base, statut: "reportee" }, maintenant)).toBe(false);
+    expect(compteDansLeVolume({ date: "2026-10-01", heureFin: "10:00", statut: "prevue" }, maintenant)).toBe(false);
   });
 });
