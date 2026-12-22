@@ -7,6 +7,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator.js";
 import { SuiviService } from "./services/suivi.service.js";
 import { SoumettreFicheDto } from "./dto/fiche.dto.js";
 import { ContesterFicheDto, SignerFicheDto } from "./dto/signature.dto.js";
+import { QuestionAssistantDto } from "./dto/assistant.dto.js";
 import { SeanceEntity } from "../planification/entities/seance.entity.js";
 import type { EtudiantEntity } from "../identity/entities/etudiant.entity.js";
 import type { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
@@ -100,5 +101,13 @@ export class SuiviController {
     ({ du, au } = periodeFiltre(du, au));
     if (!ueId || !classeId) throw new InvalideException("Précisez l'UE et la classe.");
     return this.suivi.detailAvancement(ueId, classeId, { du, au });
+  }
+
+  /** CU25 : l'enseignant interroge l'assistant sur ses cours, la division des affaires pédagogiques sur tous. */
+  @Roles("enseignant", "direction")
+  @Post("assistant/avancement")
+  @HttpCode(HttpStatus.OK)
+  assistant(@CurrentUser() utilisateur: UtilisateurEntity, @Req() requete: RequeteAuthentifiee, @Body() dto: QuestionAssistantDto) {
+    return this.suivi.assistantAvancement(dto.question, { enseignantId: utilisateur.id, estDirection: (requete.roles ?? []).includes("direction") });
   }
 }

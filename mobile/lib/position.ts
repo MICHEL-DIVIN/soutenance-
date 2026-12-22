@@ -5,7 +5,7 @@ export type Position = { latitude: number; longitude: number; precision: number 
 /** La localisation n'a pas pu être obtenue : le message est destiné à l'étudiant. */
 export class PositionIndisponible extends Error {}
 
-// Le serveur ne réclame la position que si le périmètre du campus est configuré (CU17, étape 3). Tant que l'étudiant
+// Le serveur ne réclame la position que si le périmètre du campus est configuré (CU10, étape 3). Tant que l'étudiant
 // n'a pas autorisé la localisation, on ne la demande qu'après le premier « POSITION_REQUISE », pour ne pas déranger
 // avant d'en avoir besoin ; une fois autorisée, elle accompagne le scan dès le premier envoi (voir le scanner).
 let requise = false;

@@ -67,7 +67,7 @@ function ActionAppel({ seance, demarrage, onDemarrer }: { seance: SeanceVue; dem
 }
 
 /**
- * CU20/CU23 - L'enseignant voit d'abord ses classes ; une classe ouvre l'appel de la séance du jour et le suivi de
+ * CU4, CU8 - L'enseignant voit d'abord ses classes ; une classe ouvre l'appel de la séance du jour et le suivi de
  * la classe (assiduité, progression, dernières séances). `?classeId=` dans l'adresse ouvre directement une classe (recherche de la barre du haut).
  */
 export default function PageMesSeances() {
@@ -118,7 +118,7 @@ function MesClasses({ classes, moi }: { classes: Classe[]; moi?: string }) {
         indicateurs={seances ? <PastilleBandeau>{duJour === 0 ? "Aucune séance aujourd'hui" : `${duJour} séance${duJour > 1 ? "s" : ""} aujourd'hui`}</PastilleBandeau> : undefined}
         actions={<ActionBandeau href="/enseignant/fiches">Fiches à signer</ActionBandeau>}
       />
-      <PageHeader titre="Mes classes" cas="CU20 · CU23 · CU19" description="Choisissez une classe pour lancer l'appel de la séance du jour et suivre son assiduité et sa progression." />
+      <PageHeader titre="Mes classes" cas="CU4 · CU8 · CU12" description="Choisissez une classe pour lancer l'appel de la séance du jour et suivre son assiduité et sa progression." />
 
       {maintenant && (
         <Card className="mb-6 flex flex-wrap items-center gap-4 border-accent/30 bg-accent/5 ring-2 ring-accent/30">
@@ -164,7 +164,7 @@ function MesClasses({ classes, moi }: { classes: Classe[]; moi?: string }) {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-semibold text-ink">{c.nom}</p>
                       <p className="text-xs text-ink-muted">
-                        {c.ues.length} UE · {aujourdhuiIci === 0 ? "pas de cours aujourd'hui" : `${aujourdhuiIci} séance${aujourdhuiIci > 1 ? "s" : ""} aujourd'hui`}
+                        {c.ues.length} ECUE · {aujourdhuiIci === 0 ? "pas de cours aujourd'hui" : `${aujourdhuiIci} séance${aujourdhuiIci > 1 ? "s" : ""} aujourd'hui`}
                       </p>
                     </div>
                     <ChevronRight size={18} className="mt-1 shrink-0 text-ink-muted transition group-hover:translate-x-0.5 group-hover:text-accent" aria-hidden />
@@ -229,11 +229,11 @@ function TableauClasse({ classe, moi, ueInitiale }: { classe: Classe; moi?: stri
       <Link href="/enseignant/seances" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-accent">
         <ArrowLeft size={15} aria-hidden /> Mes classes
       </Link>
-      <PageHeader titre={classe.nom} cas="CU20 · CU23 · CU27" description="L'appel du jour et le suivi de vos cours avec cette classe." />
+      <PageHeader titre={classe.nom} cas="CU4 · CU8 · CU15" description="L'appel du jour et le suivi de vos cours avec cette classe." />
 
       {classe.ues.length > 1 && (
         <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Filtrer par unité d'enseignement">
-          {[{ id: "", nom: "Toutes les UE" }, ...classe.ues].map((ue) => (
+          {[{ id: "", nom: "Tous les ECUE" }, ...classe.ues].map((ue) => (
             <button
               key={ue.id || "toutes"}
               type="button"

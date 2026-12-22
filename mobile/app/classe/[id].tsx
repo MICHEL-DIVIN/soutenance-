@@ -25,7 +25,7 @@ type Etudiant = AssiduiteCours["etudiants"][number];
 const absencesNonJustifiees = (e: Etudiant) => Object.values(e.cellules).filter((c) => c?.statut === "absent").length;
 
 /**
- * CU20/CU23/CU27 - L'écran d'une classe (depuis l'accueil ou l'onglet Classes) : d'abord l'appel du jour, puis les UE
+ * CU4, CU8, CU15 - L'écran d'une classe (depuis l'accueil ou l'onglet Classes) : d'abord l'appel du jour, puis les UE
  * que l'enseignant y assure (taux de présence de chacune ; en toucher une restreint la suite à cette UE), puis le suivi
  * de la classe depuis le début du semestre (présence, étudiants à suivre, progression du programme, dernières séances).
  */
@@ -111,7 +111,7 @@ export default function ClasseScreen() {
       )}
 
       <View style={styles.section}>
-        <SectionHeader title="Mes UE dans cette classe" actionLabel={ueId ? "Toutes" : undefined} onAction={ueId ? () => setUeId("") : undefined} />
+        <SectionHeader title="Mes ECUE dans cette classe" actionLabel={ueId ? "Toutes" : undefined} onAction={ueId ? () => setUeId("") : undefined} />
         <SubjectGrid
           items={tauxParUe}
           selection={ueChoisie?.code}
@@ -119,7 +119,7 @@ export default function ClasseScreen() {
             const u = classe.ues.find((x) => x.code === ue.code);
             if (u) setUeId(ueId === u.id ? "" : u.id);
           }}
-          legende={classe.ues.length > 1 ? "Pourcentage : présence ce semestre. Touchez une UE pour n'afficher qu'elle ci-dessous." : "Pourcentage : présence ce semestre."}
+          legende={classe.ues.length > 1 ? "Pourcentage : présence ce semestre. Touchez un ECUE pour n'afficher que lui ci-dessous." : "Pourcentage : présence ce semestre."}
         />
       </View>
 
@@ -129,7 +129,7 @@ export default function ClasseScreen() {
         {!assiduite && !erreur && <SqueletteLignes lignes={2} />}
         {assiduite && (
           <>
-            <Text style={styles.periode}>{ueChoisie ? "Cette UE, depuis le début du semestre" : "Depuis le début du semestre"}</Text>
+            <Text style={styles.periode}>{ueChoisie ? "Cet ECUE, depuis le début du semestre" : "Depuis le début du semestre"}</Text>
             <TuilesChiffres
               tuiles={[
                 { valeur: tauxMoyen === null ? "–" : `${tauxMoyen}%`, libelle: "présence", couleur: tauxMoyen === null ? undefined : couleurPresence(tauxMoyen) },

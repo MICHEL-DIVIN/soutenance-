@@ -90,7 +90,7 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
           {chapitres.length ? (
             <SelecteurChapitres chapitres={chapitres} selection={chapitreIds} onChange={setChapitreIds} />
           ) : (
-            <p className="text-sm text-ink-muted">Aucun chapitre n&apos;est encore défini pour cette UE : décrivez simplement le contenu ci-dessous.</p>
+            <p className="text-sm text-ink-muted">Aucun chapitre n&apos;est encore défini pour cet ECUE : décrivez simplement le contenu ci-dessous.</p>
           )}
         </FormField>
         <FormField label="Contenu réellement traité">
@@ -112,7 +112,7 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
   );
 }
 
-/** CU5 - Rédiger et soumettre une fiche de cours (délégué, sans pouvoir sur les présences). */
+/** CU2 - Rédiger et soumettre une fiche de cours (délégué, sans pouvoir sur les présences). */
 export function FichesDelegue() {
   const { donnees, erreur, nature, recharger } = useDonnees<SeanceVue[]>("delegue/seances");
   const [onglet, setOnglet] = useState<Onglet>("a_rediger");
@@ -130,7 +130,7 @@ export function FichesDelegue() {
     <div>
       <PageHeader
         titre="Fiches de cours"
-        cas="CU5"
+        cas="CU2"
         description="En tant que délégué, documentez le contenu réellement traité à chaque séance effectuée de votre classe. L'enseignant la signera ou la contestera."
       />
       <div className="mb-5">

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /**
- * File d'attente locale des scans tentés hors ligne (CU17 hors ligne) - persistée le temps que le réseau
+ * File d'attente locale des scans tentés hors ligne (CU10 hors ligne) - persistée le temps que le réseau
  * revienne, puis vidée par `synchronisation.ts` via `POST pointage/scan-differe`. Même pattern qu'`AsyncStorage`
  * déjà utilisé pour la session (`lib/session.ts`) : un seul blob JSON, pas de base locale (`expo-sqlite`) -
  * le volume attendu est minime (quelques scans en attente au plus, jamais des centaines).

@@ -16,7 +16,7 @@ import { ScanController } from "./scan.controller.js";
 import { PresencesController } from "./presences.controller.js";
 import { JustificatifsController, FichiersController } from "./justificatifs.controller.js";
 
-/** CU6/16/17/18/19/20/23/28 - le module le plus sensible du plan de migration (QR, géofencing, appareil). */
+/** CU4, CU8 à CU13, CU19 - le module le plus sensible du plan de migration (QR, géofencing, appareil). */
 @Module({
   imports: [IdentityModule, AuthModule, DossierModule, PlanificationModule, SmsModule, StorageModule, TypeOrmModule.forFeature([SeanceEntity, PresenceEntity, PieceJustificatifEntity])],
   controllers: [PointageSeancesController, ScanController, PresencesController, JustificatifsController, FichiersController],

@@ -3,7 +3,7 @@ import { dechiffrerOctets } from "../common/util/chiffrement.js";
 import { genererId } from "../common/util/id-generator.js";
 import { TABLES_NON_SAUVEGARDEES } from "../systeme/systeme.service.js";
 
-/** Contenu d'une sauvegarde eduKa (CU48, RG45) : la version du schéma et toutes les lignes, table par table. */
+/** Contenu d'une sauvegarde eduKa (RG45) : la version du schéma et toutes les lignes, table par table. */
 export type Sauvegarde = { application: string; genereeLe: string; schema: string; tables: Record<string, Record<string, unknown>[]> };
 
 export type ResultatRestauration = { tables: number; lignes: number; parTable: Record<string, number> };

@@ -34,7 +34,7 @@ export function ClassesGrid({ classes, onPress }: { classes: ClasseResume[]; onP
             key={c.id}
             onPress={() => onPress(c)}
             accessibilityRole="button"
-            accessibilityLabel={`Classe ${c.nom}, ${c.ues.length} UE, ${c.taux === null ? "aucune séance" : `${c.taux} % de présence`}`}
+            accessibilityLabel={`Classe ${c.nom}, ${c.ues.length} ECUE, ${c.taux === null ? "aucune séance" : `${c.taux} % de présence`}`}
             style={({ pressed }) => [styles.carte, c.appelEnCours && { borderColor: colors.primary, borderWidth: 2 }, pressed && styles.appui]}
           >
             <View style={styles.haut}>
@@ -57,7 +57,7 @@ export function ClassesGrid({ classes, onPress }: { classes: ClasseResume[]; onP
           </Pressable>
         );
       })}
-      <Text style={styles.legende}>Pourcentage : présence de vos séances ce semestre. Touchez une classe pour l&apos;appel et ses UE.</Text>
+      <Text style={styles.legende}>Pourcentage : présence de vos séances ce semestre. Touchez une classe pour l&apos;appel et ses ECUE.</Text>
     </View>
   );
 }

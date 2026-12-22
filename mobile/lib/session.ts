@@ -68,11 +68,11 @@ export function useSession() {
 }
 
 /**
- * Identifiant unique de cette installation, associé au compte à l'activation (CU24)
- * et contrôlé à chaque scan (CU17) : il ne change pas tant que l'app n'est pas réinstallée.
+ * Identifiant unique de cette installation, associé au compte à l'activation
+ * et contrôlé à chaque scan (CU10) : il ne change pas tant que l'app n'est pas réinstallée.
  */
 /**
- * Description lisible de ce téléphone (marque, modèle, système), envoyée à l'activation (CU24) : elle figure
+ * Description lisible de ce téléphone (marque, modèle, système), envoyée à l'activation : elle figure
  * dans le SMS de confirmation et sur la page Comptes de la Scolarité. Rien de secret : ce sont les informations
  * que n'importe quelle application lit, et l'identifiant d'installation reste à part.
  */

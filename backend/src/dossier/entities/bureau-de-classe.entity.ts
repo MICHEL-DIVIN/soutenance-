@@ -7,10 +7,10 @@ export const ROLE_BUREAU = ["delegue", "sous_delegue"] as const;
 export type RoleBureau = (typeof ROLE_BUREAU)[number];
 
 /**
- * Porte `BureauDeClasse` de `lib/domain.ts` (CU15). Table append-only : une élection n'écrase jamais la
+ * Porte `BureauDeClasse` de `lib/domain.ts` (CU7). Table append-only : une élection n'écrase jamais la
  * précédente, « qui est en exercice » se dérive en prenant la plus récente `dateElection` par
  * (classe, année, rôle) - voir `BureauService.detenteurActuel`. Posé ici (comme `InscriptionEntity`) pour les
- * seuls besoins de lecture du module Suivi (CU5 : un délégué doit avoir un mandat actif pour soumettre une
+ * seuls besoins de lecture du module Suivi (CU2 : un délégué doit avoir un mandat actif pour soumettre une
  * fiche) ; la gestion complète des élections reste à construire dans la passe Dossier.
  */
 @Entity({ name: "bureaux_de_classe" })

@@ -129,9 +129,11 @@ export function EnteteFicheEtudiant({ dossier, recharger, cas, actions }: { doss
                 <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
                   {dossier.prenom} {dossier.nom}
                 </h1>
-                <span className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide text-ink-muted" title="Cas d'utilisation réalisé">
-                  {cas}
-                </span>
+                {cas && (
+                  <span className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide text-ink-muted" title="Cas d'utilisation réalisé">
+                    {cas}
+                  </span>
+                )}
               </div>
               <p className="mt-0.5 font-mono text-sm text-ink-muted">{dossier.matricule}</p>
               {/* Étiquettes d'état, lisibles d'un coup d'œil */}

@@ -35,7 +35,7 @@ function indexJourInitial(aujourdhui: string) {
   return index <= 4 ? index : 0;
 }
 
-/** CU2 - Consulter son emploi du temps : mise en page timeline d'origine, sur les vraies séances. */
+/** CU5 - Consulter son emploi du temps : mise en page timeline d'origine, sur les vraies séances. */
 export default function EmploiDuTempsEtudiant() {
   const { profil } = useSession();
   const aujourdhui = dateISO();
@@ -60,7 +60,7 @@ export default function EmploiDuTempsEtudiant() {
   const semestreDuCycle = classeInfo && referentiel ? semestreCourantDuCycle(referentiel, cycleDuNiveau(classeInfo.niveau)) : null;
   const semestre = classeInfo && semestreDuCycle ? (libelleSemestreLmd(classeInfo.niveau, semestreDuCycle.ordre) ?? semestreDuCycle.libelle) : undefined;
   const semaineCourante = semaineDebut === lundiDe(dateISO());
-  // Les compteurs ne comptent que les séances qui auront lieu ; la liste du jour, elle, signale aussi les annulées et les reportées (CU2, étape 4).
+  // Les compteurs ne comptent que les séances qui auront lieu ; la liste du jour, elle, signale aussi les annulées et les reportées (CU5, étape 4).
   const parJour = (iso: string) => (seances ?? []).filter((s) => s.date === iso && s.statut !== "annulee").sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   const seancesDuJour = (seances ?? []).filter((s) => s.date === dateSelectionnee).sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   const totalSemaine = jours.reduce((n, j) => n + parJour(j).length, 0);

@@ -5,33 +5,33 @@ import { AdministrationService } from "./services/administration.service.js";
 import { AttribuerRoleDto, CreerPersonnelDto } from "./dto/administration.dto.js";
 import type { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
 
-/** Administrateur uniquement : gestion des comptes et des droits (CU40 à CU43) et des connexions (CU46).
+/** Administrateur uniquement : gestion des comptes et des droits et des connexions.
  * Chaque action qui change quelque chose est inscrite au journal (RG41). */
 @Roles("administrateur")
 @Controller("administration")
 export class AdministrationController {
   constructor(private readonly administration: AdministrationService) {}
 
-  /** CU40 : consulter tous les comptes. */
+  /** Consulter tous les comptes. */
   @Get("comptes")
   lister(@Query("recherche") recherche?: string) {
     return this.administration.listerComptes(recherche);
   }
 
-  /** CU41 : créer un compte du service de la scolarité ou du service pédagogique. */
+  /** Créer un compte de la division de la scolarité ou de la division des affaires pédagogiques. */
   @Post("personnel")
   @HttpCode(HttpStatus.CREATED)
   creerPersonnel(@Body() corps: CreerPersonnelDto, @CurrentUser() auteur: UtilisateurEntity) {
     return this.administration.creerPersonnel(corps, auteur);
   }
 
-  /** CU42 : donner ou retirer un rôle administratif à un enseignant. */
+  /** Donner ou retirer un rôle administratif à un enseignant. */
   @Patch("enseignants/:id/role")
   attribuerRole(@Param("id") id: string, @Body() corps: AttribuerRoleDto, @CurrentUser() auteur: UtilisateurEntity) {
     return this.administration.attribuerRole(id, corps.roleAdministratif, auteur);
   }
 
-  /** CU43 : suspendre ou réactiver un compte. */
+  /** Suspendre ou réactiver un compte. */
   @Post("comptes/:id/suspension")
   @HttpCode(HttpStatus.OK)
   async suspendre(@Param("id") id: string, @CurrentUser() auteur: UtilisateurEntity) {
@@ -46,7 +46,7 @@ export class AdministrationController {
     return { ok: true };
   }
 
-  /** CU46 : fermer les sessions d'un compte ; CU56 : réinitialiser son mot de passe. */
+  /** Fermer les sessions d'un compte ; réinitialiser son mot de passe. */
   @Get("comptes/:id/sessions")
   sessions(@Param("id") id: string) {
     return this.administration.sessionsDe(id);
@@ -66,7 +66,7 @@ export class AdministrationController {
     return { ok: true };
   }
 
-  // CU56 : réinitialiser le mot de passe d'un compte.
+  // Réinitialiser le mot de passe d'un compte.
   @Post("comptes/:id/mot-de-passe")
   @HttpCode(HttpStatus.OK)
   async reinitialiserMotDePasse(@Param("id") id: string, @CurrentUser() auteur: UtilisateurEntity) {

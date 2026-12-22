@@ -112,10 +112,10 @@ describe("Intégrité des données (e2e)", () => {
 
     departementId = (await http().post("/departements").set("Cookie", dir).send({ nom: `Département ${x}` }).expect(201)).body.id;
     ids.departements.push(departementId);
-    classeId = (await http().post("/classes").set("Cookie", dir).send({ codeMatricule: "LC", nom: `Classe ${x}`, filiere: "GL", niveau: "L1", departementId }).expect(201)).body.id;
-    autreClasseId = (await http().post("/classes").set("Cookie", dir).send({ codeMatricule: "LC", nom: `Autre classe ${x}`, filiere: "GL", niveau: "L2", departementId }).expect(201)).body.id;
+    classeId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Classe ${x}`, filiere: "GL", niveau: "L1", departementId }).expect(201)).body.id;
+    autreClasseId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Autre classe ${x}`, filiere: "GL", niveau: "L2", departementId }).expect(201)).body.id;
     ids.classes.push(classeId, autreClasseId);
-    salleId = (await http().post("/salles").set("Cookie", dir).send({ nom: `Salle ${x}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
+    salleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `Salle ${x}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
     ids.salles.push(salleId);
     ueId = (await http().post("/ues").set("Cookie", dir).send({ nom: `UE ${x}`, volumeHoraire: 30, semestreLmd: 1, departementId, titulaireId: enseignantId }).expect(201)).body.id;
     ids.ues.push(ueId);
@@ -157,13 +157,13 @@ describe("Intégrité des données (e2e)", () => {
       await http().patch(`/departements/${autre}`).set("Cookie", dir).send({ nom: `departement ${x}` }).expect(409);
     });
     it("refuse classe, salle et UE en double", async () => {
-      await http().post("/classes").set("Cookie", dir).send({ codeMatricule: "LC", nom: `classe  ${x}`, filiere: "X", niveau: "L1", departementId }).expect(409);
-      await http().post("/salles").set("Cookie", dir).send({ nom: `SALLE ${x}`, capacite: 10, batiment: "B" }).expect(409);
+      await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `classe  ${x}`, filiere: "X", niveau: "L1", departementId }).expect(409);
+      await http().post("/salles").set("Cookie", sco).send({ nom: `SALLE ${x}`, capacite: 10, batiment: "B" }).expect(409);
       await http().post("/ues").set("Cookie", dir).send({ nom: `ue ${x}`, volumeHoraire: 10, semestreLmd: 1, departementId }).expect(409);
     });
     it("refuse un libellé vide ou sans lettre ni chiffre", async () => {
       await http().post("/departements").set("Cookie", dir).send({ nom: "    " }).expect(400);
-      await http().post("/salles").set("Cookie", dir).send({ nom: "---", capacite: 10, batiment: "B" }).expect(400);
+      await http().post("/salles").set("Cookie", sco).send({ nom: "---", capacite: 10, batiment: "B" }).expect(400);
     });
     it("ne laisse passer qu'une création sur dix requêtes simultanées identiques", async () => {
       const nom = `Simultané ${x}`;
@@ -177,7 +177,7 @@ describe("Intégrité des données (e2e)", () => {
 
   describe("références vérifiées avant l'écriture", () => {
     it("répond 404 pour une référence inconnue, jamais 500", async () => {
-      await http().post("/classes").set("Cookie", dir).send({ codeMatricule: "LC", nom: `Orpheline ${x}`, filiere: "X", niveau: "L1", departementId: "dep_inconnu" }).expect(404);
+      await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Orpheline ${x}`, filiere: "X", niveau: "L1", departementId: "dep_inconnu" }).expect(404);
       await http().post("/chapitres").set("Cookie", dir).send({ ueId: "ue_inconnue", titre: "T", objectifPedagogique: "O", ordre: 0 }).expect(404);
       await http().post("/semestres").set("Cookie", dir).send({ anneeId: "ann_inconnue", libelle: "S", cycle: "licence", ordre: 1, dateDebut: "2091-01-01", dateFin: "2091-06-01" }).expect(404);
     });
@@ -245,7 +245,7 @@ describe("Intégrité des données (e2e)", () => {
       await http().patch(`/ues/${ueId}`).set("Cookie", dir).send({ semestreLmd: null }).expect(400);
       await http().patch(`/ues/${ueId}`).set("Cookie", dir).send({ semestreLmd: 1 }).expect(200);
       // Même garde côté classe : la L1 ne peut pas devenir une L3 tant qu'elle suit une UE de S1.
-      await http().patch(`/classes/${classeId}`).set("Cookie", dir).send({ niveau: "L3" }).expect(409);
+      await http().patch(`/classes/${classeId}`).set("Cookie", sco).send({ niveau: "L3" }).expect(409);
     });
     it("rattache l'enseignant à un département et filtre la charge par année et période", async () => {
       await http().post("/enseignants").set("Cookie", dir).send({ nom: "N", prenom: "P", contact: "+242061234567", specialite: "X" }).expect(400);

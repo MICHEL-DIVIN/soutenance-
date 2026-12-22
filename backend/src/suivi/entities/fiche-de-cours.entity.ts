@@ -7,7 +7,7 @@ import { ChapitreEntity } from "../../planification/entities/chapitre.entity.js"
 import { STATUT_SIGNATURE, type StatutSignature } from "./enums.js";
 import type { SignatureManuscrite } from "../signature.js";
 
-/** Porte `FicheDeCours` de `lib/domain.ts` (CU5, 7, 8, 30, 33). Une fiche par séance (rédigée par le délégué,
+/** Porte `FicheDeCours` de `lib/domain.ts` (CU2, CU3, CU6, CU21, CU23). Une fiche par séance (rédigée par le délégué,
  * signée par l'enseignant). */
 /** Une seule fiche par séance, garantie par la base même entre deux soumissions simultanées. */
 @Entity({ name: "fiches_de_cours" })
@@ -65,7 +65,7 @@ export class FicheDeCoursEntity {
   })
   chapitres!: ChapitreEntity[];
 
-  /** Tracé manuscrit (CU7) et empreinte qui le lie au contenu signé - absents avant la signature. */
+  /** Tracé manuscrit (CU3) et empreinte qui le lie au contenu signé - absents avant la signature. */
   @Column("jsonb", { nullable: true })
   signature!: SignatureManuscrite | null;
 

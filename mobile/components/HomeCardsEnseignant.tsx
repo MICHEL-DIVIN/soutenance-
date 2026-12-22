@@ -23,7 +23,7 @@ function tonPoint(taux: number) {
   return colors.danger;
 }
 
-/** CU27 - Assiduité de mes cours : taux de présence du semestre et rail des dernières séances effectuées. */
+/** CU15 - Assiduité de mes cours : taux de présence du semestre et rail des dernières séances effectuées. */
 export function AssiduiteCoursCard({
   semestre,
   taux,
@@ -77,7 +77,7 @@ export function AssiduiteCoursCard({
 const FRAME = 50;
 const CORNER = 14;
 
-/** CU7 - Fiches de cours à signer, rédigées par les délégués. */
+/** CU3 - Fiches de cours à signer, rédigées par les délégués. */
 export function FichesASignerCard({ nombre, items, onPress }: { nombre: number; items: { ue: string; quand: string }[]; onPress: () => void }) {
   const aucune = nombre === 0;
   const [largeurCarte, surLayout] = useCardWidth();

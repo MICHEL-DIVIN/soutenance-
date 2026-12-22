@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /**
- * Détection de connectivité (CU17/18 hors ligne) - version JS pure, réactive plutôt que proactive.
+ * Détection de connectivité (CU9, CU10 hors ligne) - version JS pure, réactive plutôt que proactive.
  *
  * `@react-native-community/netinfo` (détection native, temps réel) a dû être retiré temporairement : c'est un
  * module natif, il casse le client de développement actuel tant qu'il n'a pas été recompilé (voir

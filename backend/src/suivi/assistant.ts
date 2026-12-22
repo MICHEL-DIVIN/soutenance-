@@ -1,0 +1,312 @@
+/**
+ * CU25 - Interroger l'assistant sur l'avancement d'un cours.
+ *
+ * L'assistant ne devine rien et n'appelle aucun service extérieur : il repère dans la question le cours (ECUE)
+ * et la classe visés, puis rédige sa réponse à partir des chiffres de l'avancement (CU23), qui viennent des
+ * seules fiches de cours signées. La prédiction compare le rythme déjà constaté (part du programme traitée par
+ * heure de cours) aux heures de séances encore prévues à l'emploi du temps.
+ *
+ * Fonctions pures, sans base de données : le service leur passe les lignes d'avancement déjà calculées.
+ */
+
+/** Une ligne d'avancement (un ECUE dans une classe), complétée des heures de séances encore prévues. */
+export type LigneAssistant = {
+  classe: { id: string; nom: string; niveau?: string | null };
+  ue: { id: string; code: string; nom: string; volumeHoraire: number };
+  enseignant: string;
+  taux: number;
+  heuresEffectuees: number;
+  chapitresNonTraites: number;
+  chapitresTotal: number;
+  seancesEffectuees: number;
+  seancesNonDocumentees: number;
+  fichesEnAttente: number;
+  fichesContestees: number;
+  heuresRestantesPrevues: number;
+};
+
+export type ReponseAssistant = { paragraphes: string[]; suggestions: string[] };
+
+/** Même seuil que le tableau d'avancement (`web/lib/progression.ts`) : en deçà, l'écart tient à l'arrondi. */
+export const SEUIL_RETARD_POINTS = 15;
+
+/** Mots qui ne désignent ni un cours ni une classe : ils sont ignorés pour la recherche. */
+const MOTS_VIDES = new Set(
+  (
+    "a au aux avec ce ces cet cette comment combien dans de des du elle en est et il je la le les leur ma mes mon " +
+    "ne nous on ou par pas pour quand que quel quelle quelles quels qui sa se ses son sont sur ta tes ton tu un une " +
+    "vous va vont etre ete fait faite faits faites dit dire peux peut pourrais pourriez donne donner montre montrer " +
+    "ou est en point etat ecue ue cours cour matiere programme programmes avancement avance avancer progression " +
+    "chapitre chapitres retard retards fini finir finira termine terminer terminera fin classe classes niveau " +
+    "semestre annee heure heures seance seances temps rythme bien encore deja combien aujourd hui moment situation"
+  ).split(/\s+/),
+);
+
+/** Minuscules, sans accents ; « Licence 2 » devient « l2 » et « Master 1 » « m1 », comme les niveaux des classes. */
+export function normaliser(texte: string): string[] {
+  return texte
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/\blicence\s*([1-3])\b/g, "l$1")
+    .replace(/\bmaster\s*([12])\b/g, "m$1")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+}
+
+const significatifs = (mots: string[]) => mots.filter((m) => m.length >= 3 && !MOTS_VIDES.has(m));
+
+/** « reseau » et « reseaux », « systeme » et « systemes » se valent : on compare les cinq premières lettres. */
+function memeMot(a: string, b: string): boolean {
+  if (a === b) return true;
+  return a.length >= 5 && b.length >= 5 && a.slice(0, 5) === b.slice(0, 5);
+}
+
+/** Retire de `restants` les mots de la question qui correspondent à `cibles`, et renvoie leur nombre. */
+function consommer(restants: string[], cibles: string[]): number {
+  let trouves = 0;
+  for (const cible of cibles) {
+    const i = restants.findIndex((m) => memeMot(m, cible));
+    if (i >= 0) {
+      restants.splice(i, 1);
+      trouves++;
+    }
+  }
+  return trouves;
+}
+
+function meilleurs<T>(candidats: { valeur: T; score: number }[]): T[] {
+  const max = Math.max(0, ...candidats.map((c) => c.score));
+  return max === 0 ? [] : candidats.filter((c) => c.score === max).map((c) => c.valeur);
+}
+
+/** Les ECUE et les classes que la question désigne (listes vides si rien ne correspond). */
+export function comprendre(question: string, lignes: LigneAssistant[]) {
+  const mots = normaliser(question);
+  const ues = [...new Map(lignes.map((l) => [l.ue.id, l.ue])).values()];
+  const classes = [...new Map(lignes.map((l) => [l.classe.id, l.classe])).values()];
+
+  const scoresUe = ues.map((ue) => {
+    const restants = significatifs(mots);
+    const code = normaliser(ue.code).join("");
+    const parCode = code.length >= 3 && mots.some((m) => m === code) ? 5 : 0;
+    return { valeur: ue.id, score: parCode + consommer(restants, significatifs(normaliser(ue.nom))) };
+  });
+  const ueIds = meilleurs(scoresUe);
+
+  // Les mots déjà pris par le nom du cours ne servent pas une seconde fois à trouver la classe
+  // (un ECUE « Réseaux » ne doit pas désigner à lui seul la classe « L2 Réseaux et Télécoms »).
+  const restantsClasse = mots.filter((m) => m.length >= 2 && !MOTS_VIDES.has(m));
+  for (const id of ueIds.slice(0, 1)) consommer(restantsClasse, significatifs(normaliser(ues.find((u) => u.id === id)!.nom)));
+  const scoresClasse = classes.map((c) => {
+    const restants = [...restantsClasse];
+    const motsClasse = [...new Set([...normaliser(c.nom), ...(c.niveau ? [c.niveau.toLowerCase()] : [])])].filter((m) => m.length >= 2 && !MOTS_VIDES.has(m));
+    return { valeur: c.id, score: consommer(restants, motsClasse) };
+  });
+  const classeIds = meilleurs(scoresClasse);
+
+  return { ueIds, classeIds, parleDeRetard: mots.some((m) => m.startsWith("retard")) };
+}
+
+const pluriel = (n: number, singulier: string, plurielForme: string) => `${n} ${n > 1 ? plurielForme : singulier}`;
+const heures = (h: number) => `${String(Math.round(h * 10) / 10).replace(".", ",")} h`;
+
+/** Points de retard : part des heures déjà passées moins part du programme traitée (0 sous le seuil). */
+export function retard(l: Pick<LigneAssistant, "taux" | "heuresEffectuees" | "ue">): number {
+  if (l.ue.volumeHoraire <= 0 || l.heuresEffectuees <= 0) return 0;
+  const partHoraire = Math.min(100, (l.heuresEffectuees / l.ue.volumeHoraire) * 100);
+  const ecart = Math.round(partHoraire - l.taux);
+  return ecart >= SEUIL_RETARD_POINTS ? ecart : 0;
+}
+
+/** « À ce rythme… » : le cours sera-t-il fini avec les séances encore prévues ? */
+export function prediction(l: LigneAssistant): string {
+  if (l.chapitresTotal === 0) return "Le programme de ce cours n'a pas encore de chapitres : je ne peux pas prévoir sa fin.";
+  if (l.taux >= 100) return "Tout le programme est traité.";
+  const reste = l.heuresRestantesPrevues;
+  if (l.heuresEffectuees <= 0 || l.taux <= 0) {
+    return reste > 0 ? `Le programme n'a pas encore commencé. Il reste ${heures(reste)} de séances prévues.` : "Le programme n'a pas encore commencé et aucune séance n'est prévue.";
+  }
+  const besoin = Math.ceil((100 - l.taux) / (l.taux / l.heuresEffectuees));
+  if (reste >= besoin) {
+    return `À ce rythme, il faut encore environ ${heures(besoin)} pour finir le programme. Il reste ${heures(reste)} de séances prévues : il sera fini à temps.`;
+  }
+  return `À ce rythme, il faut encore environ ${heures(besoin)} pour finir le programme, mais il ne reste que ${heures(reste)} de séances prévues : il ne sera pas fini à temps (il manque environ ${heures(besoin - reste)}).`;
+}
+
+/** Réponse complète sur un cours dans une classe. */
+export function decrire(l: LigneAssistant, avecEnseignant: boolean): string[] {
+  const paragraphes = [`${l.ue.nom} en ${l.classe.nom} : ${l.taux} % du programme est traité.`];
+  if (l.chapitresTotal > 0) {
+    const abordes = l.chapitresTotal - l.chapitresNonTraites;
+    paragraphes.push(`${pluriel(abordes, "chapitre abordé", "chapitres abordés")} sur ${l.chapitresTotal}, ${pluriel(l.chapitresNonTraites, "pas encore commencé", "pas encore commencés")}.`);
+  }
+  paragraphes.push(`${heures(l.heuresEffectuees)} faites sur ${heures(l.ue.volumeHoraire)} prévues, en ${pluriel(l.seancesEffectuees, "séance", "séances")}.${avecEnseignant ? ` Enseignant : ${l.enseignant}.` : ""}`);
+  const points = retard(l);
+  if (points > 0) {
+    const partHoraire = Math.round(Math.min(100, (l.heuresEffectuees / l.ue.volumeHoraire) * 100));
+    paragraphes.push(`Le cours a ${points} points de retard : ${partHoraire} % des heures sont passées, mais seulement ${l.taux} % du programme est traité.`);
+  } else if (l.heuresEffectuees > 0) {
+    paragraphes.push("Le programme avance au même rythme que les heures : pas de retard.");
+  }
+  paragraphes.push(prediction(l));
+  if (l.fichesEnAttente > 0) {
+    paragraphes.push(l.fichesEnAttente > 1 ? `${l.fichesEnAttente} fiches de cours attendent la signature de l'enseignant : elles ne comptent pas encore.` : "Une fiche de cours attend la signature de l'enseignant : elle ne compte pas encore.");
+  }
+  if (l.fichesContestees > 0) paragraphes.push(`${pluriel(l.fichesContestees, "fiche contestée doit", "fiches contestées doivent")} être reprise${l.fichesContestees > 1 ? "s" : ""} par le délégué.`);
+  if (l.seancesNonDocumentees > 0) paragraphes.push(`${pluriel(l.seancesNonDocumentees, "séance faite n'a", "séances faites n'ont")} pas de fiche de cours.`);
+  return paragraphes;
+}
+
+const question = (l: LigneAssistant) => `Où en est ${l.ue.nom} en ${l.classe.nom} ?`;
+const resume = (l: LigneAssistant) => {
+  const points = retard(l);
+  return `${l.ue.nom} en ${l.classe.nom} : ${l.taux} %${points > 0 ? `, ${points} points de retard` : ""}.`;
+};
+const QUESTION_RETARD = "Quels cours sont en retard ?";
+
+/** Répond à la question, dans le périmètre des lignes reçues (les cours de l'enseignant, ou tous pour la division). */
+export function repondre(texte: string, lignes: LigneAssistant[], avecEnseignant: boolean): ReponseAssistant {
+  if (lignes.length === 0) {
+    return { paragraphes: ["Aucun cours n'est encore planifié dans votre périmètre : je n'ai rien à analyser pour le moment."], suggestions: [] };
+  }
+  const { ueIds, classeIds, parleDeRetard } = comprendre(texte, lignes);
+  const parRetard = [...lignes].sort((a, b) => retard(b) - retard(a) || a.taux - b.taux);
+
+  if (ueIds.length > 0) {
+    const duCours = lignes.filter((l) => ueIds.includes(l.ue.id));
+    const choisies = classeIds.length ? duCours.filter((l) => classeIds.includes(l.classe.id)) : duCours;
+    if (choisies.length === 0) {
+      return {
+        paragraphes: [`Ce cours n'est pas enseigné dans cette classe. Il l'est en : ${[...new Set(duCours.map((l) => l.classe.nom))].join(", ")}.`],
+        suggestions: duCours.slice(0, 3).map(question),
+      };
+    }
+    if (choisies.length === 1) {
+      const l = choisies[0];
+      const autres = duCours.filter((x) => x !== l).slice(0, 2).map(question);
+      return { paragraphes: decrire(l, avecEnseignant), suggestions: [...autres, QUESTION_RETARD] };
+    }
+    return {
+      paragraphes: [`J'ai trouvé ${choisies.length} cours qui correspondent. Précisez la classe pour avoir le détail :`, ...choisies.slice(0, 8).map(resume)],
+      suggestions: choisies.slice(0, 4).map(question),
+    };
+  }
+
+  if (classeIds.length > 0) {
+    const deLaClasse = parRetard.filter((l) => classeIds.includes(l.classe.id));
+    const enRetard = deLaClasse.filter((l) => retard(l) > 0);
+    const moyenne = Math.round(deLaClasse.reduce((t, l) => t + l.taux, 0) / deLaClasse.length);
+    const noms = [...new Set(deLaClasse.map((l) => l.classe.nom))].join(", ");
+    return {
+      paragraphes: [
+        `${noms} : ${pluriel(deLaClasse.length, "cours suivi", "cours suivis")}, ${moyenne} % du programme traité en moyenne.`,
+        enRetard.length ? `${pluriel(enRetard.length, "cours a", "cours ont")} du retard :` : "Aucun cours n'a de retard notable dans cette classe.",
+        ...enRetard.slice(0, 6).map(resume),
+      ],
+      suggestions: (enRetard.length ? enRetard : deLaClasse).slice(0, 3).map(question),
+    };
+  }
+
+  if (parleDeRetard) {
+    const enRetard = parRetard.filter((l) => retard(l) > 0);
+    if (enRetard.length === 0) {
+      return { paragraphes: ["Aucun cours n'a de retard notable : partout, le programme avance au rythme des heures faites."], suggestions: parRetard.slice(0, 2).map(question) };
+    }
+    return {
+      paragraphes: [`${pluriel(enRetard.length, "cours a", "cours ont")} du retard, du plus en retard au moins en retard :`, ...enRetard.slice(0, 6).map(resume)],
+      suggestions: enRetard.slice(0, 3).map(question),
+    };
+  }
+
+  return {
+    paragraphes: [
+      "Je réponds aux questions sur l'avancement des cours, à partir des fiches de cours signées.",
+      "Écrivez le nom d'un ECUE et, si besoin, la classe. Vous pouvez aussi demander quels cours sont en retard.",
+    ],
+    suggestions: [QUESTION_RETARD, ...parRetard.slice(0, 2).map(question)],
+  };
+}
+
+// --- Modèle de langage (CU25) : consigne, données transmises et contrôle de la réponse ---
+
+/** Consigne rédigée pour le CFI-CIRAS : le modèle reformule, il ne calcule ni n'invente rien. */
+export const CONSIGNE_MODELE = `Tu es l'assistant d'avancement d'eduKa, l'application de suivi des enseignements du CFI-CIRAS à Brazzaville.
+Tu réponds au chef de la division des affaires pédagogiques, ou à un enseignant, qui t'interroge sur l'avancement des cours.
+Règles :
+1. Réponds uniquement à partir des données fournies. Si la réponse n'y est pas, dis-le simplement.
+2. Ne modifie jamais un chiffre : recopie tels quels les pourcentages, les heures et les points de retard fournis. N'en calcule pas de nouveaux.
+3. Quand tu dis qu'un chapitre est traité, cite la fiche de cours signée qui le prouve, par sa date (par exemple « fiche du 12 novembre »).
+4. Un cours n'est en retard que si pointsDeRetard est supérieur à 0. Pour dire s'il sera fini à temps, reprends la phrase "prediction" fournie.
+5. Écris en français simple, en phrases courtes, cinq phrases au plus. Pas de titre, pas de liste, pas de tiret, pas de mise en forme.
+6. Si la question ne porte pas sur l'avancement des cours, réponds que tu ne traites que ce sujet.
+Réponds en JSON : {"paragraphes": ["...", "..."]}`;
+
+/** Le cours (dans une classe) que la question désigne sans ambiguïté, sinon `null`. */
+export function cibleUnique(texte: string, lignes: LigneAssistant[]): LigneAssistant | null {
+  const { ueIds, classeIds } = comprendre(texte, lignes);
+  if (ueIds.length === 0) return null;
+  const duCours = lignes.filter((l) => ueIds.includes(l.ue.id));
+  const choisies = classeIds.length ? duCours.filter((l) => classeIds.includes(l.classe.id)) : duCours;
+  return choisies.length === 1 ? choisies[0] : null;
+}
+
+/** Programme et fiches signées du cours visé : titres, dates et contenu traité, jamais de nom. */
+export type DetailModele = {
+  chapitres: { titre: string; statut: string }[];
+  fiches: { date: string; contenu: string; chapitres: string[] }[];
+};
+
+const LIBELLE_STATUT: Record<string, string> = { termine: "terminé", en_cours: "en cours", non_commence: "pas commencé" };
+
+/** Données envoyées au modèle : la question, les chiffres déjà calculés et, si un cours est visé, son détail. */
+export function donneesPourModele(texte: string, lignes: LigneAssistant[], cible: LigneAssistant | null, detail: DetailModele | null): string {
+  const cours = lignes.slice(0, 60).map((l) => ({
+    cours: l.ue.nom,
+    code: l.ue.code,
+    classe: l.classe.nom,
+    pourcentageTraite: l.taux,
+    pointsDeRetard: retard(l),
+    heuresFaites: l.heuresEffectuees,
+    heuresPrevuesAuProgramme: l.ue.volumeHoraire,
+    heuresDeSeancesEncorePrevues: l.heuresRestantesPrevues,
+    chapitresTotal: l.chapitresTotal,
+    chapitresPasCommences: l.chapitresNonTraites,
+    fichesEnAttenteDeSignature: l.fichesEnAttente,
+    prediction: prediction(l),
+  }));
+  const coursVise =
+    cible && detail
+      ? {
+          cours: cible.ue.nom,
+          classe: cible.classe.nom,
+          chapitres: detail.chapitres.map((c) => ({ titre: c.titre, statut: LIBELLE_STATUT[c.statut] ?? c.statut })),
+          fichesSignees: detail.fiches.slice(-20).map((f) => ({ date: f.date, contenu: f.contenu.slice(0, 400), chapitres: f.chapitres })),
+        }
+      : null;
+  return JSON.stringify({ question: texte.slice(0, 300), cours, coursVise });
+}
+
+const nombre = (s: string) => Number(s.replace(",", "."));
+
+/**
+ * Garde-fou : la réponse doit avoir la forme demandée, et tout pourcentage, nombre d'heures ou de points qu'elle
+ * cite doit figurer dans les données envoyées. Sinon `null`, et l'application répond seule.
+ */
+export function validerReponseModele(brut: unknown, donnees: string): string[] | null {
+  if (!brut || typeof brut !== "object") return null;
+  const paragraphes = (brut as { paragraphes?: unknown }).paragraphes;
+  if (!Array.isArray(paragraphes) || paragraphes.length === 0 || paragraphes.length > 6) return null;
+  if (!paragraphes.every((p) => typeof p === "string" && p.trim().length > 0 && p.length <= 700)) return null;
+  const propres = (paragraphes as string[]).map((p) => p.replace(/[*#`]/g, "").replace(/\s[—–]\s/g, ", ").trim());
+
+  const connus = new Set((donnees.match(/\d+(?:[.,]\d+)?/g) ?? []).map(nombre));
+  for (const p of propres) {
+    for (const m of p.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:%|h\b|heures?\b|points?\b)/g)) {
+      if (!connus.has(nombre(m[1]))) return null;
+    }
+  }
+  return propres;
+}

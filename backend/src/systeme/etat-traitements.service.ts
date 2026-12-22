@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 
-/** Traitements automatiques suivis par l'écran de surveillance (CU47). */
+/** Traitements automatiques suivis par l'écran de surveillance. */
 export const TRAITEMENTS = {
   cloture_seances: { libelle: "Clôture automatique des séances", frequence: "toutes les 5 secondes" },
   file_sms: { libelle: "Envoi de la file des SMS", frequence: "toutes les 5 secondes" },

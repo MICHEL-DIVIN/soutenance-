@@ -12,7 +12,7 @@ import { erreurTelephone } from "@/lib/telephone";
 // Ratio réel du PNG (1536×1024).
 const ILLUSTRATION_RATIO = 1536 / 1024;
 
-/** CU26 - Réinitialiser son mot de passe oublié, par code à usage unique envoyé par SMS. */
+/** Réinitialiser son mot de passe oublié, par code à usage unique envoyé par SMS. */
 export default function MotDePasseOublieScreen() {
   const { width } = useWindowDimensions();
   const largeurImage = Math.min(width * 0.6, 250);

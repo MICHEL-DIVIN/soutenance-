@@ -72,7 +72,7 @@ export function libelleRelatif(iso: string, aujourdhui = dateISO()) {
 
 const TOLERANCE_MS = 30 * 60_000;
 
-/** Même règle que l'API (CU23). */
+/** Même règle que l'API (CU8). */
 export function peutDemarrer(s: { statut: string; date: string; heureDebut: string; heureFin: string }, maintenant = new Date()) {
   if (s.statut !== "prevue" || s.date !== dateISO(maintenant)) return false;
   return maintenant.getTime() >= dateHeure(s.date, s.heureDebut).getTime() - TOLERANCE_MS && maintenant.getTime() < dateHeure(s.date, s.heureFin).getTime();

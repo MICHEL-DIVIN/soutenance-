@@ -30,7 +30,7 @@ export function periodeCouranteOuProchaine<T extends Periode>(periodes: T[], mai
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// CU11 : créneaux (EmploiDuTemps) et séances (Seance)
+// Créneaux (EmploiDuTemps) et séances (Seance)
 // ---------------------------------------------------------------------------------------------------------
 
 type Creneau = { heureDebut: string; heureFin: string };
@@ -44,7 +44,7 @@ export function chevauche(a: Creneau, b: Creneau): boolean {
 const JOUR_VERS_INDEX_JS: Record<string, number> = { dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6 };
 
 /**
- * Porte `genererSeances` de `lib/server/regles.ts` (matérialisation, CU11) : toutes les dates `YYYY-MM-DD`
+ * Porte `genererSeances` de `lib/server/regles.ts` (matérialisation) : toutes les dates `YYYY-MM-DD`
  * correspondant au jour de semaine du créneau, entre les bornes du semestre (incluses). Fonction pure - la
  * construction en `Date` locale (pas `new Date("YYYY-MM-DD")`, qui est UTC) évite tout décalage de fuseau.
  */
@@ -100,8 +100,7 @@ export function datesDesSeances(jour: string, dateDebutSemestre: string, dateFin
 }
 
 /** Numéro LMD du 1er semestre de chaque niveau (le 2e est `+1`) : L1→S1/S2, L2→S3/S4, L3→S5/S6, M1→S7/S8,
- * M2→S9/S10 - reproduit `lib/lmd.ts` côté web. Le doctorat (D1-D3) n'a pas de numérotation semestrielle
- * standard en LMD : `null`, l'appelant ne doit alors jamais rattacher ces classes à une parité précise. */
+ * M2→S9/S10 - reproduit `lib/lmd.ts` côté web. */
 const BASE_SEMESTRE_LMD: Partial<Record<Niveau, number>> = { L1: 1, L2: 3, L3: 5, M1: 7, M2: 9 };
 
 export function numeroSemestreLmd(niveau: Niveau, ordre: 1 | 2): number | null {
@@ -110,17 +109,16 @@ export function numeroSemestreLmd(niveau: Niveau, ordre: 1 | 2): number | null {
 }
 
 /** Une UE classée dans un semestre LMD (ex. S5) ne se place que dans une classe dont le semestre courant porte ce
- * numéro (L3 au 1er semestre du calendrier licence). UE non classée, ou classe de doctorat : toujours accepté. */
+ * numéro (L3 au 1er semestre du calendrier licence). UE non classée : toujours acceptée. */
 export function ueCompatibleAvecClasse(semestreUe: number | null | undefined, niveau: Niveau, ordre: 1 | 2): boolean {
   if (semestreUe == null) return true;
   const n = numeroSemestreLmd(niveau, ordre);
   return n === null || n === semestreUe;
 }
 
-/** CU37 : une session d'examens/rattrapage/résultats déclarée « semestres impairs » ou « pairs » (comme au
- * CFI-CIRAS) ne concerne QUE les classes dont le numéro LMD a cette parité - `null` pour le doctorat, qui
- * n'est donc jamais concerné par un événement scopé à une parité (seuls les événements `null`, ex. congé,
- * s'appliquent à tout le monde). */
+/** Une session d'examens/rattrapage/résultats déclarée « semestres impairs » ou « pairs » (comme au
+ * CFI-CIRAS) ne concerne QUE les classes dont le numéro LMD a cette parité (les événements `null`, ex.
+ * congé, s'appliquent à tout le monde). */
 export function pariteSemestreLmd(niveau: Niveau, ordre: 1 | 2): PariteSemestre | null {
   const n = numeroSemestreLmd(niveau, ordre);
   return n === null ? null : n % 2 === 1 ? "impairs" : "pairs";

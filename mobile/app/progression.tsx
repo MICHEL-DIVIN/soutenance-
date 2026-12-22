@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { AssistantAvancement } from "@/components/AssistantAvancement";
 import { BoutonExport } from "@/components/BoutonExport";
 import { AnneauProgression, CarteHero, ChiffreHero, heroStyles, RangeeChiffres } from "@/components/CarteHero";
 import { Chips } from "@/components/Chips";
@@ -130,7 +131,7 @@ function ChapitreLigne({ c, numero, dernier }: { c: ChapitreProgression; numero:
   );
 }
 
-/** CU8 - Progression des chapitres d'une UE assurée, dérivée des fiches signées ; exportable en CSV (CU29). */
+/** CU21 - Progression des chapitres d'une UE assurée, dérivée des fiches signées ; exportable en CSV (CU24). */
 export default function ProgressionScreen() {
   const { ueId: ueDemandee, classeId: classeDemandee } = useLocalSearchParams<{ ueId?: string; classeId?: string }>();
   // Le programme se lit UE par UE : l'UE est toujours choisie (la première par défaut), la classe est facultative.
@@ -152,9 +153,14 @@ export default function ProgressionScreen() {
         back
         title="Progression"
         subtitle="Chapitres prévus / traités en séance"
-        right={p ? <BoutonExport parametres={{ etat: "progression", ueId, classeId: classeValide }} onErreur={setErreurExport} /> : undefined}
+        right={
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <AssistantAvancement />
+            {p && <BoutonExport parametres={{ etat: "progression", ueId, classeId: classeValide }} onErreur={setErreurExport} />}
+          </View>
+        }
       />
-      {ues && ues.length === 0 && <EmptyState icon="book-outline" title="Aucune UE assurée" />}
+      {ues && ues.length === 0 && <EmptyState icon="book-outline" title="Aucun ECUE assuré" />}
       <ErreurChargement erreur={erreur} nature={nature} aDesDonnees={!!p} onReessayer={recharger} />
       {erreurExport && <Bandeau texte={erreurExport} ton="warning" />}
       {!!ueId && !p && !erreur && <Chargement />}
@@ -219,7 +225,7 @@ export default function ProgressionScreen() {
             </View>
           )}
           {p.chapitres.length === 0 ? (
-            <EmptyState icon="list-outline" title="Aucun chapitre au programme" text="Le service des affaires pédagogiques n'a pas encore décrit le programme de cette UE." />
+            <EmptyState icon="list-outline" title="Aucun chapitre au programme" text="La division des affaires pédagogiques n'a pas encore décrit le programme de cet ECUE." />
           ) : visibles.length === 0 ? (
             <EmptyState icon="funnel-outline" title="Aucun chapitre dans cette catégorie" />
           ) : (

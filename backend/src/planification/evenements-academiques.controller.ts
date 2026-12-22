@@ -3,7 +3,7 @@ import { Roles } from "../auth/decorators/roles.decorator.js";
 import { EvenementsAcademiquesService } from "./services/evenements-academiques.service.js";
 import { CreerEvenementAcademiqueDto, ModifierEvenementAcademiqueDto } from "./dto/evenement-academique.dto.js";
 
-/** CU37 - direction uniquement. La lecture passe par `/referentiel` (`evenementsAcademiques`), pas de GET ici. */
+/** Direction uniquement. La lecture passe par `/referentiel` (`evenementsAcademiques`), pas de GET ici. */
 @Roles("direction")
 @Controller("evenements-academiques")
 export class EvenementsAcademiquesController {
@@ -15,13 +15,13 @@ export class EvenementsAcademiquesController {
     return this.evenements.creer(dto);
   }
 
-  // CU54 : modifier un événement académique.
+  // Modifier un événement académique.
   @Patch(":id")
   modifier(@Param("id") id: string, @Body() dto: ModifierEvenementAcademiqueDto) {
     return this.evenements.modifier(id, dto);
   }
 
-  // CU55 : supprimer un événement académique.
+  // Supprimer un événement académique.
   @Delete(":id")
   @HttpCode(HttpStatus.NO_CONTENT)
   supprimer(@Param("id") id: string) {

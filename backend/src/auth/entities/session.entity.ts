@@ -23,7 +23,7 @@ export class SessionEntity {
   @Column("text")
   utilisateurId!: string;
 
-  /** Une session est supprimée avec son utilisateur (ex. CU35 suppression de compte) - contrainte FK réelle,
+  /** Une session est supprimée avec son utilisateur (ex. suppression de compte) - contrainte FK réelle,
    * ce que le datastore JSON ne pouvait pas garantir. */
   @ManyToOne(() => UtilisateurEntity, { onDelete: "CASCADE", nullable: false })
   @JoinColumn({ name: "utilisateurId" })

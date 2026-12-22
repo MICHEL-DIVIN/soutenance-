@@ -47,7 +47,7 @@ export function hacherJeton(jeton: string): string {
   return createHash("sha256").update(jeton).digest("hex");
 }
 
-/** Code de vérification à 6 chiffres (mot de passe oublié CU26, changement de téléphone CU34). */
+/** Code de vérification à 6 chiffres (mot de passe oublié, changement de téléphone). */
 export function codeUsageUnique(): string {
   return String(randomInt(0, 1_000_000)).padStart(6, "0");
 }

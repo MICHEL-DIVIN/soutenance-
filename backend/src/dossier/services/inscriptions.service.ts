@@ -47,7 +47,7 @@ export class InscriptionsService {
   }
 
   /** Étudiants actifs (actif ou redoublant) inscrits dans une classe pour une année donnée - utilisé par le
-   * module Pointage (CU17 : l'étudiant qui scanne doit être inscrit ; CU28 : qui matérialiser en absent). */
+   * module Pointage (CU10 : l'étudiant qui scanne doit être inscrit ; CU13 : qui matérialiser en absent). */
   async etudiantsInscrits(classeId: string, anneeId: string): Promise<string[]> {
     const lignes = await this.inscriptions.find({ where: { classeId, anneeId }, select: { etudiantId: true, statut: true } });
     return lignes.filter((l) => l.statut === "actif" || l.statut === "redoublant").map((l) => l.etudiantId);

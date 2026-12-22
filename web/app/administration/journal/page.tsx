@@ -31,6 +31,31 @@ const ACTIONS: { value: string; label: string }[] = [
   { value: "sauvegarde_automatique", label: "Sauvegarde automatique" },
   { value: "sauvegarde_restauree", label: "Sauvegarde restaurée" },
   { value: "annee_archivee", label: "Année académique archivée" },
+  { value: "code_activation_remis", label: "Code d'activation remis" },
+  { value: "presence_saisie", label: "Présence saisie à la main" },
+  { value: "justificatif_accepte", label: "Justificatif accepté" },
+  { value: "justificatif_refuse", label: "Justificatif refusé" },
+  { value: "inscriptions_importees", label: "Liste des inscriptions importée" },
+  { value: "creneau_ajoute", label: "Emploi du temps : créneau ajouté" },
+  { value: "creneau_modifie", label: "Emploi du temps : créneau modifié" },
+  { value: "creneau_supprime", label: "Emploi du temps : créneau supprimé" },
+  { value: "emploi_du_temps_publie", label: "Emploi du temps publié" },
+  { value: "seance_annulee", label: "Séance annulée" },
+  { value: "seance_reportee", label: "Séance reportée" },
+  { value: "salle_seance_changee", label: "Salle d'une séance changée" },
+  { value: "remplacant_affecte", label: "Remplaçant affecté" },
+  { value: "classe_ajoutee", label: "Classe ajoutée" },
+  { value: "classe_modifiee", label: "Classe modifiée" },
+  { value: "classe_supprimee", label: "Classe supprimée" },
+  { value: "salle_ajoutee", label: "Salle ajoutée" },
+  { value: "salle_modifiee", label: "Salle modifiée" },
+  { value: "salle_supprimee", label: "Salle supprimée" },
+  { value: "ue_ajoutee", label: "UE ajoutée" },
+  { value: "ue_modifiee", label: "UE modifiée" },
+  { value: "ue_supprimee", label: "UE supprimée" },
+  { value: "ecue_ajoute", label: "ECUE ajouté" },
+  { value: "ecue_modifie", label: "ECUE modifié" },
+  { value: "ecue_supprime", label: "ECUE supprimé" },
 ];
 const TON: Record<string, "danger" | "warning" | "success" | "accent" | "info" | "neutral"> = {
   compte_suspendu: "danger",
@@ -43,12 +68,22 @@ const TON: Record<string, "danger" | "warning" | "success" | "accent" | "info" |
   parametre_modifie: "info",
   annee_archivee: "info",
   sauvegarde_restauree: "warning",
+  justificatif_accepte: "success",
+  justificatif_refuse: "danger",
+  seance_annulee: "warning",
+  seance_reportee: "warning",
+  presence_saisie: "accent",
+  classe_supprimee: "danger",
+  salle_supprimee: "danger",
+  ue_supprimee: "danger",
+  ecue_supprime: "danger",
+  creneau_supprime: "danger",
 };
 
 type Filtres = { recherche: string; action: string; du: string; au: string };
 const AUCUN: Filtres = { recherche: "", action: "", du: "", au: "" };
 
-/** CU44 - Journal des actions sensibles, en lecture seule (RG41) : personne ne peut le modifier ni l'effacer. */
+/** Journal des actions de tous les utilisateurs, en lecture seule (RG41) : personne ne peut le modifier ni l'effacer. */
 export default function PageJournal() {
   const [filtres, setFiltres] = useState<Filtres>(AUCUN);
   const query = new URLSearchParams(Object.entries(filtres).filter(([, v]) => v)).toString();
@@ -60,8 +95,7 @@ export default function PageJournal() {
     <div>
       <PageHeader
         titre="Journal des actions"
-        cas="CU44"
-        description="Chaque action sensible y est inscrite : qui l'a faite, quand, et sur quel compte. Ce journal ne se modifie pas et ne s'efface pas."
+        description="Les actions de tous les utilisateurs y sont inscrites : qui a fait quoi, quand, et sur quel compte ou quel objet. Ce journal ne se modifie pas et ne s'efface pas."
       />
       <BarreFiltres>
         <div className="w-full min-w-[220px] flex-1 sm:max-w-xs">

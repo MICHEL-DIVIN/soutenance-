@@ -14,7 +14,7 @@ import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 type Filtre = "toutes" | "absences" | "a_justifier";
 
-/** CU4 - Justifier une absence, depuis l'historique de CU3 (point d'extension « absence non justifiée sélectionnée »). */
+/** CU17 - Justifier une absence, depuis l'historique de CU14 (point d'extension « absence non justifiée sélectionnée »). */
 function ModalJustification({ presence, onFermer, onSoumis }: { presence: PresenceEtudiantVue | null; onFermer: () => void; onSoumis: () => void }) {
   const notifier = useToast();
   const [motif, setMotif] = useState("");
@@ -127,7 +127,7 @@ export default function PageMesPresences() {
   const limiteDepot = (p: PresenceEtudiantVue) =>
     `${p.depotsRestants ?? 3} dépôt${(p.depotsRestants ?? 3) > 1 ? "s" : ""} possible${(p.depotsRestants ?? 3) > 1 ? "s" : ""}, jusqu'au ${new Date(p.justifiableJusquau!).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`;
 
-  /** CU4 (retrait) : le justificatif n'a pas encore été tranché par la Scolarité, l'étudiant peut encore le retirer. */
+  /** CU17 (retrait) : le justificatif n'a pas encore été tranché par la Scolarité, l'étudiant peut encore le retirer. */
   const retirerJustificatif = async (p: PresenceEtudiantVue) => {
     setRetraitEnCours(p.id);
     try {
@@ -159,7 +159,7 @@ export default function PageMesPresences() {
     <div>
       <PageHeader
         titre="Mes présences"
-        cas="CU3 · CU4"
+        cas="CU14 · CU17"
         description="Votre historique de présence séance par séance. Sélectionnez une absence non justifiée pour envoyer un justificatif."
       />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">

@@ -1,4 +1,6 @@
 import { Global, Module } from "@nestjs/common";
+import { APP_INTERCEPTOR } from "@nestjs/core";
+import { JournaliserInterceptor } from "./journaliser.js";
 import { ConfigModule } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { JournalActionEntity } from "./entities/journal-action.entity.js";
@@ -18,7 +20,7 @@ import { StorageModule } from "../storage/storage.module.js";
 @Global()
 @Module({
   imports: [ConfigModule, StorageModule, TypeOrmModule.forFeature([JournalActionEntity, ParametreEntity, UtilisateurEntity])],
-  providers: [JournalService, ParametresService, EtatTraitementsService, SystemeService],
+  providers: [JournalService, ParametresService, EtatTraitementsService, SystemeService, { provide: APP_INTERCEPTOR, useClass: JournaliserInterceptor }],
   controllers: [SystemeController],
   exports: [JournalService, ParametresService, EtatTraitementsService, SystemeService],
 })

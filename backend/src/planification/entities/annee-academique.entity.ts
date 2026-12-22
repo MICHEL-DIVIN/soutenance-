@@ -19,7 +19,7 @@ export class AnneeAcademiqueEntity {
   @Column("date")
   dateFin!: string;
 
-  /** Archivée par l'administrateur (CU48) : une année terminée qui ne se modifie plus (RG44). */
+  /** Archivée par l'administrateur : une année terminée qui ne se modifie plus (RG44). */
   @Column("timestamptz", { nullable: true })
   archiveeLe?: Date | null;
 

@@ -3,7 +3,7 @@
 import { Select } from "@/components/ui/Select";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 import type { Referentiel } from "@/lib/api-types";
-import { NIVEAUX } from "@/lib/domain";
+import { LIBELLE_NIVEAU, NIVEAUX } from "@/lib/domain";
 
 /** Filtre de classe en cascade (département → niveau → classe), partagé par les listes d'étudiants, de séances… */
 export type FiltreClasses = { departementId: string; niveau: string; classeId: string };
@@ -62,7 +62,7 @@ export function ChampsFiltreClasses({ referentiel, valeur, onChange }: { referen
       )}
       <div className="w-full min-w-[130px] sm:w-auto">
         <LibelleFiltre>Niveau</LibelleFiltre>
-        <Select className="w-full" variant="pill" value={valeur.niveau} onChange={changer("niveau")} options={[{ value: "", label: "Tous" }, ...niveaux.map((n) => ({ value: n, label: n }))]} />
+        <Select className="w-full" variant="pill" value={valeur.niveau} onChange={changer("niveau")} options={[{ value: "", label: "Tous" }, ...niveaux.map((n) => ({ value: n, label: LIBELLE_NIVEAU[n] }))]} />
       </div>
       <div className="w-full min-w-[190px] sm:w-auto">
         <LibelleFiltre>Classe</LibelleFiltre>

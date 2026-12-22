@@ -204,7 +204,7 @@ export default function PageInscriptions() {
     <div>
       <PageHeader
         titre="Inscriptions"
-        cas="CU9 · CU31"
+        cas="CU16"
         description="La liste des inscriptions tenue par la secrétaire s'importe ici ; chaque dossier réunit l'inscription annuelle, les parents, l'historique et l'assiduité."
         actions={
           <div className="flex flex-wrap gap-2">

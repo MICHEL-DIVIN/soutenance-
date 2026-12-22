@@ -17,6 +17,7 @@ import { SequenceEntity } from "../common/entities/sequence.entity.js";
 import { DepartementEntity } from "../planification/entities/departement.entity.js";
 import { ClasseEntity } from "../planification/entities/classe.entity.js";
 import { UeEntity } from "../planification/entities/ue.entity.js";
+import { UniteEnseignementEntity } from "../planification/entities/unite-enseignement.entity.js";
 import { ChapitreEntity } from "../planification/entities/chapitre.entity.js";
 import { SalleEntity } from "../planification/entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "../planification/entities/annee-academique.entity.js";
@@ -59,6 +60,7 @@ const dataSource = new DataSource({
     DepartementEntity,
     ClasseEntity,
     UeEntity,
+    UniteEnseignementEntity,
     ChapitreEntity,
     SalleEntity,
     AnneeAcademiqueEntity,

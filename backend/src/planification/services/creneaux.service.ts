@@ -24,8 +24,8 @@ const JOURS_ORDRE = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"
 type ChampsCreneau = { heureDebut: string; heureFin: string; jour: string; semestreId: string; enseignantId: string; salleId: string; classeId: string } & Validite;
 
 /**
- * CU11 : un créneau ne peut chevaucher un autre créneau du MÊME semestre et du MÊME jour partageant
- * l'enseignant, la salle ou la classe (CU10/CU12/CU13). Vérification + insertion dans la même transaction,
+ * Un créneau ne peut chevaucher un autre créneau du MÊME semestre et du MÊME jour partageant
+ * l'enseignant, la salle ou la classe. Vérification + insertion dans la même transaction,
  * sérialisées par un verrou consultatif Postgres sur `(semestreId, jour)` - sans lui, deux créations
  * concurrentes pourraient toutes deux lire "pas de conflit" avant que l'une des deux ne committe (exactement
  * la race qu'un simple `SELECT` puis `INSERT` laisserait passer).
@@ -46,7 +46,7 @@ export class CreneauxService {
     return inscription && (inscription.statut === "actif" || inscription.statut === "redoublant") ? inscription.classeId : null;
   }
 
-  /** CU11 : un créneau au brouillon n'est visible ni des étudiants ni des enseignants. Un enseignant qui cumule
+  /** Un créneau au brouillon n'est visible ni des étudiants ni des enseignants. Un enseignant qui cumule
    * un rôle administratif ne voit tous les créneaux que s'il demande le périmètre `etablissement`. */
   async lister(filtres: { semestreId?: string; classeId?: string } = {}, appelant: ContexteAppelant) {
     const qb = this.creneaux

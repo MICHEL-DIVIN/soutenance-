@@ -7,7 +7,7 @@ import { sslPourUrl } from "./ssl.js";
 import { lireSauvegarde, restaurer } from "./restauration.js";
 
 /**
- * Restaure une sauvegarde eduKa (CU48, RG45) dans la base désignée par DIRECT_URL.
+ * Restaure une sauvegarde eduKa (RG45) dans la base désignée par DIRECT_URL.
  *
  * Usage (depuis backend/, lit backend/.env) :
  *   npm run build

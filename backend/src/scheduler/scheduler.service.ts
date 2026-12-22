@@ -16,7 +16,7 @@ import { SystemeService } from "../systeme/systeme.service.js";
  * migration) : interroger Postgres est bien moins coûteux que relire tout un fichier JSON, la fenêtre de 5s
  * suffit largement sans ce doublon.
  *
- * Il n'y a plus de rotation de QR à faire tourner ici (CU18 hors ligne) : depuis que le QR est un jeton HMAC
+ * Il n'y a plus de rotation de QR à faire tourner ici (CU9 hors ligne) : depuis que le QR est un jeton HMAC
  * dérivé de `(secretSeance, tranche temporelle)`, il n'existe plus d'état mutable à réécrire en base - voir
  * `PointageService.construireReponseQR` et `pointage/regles.ts`.
  */
@@ -89,7 +89,7 @@ export class SchedulerService {
     this.logger.error("Relevé des séances à clôturer impossible (base indisponible).", erreur instanceof Error ? erreur.stack : erreur);
   }
 
-  /** CU28 : clôture, à l'heure de fin PRÉVUE de la séance (déterministe), pas à l'heure du tick. Résilient à
+  /** CU13 : clôture, à l'heure de fin PRÉVUE de la séance (déterministe), pas à l'heure du tick. Résilient à
    * un enseignant hors ligne : ne dépend que de l'état déjà en base. */
   private async cloturerSeancesEchues(): Promise<void> {
     const enCours = await this.seances.find({ where: { statut: "en_cours" }, relations: { emploiDuTemps: true } });

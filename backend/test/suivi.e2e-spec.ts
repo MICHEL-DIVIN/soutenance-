@@ -2,6 +2,7 @@ import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
 import type { DataSource, Repository } from "typeorm";
+import { connexionScolarite } from "./utils/scolarite.js";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
@@ -33,6 +34,10 @@ function traitValide(): unknown[] {
 // n'autorise pas de cours ce jour-là - plutôt que fausser le scénario, ce fichier est sauté ce jour précis.
 describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
   let app: INestApplication;
+
+  // Classes et salles : créées par la division de la scolarité et des examens (RG14).
+  let cookieSco: string | undefined;
+  const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   let departements: Repository<DepartementEntity>;
@@ -121,7 +126,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `E2ESV-${Date.now()}` }).expect(201);
     departementId = dep.body.id;
 
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", cookieDirection).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
     classeId = classe.body.id;
 
     const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESSV-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId }).expect(201);
@@ -134,7 +139,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       .expect(201);
     chapitreId = chapitre.body.id;
 
-    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", cookieDirection).send({ nom: "A101SV", capacite: 30, batiment: "A" }).expect(201);
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "A101SV", capacite: 30, batiment: "A" }).expect(201);
     const annee = await request(app.getHttpServer()).post("/annees").set("Cookie", cookieDirection).send({ libelle: "Test", dateDebut: "2020-01-01", dateFin: "2030-12-31" }).expect(201);
     anneeId = annee.body.id;
 
@@ -197,7 +202,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     expect(r.body.code).toBe("INTERDIT");
   });
 
-  it("CU5/7 : le délégué élu soumet la fiche, l'enseignant la signe après un premier tracé rejeté", async () => {
+  it("CU2, CU3 : le délégué élu soumet la fiche, l'enseignant la signe après un premier tracé rejeté", async () => {
     // Le profil porte la classe et le mandat : c'est lui qui affiche l'espace Délégué (web et mobile).
     const avant = await request(app.getHttpServer()).get("/auth/moi").set("Cookie", cookieEtudiant).expect(200);
     expect(avant.body.profil).toMatchObject({ estDelegue: false, classeId });
@@ -251,7 +256,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     expect(r.body.code).toBe("INVALIDE");
   });
 
-  it("CU10 : le programme d'une UE est figé dès qu'une de ses séances a eu lieu", async () => {
+  it("Le programme d'une UE est figé dès qu'une de ses séances a eu lieu", async () => {
     const refus = (r: { body: { code: string } }) => expect(r.body.code).toBe("INVALIDE");
     refus(await request(app.getHttpServer()).post("/chapitres").set("Cookie", cookieDirection).send({ ueId, titre: "Ajout tardif", objectifPedagogique: "x", ordre: 9 }).expect(400));
     refus(await request(app.getHttpServer()).patch(`/chapitres/${chapitreId}`).set("Cookie", cookieDirection).send({ titre: "Renommé" }).expect(400));
@@ -259,7 +264,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     refus(await request(app.getHttpServer()).delete(`/chapitres/${chapitreId}`).set("Cookie", cookieDirection).expect(400));
   });
 
-  it("CU8/33 : la progression et l'avancement reflètent le chapitre traité par la fiche signée", async () => {
+  it("CU21, CU23 : la progression et l'avancement reflètent le chapitre traité par la fiche signée", async () => {
     const progression = await request(app.getHttpServer()).get(`/progression?ueId=${ueId}`).set("Cookie", cookieEnseignant).expect(200);
     const ligne = progression.body.chapitres.find((c: { id: string }) => c.id === chapitreId);
     expect(ligne.statut).toBe("termine");
@@ -269,13 +274,25 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     expect(avancement.body.some((a: { ue: { id: string } }) => a.ue.id === ueId)).toBe(true);
   });
 
-  it("CU30 : le cahier de texte de la classe contient la fiche signée", async () => {
+  it("CU25 : l'assistant répond sur l'avancement d'un cours ; l'étudiant n'y a pas accès", async () => {
+    const { body: progression } = await request(app.getHttpServer()).get(`/progression?ueId=${ueId}`).set("Cookie", cookieEnseignant).expect(200);
+    const question = `Où en est ${progression.ue.nom} ?`;
+    const reponse = await request(app.getHttpServer()).post("/assistant/avancement").set("Cookie", cookieEnseignant).send({ question }).expect(200);
+    expect(reponse.body.paragraphes.join(" ")).toContain(progression.ue.nom);
+    expect(Array.isArray(reponse.body.suggestions)).toBe(true);
+    const division = await request(app.getHttpServer()).post("/assistant/avancement").set("Cookie", cookieDirection).send({ question: "Quels cours sont en retard ?" }).expect(200);
+    expect(division.body.paragraphes.length).toBeGreaterThan(0);
+    await request(app.getHttpServer()).post("/assistant/avancement").set("Cookie", cookieEtudiant).send({ question }).expect(403);
+    await request(app.getHttpServer()).post("/assistant/avancement").set("Cookie", cookieEnseignant).send({ question: "" }).expect(400);
+  });
+
+  it("CU6 : le cahier de texte de la classe contient la fiche signée", async () => {
     const cahier = await request(app.getHttpServer()).get("/cahier-de-texte").set("Cookie", cookieEtudiant).expect(200);
     const entree = cahier.body.find((e: { seance: { id: string } }) => e.seance.id === seanceId);
     expect(entree?.fiche?.contenuTraite).toBe("Introduction aux réseaux, modèle OSI");
   });
 
-  it("CU7 : contestation d'une fiche en attente, puis re-soumission qui relance le circuit", async () => {
+  it("CU3 : contestation d'une fiche en attente, puis re-soumission qui relance le circuit", async () => {
     // Une deuxième séance du même créneau (date arbitraire), pour ne pas rejouer sur la fiche déjà signée.
     const seances = dataSource.getRepository(SeanceEntity);
     const seance2 = await seances.save(
@@ -324,7 +341,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       .expect(400);
   });
 
-  it("CU5 : le délégué peut soumettre une fiche rédigée sans cocher de chapitre, mais jamais sans texte", async () => {
+  it("CU2 : le délégué peut soumettre une fiche rédigée sans cocher de chapitre, mais jamais sans texte", async () => {
     const seances = dataSource.getRepository(SeanceEntity);
     const seance3 = await seances.save(
       seances.create({ id: genererId("sea"), emploiDuTempsId, date: "2021-03-17", heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),

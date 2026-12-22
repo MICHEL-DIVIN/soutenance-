@@ -131,8 +131,8 @@ function FriseAnnee({ annee, semestres, evenements, aujourdhui }: { annee: Annee
   );
 }
 
-/** CU37 (et CU10 pour l'année et ses semestres) - Calendrier académique : l'année, ses semestres (qui bornent les
- * emplois du temps, CU11) et ses événements - congés, sessions d'examens, conseils pédagogiques, soutenances,
+/** Calendrier académique : l'année, ses semestres (qui bornent les
+ * emplois du temps,) et ses événements - congés, sessions d'examens, conseils pédagogiques, soutenances,
  * concours d'entrée. Les années et semestres restent aussi modifiables dans « Structure ». */
 export default function PageCalendrierAcademique() {
   const notifier = useToast();
@@ -205,7 +205,6 @@ export default function PageCalendrierAcademique() {
     <div>
       <PageHeader
         titre="Calendrier académique"
-        cas="CU37"
         description="L'année académique, ses semestres et ses grandes dates. Les dates des semestres bornent les emplois du temps : à la publication, une séance est créée chaque semaine du semestre, sauf les jours de congé ou d'examens saisis ici."
         actions={
           <div className="flex flex-wrap items-center gap-2">

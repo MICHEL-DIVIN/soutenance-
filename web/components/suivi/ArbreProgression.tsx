@@ -61,7 +61,7 @@ export function ResumeProgression({ progression }: { progression: ProgressionUE 
         <p className="text-right text-xs text-ink-muted">Calculé sur les seules fiches de cours signées</p>
       </div>
       <BarreProgression valeur={progression.taux} ton={retard ? "warning" : "accent"} />
-      {/* CU33, alternative 3 : le retard du programme est signalé, sans action automatique. */}
+      {/* CU23, alternative 3 : le retard du programme est signalé, sans action automatique. */}
       {retard > 0 && (
         <p className="-mt-1 text-xs font-medium text-warning">
           Programme en retard de {retard} points : {progression.heuresEffectuees} h sur {progression.ue.volumeHoraire} h ont été consommées pour {progression.taux} % du programme traité.

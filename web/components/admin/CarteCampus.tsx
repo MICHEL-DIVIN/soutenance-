@@ -86,7 +86,7 @@ function Vol({ cible }: { cible: (Lieu & { n: number }) | null }) {
 }
 
 /**
- * CU45 - Carte du campus : le repère et le cercle montrent la zone où le scan du QR est accepté (géorepérage).
+ * Carte du campus : le repère et le cercle montrent la zone où le scan du QR est accepté (géorepérage).
  * Fond satellite (Esri World Imagery) ou plan (OpenStreetMap), au choix, chargé par le navigateur de l'administrateur uniquement.
  */
 export default function CarteCampus({ lat, lng, rayon, onChoisir, recentrage = 0 }: Props) {

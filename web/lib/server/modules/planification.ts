@@ -38,11 +38,13 @@ function referentiel(ctx: Contexte): Referentiel {
     semestres: base.semestres,
     departements: base.departements,
     classes: base.classes,
+    // Legacy : ce module en mémoire n'a jamais porté les UE qui regroupent les ECUE (ajoutées côté backend réel).
+    unites: [],
     ues: base.ues,
     chapitres: base.chapitres,
     salles: base.salles,
     enseignants: base.utilisateurs.filter((u) => u.type === "enseignant").map(enseignantRef),
-    // Legacy : ce module en mémoire n'a jamais porté le calendrier académique (CU37, ajouté côté backend réel) - jamais vide en pratique, `web/` ne parle qu'à `backend/`.
+    // Legacy : ce module en mémoire n'a jamais porté le calendrier académique (ajouté côté backend réel) - jamais vide en pratique, `web/` ne parle qu'à `backend/`.
     evenementsAcademiques: [],
     anneeCouranteId: anneeCourante(base, ctx.aujourdhui)?.id ?? null,
     semestreCourantId: semestreCourant(base, ctx.aujourdhui)?.id ?? null,
@@ -50,7 +52,7 @@ function referentiel(ctx: Contexte): Referentiel {
   }));
 }
 
-// ---------- CU10 - Structure académique et affectation des enseignants ----------
+// ---------- Structure académique et affectation des enseignants ----------
 
 function trouver<T extends { id: string }>(liste: T[], id: string, quoi: string): T {
   const element = liste.find((x) => x.id === id);
@@ -172,7 +174,7 @@ const modifierUE = (ctx: Contexte) => {
     if (base.ues.some((u) => u.code === donnees.code && u.id !== ue.id)) throw conflit(`Le code ${donnees.code} est déjà utilisé.`);
     const ancienTitulaire = ue.titulaireId;
     Object.assign(ue, donnees);
-    // Les créneaux encore au brouillon héritent du nouveau titulaire ; les créneaux publiés relèvent de CU11.
+    // Les créneaux encore au brouillon héritent du nouveau titulaire ; les créneaux publiés relèvent de.
     if (donnees.titulaireId && donnees.titulaireId !== ancienTitulaire) {
       for (const edt of base.emploisDuTemps) {
         if (edt.ueId === ue.id && edt.statut === "brouillon") edt.enseignantId = donnees.titulaireId;
@@ -286,7 +288,7 @@ const supprimerSalle = (ctx: Contexte) => {
   });
 };
 
-// ---------- CU11 - Planifier puis publier l'emploi du temps ----------
+// ---------- Planifier puis publier l'emploi du temps ----------
 
 function conflitCreneau(base: Base, candidat: Omit<EmploiDuTemps, "id" | "statut">, saufId?: string): string | null {
   for (const autre of base.emploisDuTemps) {
@@ -322,7 +324,7 @@ function listerCreneaux(ctx: Contexte): CreneauVue[] {
   return lire((base) => {
     let liste = base.emploisDuTemps.filter((e) => (!semestreId || e.semestreId === semestreId) && (!classeId || e.classeId === classeId));
     if (!ctx.roles.includes("direction")) {
-      // Un créneau au brouillon n'est visible ni des étudiants ni des enseignants (CU11).
+      // Un créneau au brouillon n'est visible ni des étudiants ni des enseignants.
       liste = liste.filter((e) => e.statut === "publie");
       if (ctx.roles.includes("etudiant")) {
         const maClasse = classeActuelle(base, utilisateur.id, ctx.aujourdhui);
@@ -406,7 +408,7 @@ const publierSemestre = (ctx: Contexte) => {
   });
 };
 
-// ---------- CU2 / CU20 - Consulter emploi du temps et séances ----------
+// ---------- CU4, CU5 - Consulter emploi du temps et séances ----------
 
 function listerSeances(ctx: Contexte): SeanceVue[] {
   const utilisateur = exigerUtilisateur(ctx);
@@ -455,7 +457,7 @@ function detailSeance(ctx: Contexte): SeanceVue {
   });
 }
 
-// ---------- CU12 - Séance exceptionnelle ; CU13 - Remplaçant ----------
+// ---------- Séance exceptionnelle ; Remplaçant ----------
 
 function seanceModifiable(base: Base, id: string): Seance {
   const seance = trouver(base.seances, id, "Séance");
@@ -562,7 +564,7 @@ const affecterRemplacant = (ctx: Contexte) => {
   });
 };
 
-// ---------- CU32 - Charge et disponibilité des enseignants ----------
+// ---------- Charge et disponibilité des enseignants ----------
 
 function chargeEnseignants(ctx: Contexte): ChargeEnseignant[] {
   exigerRole(ctx, "direction");

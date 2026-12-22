@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Uploa
 import { FileFieldsInterceptor } from "@nestjs/platform-express";
 import { memoryStorage } from "multer";
 import { Roles } from "../auth/decorators/roles.decorator.js";
+import { Journaliser } from "../systeme/journaliser.js";
 import { CurrentUser } from "../auth/decorators/current-user.decorator.js";
 import { PointageService } from "./services/pointage.service.js";
 import { JustificatifsService } from "./services/justificatifs.service.js";
@@ -56,6 +57,11 @@ export class PresencesController {
   @Roles("scolarite")
   @Post(":id/decision")
   @HttpCode(HttpStatus.OK)
+  @Journaliser({
+    action: (c) => (c.body.decision === "valide" ? "justificatif_accepte" : "justificatif_refuse"),
+    cible: (c) => c.decrire.presence(c.params.id),
+    details: (c) => (typeof c.body.motif === "string" && c.body.motif.trim() ? `motif : ${c.body.motif.trim()}` : null),
+  })
   decider(@Param("id") id: string, @Body() dto: DecisionJustificatifDto) {
     return this.justificatifs.decider(id, dto.decision, dto.motif);
   }

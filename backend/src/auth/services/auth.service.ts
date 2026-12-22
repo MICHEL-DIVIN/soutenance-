@@ -173,16 +173,32 @@ export class AuthService {
   }
 
   /**
-   * CU24 : le matricule seul suffit (l'étudiant a pu être inscrit sans téléphone) et le compte s'ouvre aussitôt,
+   * Le matricule seul suffit (l'étudiant a pu être inscrit sans téléphone) et le compte s'ouvre aussitôt,
    * sans intervention de la Scolarité. Le téléphone utilisé devient l'appareil de pointage ; sa description est
    * gardée. Parades, puisque les matricules se suivent : un compte ne s'active qu'une fois (la mise à jour est
    * conditionnée au statut, deux demandes simultanées ne peuvent pas réussir toutes les deux) ; l'étudiant est
    * prévenu par SMS si son numéro est connu ; et la Scolarité peut annuler une activation signalée
    * (`ComptesService.annulerActivation`).
    */
-  async activation(matricule: string, motDePasse: string, identifiantAppareil: string, appareilDecrit: string): Promise<ResultatConnexion> {
+  /**
+   * Le matricule seul ne suffit pas (remarque du directeur de mémoire du 20 déc. 2026). L'étudiant prouve
+   * qu'il est bien lui par sa date de naissance, quand son dossier la contient, ou par le code d'activation que la
+   * scolarité lui a remis (dossier sans date de naissance, ou date oubliée). Un même message pour toutes les
+   * erreurs : il ne dit pas si le matricule existe.
+   */
+  async activation(
+    matricule: string,
+    motDePasse: string,
+    identifiantAppareil: string,
+    appareilDecrit: string,
+    preuve: { dateNaissance?: string; code?: string } = {},
+  ): Promise<ResultatConnexion> {
+    const refus = "Matricule, date de naissance ou code incorrect, ou compte déjà activé.";
     const utilisateur = await this.etudiants.findOne({ where: { matricule: lireMatricule(matricule) ?? matricule.trim().toUpperCase(), statutCompte: "en_attente_activation" } });
-    if (!utilisateur) throw new InvalideException("Matricule inconnu, ou compte déjà activé.");
+    if (!utilisateur) throw new InvalideException(refus);
+    const dateOk = !!preuve.dateNaissance && !!utilisateur.dateNaissance && preuve.dateNaissance === utilisateur.dateNaissance;
+    const codeOk = !dateOk && !!preuve.code?.trim() && !!(await this.otp.consommer(utilisateur.id, "activation", preuve.code.trim()));
+    if (!dateOk && !codeOk) throw new InvalideException(refus);
     if (await compteEtudiantExpire(this.dataSource.manager, utilisateur.id, aujourdhui())) throw new CompteExpireException();
 
     const erreur = erreurRobustesse(motDePasse);
@@ -194,7 +210,7 @@ export class AuthService {
       { id: utilisateur.id, statutCompte: "en_attente_activation" },
       { motDePasseHash: await hacherMotDePasse(motDePasse), statutCompte: "actif", identifiantAppareil, appareilDecrit: description, activeLe, motDePasseAChanger: false },
     );
-    if (resultat.affected !== 1) throw new InvalideException("Matricule inconnu, ou compte déjà activé.");
+    if (resultat.affected !== 1) throw new InvalideException(refus);
     Object.assign(utilisateur, { statutCompte: "actif", identifiantAppareil, appareilDecrit: description, activeLe, motDePasseAChanger: false });
 
     if (utilisateur.contact) {
@@ -211,7 +227,7 @@ export class AuthService {
     return { profil: await this.profil(utilisateur), roles: deriverRoles(utilisateur), jeton, client: "mobile" };
   }
 
-  /** CU25 : invalide TOUTES les sessions de l'utilisateur, y compris celle qui vient de faire l'appel. */
+  /** Invalide TOUTES les sessions de l'utilisateur, y compris celle qui vient de faire l'appel. */
   async changerMotDePasse(utilisateur: UtilisateurEntity, actuel: string, nouveau: string): Promise<void> {
     if (!utilisateur.motDePasseHash || !(await verifierMotDePasse(actuel, utilisateur.motDePasseHash))) {
       throw new InvalideException("Mot de passe actuel incorrect.");
@@ -227,7 +243,7 @@ export class AuthService {
   }
 
   /**
-   * CU26, étape 1 : toujours le même message générique (pas d'énumération de compte), sauf pour le cas
+   * étape 1 : toujours le même message générique (pas d'énumération de compte), sauf pour le cas
    * `en_attente_activation` qui redirige explicitement vers l'activation mobile - comportement identique à
    * l'original, assumé tel quel dans le plan de migration.
    */
@@ -259,7 +275,7 @@ export class AuthService {
     await this.sessions.supprimerToutesDe(utilisateur.id);
   }
 
-  /** CU34, étape 1 : envoie un code au NOUVEAU numéro (pas à l'ancien) pour prouver qu'il est joignable. */
+  /** étape 1 : envoie un code au NOUVEAU numéro (pas à l'ancien) pour prouver qu'il est joignable. */
   async telephone(utilisateur: UtilisateurEntity, nouveauContact: string): Promise<void> {
     const erreur = erreurFormatTelephone(nouveauContact);
     if (erreur) throw new InvalideException(erreur);
@@ -271,7 +287,7 @@ export class AuthService {
     await this.sms.envoyer(nouveauContact, `Eduka : votre code de confirmation est ${code} (valable 10 minutes).`, "code_verification", null);
   }
 
-  /** CU34, étape 2 : sécurise en avertissant l'ANCIEN numéro que le compte vient de changer de téléphone. */
+  /** étape 2 : sécurise en avertissant l'ANCIEN numéro que le compte vient de changer de téléphone. */
   async telephoneConfirmation(utilisateur: UtilisateurEntity, code: string): Promise<void> {
     const ligne = await this.otp.consommer(utilisateur.id, "telephone", code);
     if (!ligne || !ligne.nouveauContact) throw new CodeInvalideException();

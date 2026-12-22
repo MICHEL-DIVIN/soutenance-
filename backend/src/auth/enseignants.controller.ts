@@ -7,7 +7,7 @@ import { CurrentUser } from "./decorators/current-user.decorator.js";
 import type { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
 import { JournalService, libelleRoleAdministratif } from "../systeme/journal.service.js";
 
-/** CU21 (création) + gestion du compte (lecture, correction, suspension) - direction uniquement : la gestion
+/** Création et gestion du compte enseignant (lecture, correction, suspension) - direction uniquement : la gestion
  * du personnel enseignant est une prérogative de la direction, à la différence des comptes étudiants
  * (`ComptesEtudiantsController`, scolarité). */
 @Roles("direction")
@@ -39,7 +39,7 @@ export class EnseignantsController {
 
   @Patch(":id")
   async modifier(@Param("id") id: string, @Body() dto: ModifierEnseignantDto, @CurrentUser() auteur: UtilisateurEntity) {
-    // RG39 : le service pédagogique peut aussi donner ou retirer le rôle ; le changement est tracé comme ailleurs.
+    // RG39 : la division des affaires pédagogiques peut aussi donner ou retirer le rôle ; le changement est tracé comme ailleurs.
     const avant = dto.roleAdministratif !== undefined ? (await this.comptes.compteEnseignant(id)).roleAdministratif : undefined;
     const vue = await this.comptes.modifierEnseignant(id, dto);
     if (dto.roleAdministratif !== undefined && (avant ?? null) !== (vue.roleAdministratif ?? null)) {

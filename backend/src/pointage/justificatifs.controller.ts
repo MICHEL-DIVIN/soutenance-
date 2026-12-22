@@ -4,7 +4,7 @@ import { Roles } from "../auth/decorators/roles.decorator.js";
 import { JustificatifsService } from "./services/justificatifs.service.js";
 import type { RequeteAuthentifiee } from "../auth/types.js";
 
-/** CU14, lecture - scolarité uniquement. */
+/** CU18, lecture - scolarité uniquement. */
 @Controller("justificatifs")
 @Roles("scolarite")
 export class JustificatifsController {

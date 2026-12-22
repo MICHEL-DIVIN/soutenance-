@@ -73,7 +73,7 @@ export const CONTENUS: Record<NatureErreur, ContenuErreur> = {
     texte: "Votre profil ne permet pas d'ouvrir cette page ou de faire cette action.",
     conseils: [
       "Revenez à votre espace et utilisez le menu.",
-      "Si vous pensez que c'est une erreur, adressez-vous au service des affaires pédagogiques ou au service de la scolarité et des examens.",
+      "Si vous pensez que c'est une erreur, adressez-vous à la division des affaires pédagogiques ou à la division de la scolarité et des examens.",
     ],
     ton: "danger",
   },

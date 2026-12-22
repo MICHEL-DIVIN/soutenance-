@@ -126,7 +126,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
             onFocus={() => setRechercheActive(true)}
             onChange={(e) => setRecherche(e.target.value)}
             value={recherche}
-            placeholder={role === "scolarite" ? "Rechercher un élève, une classe…" : "Rechercher une classe, une UE…"}
+            placeholder={role === "scolarite" ? "Rechercher un élève, une classe…" : "Rechercher une classe, un ECUE…"}
             className="h-11 w-full rounded-full border border-border/70 bg-surface pl-11 pr-4 text-sm text-ink shadow-sm outline-none transition placeholder:text-ink-muted focus:border-accent/40 focus:ring-4 focus:ring-accent/10"
           />
           {rechercheActive && recherche.trim() && (
@@ -144,7 +144,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
               ))}
               {(referentiel?.ues ?? []).filter((ue) => `${ue.code} ${ue.nom}`.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).slice(0, 3).map((ue) => (
                 <Link key={ue.id} href={role === "enseignant" ? `/enseignant/seances?ueId=${encodeURIComponent(ue.id)}` : role === "etudiant" ? "/etudiant/emploi-du-temps" : role === "scolarite" ? "/scolarite/etudiants" : "/direction/ues"} onClick={() => setRechercheActive(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-paper">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-ink-muted"><BookOpen size={17} /></span><span className="min-w-0 truncate text-sm font-medium text-ink">{ue.code} · {ue.nom}<span className="ml-2 text-xs font-normal text-ink-muted">UE</span></span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-ink-muted"><BookOpen size={17} /></span><span className="min-w-0 truncate text-sm font-medium text-ink">{ue.code} · {ue.nom}<span className="ml-2 text-xs font-normal text-ink-muted">ECUE</span></span>
                 </Link>
               ))}
               {(!referentiel || ((referentiel.classes.filter((c) => c.nom.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).length === 0) && (referentiel.ues.filter((ue) => `${ue.code} ${ue.nom}`.toLocaleLowerCase("fr").includes(recherche.trim().toLocaleLowerCase("fr"))).length === 0) && (role !== "scolarite" || !etudiants?.length))) && (

@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
- * CU10 - à CIRAS, toutes les licences (L1/L2/L3) démarrent au même moment mais les masters ont leur
+ * À CIRAS, toutes les licences (L1/L2/L3) démarrent au même moment mais les masters ont leur
  * propre rentrée : ajoute `semestres.cycle` (« licence »/« master ») pour permettre deux calendriers de
  * semestre distincts par année, plutôt qu'un seul partagé par tous les niveaux.
  *

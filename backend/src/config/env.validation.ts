@@ -33,8 +33,8 @@ const schema = z
     // Fuseau horaire de l'établissement (voir config/fuseau.ts) - lu avant ConfigModule, déclaré ici pour mémoire.
     CIRAS_FUSEAU: z.string().optional(),
 
-    // Passerelle SMS (CU16/21/26/34) : voir lib/server/passerelle-sms.ts côté Next.js, logique portée à l'identique.
-    CIRAS_SMS_FOURNISSEUR: z.enum(["twilio", "africastalking", "d7"]).optional(),
+    // Passerelle SMS (CU19) : voir lib/server/passerelle-sms.ts côté Next.js, logique portée à l'identique.
+    CIRAS_SMS_FOURNISSEUR: z.enum(["gesflow", "twilio", "africastalking", "d7"]).optional(),
     CIRAS_SMS_COMPTE: z.string().optional(),
     CIRAS_SMS_SECRET: z.string().optional(),
     CIRAS_SMS_EXPEDITEUR: z.string().optional(),
@@ -51,13 +51,13 @@ const schema = z
     // est journalisé à chaque démarrage.
     CIRAS_DB_CA_CERT: z.string().optional(),
 
-    // Périmètre du campus (CU17, géofencing) : actif seulement si LAT et LNG sont tous les deux renseignés.
+    // Périmètre du campus (CU10, géofencing) : actif seulement si LAT et LNG sont tous les deux renseignés.
     CIRAS_CAMPUS_LAT: z.coerce.number().optional(),
     CIRAS_CAMPUS_LNG: z.coerce.number().optional(),
     CIRAS_CAMPUS_RAYON: z.coerce.number().positive().default(300),
     CIRAS_GEOFENCE: z.enum(["on", "off"]).default("on"),
 
-    // [SUPABASE - désactivé dans .env, Cloudinary prend le relais] Stockage des justificatifs (CU4) : bucket
+    // [SUPABASE - désactivé dans .env, Cloudinary prend le relais] Stockage des justificatifs (CU17) : bucket
     // Supabase Storage privé. Sans configuration complète, un
     // stockage disque local de secours est utilisé (uniquement adapté au développement/tests - voir
     // storage/local-disk.provider.ts - jamais à un déploiement Render, dont le système de fichiers est éphémère).
@@ -70,12 +70,21 @@ const schema = z
     CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
+
+    // Modèle de langage de l'assistant d'avancement (CU25). Sans clé, l'assistant répond seul à partir des calculs.
+    GEMINI_API_KEY: z.string().trim().min(1).optional(),
+    GEMINI_MODELE: z.string().trim().min(1).default("gemini-3.5-flash-lite"),
   })
-  // D7 n'a qu'un jeton (CIRAS_SMS_SECRET) : pas de compte à fournir.
-  .refine((v) => v.CIRAS_SMS_FOURNISSEUR === undefined || (!!v.CIRAS_SMS_SECRET && (v.CIRAS_SMS_FOURNISSEUR === "d7" || !!v.CIRAS_SMS_COMPTE)), {
-    message: "CIRAS_SMS_COMPTE et CIRAS_SMS_SECRET sont obligatoires dès que CIRAS_SMS_FOURNISSEUR est renseigné (D7 : CIRAS_SMS_SECRET seul).",
-    path: ["CIRAS_SMS_FOURNISSEUR"],
-  })
+  // Gesflow et D7 n'ont qu'une clé (CIRAS_SMS_SECRET) : pas de compte à fournir.
+  .refine(
+    (v) =>
+      v.CIRAS_SMS_FOURNISSEUR === undefined ||
+      (!!v.CIRAS_SMS_SECRET && (v.CIRAS_SMS_FOURNISSEUR === "gesflow" || v.CIRAS_SMS_FOURNISSEUR === "d7" || !!v.CIRAS_SMS_COMPTE)),
+    {
+      message: "CIRAS_SMS_COMPTE et CIRAS_SMS_SECRET sont obligatoires dès que CIRAS_SMS_FOURNISSEUR est renseigné (Gesflow et D7 : CIRAS_SMS_SECRET seul).",
+      path: ["CIRAS_SMS_FOURNISSEUR"],
+    },
+  )
   .refine((v) => v.CIRAS_SMS_FOURNISSEUR !== "twilio" || !!v.CIRAS_SMS_EXPEDITEUR, {
     message: "CIRAS_SMS_EXPEDITEUR est obligatoire pour le fournisseur Twilio.",
     path: ["CIRAS_SMS_EXPEDITEUR"],

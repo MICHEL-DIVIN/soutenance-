@@ -2,7 +2,7 @@
 
 /**
  * Chiffrement du stockage local (AES-256-GCM, Web Crypto) - côté web, seul `qrCache.ts` (secret de séance QR,
- * CU18 hors ligne) en a besoin : le token de session est un cookie httpOnly, jamais accessible en JS, donc
+ * CU9 hors ligne) en a besoin : le token de session est un cookie httpOnly, jamais accessible en JS, donc
  * déjà hors de portée d'un script qui lirait `localStorage`.
  *
  * Limite assumée, à ne pas survendre : un navigateur n'a pas d'enclave sécurisée comme le Keychain/Keystore

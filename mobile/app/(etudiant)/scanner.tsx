@@ -19,7 +19,7 @@ import { fontFamily } from "@/theme/typography";
 
 type Resultat = { ok: true; seance: SeanceVue; heure: string; deja: boolean } | { ok: false; code: string; message: string } | { ok: "attente" };
 
-/** Met le scan en file locale (CU17 hors ligne) plutôt que d'échouer : la position est capturée au mieux
+/** Met le scan en file locale (CU10 hors ligne) plutôt que d'échouer : la position est capturée au mieux
  * (fraîche si possible, sinon la dernière connue), le tout étant de toute façon revalidé au retour du réseau. */
 async function mettreEnFileHorsLigne(contenu: string): Promise<void> {
   let position: Awaited<ReturnType<typeof obtenirPosition>> | null;
@@ -39,7 +39,7 @@ async function mettreEnFileHorsLigne(contenu: string): Promise<void> {
   });
 }
 
-// Codes renvoyés par l'API (CU17 et ses scénarios alternatifs).
+// Codes renvoyés par l'API (CU10 et ses scénarios alternatifs).
 const REFUS: Record<string, { titre: string; icone: IoniconName }> = {
   QR_INVALIDE: { titre: "QR non reconnu", icone: "qr-code-outline" },
   QR_EXPIRE: { titre: "QR expiré", icone: "time-outline" },
@@ -52,7 +52,7 @@ const REFUS: Record<string, { titre: string; icone: IoniconName }> = {
   RESEAU: { titre: "Connexion impossible", icone: "cloud-offline-outline" },
 };
 
-/** CU17 - Se signaler présent en scannant le QR dynamique affiché sur la tablette de la salle. */
+/** CU10 - Se signaler présent en scannant le QR dynamique affiché sur la tablette de la salle. */
 export default function ScannerScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -112,7 +112,7 @@ export default function ScannerScreen() {
           r = await envoyer(await obtenirPosition());
         } else if (e instanceof ErreurApi && e.code === "RESEAU") {
           // Le réseau est tombé entre la vérification proactive et l'envoi : on bascule sur la file hors
-          // ligne plutôt que d'échouer sèchement (CU17 hors ligne).
+          // ligne plutôt que d'échouer sèchement (CU10 hors ligne).
           await mettreEnFileHorsLigne(event.data);
           setResultat({ ok: "attente" });
           return;

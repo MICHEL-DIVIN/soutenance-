@@ -91,14 +91,14 @@ export default function PageSeance() {
   const [confirmation, setConfirmation] = useState(false);
   const [action, setAction] = useState<string | null>(null);
   const enLigne = useEnLigne();
-  // Étudiants pour lesquels l'enseignant a coché « Sans téléphone » avant de les marquer présents (CU6).
+  // Étudiants pour lesquels l'enseignant a coché « Sans téléphone » avant de les marquer présents (CU11).
   const [sansTelephone, setSansTelephone] = useState<Set<string>>(new Set());
 
   // Pendant la séance, la feuille d'appel se met à jour au fil des scans (4 s). Avant le démarrage, un
   // rythme plus lent (20 s) suffit - mais reste nécessaire : sans lui, le bouton « Démarrer » (gated par
   // `peutDemarrer`, qui dépend de l'heure actuelle) ne se réévalue jamais si l'onglet reste ouvert depuis
   // avant l'ouverture de la fenêtre des 30 minutes, tant que rien d'autre ne déclenche un rendu. Idem si la
-  // Direction annule/reporte la séance entre-temps (CU12/13) : sans ce sondage, la page resterait figée sur
+  // Direction annule/reporte la séance entre-temps : sans ce sondage, la page resterait figée sur
   // un état périmé jusqu'au rechargement manuel.
   useEffect(() => {
     if (seance?.statut !== "prevue" && !enCours) return;
@@ -153,7 +153,7 @@ export default function PageSeance() {
       </Link>
       <PageHeader
         titre={seance.ue.nom}
-        cas={enCours ? "CU18 · CU6 · CU19" : seance.statut === "prevue" ? "CU23" : "CU6"}
+        cas={enCours ? "CU9 · CU11 · CU12" : seance.statut === "prevue" ? "CU8" : "CU11"}
         description={`${formatDateLongue(seance.date)}, ${seance.heureDebut}–${seance.heureFin}`}
         actions={
           <>

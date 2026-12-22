@@ -5,13 +5,15 @@ import { JournalActionEntity } from "./entities/journal-action.entity.js";
 import { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
 import { genererId } from "../common/util/id-generator.js";
 
-/** Actions tracées (CU44, RG41). Le libellé est celui qu'affiche l'écran du journal. */
+/** Actions tracées (RG41) : celles de l'administrateur et celles de tous les autres utilisateurs. Le libellé
+ * est celui qu'affiche l'écran du journal. */
 export const ACTIONS_JOURNAL = {
   compte_cree: "Compte créé",
   role_modifie: "Rôle administratif modifié",
   compte_suspendu: "Compte suspendu",
   compte_reactive: "Compte réactivé",
   activation_annulee: "Activation annulée",
+  code_activation_remis: "Code d'activation remis",
   telephone_reinitialise: "Téléphone réinitialisé",
   mot_de_passe_reinitialise: "Mot de passe réinitialisé",
   session_fermee: "Session fermée",
@@ -22,6 +24,30 @@ export const ACTIONS_JOURNAL = {
   sauvegarde_automatique: "Sauvegarde automatique",
   sauvegarde_restauree: "Sauvegarde restaurée",
   annee_archivee: "Année académique archivée",
+  presence_saisie: "Présence saisie à la main",
+  justificatif_accepte: "Justificatif accepté",
+  justificatif_refuse: "Justificatif refusé",
+  inscriptions_importees: "Liste des inscriptions importée",
+  creneau_ajoute: "Emploi du temps : créneau ajouté",
+  creneau_modifie: "Emploi du temps : créneau modifié",
+  creneau_supprime: "Emploi du temps : créneau supprimé",
+  emploi_du_temps_publie: "Emploi du temps publié",
+  seance_annulee: "Séance annulée",
+  seance_reportee: "Séance reportée",
+  salle_seance_changee: "Salle d'une séance changée",
+  remplacant_affecte: "Remplaçant affecté",
+  classe_ajoutee: "Classe ajoutée",
+  classe_modifiee: "Classe modifiée",
+  classe_supprimee: "Classe supprimée",
+  salle_ajoutee: "Salle ajoutée",
+  salle_modifiee: "Salle modifiée",
+  salle_supprimee: "Salle supprimée",
+  ue_ajoutee: "UE ajoutée",
+  ue_modifiee: "UE modifiée",
+  ue_supprimee: "UE supprimée",
+  ecue_ajoute: "ECUE ajouté",
+  ecue_modifie: "ECUE modifié",
+  ecue_supprime: "ECUE supprimé",
 } as const;
 export type ActionJournal = keyof typeof ACTIONS_JOURNAL;
 
@@ -40,8 +66,8 @@ export type EntreeJournalVue = {
 
 /** Rôle administratif cumulé par un enseignant, avec les noms du mémoire. */
 export function libelleRoleAdministratif(role: string | null | undefined): string {
-  if (role === "Direction") return "service des affaires pédagogiques";
-  if (role === "Gestionnaire de scolarité") return "service de la scolarité et des examens";
+  if (role === "Direction") return "division des affaires pédagogiques";
+  if (role === "Gestionnaire de scolarité") return "division de la scolarité et des examens";
   return "aucun";
 }
 

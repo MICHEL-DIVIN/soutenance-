@@ -93,11 +93,6 @@ describe("numeroSemestreLmd", () => {
     expect(numeroSemestreLmd("M2", 1)).toBe(9);
     expect(numeroSemestreLmd("M2", 2)).toBe(10);
   });
-
-  it("n'a pas de numéro LMD standard pour le doctorat", () => {
-    expect(numeroSemestreLmd("D1", 1)).toBeNull();
-    expect(numeroSemestreLmd("D2", 2)).toBeNull();
-  });
 });
 
 describe("ueCompatibleAvecClasse", () => {
@@ -107,10 +102,9 @@ describe("ueCompatibleAvecClasse", () => {
     expect(ueCompatibleAvecClasse(5, "L2", 1)).toBe(false);
     expect(ueCompatibleAvecClasse(8, "M1", 2)).toBe(true);
   });
-  it("accepte toujours une UE non classée et une classe de doctorat", () => {
+  it("accepte toujours une UE non classée", () => {
     expect(ueCompatibleAvecClasse(null, "L1", 1)).toBe(true);
     expect(ueCompatibleAvecClasse(undefined, "M2", 2)).toBe(true);
-    expect(ueCompatibleAvecClasse(3, "D1", 1)).toBe(true);
   });
 });
 
@@ -121,10 +115,6 @@ describe("pariteSemestreLmd", () => {
     expect(pariteSemestreLmd("M1", 1)).toBe("impairs");
     expect(pariteSemestreLmd("L2", 2)).toBe("pairs");
     expect(pariteSemestreLmd("M2", 2)).toBe("pairs");
-  });
-
-  it("n'assigne jamais de parité au doctorat - jamais concerné par un événement scopé impairs/pairs", () => {
-    expect(pariteSemestreLmd("D3", 1)).toBeNull();
   });
 });
 

@@ -26,23 +26,23 @@ const LIBELLE_TYPE: Record<CompteAdministrationVue["type"], string> = {
 
 /** Les valeurs restent celles de la base (`fonction_administrative`) ; seuls les libellés suivent le mémoire. */
 const SERVICES = [
-  { value: "Gestionnaire de scolarité", label: "Service de la scolarité et des examens" },
-  { value: "Direction", label: "Service des affaires pédagogiques" },
+  { value: "Gestionnaire de scolarité", label: "Division de la scolarité et des examens" },
+  { value: "Direction", label: "Division des affaires pédagogiques" },
 ];
 const libelleService = (v: string | null) => SERVICES.find((s) => s.value === v)?.label ?? v;
-/** Rôles affichés avec les noms de services du mémoire (« service des affaires pédagogiques », « service de la scolarité et des examens »). */
-const libelleRole = (r: Role) => (r === "direction" ? "Service des affaires pédagogiques" : r === "scolarite" ? "Service de la scolarité et des examens" : ROLE_LIBELLE[r]);
+/** Rôles affichés avec les noms de divisions du mémoire (« division des affaires pédagogiques », « division de la scolarité et des examens »). */
+const libelleRole = (r: Role) => (r === "direction" ? "Division des affaires pédagogiques" : r === "scolarite" ? "Division de la scolarité et des examens" : ROLE_LIBELLE[r]);
 
 type Filtres = { q: string; type: string; statut: string };
 const AUCUN_FILTRE: Filtres = { q: "", type: "", statut: "" };
 const FORMULAIRE_VIDE = { nom: "", prenom: "", contact: "", fonction: "" };
 
 type Action = { compte: CompteAdministrationVue; type: "suspension" | "reactivation" };
-/** CU46 : seuls l'enseignant et le personnel reçoivent un mot de passe temporaire depuis cet écran. */
+/** Seuls l'enseignant et le personnel reçoivent un mot de passe temporaire depuis cet écran. */
 const peutReinitialiser = (c: CompteAdministrationVue) => c.type === "enseignant" || c.type === "personnel";
 
 /**
- * CU40 à CU43, CU46 - Espace de l'administrateur. Il voit tous les comptes, crée ceux du personnel administratif,
+ * Espace de l'administrateur. Il voit tous les comptes, crée ceux du personnel administratif,
  * donne ou retire un rôle administratif à un enseignant, suspend ou réactive un compte, ferme ses sessions et
  * réinitialise son mot de passe. Il ne voit aucune donnée
  * pédagogique : ni présences, ni justificatifs, ni emploi du temps.
@@ -130,8 +130,7 @@ export default function PageComptesEtRoles() {
     <div>
       <PageHeader
         titre="Comptes et rôles"
-        cas="CU40 à CU43, CU46"
-        description="Créer les comptes du service de la scolarité et des examens et du service des affaires pédagogiques, attribuer un rôle administratif à un enseignant, suspendre ou réactiver un accès, fermer des sessions et réinitialiser un mot de passe. Aucune donnée pédagogique n'est visible ici."
+        description="Créer les comptes de la division de la scolarité et des examens et de la division des affaires pédagogiques, attribuer un rôle administratif à un enseignant, suspendre ou réactiver un accès, fermer des sessions et réinitialiser un mot de passe. Aucune donnée pédagogique n'est visible ici."
         actions={
           <Bouton icone={<UserPlus size={15} />} onClick={() => setCreation(true)}>
             Créer un compte du personnel
@@ -289,7 +288,7 @@ export default function PageComptesEtRoles() {
       >
         {roleDe && (
           <>
-            <p className="mb-4 text-sm text-ink">L&apos;enseignant garde son espace Enseignant et reçoit en plus l&apos;espace du service choisi, sur le même compte. Effet immédiat, sans reconnexion.</p>
+            <p className="mb-4 text-sm text-ink">L&apos;enseignant garde son espace Enseignant et reçoit en plus l&apos;espace de la division choisie, sur le même compte. Effet immédiat, sans reconnexion.</p>
             <FormField label="Rôle cumulé">
               <Select value={roleDe.valeur} onChange={(v) => setRoleDe({ ...roleDe, valeur: v })} options={[{ value: "", label: "Aucun" }, ...SERVICES]} />
             </FormField>

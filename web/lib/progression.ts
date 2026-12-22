@@ -1,5 +1,5 @@
 /**
- * CU33, scénario alternatif 3 - « retard constaté sur un programme ».
+ * CU23, scénario alternatif 3 - « retard constaté sur un programme ».
  *
  * Le retard se mesure en confrontant la part du programme réellement traitée (taux, dérivé des seules fiches
  * signées) à la part du volume horaire déjà consommée : une UE qui a brûlé 70 % de ses heures en n'ayant traité
@@ -10,7 +10,7 @@
  * binaire (présent / absent), conformément au modèle de classes.
  *
  * Le système se borne à le signaler : aucune action automatique n'en découle, la suite relève d'une démarche
- * hors système (CU33).
+ * hors système (CU23).
  */
 
 /** En deçà de cet écart, la dérive n'est pas significative : elle tient à l'arrondi et au découpage des chapitres. */

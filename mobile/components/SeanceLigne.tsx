@@ -13,10 +13,10 @@ import { fontFamily } from "@/theme/typography";
 export const couleurPresence = (taux: number) => (taux >= 90 ? colors.success : taux >= 75 ? colors.warning : colors.danger);
 
 /**
- * Séance de l'enseignant (CU20), en trois zones : l'horaire à gauche, puis la matière avec son statut, la classe et la
+ * Séance de l'enseignant (CU4), en trois zones : l'horaire à gauche, puis la matière avec son statut, la classe et la
  * salle, et enfin ce qui reste à savoir selon l'état de la séance - la présence (barre et taux) et la fiche de cours
  * pour une séance effectuée. Le statut « Prévue » n'est pas répété sur chaque carte : il est la règle, pas une
- * information. Les actions du moment - démarrer (CU23) ou rouvrir le QR et l'appel (CU18, CU6, CU19) - sont proposées
+ * information. Les actions du moment - démarrer (CU8) ou rouvrir le QR et l'appel (CU9, CU11, CU12) - sont proposées
  * sous la carte.
  */
 export function SeanceLigne({

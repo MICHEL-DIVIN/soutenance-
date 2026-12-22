@@ -1,3 +1,4 @@
+import { DUREE_CODE_ACTIVATION_MS, OtpService } from "./otp.service.js";
 import { Injectable, Logger } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, Repository } from "typeorm";
@@ -18,7 +19,7 @@ import { etudiantsExpires } from "../expiration-compte.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 
 /** `"{3 chiffres}Ci{3 chiffres}ra"` - format fixe garantissant `erreurRobustesse` (lettres + chiffres), pas
- * besoin de le revalider. Porte le format de `lib/server/modules/comptes.ts` (CU21). */
+ * besoin de le revalider. Porte le format de `lib/server/modules/comptes.ts`. */
 export function genererMotDePasseTemporaire(): string {
   const a = String(randomInt(0, 1000)).padStart(3, "0");
   const b = String(randomInt(0, 1000)).padStart(3, "0");
@@ -80,7 +81,7 @@ function versVueEnseignant(e: EnseignantEntity): CompteEnseignantVue {
     prenom: e.prenom,
     matricule: e.matricule,
     identifiant: e.identifiant,
-    contact: e.contact ?? "", // toujours renseigné pour un enseignant (obligatoire à la création, CU21)
+    contact: e.contact ?? "", // toujours renseigné pour un enseignant (obligatoire à la création,)
     specialite: e.specialite,
     roleAdministratif: e.roleAdministratif,
     departementId: e.departementId ?? null,
@@ -103,6 +104,7 @@ export class ComptesService {
     private readonly sequences: SequenceService,
     private readonly sessions: SessionService,
     private readonly sms: SmsGatewayService,
+    private readonly otp: OtpService,
   ) {}
 
   /**
@@ -133,7 +135,7 @@ export class ComptesService {
   }
 
   /**
-   * CU21. Le matricule (`ENS-{n}`, compteur global) sert aussi d'identifiant de connexion. Le mot de passe
+   *. Le matricule (`ENS-{n}`, compteur global) sert aussi d'identifiant de connexion. Le mot de passe
    * temporaire est envoyé par SMS ; si l'envoi échoue réellement (passerelle configurée mais en échec), toute
    * la création est annulée - comportement volontairement identique à l'original plutôt qu'une « fausse saga ».
    */
@@ -222,7 +224,7 @@ export class ComptesService {
   }
 
   /**
-   * CU24 : l'activation se fait sans la Scolarité. Si un étudiant signale que son compte a été activé par
+   * L'activation se fait sans la Scolarité. Si un étudiant signale que son compte a été activé par
    * quelqu'un d'autre (matricule deviné), la Scolarité l'annule : mot de passe, appareil et sessions sont
    * effacés, et l'étudiant refait l'activation depuis son propre téléphone. Les présences restent intactes.
    */
@@ -236,6 +238,15 @@ export class ComptesService {
     etudiant.activeLe = null;
     await this.etudiants.save(etudiant);
     await this.sessions.supprimerToutesDe(etudiant.id);
+  }
+
+  /** Code d'activation à remettre à l'étudiant (dossier sans date de naissance, ou date oubliée). Un nouveau
+   * code remplace le précédent : seul le plus récent est accepté. */
+  async codeActivation(id: string): Promise<{ code: string; expireA: string }> {
+    const etudiant = await this.trouverEtudiant(id);
+    if (etudiant.statutCompte !== "en_attente_activation") throw new ConflitException("Ce compte est déjà activé.");
+    const code = await this.otp.creer(etudiant.id, "activation", null, DUREE_CODE_ACTIVATION_MS);
+    return { code, expireA: new Date(Date.now() + DUREE_CODE_ACTIVATION_MS).toISOString() };
   }
 
   async reinitialiserAppareil(id: string): Promise<void> {
@@ -272,7 +283,7 @@ export class ComptesService {
     return enseignant;
   }
 
-  /** CU21 (correction post-création). Le contact, s'il change, doit rester unique tous types de compte confondus
+  /** Correction d'un compte enseignant après sa création. Le contact, s'il change, doit rester unique tous types de compte confondus
    * (même règle que `AuthService.telephone` pour le changement de numéro en libre-service). */
   async modifierEnseignant(id: string, donnees: ModifierEnseignantDonnees): Promise<CompteEnseignantVue> {
     const enseignant = await this.trouverEnseignant(id);

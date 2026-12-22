@@ -19,7 +19,7 @@ function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   return (
     <Link
       href={item.href}
-      title={collapsed ? `${item.label} (${item.cas})` : item.cas}
+      title={collapsed ? (item.cas ? `${item.label} (${item.cas})` : item.label) : item.cas || undefined}
       aria-current={active ? "page" : undefined}
       data-visite={`nav:${item.href}`}
       className={`group flex items-center gap-3 rounded-2xl py-2.5 text-sm transition-colors duration-150 ${collapsed ? "justify-center px-2" : "px-3.5"} ${
@@ -85,7 +85,7 @@ export function Sidebar({ role, profil }: { role: Role; profil: ProfilSession })
       <div className="mt-10 flex flex-col gap-1">
         <Link
           href="/compte"
-          title="Mon compte (CU25 · CU34)"
+          title="Mon compte"
           className={`flex items-center gap-3 rounded-2xl py-2 transition-colors ${collapsed ? "justify-center px-1" : "px-2.5"} ${
             pathname === "/compte" ? "bg-white/15" : "hover:bg-white/10"
           }`}

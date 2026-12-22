@@ -4,7 +4,7 @@ import { marquerEchecs, retirerScansEnAttente, scansEnAttente, pretePourUtilisat
 import { enLigne, onChangementReseau } from "./reseau";
 
 /**
- * Vidage automatique de la file de pointage hors ligne (CU17 hors ligne) dès le retour du réseau - déclenché
+ * Vidage automatique de la file de pointage hors ligne (CU10 hors ligne) dès le retour du réseau - déclenché
  * par la transition offline→online (`reseau.ts`), et rejoué à l'activation de l'app (`AppState`) au cas où la
  * transition aurait eu lieu pendant que l'app était tuée en arrière-plan.
  */

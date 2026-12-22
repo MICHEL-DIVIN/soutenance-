@@ -207,7 +207,7 @@ export function construireJeuDeDemonstration(maintenant: Date = new Date()): Bas
     motDePasseAChanger: true,
   });
 
-  // ---- Structure académique (CU10) ----
+  // ---- Structure académique ----
   const gl = { id: nouvelId("dep"), nom: "Génie Logiciel", code: "GL" };
   const rt = { id: nouvelId("dep"), nom: "Réseaux & Télécoms", code: "RT" };
   base.departements.push(gl, rt);
@@ -259,7 +259,7 @@ export function construireJeuDeDemonstration(maintenant: Date = new Date()): Bas
   const rt210 = ue("RT-210", "Réseaux avancés", 50, rt.id, fall.id);
   const rt220 = ue("RT-220", "Systèmes d'exploitation", 40, rt.id, toure.id);
 
-  // ---- Étudiants, parents, inscriptions (CU9), bureaux (CU15) ----
+  // ---- Étudiants, parents, inscriptions, bureaux (CU7) ----
   let sequence = 1;
   const etudiant = (
     nom: string,
@@ -347,7 +347,7 @@ export function construireJeuDeDemonstration(maintenant: Date = new Date()): Bas
     { id: nouvelId("bur"), classeId: l2rt.id, anneeId: annee.id, etudiantId: mavoungou.id, role: "delegue", dateElection }
   );
 
-  // ---- Emploi du temps (CU11) ----
+  // ---- Emploi du temps ----
   const A: [string, string] = ["08:00", "10:00"];
   const B: [string, string] = ["10:15", "12:15"];
   const C: [string, string] = ["13:30", "15:30"];
@@ -428,7 +428,7 @@ export function construireJeuDeDemonstration(maintenant: Date = new Date()): Bas
     const debut = dateHeure(seance.date, seance.heureDebut);
     seance.statut = "effectuee";
     seance.horodatageDemarrage = new Date(debut.getTime() + (2 + Math.floor(hasard() * 6)) * 60_000).toISOString();
-    // Clôture manuelle (CU19) quelques minutes avant la fin : une clôture pile à l'heure de fin signale CU28.
+    // Clôture manuelle (CU12) quelques minutes avant la fin : une clôture pile à l'heure de fin signale CU13.
     seance.horodatageCloture = new Date(dateHeure(seance.date, seance.heureFin).getTime() - (3 + Math.floor(hasard() * 10)) * 60_000).toISOString();
 
     for (const etudiantId of inscritsDeSeance(base, seance)) {
@@ -492,7 +492,7 @@ export function construireJeuDeDemonstration(maintenant: Date = new Date()): Bas
     ficheContestee.motifContestation = "Le diagramme de séquence n'a été qu'introduit : merci de ne cocher que le chapitre effectivement traité.";
   }
 
-  // ---- Justificatifs (CU4 / CU14) ----
+  // ---- Justificatifs (CU17, CU18) ----
   fs.mkdirSync(DOSSIER_JUSTIFICATIFS, { recursive: true });
   const absencesDe = (etudiantId: string) =>
     base.presences
@@ -537,7 +537,7 @@ export function construireJeuDeDemonstration(maintenant: Date = new Date()): Bas
     deposer(attenteRt, "Rendez-vous administratif", ["Convocation", "Direction départementale de la police", "Mlle Anaïs Ondongo est convoquée pour l'établissement", "de sa carte nationale d'identité."]);
   }
 
-  // ---- Séance de démonstration du jour, prête à être démarrée (CU23) ----
+  // ---- Séance de démonstration du jour, prête à être démarrée (CU8) ----
   const semestreDuJour = [s1, s2].find((s) => s.dateDebut <= aujourdhui && aujourdhui <= s.dateFin) ?? s1;
   const creneauDemo =
     creneaux.find((e) => e.ueId === gl301.id && e.classeId === l3gl.id && e.semestreId === semestreDuJour.id) ??

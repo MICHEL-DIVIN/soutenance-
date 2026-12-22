@@ -11,6 +11,7 @@ import { ParentEntity } from "../../identity/entities/parent.entity.js";
 import { DepartementEntity } from "../entities/departement.entity.js";
 import { ClasseEntity } from "../entities/classe.entity.js";
 import { UeEntity } from "../entities/ue.entity.js";
+import { UniteEnseignementEntity } from "../entities/unite-enseignement.entity.js";
 import { ChapitreEntity } from "../entities/chapitre.entity.js";
 import { SalleEntity } from "../entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
@@ -54,6 +55,7 @@ describe("CreneauxService - concurrence réelle", () => {
         DepartementEntity,
         ClasseEntity,
         UeEntity,
+        UniteEnseignementEntity,
         ChapitreEntity,
         SalleEntity,
         AnneeAcademiqueEntity,

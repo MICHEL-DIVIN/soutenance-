@@ -1,14 +1,13 @@
-// Reproduit lib/domain.ts::NIVEAUX.
-export const NIVEAUX = ["L1", "L2", "L3", "M1", "M2", "D1", "D2", "D3"] as const;
+// Reproduit lib/domain.ts::NIVEAUX : Licence 1 à Licence 3, Master 1 et Master 2 (pas de doctorat au CFI-CIRAS).
+export const NIVEAUX = ["L1", "L2", "L3", "M1", "M2"] as const;
 export type Niveau = (typeof NIVEAUX)[number];
 
 /** CIRAS : toutes les licences (L1/L2/L3) démarrent au même moment (même semestre, mêmes dates) ; les masters
- * ont leur propre rentrée, distincte - d'où deux calendriers de semestre par année plutôt qu'un seul. Le
- * doctorat (D1-D3), non précisé, suit par défaut le calendrier « master » (le plus proche dans ce schéma). */
+ * ont leur propre rentrée, distincte - d'où deux calendriers de semestre par année plutôt qu'un seul. */
 export const CYCLES = ["licence", "master"] as const;
 export type Cycle = (typeof CYCLES)[number];
 
-const CYCLE_PAR_NIVEAU: Record<Niveau, Cycle> = { L1: "licence", L2: "licence", L3: "licence", M1: "master", M2: "master", D1: "master", D2: "master", D3: "master" };
+const CYCLE_PAR_NIVEAU: Record<Niveau, Cycle> = { L1: "licence", L2: "licence", L3: "licence", M1: "master", M2: "master" };
 export function cycleDuNiveau(niveau: Niveau): Cycle {
   return CYCLE_PAR_NIVEAU[niveau];
 }
@@ -23,7 +22,7 @@ export const STATUT_SEANCE = ["prevue", "en_cours", "effectuee", "annulee", "rep
 export type StatutSeance = (typeof STATUT_SEANCE)[number];
 
 /**
- * CU37 - calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
+ * Calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
  * soutenances, concours d'entrée...) : distinct de l'emploi du temps (créneaux par classe). Basé sur un
  * calendrier réel du CFI-CIRAS (2025-2026).
  */

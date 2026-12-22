@@ -2,7 +2,7 @@ import { IsIn, IsNotEmpty, IsString, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 import { FONCTION_ADMINISTRATIVE, type FonctionAdministrative } from "../../identity/entities/enums.js";
 
-/** Compte du service de la scolarité ou du service pédagogique, créé par l'administrateur. */
+/** Compte de la division de la scolarité ou de la division des affaires pédagogiques, créé par l'administrateur. */
 export class CreerPersonnelDto {
   @TexteNettoye()
   @IsString()

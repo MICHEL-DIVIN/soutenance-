@@ -159,7 +159,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
       </div>
       <PageHeader
         titre="Tableau de bord des présences"
-        cas="CU22 · CU29"
+        cas="CU22 · CU24"
         description={
           espace === "scolarite"
             ? "Suivi agrégé de l'assiduité pour le dossier administratif des étudiants."
@@ -188,7 +188,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="min-w-0"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
-                    <div className="min-w-0"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Toutes les UE" }, ...trierUes(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: libelleUe(u) }))]} /></div>
+                    <div className="min-w-0"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Tous les ECUE" }, ...trierUes(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: libelleUe(u) }))]} /></div>
                     {du && <div className="sm:col-span-2"><FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} /></div>}
                   </div>
                 </div>
@@ -258,7 +258,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
               </ul>
             </Card>
             <Card>
-              <h2 className="mb-4 text-base font-semibold text-ink">Par UE</h2>
+              <h2 className="mb-4 text-base font-semibold text-ink">Par ECUE</h2>
               <ul className="flex flex-col gap-4">
                 {vue.parUE.map((u, i) => (
                   <li key={u.id}>

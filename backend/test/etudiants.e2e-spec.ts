@@ -2,6 +2,7 @@ import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
 import type { DataSource, Repository } from "typeorm";
+import { connexionScolarite } from "./utils/scolarite.js";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
@@ -26,10 +27,14 @@ const AUJOURDHUI = new Date();
 const DEBUT_ANNEE = formatDate(ajouterJours(AUJOURDHUI, -30));
 const FIN_ANNEE = formatDate(ajouterJours(AUJOURDHUI, 300));
 
-/** CU9 (le reste : compte étudiant, parents) / CU31 - le sous-ensemble construit pour compléter le module
+/** Compte étudiant, parents et CU16 - le sous-ensemble construit pour compléter le module
  * Dossier (`InscriptionsController`/`BureauxController` sont déjà couverts ailleurs). */
 describe("Étudiants - dossier (e2e)", () => {
   let app: INestApplication;
+
+  // Classes et salles : créées par la division de la scolarité et des examens (RG14).
+  let cookieSco: string | undefined;
+  const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   let etudiants: Repository<EtudiantEntity>;
@@ -78,7 +83,7 @@ describe("Étudiants - dossier (e2e)", () => {
     departementId = departement.body.id;
     const classe = await request(app.getHttpServer())
       .post("/classes")
-      .set("Cookie", cookieDirection)
+      .set("Cookie", await sco())
       .send({ codeMatricule: "LC", nom: "L1 Test", filiere: "GL", niveau: "L1", departementId })
       .expect(201);
     classeId = classe.body.id;
@@ -114,7 +119,7 @@ describe("Étudiants - dossier (e2e)", () => {
   // Matricule de la liste de la Scolarité : obligatoire, l'application n'en attribue jamais.
   const matricule = `LIC-E${Date.now().toString().slice(-6)}-MT-01-26`;
 
-  it("CU9 : inscrit un nouvel étudiant avec le matricule de la liste et notifie ses parents", async () => {
+  it("Inscrit un nouvel étudiant avec le matricule de la liste et notifie ses parents", async () => {
     const r = await request(app.getHttpServer())
       .post("/etudiants")
       .set("Cookie", cookieScolarite)
@@ -172,7 +177,7 @@ describe("Étudiants - dossier (e2e)", () => {
     idsParents.push(...(await parents.find({ where: { contact } })).map((p) => p.id));
   });
 
-  it("CU31 : le dossier d'assiduité est vide en l'absence de toute présence", async () => {
+  it("CU16 : le dossier d'assiduité est vide en l'absence de toute présence", async () => {
     const r = await request(app.getHttpServer()).get(`/etudiants/${idsEtudiants[0]}/assiduite`).set("Cookie", cookieScolarite).expect(200);
     expect(r.body.totaux).toEqual({ seances: 0, presents: 0, absents: 0, justifiees: 0, enAttente: 0, taux: 100 });
     expect(r.body.lignes).toEqual([]);

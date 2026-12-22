@@ -77,7 +77,7 @@ La Direction décrit l'établissement une fois, construit l'emploi du temps par 
 - Les absences suivantes du même jour ne déclenchent pas d'autres SMS : un seul récapitulatif part quand il ne reste plus de cours à venir ce jour-là pour la classe.
 - Les SMS passent par une file d'attente avec **reprises automatiques** (30 secondes, 2 minutes, 10 minutes). Une panne du prestataire ne bloque jamais le pointage.
 - L'historique des SMS envoyés se consulte dans le dossier de l'étudiant.
-- Le prestataire d'envoi est **interchangeable** (Twilio, Africa's Talking et D7 Networks sont pris en charge) : on retient celui qui livre le mieux chez les opérateurs du pays. Le coût des SMS est à la charge de l'établissement.
+- Le prestataire d'envoi est **interchangeable** (Gesflow Sender, utilisé en production, ainsi que Twilio, Africa's Talking et D7 Networks sont pris en charge) : on retient celui qui livre le mieux chez les opérateurs du pays. Le coût des SMS est à la charge de l'établissement.
 
 ## Suivi pédagogique : fiche de cours et cahier de texte
 
@@ -140,7 +140,7 @@ flowchart TD
     API["Serveur eduKa (API)<br/>Droits par profil et règles métier<br/>Tâches automatiques : clôture des séances, rappels, file des SMS"]
     API --> DB["Base de données PostgreSQL<br/>données sensibles chiffrées"]
     API --> F["Justificatifs<br/>pièces chiffrées, accès restreint"]
-    API --> S["Passerelle SMS<br/>Twilio, Africa's Talking ou D7 Networks"]
+    API --> S["Passerelle SMS<br/>Gesflow Sender"]
     API --> P["Notifications push<br/>vers le téléphone"]
 ```
 

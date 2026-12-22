@@ -99,7 +99,7 @@ function tableauDeBord(ctx: Contexte): TableauDeBord {
   return lire((base) => calculerTableauDeBord(base, ctx));
 }
 
-// CU27 - Assiduité de ses cours (nominative, limitée aux séances assurées)
+// CU15 - Assiduité de ses cours (nominative, limitée aux séances assurées)
 export function calculerAssiduiteCours(base: Base, ctx: Contexte, enseignantId: string): AssiduiteCours {
   const { du, au } = periode(base, ctx);
   const classeId = ctx.query.get("classeId");
@@ -139,7 +139,7 @@ function assiduiteCours(ctx: Contexte): AssiduiteCours {
   return lire((base) => calculerAssiduiteCours(base, ctx, enseignant.id));
 }
 
-// CU29 - Exporter un état (CSV). Le PDF est produit par l'impression de la vue consultée.
+// CU24 - Exporter un état (CSV). Le PDF est produit par l'impression de la vue consultée.
 function echapperCsv(valeur: string | number): string {
   const texte = String(valeur);
   return /[";\n]/.test(texte) ? `"${texte.replace(/"/g, '""')}"` : texte;
@@ -231,7 +231,7 @@ function exporter(ctx: Contexte) {
   });
 }
 
-/** Notifications internes : CU4 (Scolarité avertie d'un justificatif), CU28 (enseignant averti d'une clôture automatique). */
+/** Notifications internes : CU17 (Scolarité avertie d'un justificatif), CU13 (enseignant averti d'une clôture automatique). */
 function notifications(ctx: Contexte): Notification[] {
   const utilisateur = exigerUtilisateur(ctx);
   const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;

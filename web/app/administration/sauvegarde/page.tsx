@@ -11,7 +11,7 @@ import { api, messageErreur, telechargerFichier, useDonnees } from "@/lib/client
 import type { AnneeArchivageVue, SauvegardeAutomatiqueVue } from "@/lib/api-types";
 import { formatDate, formatHorodatage } from "@/lib/dates";
 
-/** CU48 - Sauvegarde complète des données et archivage d'une année académique terminée (RG44). */
+/** Sauvegarde complète des données et archivage d'une année académique terminée (RG44). */
 export default function PageSauvegarde() {
   const notifier = useToast();
   const { donnees: annees, erreur, nature, recharger } = useDonnees<AnneeArchivageVue[]>("administration/annees");
@@ -62,7 +62,7 @@ export default function PageSauvegarde() {
 
   return (
     <div>
-      <PageHeader titre="Sauvegarde et archivage" cas="CU48" description="Garder une copie des données hors de la plateforme, et figer une année académique terminée." />
+      <PageHeader titre="Sauvegarde et archivage" description="Garder une copie des données hors de la plateforme, et figer une année académique terminée." />
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="space-y-3 self-start">
           <h2 className="flex items-center gap-2 font-semibold text-ink">

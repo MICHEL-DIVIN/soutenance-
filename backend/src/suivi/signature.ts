@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 /**
- * Signature manuscrite (CU7) : tracé vectoriel capturé au doigt/stylet, jamais une image bitmap. Espace de
+ * Signature manuscrite (CU3) : tracé vectoriel capturé au doigt/stylet, jamais une image bitmap. Espace de
  * coordonnées fixe 1000×400. Porte `lib/server/signature-serveur.ts` + `lib/signature.ts` - chaque trait est
  * une suite plate de points « x1, y1, x2, y2, … » (levée de crayon à levée de crayon), **pas** un tableau de
  * paires `[x,y]` : c'est le format que produisent et attendent web (`lib/signature.ts`) et mobile

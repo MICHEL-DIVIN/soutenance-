@@ -70,7 +70,7 @@ function GrilleDisponibilite({ charge }: { charge: ChargeEnseignant }) {
   );
 }
 
-/** CU32 - Charge et disponibilité des enseignants ; CU21 - Créer le compte d'un enseignant recruté. */
+/** Charge et disponibilité des enseignants ; Créer le compte d'un enseignant recruté. */
 export default function PageEnseignants() {
   const notifier = useToast();
   const { referentiel, rafraichir } = useReferentiel();
@@ -180,8 +180,7 @@ export default function PageEnseignants() {
     <div>
       <PageHeader
         titre="Enseignants"
-        cas="CU32 · CU21"
-        description="UE dont chacun est titulaire, volume horaire et créneaux occupés : l'information de disponibilité qui éclaire l'affectation, la planification et le choix d'un remplaçant."
+        description="ECUE dont chacun est titulaire, volume horaire et créneaux occupés : l'information de disponibilité qui éclaire l'affectation, la planification et le choix d'un remplaçant."
         actions={
           <Bouton icone={<UserPlus size={15} />} onClick={() => setRecrutement(true)}>
             Enregistrer un recrutement
@@ -224,7 +223,7 @@ export default function PageEnseignants() {
               <div className="grid grid-cols-3 gap-3 text-center">
                 <div className="min-w-0 rounded-xl bg-paper px-1 py-2">
                   <p className="tabular truncate text-lg font-semibold text-ink">{formatHeures(c.volumePrevu)}</p>
-                  <p className="text-[11px] text-ink-muted">volume des UE</p>
+                  <p className="text-[11px] text-ink-muted">volume des ECUE</p>
                 </div>
                 <div className="min-w-0 rounded-xl bg-paper px-1 py-2">
                   <p className="tabular truncate text-lg font-semibold text-ink">{formatHeures(c.heuresHebdo)}</p>
@@ -236,7 +235,7 @@ export default function PageEnseignants() {
                 </div>
               </div>
               <p className="flex flex-wrap gap-1.5">
-                {c.ues.length === 0 && <span className="text-xs text-ink-muted">Aucune UE sur cette période</span>}
+                {c.ues.length === 0 && <span className="text-xs text-ink-muted">Aucun ECUE sur cette période</span>}
                 {c.ues.map((u) => (
                   <span key={u.id} className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent" title={u.nom}>
                     {u.semestreLmd ? `S${u.semestreLmd} · ` : ""}{u.nom} · {u.volumeHoraire} h
@@ -377,7 +376,7 @@ export default function PageEnseignants() {
         </>
       )}
 
-      <Modal open={enEdition !== null} onClose={() => setEnEdition(null)} title="Modifier l'enseignant" description="Corrige une coquille sur l'identité ou le contact - sans effet sur les UE ou créneaux déjà affectés.">
+      <Modal open={enEdition !== null} onClose={() => setEnEdition(null)} title="Modifier l'enseignant" description="Corrige une coquille sur l'identité ou le contact - sans effet sur les ECUE ou créneaux déjà affectés.">
         {enEdition && (
           <>
             {erreurEdition && (
@@ -408,8 +407,8 @@ export default function PageEnseignants() {
                   placeholder="Aucun"
                   options={[
                     { value: "", label: "Aucun" },
-                    { value: "Gestionnaire de scolarité", label: "Service de la scolarité et des examens" },
-                    { value: "Direction", label: "Service des affaires pédagogiques" },
+                    { value: "Gestionnaire de scolarité", label: "Division de la scolarité et des examens" },
+                    { value: "Direction", label: "Division des affaires pédagogiques" },
                   ]}
                 />
               </FormField>

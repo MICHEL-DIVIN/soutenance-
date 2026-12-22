@@ -14,7 +14,7 @@ import { EnvoiSmsEntity } from "../src/auth/entities/envoi-sms.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 
-/** Administrateur (CU40 à CU43) et expiration annuelle du compte étudiant (RG-COMPTE-EXP). */
+/** Administrateur et expiration annuelle du compte étudiant (RG-COMPTE-EXP). */
 describe("Administrateur et expiration des comptes (e2e)", () => {
   let app: INestApplication;
   let dataSource: DataSource;
@@ -95,14 +95,14 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
       await http().post("/administration/personnel").set("Cookie", cookie).send({ nom: "N", prenom: "P", contact: numeroTest(), fonction: "Direction" }).expect(403);
     });
 
-    it("CU40 : liste tous les comptes, avec type et rôles", async () => {
+    it("Liste tous les comptes, avec type et rôles", async () => {
       const r = await http().get(`/administration/comptes?recherche=${admin.identifiant}`).set("Cookie", cookieAdmin).expect(200);
       expect(r.body).toHaveLength(1);
       expect(r.body[0]).toMatchObject({ id: admin.id, type: "administrateur", roles: ["administrateur"], statutCompte: "actif", expire: false });
       expect(r.body[0].motDePasseHash).toBeUndefined();
     });
 
-    it("CU41 : crée un compte du service de la scolarité, mot de passe temporaire par SMS, changement forcé", async () => {
+    it("Crée un compte de la division de la scolarité, mot de passe temporaire par SMS, changement forcé", async () => {
       await http().post("/administration/personnel").set("Cookie", cookieAdmin).send({ nom: "Mabiala", prenom: "Test", contact: numeroTest(), fonction: "Comptable" }).expect(400);
       const creation = await http()
         .post("/administration/personnel")
@@ -123,7 +123,7 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
       expect(moi.body.profil.motDePasseAChanger).toBe(true);
     });
 
-    it("CU42 : donne puis retire un rôle administratif à un enseignant, effet immédiat", async () => {
+    it("Donne puis retire un rôle administratif à un enseignant, effet immédiat", async () => {
       const ens = await enregistrer(
         utilisateurs.manager.create(EnseignantEntity, {
           id: genererId("usr"), identifiant: `e2e_admin_ens_${suffixe()}`, matricule: `E2E-${suffixe()}`, nom: "Enseignant", prenom: "Test",
@@ -140,7 +140,7 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
       await http().patch(`/administration/enseignants/${admin.id}/role`).set("Cookie", cookieAdmin).send({ roleAdministratif: "Direction" }).expect(404);
     });
 
-    it("CU43 : suspend un compte (sessions coupées) puis le réactive ; un administrateur ne se suspend pas", async () => {
+    it("Suspend un compte (sessions coupées) puis le réactive ; un administrateur ne se suspend pas", async () => {
       const ens = await enregistrer(
         utilisateurs.manager.create(EnseignantEntity, {
           id: genererId("usr"), identifiant: `e2e_admin_susp_${suffixe()}`, matricule: `E2E-${suffixe()}`, nom: "Enseignant", prenom: "Suspendu",

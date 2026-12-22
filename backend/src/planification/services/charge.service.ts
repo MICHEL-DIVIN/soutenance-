@@ -11,7 +11,7 @@ import { creneauVue, RELATIONS_CRENEAU_VUE } from "./creneau-vue.js";
 
 export type FiltresCharge = { anneeId?: string; ordre?: 1 | 2; semestreId?: string; departementId?: string };
 
-/** Porte `chargeEnseignants` de `lib/server/modules/planification.ts` (CU32) : charge et disponibilité des
+/** Porte `chargeEnseignants` de `lib/server/modules/planification.ts` : charge et disponibilité des
  * enseignants - UE dont chacun est titulaire, volume horaire prévu, créneaux publiés/provisoires.
  *
  * La période consultée est une année + un rang (1re ou 2e période) : elle réunit le semestre de licence ET

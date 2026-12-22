@@ -4,6 +4,7 @@ import { DataSource, EntityManager, Not, Repository, type FindOptionsWhere, type
 import { DepartementEntity } from "../entities/departement.entity.js";
 import { ClasseEntity } from "../entities/classe.entity.js";
 import { UeEntity } from "../entities/ue.entity.js";
+import { UniteEnseignementEntity } from "../entities/unite-enseignement.entity.js";
 import { ChapitreEntity } from "../entities/chapitre.entity.js";
 import { SalleEntity } from "../entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
@@ -20,6 +21,7 @@ import { ConflitException, IntrouvableException, InvalideException } from "../..
 import type { CreerDepartementDto, ModifierDepartementDto } from "../dto/departement.dto.js";
 import type { CreerClasseDto, ModifierClasseDto } from "../dto/classe.dto.js";
 import type { CreerUeDto, ModifierUeDto } from "../dto/ue.dto.js";
+import type { CreerUniteDto, ModifierUniteDto } from "../dto/unite.dto.js";
 import type { CreerChapitreDto, ModifierChapitreDto } from "../dto/chapitre.dto.js";
 import type { CreerSalleDto, ModifierSalleDto } from "../dto/salle.dto.js";
 import type { CreerAnneeDto, ModifierAnneeDto, CreerSemestreDto, ModifierSemestreDto } from "../dto/annee-semestre.dto.js";
@@ -29,7 +31,7 @@ type Periode = { id: string; libelle: string; dateDebut: string; dateFin: string
 const seChevauchent = (a: { dateDebut: string; dateFin: string }, b: { dateDebut: string; dateFin: string }) => a.dateDebut <= b.dateFin && b.dateDebut <= a.dateFin;
 
 /**
- * CRUD de la structure académique (CU10) - direction uniquement (voir les guards `@Roles("direction")` sur les
+ * CRUD de la structure académique - direction uniquement (voir les guards `@Roles("direction")` sur les
  * contrôleurs).
  *
  * Aucun doublon ne passe : deux libellés sont « le même » s'ils ne diffèrent que par la casse, les accents, les
@@ -44,6 +46,7 @@ export class StructureService {
     @InjectRepository(DepartementEntity) private readonly departements: Repository<DepartementEntity>,
     @InjectRepository(ClasseEntity) private readonly classes: Repository<ClasseEntity>,
     @InjectRepository(UeEntity) private readonly ues: Repository<UeEntity>,
+    @InjectRepository(UniteEnseignementEntity) private readonly unites: Repository<UniteEnseignementEntity>,
     @InjectRepository(ChapitreEntity) private readonly chapitres: Repository<ChapitreEntity>,
     @InjectRepository(SalleEntity) private readonly salles: Repository<SalleEntity>,
     @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
@@ -121,7 +124,8 @@ export class StructureService {
   async creerUe(dto: CreerUeDto) {
     await this.trouver(this.departements, dto.departementId, "Département introuvable.");
     if (dto.titulaireId) await this.exigerEnseignant(dto.titulaireId);
-    await this.exigerLibelleLibre(this.ues, "nom", dto.nom, {}, null, (n) => `Une UE « ${n} » existe déjà.`);
+    if (dto.uniteId) await this.trouver(this.unites, dto.uniteId, "UE introuvable.");
+    await this.exigerLibelleLibre(this.ues, "nom", dto.nom, {}, null, (n) => `Un ECUE « ${n} » existe déjà.`);
     const id = genererId("ue");
     return this.enregistrer(
       () =>
@@ -134,32 +138,62 @@ export class StructureService {
             semestreLmd: dto.semestreLmd,
             departementId: dto.departementId,
             titulaireId: dto.titulaireId ?? null,
+            uniteId: dto.uniteId ?? null,
           }),
         ),
-      "Cette UE existe déjà.",
+      "Cet ECUE existe déjà.",
     );
   }
   async modifierUe(id: string, dto: ModifierUeDto) {
-    const u = await this.trouver(this.ues, id, "UE introuvable.");
+    const u = await this.trouver(this.ues, id, "ECUE introuvable.");
     if (dto.departementId !== undefined) await this.trouver(this.departements, dto.departementId, "Département introuvable.");
     if (dto.titulaireId) await this.exigerEnseignant(dto.titulaireId);
+    if (dto.uniteId) await this.trouver(this.unites, dto.uniteId, "UE introuvable.");
+    if (dto.uniteId !== undefined) u.uniteId = dto.uniteId || null;
     if (dto.nom !== undefined) {
-      await this.exigerLibelleLibre(this.ues, "nom", dto.nom, {}, id, (n) => `Une UE « ${n} » existe déjà.`);
+      await this.exigerLibelleLibre(this.ues, "nom", dto.nom, {}, id, (n) => `Un ECUE « ${n} » existe déjà.`);
       u.nom = dto.nom;
     }
     if (dto.volumeHoraire !== undefined) u.volumeHoraire = dto.volumeHoraire;
-    if (dto.semestreLmd === null) throw new InvalideException("Une UE garde toujours un semestre (S1 à S10).");
+    if (dto.semestreLmd === null) throw new InvalideException("Un ECUE garde toujours un semestre (S1 à S10).");
     if (dto.semestreLmd !== undefined && dto.semestreLmd !== u.semestreLmd) {
       await this.exigerCreneauxCompatibles({ ueId: id }, { semestreLmd: dto.semestreLmd });
       u.semestreLmd = dto.semestreLmd;
     }
     if (dto.departementId !== undefined) u.departementId = dto.departementId;
     if (dto.titulaireId !== undefined) u.titulaireId = dto.titulaireId || null;
-    return this.enregistrer(() => this.ues.save(u), "Cette UE existe déjà.");
+    return this.enregistrer(() => this.ues.save(u), "Cet ECUE existe déjà.");
   }
   async supprimerUe(id: string) {
-    await this.trouver(this.ues, id, "UE introuvable.");
-    await avecContrainteFk(() => this.ues.delete({ id }), "Cette UE est encore référencée (chapitres, créneaux...).");
+    await this.trouver(this.ues, id, "ECUE introuvable.");
+    await avecContrainteFk(() => this.ues.delete({ id }), "Cet ECUE est encore référencé (chapitres, créneaux...).");
+  }
+
+  // --- UE (unités d'enseignement, RG3) : elles regroupent les ECUE ---
+  async creerUnite(dto: CreerUniteDto) {
+    await this.trouver(this.departements, dto.departementId, "Département introuvable.");
+    await this.exigerLibelleLibre(this.unites, "nom", dto.nom, {}, null, (n) => `Une UE « ${n} » existe déjà.`);
+    const id = genererId("uni");
+    return this.enregistrer(
+      () => this.unites.save(this.unites.create({ id, nom: dto.nom, code: `UE-${id.slice(4).toUpperCase()}`, departementId: dto.departementId })),
+      "Cette UE existe déjà.",
+    );
+  }
+  async modifierUnite(id: string, dto: ModifierUniteDto) {
+    const u = await this.trouver(this.unites, id, "UE introuvable.");
+    if (dto.departementId !== undefined) {
+      await this.trouver(this.departements, dto.departementId, "Département introuvable.");
+      u.departementId = dto.departementId;
+    }
+    if (dto.nom !== undefined) {
+      await this.exigerLibelleLibre(this.unites, "nom", dto.nom, {}, id, (n) => `Une UE « ${n} » existe déjà.`);
+      u.nom = dto.nom;
+    }
+    return this.enregistrer(() => this.unites.save(u), "Cette UE existe déjà.");
+  }
+  async supprimerUnite(id: string) {
+    await this.trouver(this.unites, id, "UE introuvable.");
+    await avecContrainteFk(() => this.unites.delete({ id }), "Cette UE regroupe encore des ECUE : rangez-les d'abord dans une autre UE.");
   }
 
   /** Le titulaire d'une UE est forcément un compte enseignant - jamais un étudiant ni un administratif. */
@@ -168,7 +202,7 @@ export class StructureService {
   }
 
   // --- Chapitres ---
-  /** CU10/CU33 : dès qu'au moins une séance de l'UE a eu lieu (ou est en cours), son programme est figé -
+  /** CU23 : dès qu'au moins une séance de l'UE a eu lieu (ou est en cours), son programme est figé -
    * le modifier après coup fausserait rétroactivement le calcul de progression/retard (`calculerProgression`),
    * qui suppose un découpage en chapitres stable sur toute la période mesurée. */
   private async programmeVerrouille(ueId: string): Promise<boolean> {
@@ -230,7 +264,7 @@ export class StructureService {
     await this.exigerProgrammeOuvert(c.ueId);
     await avecContrainteFk(() => this.chapitres.delete({ id }), "Ce chapitre est encore référencé par une fiche de cours.");
   }
-  /** CU8/CU33 : réordonner un chapitre parmi ses frères (même `ueId`/`parentId`). */
+  /** CU21, CU23 : réordonner un chapitre parmi ses frères (même `ueId`/`parentId`). */
   async deplacerChapitre(id: string, ordre: number) {
     const c = await this.trouver(this.chapitres, id, "Chapitre introuvable.");
     await this.exigerProgrammeOuvert(c.ueId);

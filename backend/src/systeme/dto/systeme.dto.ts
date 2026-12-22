@@ -1,6 +1,6 @@
 import { IsIn, IsNumber, IsOptional, IsString, ValidateIf } from "class-validator";
 
-/** CU45 : chaque champ est facultatif ; `null` rend le réglage à la configuration du serveur. */
+/** Chaque champ est facultatif ; `null` rend le réglage à la configuration du serveur. */
 export class ModifierParametresDto {
   @IsOptional()
   @ValidateIf((_, v) => v !== null)

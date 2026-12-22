@@ -1,7 +1,7 @@
 import { Column, Entity, Index, PrimaryColumn } from "typeorm";
 
 /**
- * Journal des actions sensibles (CU44, RG41). Une ligne par action : qui, quand, quoi, sur quel compte ou objet.
+ * Journal des actions sensibles (RG41). Une ligne par action : qui, quand, quoi, sur quel compte ou objet.
  * Jamais modifié ni effacé : un déclencheur PostgreSQL refuse UPDATE et DELETE (migration SystemeAdministration).
  * L'auteur est recopié en clair (identifiant et nom) et sans clé étrangère, pour que la trace survive à la
  * suppression du compte qui l'a laissée.

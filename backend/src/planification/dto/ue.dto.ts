@@ -1,5 +1,5 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Max, Min } from "class-validator";
+import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Max, Min, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 
 export class CreerUeDto {
@@ -30,6 +30,12 @@ export class CreerUeDto {
   @IsOptional()
   @IsString()
   titulaireId?: string | null;
+
+  /** UE qui regroupe cet ECUE (RG3) ; `null` pour le retirer de son UE. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  uniteId?: string | null;
 }
 
 export class ModifierUeDto extends PartialType(CreerUeDto) {}

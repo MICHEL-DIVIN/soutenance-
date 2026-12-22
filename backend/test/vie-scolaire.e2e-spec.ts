@@ -117,9 +117,9 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
     }
     const departementId = (await http().post("/departements").set("Cookie", dir).send({ nom: `VS département ${x}` }).expect(201)).body.id;
     ids.departements.push(departementId);
-    classeId = (await http().post("/classes").set("Cookie", dir).send({ codeMatricule: "LC", nom: `VS classe ${x}`, filiere: "GL", niveau: "L1", departementId }).expect(201)).body.id;
+    classeId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `VS classe ${x}`, filiere: "GL", niveau: "L1", departementId }).expect(201)).body.id;
     ids.classes.push(classeId);
-    const salleId = (await http().post("/salles").set("Cookie", dir).send({ nom: `VS salle ${x}`, capacite: 20, batiment: "V" }).expect(201)).body.id;
+    const salleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `VS salle ${x}`, capacite: 20, batiment: "V" }).expect(201)).body.id;
     ids.salles.push(salleId);
     const ueId = (await http().post("/ues").set("Cookie", dir).send({ nom: `VS UE ${x}`, volumeHoraire: 20, semestreLmd: 1, departementId, titulaireId: enseignant.id }).expect(201)).body.id;
     ids.ues.push(ueId);

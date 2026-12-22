@@ -12,7 +12,7 @@ export const EPAISSEUR_SIGNATURE = 7;
 const PAS_MIN = 3;
 
 /**
- * Cadre de signature (CU7) : le professeur signe du doigt comme au bas d'une page. Les points sont enregistrés dans le repère fixe
+ * Cadre de signature (CU3) : le professeur signe du doigt comme au bas d'une page. Les points sont enregistrés dans le repère fixe
  * 1000 × 400, indépendant de la taille de l'écran, et remontés à chaque levée du doigt. `cle` change → le cadre s'efface.
  */
 export function PadSignature({ onChange, cle }: { onChange: (traits: number[][]) => void; cle: number }) {
