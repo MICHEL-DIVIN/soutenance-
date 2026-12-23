@@ -57,7 +57,7 @@ describe("signatureNettoyee", () => {
 });
 
 describe("empreinteSignature / referenceSignature", () => {
-  const fiche = { id: "fic_1", seanceId: "sea_1", signataireId: "usr_1", contenuTraite: "Cours sur X", remarques: "", chapitreIds: ["chp_2", "chp_1"] };
+  const fiche = { id: "fic_1", seanceId: "sea_1", redacteurId: "bur_1", signataireId: "usr_1", contenuTraite: "• Modèle OSI\nCours sur X", remarques: "" };
   const signature: SignatureManuscrite = { traits: [[0, 0, 10, 10]] };
 
   it("produit une empreinte déterministe", () => {
@@ -66,10 +66,16 @@ describe("empreinteSignature / referenceSignature", () => {
     expect(a).toBe(b);
   });
 
-  it("l'ordre des chapitreIds ne change pas l'empreinte (triés avant hachage)", () => {
+  it("un autre signataire ou un autre rédacteur change l'empreinte", () => {
     const a = empreinteSignature(fiche, signature, "2026-09-22");
-    const b = empreinteSignature({ ...fiche, chapitreIds: ["chp_1", "chp_2"] }, signature, "2026-09-22");
-    expect(a).toBe(b);
+    expect(empreinteSignature({ ...fiche, signataireId: "usr_2" }, signature, "2026-09-22")).not.toBe(a);
+    expect(empreinteSignature({ ...fiche, redacteurId: "bur_2" }, signature, "2026-09-22")).not.toBe(a);
+  });
+
+  it("cocher un autre contenu notionnel change l'empreinte", () => {
+    const a = empreinteSignature(fiche, signature, "2026-09-22");
+    const b = empreinteSignature({ ...fiche, contenuTraite: "• Modèle TCP/IP\nCours sur X" }, signature, "2026-09-22");
+    expect(a).not.toBe(b);
   });
 
   it("toute modification du contenu change l'empreinte", () => {

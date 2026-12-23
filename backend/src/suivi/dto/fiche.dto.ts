@@ -1,5 +1,9 @@
-import { IsArray, IsNotEmpty, IsString } from "class-validator";
+import { IsArray, IsNotEmpty, IsOptional, IsString } from "class-validator";
 
+/**
+ * CU2. `contenuTraite` : le texte libre rédigé par le délégué (obligatoire). `contenuIds` : les contenus notionnels
+ * de l'ECUE cochés (facultatifs) ; le serveur écrit une ligne « • titre » par contenu coché en tête du contenu traité.
+ */
 export class SoumettreFicheDto {
   @IsString()
   @IsNotEmpty()
@@ -8,8 +12,8 @@ export class SoumettreFicheDto {
   @IsString()
   remarques!: string;
 
-  /** Chapitres cochés : facultatifs (liste vide acceptée) ; le contenu rédigé suffit à documenter la séance. */
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  chapitreIds!: string[];
+  contenuIds?: string[];
 }
