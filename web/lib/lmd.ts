@@ -59,7 +59,7 @@ export function uniteDe(ref: Pick<RefLmd, "unites">, ue: Pick<UE, "uniteId"> | n
   return ue ? ref.unites.find((u) => u.id === ue.uniteId) : undefined;
 }
 
-/** Semestre d'une UE (une UE appartient à un seul semestre, modèle du CFI), sous forme de liste vide ou à un élément. */
+/** Semestre d'une UE (une UE appartient à un seul semestre, modèle v7), sous forme de liste vide ou à un élément. */
 export function semestresDeUnite(ref: Pick<RefLmd, "semestres">, unite: Pick<UniteEnseignement, "semestreId"> | null | undefined): Semestre[] {
   const s = semestreDuCatalogue(ref, unite?.semestreId);
   return s ? [s] : [];

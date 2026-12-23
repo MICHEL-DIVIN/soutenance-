@@ -24,7 +24,7 @@ export type ProfilSession = {
   motDePasseAChanger: boolean;
   estDelegue: boolean;
   classeId: string | null;
-  /** Classe de l'année en cours (modèle du CFI) : celle que portent l'inscription, l'emploi du temps et le bureau. */
+  /** Classe de l'année en cours (modèle v7) : celle que portent l'inscription, l'emploi du temps et le bureau. */
   classeAnneeId: string | null;
   fonction: string | null;
 };

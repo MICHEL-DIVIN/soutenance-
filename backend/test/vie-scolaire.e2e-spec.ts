@@ -115,7 +115,7 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
       anneeId = (await http().post("/annees").set("Cookie", dir).send({ libelle: `VS ${x}`, dateDebut: decaler(-30), dateFin: decaler(120) }).expect(201)).body.id as string;
       ids.annees.push(anneeId);
     }
-    // Structure (modèle du CFI) : cycle, filière, parcours du cycle, semestre S1 de la Licence 1, classe ouverte pour l'année.
+    // Structure (modèle v7) : cycle, filière, parcours du cycle, semestre S1 de la Licence 1, classe ouverte pour l'année.
     const cycleId = (await http().post("/cycles").set("Cookie", dir).send({ nom: `VS cycle ${x}`, code: `VSC${x}`, nbAnnees: 3 }).expect(201)).body.id;
     ids.cycles.push(cycleId);
     const filiereId = (await http().post("/filieres").set("Cookie", dir).send({ nom: `VS filière ${x}`, code: `VS-${x}` }).expect(201)).body.id;

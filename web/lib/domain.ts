@@ -45,7 +45,7 @@ export type Parent = {
   etudiantIds: string[];
 };
 
-/** Structure académique (modèle du CFI) : catalogue de cycles, filières, parcours (d'une filière, d'un cycle
+/** Structure académique (modèle v7) : catalogue de cycles, filières, parcours (d'une filière, d'un cycle
  * facultatif), semestres, classes, UE, ECUE et salles ; chaque élément porte un commentaire et un état `actif`. */
 type ChampsCatalogue = { commentaire?: string | null; actif?: boolean };
 export type Cycle = { id: string; nom: string; code: string; nbAnnees: number } & ChampsCatalogue;
@@ -339,7 +339,7 @@ export type ProfilSession = {
   motDePasseAChanger: boolean;
   estDelegue: boolean;
   classeId: string | null;
-  /** Classe de l'année en cours (modèle du CFI). */
+  /** Classe de l'année en cours (modèle v7). */
   classeAnneeId?: string | null;
   fonction: string | null;
 };

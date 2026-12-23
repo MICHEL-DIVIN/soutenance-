@@ -37,7 +37,7 @@ const seChevauchent = (a: { dateDebut: string; dateFin: string }, b: { dateDebut
 const arrondi = (n: number) => Math.round(n * 100) / 100;
 
 /**
- * CRUD de la structure académique, modèle du mémoire (repris du CFI) : un CATALOGUE (cycles, filières, niveaux,
+ * CRUD de la structure académique, modèle v7 du mémoire : un CATALOGUE (cycles, filières, niveaux,
  * parcours, classes, semestres, UE, ECUE, salles) décliné PAR ANNÉE (années, semestres d'une année, UE d'une année,
  * classes d'une année). Cycles, filières, parcours, semestres, UE, ECUE, années, semestres et UE d'une année : division
  * des affaires pédagogiques (`@Roles("direction")`) ; classes, classes d'une année et salles : division de la

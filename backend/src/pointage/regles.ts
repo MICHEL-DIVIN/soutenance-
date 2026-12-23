@@ -43,7 +43,7 @@ export function seanceEncoreAVenir(seance: { statut: string; date: string; heure
   return seance.statut === "prevue" && combinerDateHeure(seance.date, seance.heureFin).getTime() > maintenant.getTime();
 }
 
-/** Année académique d'une séance : celle de la classe de l'année de son créneau (modèle du CFI). La séance doit
+/** Année académique d'une séance : celle de la classe de l'année de son créneau (modèle v7). La séance doit
  * être chargée avec `emploiDuTemps.classeAnnee`. */
 export function anneeDeLaSeance(seance: { emploiDuTemps: { classeAnnee?: { anneeId: string } | null } }): string {
   const classeAnnee = seance.emploiDuTemps.classeAnnee;

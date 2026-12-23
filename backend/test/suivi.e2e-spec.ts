@@ -121,7 +121,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     etudiant = { id: etu.id, identifiant: identifiantEtu };
     cookieEtudiant = await connexion(identifiantEtu);
 
-    // Structure (modèle du CFI) : parcours de licence, semestre S5 de la Licence 3, salle puis classe de L3.
+    // Structure (modèle v7) : parcours de licence, semestre S5 de la Licence 3, salle puis classe de L3.
     const suffixe = Date.now();
     const cycle = await request(app.getHttpServer()).post("/cycles").set("Cookie", cookieDirection).send({ nom: `Licence SV ${suffixe}`, code: `LSV${suffixe}`, nbAnnees: 3 }).expect(201);
     const filiere = await request(app.getHttpServer())

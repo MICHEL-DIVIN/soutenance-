@@ -171,7 +171,7 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
       // Années très loin dans le passé et dans le futur : jamais en chevauchement avec les vraies années de la base.
       const passe = 1900 + randomInt(0, 80);
       const futur = 2100 + randomInt(0, 80);
-      // Structure minimale (modèle du CFI) : une classe du catalogue sans références, ouverte pour chaque année.
+      // Structure minimale (modèle v7) : une classe du catalogue sans références, ouverte pour chaque année.
       const salleId = genererId("sal");
       await dataSource.query(`INSERT INTO "salles" ("id", "code", "nom", "capacite") VALUES ($1, $2, $2, 30)`, [salleId, `Exp ${suffixe()}`]);
       nettoyage.salles.push(salleId);

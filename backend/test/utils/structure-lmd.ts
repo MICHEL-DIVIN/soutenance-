@@ -2,7 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import type { DataSource } from "typeorm";
 
-/** Identifiants d'une structure de test (modèle du CFI) : cycle, filière, parcours du cycle, semestres du parcours au
+/** Identifiants d'une structure de test (modèle v7) : cycle, filière, parcours du cycle, semestres du parcours au
  * niveau voulu, année avec un semestre daté, UE de ce semestre ouverte pour l'année ; `semestreId` est le semestre de
  * l'UE. */
 export type StructureLmd = { cycleId: string; filiereId: string; parcoursId: string; niveauId: string; anneeId: string; semestreAnneeId: string; uniteId: string; semestreId: string };

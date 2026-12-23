@@ -44,7 +44,7 @@ import { formaterMatricule, prefixeMatricule } from "../dossier/matricule.js";
  * IDEMPOTENT au niveau global uniquement (s'arrête si des classes existent déjà) : contrairement à `seed.ts`
  * (comptes de démo, rejouable), celui-ci ne doit être exécuté qu'une fois sur une base vide/quasi vide.
  *
- * Modèle du CFI : catalogue (cycles, filières, parcours, semestres, classes, UE, ECUE, salles) puis ouvertures de
+ * Modèle v7 : catalogue (cycles, filières, parcours, semestres, classes, UE, ECUE, salles) puis ouvertures de
  * l'année (semestres datés, UE de l'année, classes de l'année avec leur salle). Chaque ECUE a sa propre UE (même
  * code, même nom), rattachée au semestre où il se déroule. Les niveaux (niv_L1…niv_M2) viennent des migrations.
  *
@@ -320,7 +320,7 @@ async function main() {
   const licence = await cycle("Licence", "LIC", 3);
   const master = await cycle("Master", "MAS", 2);
 
-  // La filière est indépendante du cycle (modèle du CFI) : le parcours précise le cycle. Un parcours de licence a les
+  // La filière est indépendante du cycle (modèle v7) : le parcours précise le cycle. Un parcours de licence a les
   // semestres S1 à S6 (Licence 1 à 3), un parcours de master S7 à S10 (Master 1 et 2) ; chacun est daté dans l'année.
   const SEMESTRES_LICENCE = [1, 2, 3, 4, 5, 6];
   const SEMESTRES_MASTER = [7, 8, 9, 10];

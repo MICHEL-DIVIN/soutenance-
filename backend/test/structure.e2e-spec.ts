@@ -92,7 +92,7 @@ describe("Structure académique (e2e)", () => {
     return s;
   }
 
-  it("GET /referentiel est accessible à tout utilisateur authentifié, au format du CFI", async () => {
+  it("GET /referentiel est accessible à tout utilisateur authentifié, au format du modèle v7", async () => {
     const cookie = await creerScolarite();
     const r = await http().get("/referentiel").set("Cookie", cookie).expect(200);
     for (const cle of ["cycles", "filieres", "parcours", "niveaux", "semestres", "annees", "unites", "unitesAnnees", "ues", "classes", "classesAnnees", "salles", "aujourdhui"]) {

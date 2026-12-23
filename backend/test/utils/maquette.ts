@@ -2,7 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 
 /**
- * Prépare, par l'API, la maquette minimale dont un test de séances a besoin (modèle du CFI) : catalogue (cycle,
+ * Prépare, par l'API, la maquette minimale dont un test de séances a besoin (modèle v7) : catalogue (cycle,
  * filière, parcours du cycle, semestre du parcours au niveau voulu, salle, classe, UE de ce semestre, ECUE), puis
  * l'année : année académique avec le semestre daté (`semestres_annees`), UE ouverte pour l'année (`ues_annees`) et
  * classe de l'année dans la salle (`classes_annees`). Les niveaux (`niv_L1`…`niv_M2`) viennent de la migration.

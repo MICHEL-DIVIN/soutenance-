@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
- * Structure académique du modèle relationnel du mémoire (reprise du modèle de l'établissement, le CFI, avec les noms
+ * Structure académique du modèle relationnel du mémoire (modèle v7, avec les noms
  * d'eduKa) : un CATALOGUE (cycles, filières, niveaux, parcours, classes, semestres, UE, ECUE, salles) DÉCLINÉ PAR
  * ANNÉE (années, semestres d'une année, UE d'une année, classes d'une année). Les noms de tables et de colonnes du code
  * sont gardés (camelCase, identifiants texte) ; la correspondance avec le mémoire est dans
@@ -33,7 +33,7 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  *   - chaque mandat de bureau est rattaché à la classe de l'année de l'inscription de l'élu pour l'année qui contient
  *     la date d'élection (règle de lecture d'avant) ;
  *   - une classe qui n'a servi aucune année perd sa salle attitrée : elle est écrite dans le journal des actions
- *     (auteur « Migration (modèle du CFI) ») ;
+ *     (auteur « Migration (modèle v7) ») ;
  *   - chaque UE (une par année jusqu'ici) devient une UE du catalogue (même identifiant) et une UE de son année ;
  *     son semestre unique devient `semestreId` ;
  *   - valeurs sans source, posées par défaut et à compléter par la division des affaires pédagogiques : crédits des UE
@@ -48,11 +48,11 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  *
  * Irréversible : pour revenir en arrière, restaurer la sauvegarde faite avant la migration (pg_restore).
  */
-export class ModeleStructureCfi1792195200000 implements MigrationInterface {
-  name = "ModeleStructureCfi1792195200000";
+export class StructureAcademiqueV71792195200000 implements MigrationInterface {
+  name = "StructureAcademiqueV71792195200000";
 
   public async up(q: QueryRunner): Promise<void> {
-    const AUTEUR = "Migration (modèle du CFI)";
+    const AUTEUR = "Migration (modèle v7)";
     /** La requête renvoie une colonne `ligne` par donnée en cause : aucune ligne attendue. */
     const exigerAucune = async (sql: string, message: string) => {
       const lignes = (await q.query(sql)) as { ligne: string }[];
@@ -211,7 +211,7 @@ export class ModeleStructureCfi1792195200000 implements MigrationInterface {
       JOIN "classes" c ON c."id" = x."classeId" LEFT JOIN "salles" s ON s."id" = c."salleId"`);
     // Une classe qui n'a servi aucune année n'a pas de classe d'année où garder sa salle : trace dans le journal.
     await q.query(`INSERT INTO "journal_actions" ("id", "date", "auteurId", "auteur", "action", "cible", "details")
-      SELECT 'jrn_' || substr(md5('cfi|salle|' || c."id"), 1, 12), now(), NULL, '${AUTEUR}', 'classe_modifiee', c."nom",
+      SELECT 'jrn_' || substr(md5('v7|salle|' || c."id"), 1, 12), now(), NULL, '${AUTEUR}', 'classe_modifiee', c."nom",
              'salle attitrée retirée (la salle se donne désormais à la classe pour une année) : ' || s."nom"
       FROM "classes" c JOIN "salles" s ON s."id" = c."salleId"
       WHERE NOT EXISTS (SELECT 1 FROM "classes_annees" ca WHERE ca."classeId" = c."id")`);
@@ -287,6 +287,6 @@ export class ModeleStructureCfi1792195200000 implements MigrationInterface {
   }
 
   public async down(): Promise<void> {
-    throw new Error("Migration irréversible : restaurez la sauvegarde faite avant le passage au modèle du CFI (pg_restore).");
+    throw new Error("Migration irréversible : restaurez la sauvegarde faite avant le passage au modèle v7 (pg_restore).");
   }
 }

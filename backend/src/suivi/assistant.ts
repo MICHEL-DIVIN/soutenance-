@@ -12,7 +12,7 @@
 
 /** Une ligne d'avancement (un ECUE dans une classe), complétée des heures de séances encore prévues. */
 export type LigneAssistant = {
-  /** `id` : classe du catalogue ; `classeAnneeId` : sa classe de l'année (modèle du CFI). */
+  /** `id` : classe du catalogue ; `classeAnneeId` : sa classe de l'année (modèle v7). */
   classe: { id: string; nom: string; niveau?: string | null; classeAnneeId?: string; anneeId?: string };
   ue: { id: string; code: string; nom: string; volumeHoraire: number };
   enseignant: string;

@@ -120,7 +120,7 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
     // Semestres S5 (Licence 3) et S3 (Licence 2) de l'année, d'un jour chacun : aujourd'hui.
     const s5 = await http().post(`/annees/${annee.body.id}/semestres`).set("Cookie", cookieDirection).send({ semestreId: semestre(5), dateDebut: aujourdhui, dateFin: aujourdhui }).expect(201);
     const s3 = await http().post(`/annees/${annee.body.id}/semestres`).set("Cookie", cookieDirection).send({ semestreId: semestre(3), dateDebut: aujourdhui, dateFin: aujourdhui }).expect(201);
-    // Une UE se déroule dans un semestre (modèle du CFI) ; elle est ouverte pour l'année (anneeId).
+    // Une UE se déroule dans un semestre (modèle v7) ; elle est ouverte pour l'année (anneeId).
     const ueS5 = await http().post("/unites").set("Cookie", cookieDirection).send({ parcoursId: parcours.body.id, anneeId: annee.body.id, semestreId: semestre(5), code: `CUM-UE5-${marque}`, nom: `Réseaux S5 ${marque}` }).expect(201);
     const ueS3 = await http().post("/unites").set("Cookie", cookieDirection).send({ parcoursId: parcours.body.id, anneeId: annee.body.id, semestreId: semestre(3), code: `CUM-UE3-${marque}`, nom: `Réseaux S3 ${marque}` }).expect(201);
     const ue = await http().post("/ues").set("Cookie", cookieDirection).send({ uniteId: ueS5.body.id, nom: "Réseaux", code: "CUM-1", volumeHoraire: 40 }).expect(201);
