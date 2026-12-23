@@ -188,7 +188,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="min-w-0"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
-                    <div className="min-w-0"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Tous les ECUE" }, ...trierUes(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: libelleUe(u) }))]} /></div>
+                    <div className="min-w-0"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="pill" value={ueId} onChange={setUeId} options={[{ value: "", label: "Tous les ECUE" }, ...(referentiel ? trierUes(referentiel, referentiel.ues) : []).map((u) => ({ value: u.id, label: libelleUe(referentiel!, u) }))]} /></div>
                     {du && <div className="sm:col-span-2"><FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} /></div>}
                   </div>
                 </div>

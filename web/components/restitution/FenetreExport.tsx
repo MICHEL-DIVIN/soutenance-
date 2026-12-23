@@ -117,7 +117,7 @@ export function FenetreExport({
             )}
             {filtres.includes("ue") && (
               <FormField label="Cours (ECUE)">
-                <Select value={valeurs.ueId ?? ""} onChange={(v) => changer("ueId", v)} options={[{ value: "", label: "Tous les cours" }, ...trierUes(referentiel?.ues ?? []).map((u) => ({ value: u.id, label: `${libelleUe(u)} (${u.code})` }))]} />
+                <Select value={valeurs.ueId ?? ""} onChange={(v) => changer("ueId", v)} options={[{ value: "", label: "Tous les cours" }, ...(referentiel ? trierUes(referentiel, referentiel.ues) : []).map((u) => ({ value: u.id, label: `${libelleUe(referentiel!, u)} (${u.code})` }))]} />
               </FormField>
             )}
             {filtres.includes("enseignant") && (

@@ -1,55 +1,127 @@
-import type { Cycle, Niveau, Semestre } from "./domain";
-
-/** Reproduit `cycleDuNiveau` côté backend (`planification/entities/enums.ts`) : licences (L1/L2/L3) partagent
- * un calendrier, masters (M1/M2) le leur. */
-const CYCLE_PAR_NIVEAU: Record<Niveau, Cycle> = { L1: "licence", L2: "licence", L3: "licence", M1: "master", M2: "master" };
-export function cycleDuNiveau(niveau: Niveau): Cycle {
-  return CYCLE_PAR_NIVEAU[niveau];
-}
+import type { Classe, Niveau, Parcours, Semestre, SemestreAnnee, UE, UniteEnseignement } from "./domain";
 
 /**
- * Numéro LMD du 1er semestre de chaque niveau (le 2e est `+1`) : L1→S1/S2, L2→S3/S4, L3→S5/S6, M1→S7/S8,
- * M2→S9/S10 - la numérotation suit la progression cumulée dans le cursus, elle ne repart jamais à 1 chaque
- * année (contrairement à `Semestre.ordre`, qui lui ne dépend QUE de l'année).
+ * Structure LMD vue par le web : cycles, filières, parcours, niveaux (catalogue « niv_L1 » à « niv_M2 ») et
+ * semestres (catalogue « sem_S1 » à « sem_S10 »). Une UE est rattachée à un seul semestre ; un ECUE se déroule
+ * dans le semestre de son UE (RG3). Ces fonctions lisent le référentiel, elles ne calculent rien de leur côté.
  */
-const BASE_SEMESTRE_LMD: Partial<Record<Niveau, number>> = { L1: 1, L2: 3, L3: 5, M1: 7, M2: 9 };
 
-/** `null` si `niveau` n'a pas de numéro LMD connu - l'appelant se rabat alors sur `semestre.libelle`. */
-export function numeroSemestreLmd(niveau: Niveau, semestre: Pick<Semestre, "ordre">): number | null {
-  const base = BASE_SEMESTRE_LMD[niveau];
-  return base === undefined ? null : base + (semestre.ordre - 1);
+type RefLmd = {
+  niveaux: Niveau[];
+  semestres: Semestre[];
+  unites: UniteEnseignement[];
+  parcours: Parcours[];
+  annees: { id: string; libelle: string; semestres?: SemestreAnnee[] }[];
+};
+
+/** « S5 » pour le semestre numéro 5. */
+export const libelleNumero = (numero: number) => `S${numero}`;
+
+/** Libellé court d'un niveau : « L3 » pour « Licence 3 » (ou le libellé tel quel s'il ne suit pas ce modèle). */
+export function abregeNiveau(niveau: Pick<Niveau, "libelle"> | undefined): string {
+  if (!niveau) return "-";
+  const m = /^(Licence|Master)\s+(\d)$/i.exec(niveau.libelle.trim());
+  return m ? `${m[1][0].toUpperCase()}${m[2]}` : niveau.libelle;
 }
 
-/** Étiquette prête à afficher - « S5 » pour un L3 sur le semestre d'ordre 1, ou `null` si le niveau est inconnu. */
-export function libelleSemestreLmd(niveau: Niveau, semestre: Pick<Semestre, "ordre">): string | null {
-  const n = numeroSemestreLmd(niveau, semestre);
-  return n === null ? null : `S${n}`;
+export function niveauDe(ref: Pick<RefLmd, "niveaux">, niveauId: string | null | undefined): Niveau | undefined {
+  return niveauId ? ref.niveaux.find((n) => n.id === niveauId) : undefined;
 }
 
-/** Semestres de la maquette, comme à l'école : S1…S6 en licence, S7…S10 en master. */
-export const NUMEROS_SEMESTRE_LMD = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-
-/** Niveau qui suit le semestre `n` : S1/S2 → L1, S5/S6 → L3, S7/S8 → M1… */
-export function niveauDuSemestreLmd(n: number): Niveau {
-  return (["L1", "L2", "L3", "M1", "M2"] as const)[Math.floor((n - 1) / 2)];
+/** Niveaux triés dans l'ordre du cursus (Licence 1 d'abord). */
+export function niveauxTries(ref: Pick<RefLmd, "niveaux">): Niveau[] {
+  return [...ref.niveaux].sort((a, b) => a.ordre - b.ordre);
 }
 
-/** Options « S5 · L3 » pour un sélecteur de semestre d'UE. */
-export const OPTIONS_SEMESTRE_LMD = NUMEROS_SEMESTRE_LMD.map((n) => ({ value: String(n), label: `S${n} · ${niveauDuSemestreLmd(n)}` }));
-
-/** Nom d'une période du calendrier avec les semestres qu'elle porte : la 1re période des licences fait
- * tourner S1, S3 et S5 en même temps ; la 2e, S2, S4 et S6 ; côté master, S7/S9 puis S8/S10. */
-export function nomSemestre(s: Pick<Semestre, "cycle" | "ordre">): string {
-  const numeros = s.cycle === "licence" ? [1, 3, 5] : [7, 9];
-  return numeros.map((n) => `S${n + s.ordre - 1}`).join(" · ");
+export function semestreDuCatalogue(ref: Pick<RefLmd, "semestres">, semestreId: string | null | undefined): Semestre | undefined {
+  return semestreId ? ref.semestres.find((s) => s.id === semestreId) : undefined;
 }
 
-/** Libellé d'une UE dans une liste de choix : « S5 · Réseaux », ou le nom seul si l'UE n'a pas encore de semestre. */
-export function libelleUe(u: { nom: string; semestreLmd?: number | null }): string {
-  return u.semestreLmd ? `S${u.semestreLmd} · ${u.nom}` : u.nom;
+/** « S5 · L3 » pour un sélecteur de semestre. */
+export function libelleSemestreCatalogue(ref: Pick<RefLmd, "niveaux">, s: Semestre): string {
+  return `${libelleNumero(s.numero)} · ${abregeNiveau(niveauDe(ref, s.niveauId))}`;
 }
 
-/** Ordre des listes d'UE : par semestre (S1 d'abord, sans semestre à la fin), puis par nom. */
-export function trierUes<T extends { nom: string; semestreLmd?: number | null }>(ues: T[]): T[] {
-  return [...ues].sort((a, b) => (a.semestreLmd ?? 99) - (b.semestreLmd ?? 99) || a.nom.localeCompare(b.nom, "fr"));
+/** Les deux semestres d'un niveau (S5 et S6 pour la Licence 3). */
+export function semestresDuNiveau(ref: Pick<RefLmd, "semestres">, niveauId: string): Semestre[] {
+  return ref.semestres.filter((s) => s.niveauId === niveauId).sort((a, b) => a.numero - b.numero);
+}
+
+/** UE qui regroupe un ECUE. */
+export function uniteDe(ref: Pick<RefLmd, "unites">, ue: Pick<UE, "uniteId"> | null | undefined): UniteEnseignement | undefined {
+  return ue ? ref.unites.find((u) => u.id === ue.uniteId) : undefined;
+}
+
+/** Semestre (catalogue) d'un ECUE : celui de son UE. */
+export function semestreDeEcue(ref: Pick<RefLmd, "unites" | "semestres">, ue: Pick<UE, "uniteId"> | null | undefined): Semestre | undefined {
+  return semestreDuCatalogue(ref, uniteDe(ref, ue)?.semestreId);
+}
+
+/** Numéro du semestre d'un ECUE (5 pour S5), `null` si son UE est introuvable. */
+export function numeroSemestreEcue(ref: Pick<RefLmd, "unites" | "semestres">, ue: Pick<UE, "uniteId"> | null | undefined): number | null {
+  return semestreDeEcue(ref, ue)?.numero ?? null;
+}
+
+/** Libellé d'un ECUE dans une liste de choix : « S5 · Réseaux », ou le nom seul si son semestre est inconnu. */
+export function libelleUe(ref: Pick<RefLmd, "unites" | "semestres">, u: Pick<UE, "nom" | "uniteId">): string {
+  const n = numeroSemestreEcue(ref, u);
+  return n ? `${libelleNumero(n)} · ${u.nom}` : u.nom;
+}
+
+/** Ordre des listes d'ECUE : par semestre (S1 d'abord), puis par nom. */
+export function trierUes<T extends Pick<UE, "nom" | "uniteId">>(ref: Pick<RefLmd, "unites" | "semestres">, ues: T[]): T[] {
+  return [...ues].sort((a, b) => (numeroSemestreEcue(ref, a) ?? 99) - (numeroSemestreEcue(ref, b) ?? 99) || a.nom.localeCompare(b.nom, "fr"));
+}
+
+/** Libellé d'une classe pour une ligne de détail : « Licence 3 · Génie logiciel ». */
+export function detailClasse(ref: Pick<RefLmd, "niveaux" | "parcours">, c: Pick<Classe, "niveauId" | "parcoursId">): string {
+  const niveau = niveauDe(ref, c.niveauId)?.libelle ?? "-";
+  const parcours = ref.parcours.find((p) => p.id === c.parcoursId)?.nom ?? "-";
+  return `${niveau} · ${parcours}`;
+}
+
+/** Un semestre d'une année, aplati avec son année et ce que dit le catalogue (type, niveau). */
+export type SemestreDate = SemestreAnnee & { anneeId: string; type: Semestre["type"] | null; niveauId: string | null; libelle: string };
+
+/** Les semestres datés des années du référentiel (S1 à S10 de chaque année), du plus tôt au plus tard. */
+export function semestresDates(ref: Pick<RefLmd, "annees" | "semestres">, anneeId?: string): SemestreDate[] {
+  return ref.annees
+    .filter((a) => !anneeId || a.id === anneeId)
+    .flatMap((a) =>
+      (a.semestres ?? []).map((s) => {
+        const cat = semestreDuCatalogue(ref, s.semestreId);
+        return { ...s, anneeId: a.id, type: cat?.type ?? null, niveauId: cat?.niveauId ?? null, libelle: libelleNumero(s.numero) };
+      })
+    )
+    .sort((a, b) => a.dateDebut.localeCompare(b.dateDebut) || a.numero - b.numero);
+}
+
+/** Semestre daté d'une année pour un semestre du catalogue (S5 de 2026-2027), s'il est ouvert. */
+export function semestreAnneeDe(ref: Pick<RefLmd, "annees" | "semestres">, anneeId: string, semestreId: string): SemestreDate | undefined {
+  return semestresDates(ref, anneeId).find((s) => s.semestreId === semestreId);
+}
+
+/** Période du calendrier : les semestres d'une année qui partagent les mêmes dates (S1 · S3 · S5 en même temps). */
+export type PeriodeSemestres = { id: string; ids: string[]; anneeId: string; libelle: string; dateDebut: string; dateFin: string };
+
+export function periodesSemestres(ref: Pick<RefLmd, "annees" | "semestres">, anneeId?: string): PeriodeSemestres[] {
+  const groupes = new Map<string, SemestreDate[]>();
+  for (const s of semestresDates(ref, anneeId)) {
+    const cle = `${s.anneeId}|${s.dateDebut}|${s.dateFin}`;
+    groupes.set(cle, [...(groupes.get(cle) ?? []), s]);
+  }
+  return [...groupes.values()].map((liste) => ({
+    id: liste[0].id,
+    ids: liste.map((s) => s.id),
+    anneeId: liste[0].anneeId,
+    libelle: liste.map((s) => s.libelle).join(" · "),
+    dateDebut: liste[0].dateDebut,
+    dateFin: liste[0].dateFin,
+  }));
+}
+
+/** Libellé « S5 · Réseaux » d'un ECUE connu seulement par son identifiant et son nom (vue renvoyée par l'API). */
+export function libelleUeParId(ref: (Pick<RefLmd, "unites" | "semestres"> & { ues: UE[] }) | null | undefined, id: string, nom: string): string {
+  const ue = ref?.ues.find((u) => u.id === id);
+  return ref && ue ? libelleUe(ref, ue) : nom;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { nomSemestre } from "@/lib/lmd";
+import { semestresDates } from "@/lib/lmd";
 import { useState } from "react";
 import { ArrowRightLeft, UserMinus } from "lucide-react";
 import { Alerte, Bouton } from "@/components/ui/Kit";
@@ -54,7 +54,8 @@ export function FenetreTransfert({
   const [enCours, setEnCours] = useState(false);
 
   if (!partant) return null;
-  const semestres = referentiel.semestres.filter((s) => s.anneeId === valeurs.anneeId).sort((a, b) => a.dateDebut.localeCompare(b.dateDebut));
+  // Semestres datés de l'année choisie (S1 à S10) ; la valeur choisie est l'identifiant de semestres_annees.
+  const semestres = semestresDates(referentiel, valeurs.anneeId).sort((a, b) => a.numero - b.numero);
   // UE et classes que l'enseignant assure sur le semestre affiché, plus celles dont il est titulaire.
   const ues = new Map<string, string>([...partant.ues.map((u) => [u.id, u.nom] as const), ...partant.creneaux.map((c) => [c.ue.id, c.ue.nom] as const)]);
   const classes = new Map<string, string>(partant.creneaux.map((c) => [c.classe.id, c.classe.nom] as const));
@@ -69,7 +70,8 @@ export function FenetreTransfert({
         corps: {
           remplacantId: valeurs.remplacantId,
           aPartirDu: valeurs.aPartirDu,
-          ...(valeurs.semestreId ? { semestreId: valeurs.semestreId } : { anneeId: valeurs.anneeId }),
+          anneeId: valeurs.anneeId,
+          ...(valeurs.semestreId && { semestreAnneeId: valeurs.semestreId }),
           ...(valeurs.ueId && { ueId: valeurs.ueId }),
           ...(valeurs.classeId && { classeId: valeurs.classeId }),
           devenirTitulaire: valeurs.devenirTitulaire,
@@ -107,7 +109,7 @@ export function FenetreTransfert({
           <Select
             value={valeurs.semestreId}
             onChange={(v) => setValeurs({ ...valeurs, semestreId: v })}
-            options={[{ value: "", label: "Toute l'année" }, ...semestres.map((s) => ({ value: s.id, label: nomSemestre(s) }))]}
+            options={[{ value: "", label: "Toute l'année" }, ...semestres.map((s) => ({ value: s.id, label: s.libelle }))]}
           />
         </FormField>
         <FormField label="ECUE concerné">

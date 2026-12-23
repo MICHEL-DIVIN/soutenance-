@@ -11,14 +11,14 @@ import { Alerte, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { GrilleEmploiDuTemps, NavigationSemaine } from "./GrilleEmploiDuTemps";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
-/** CU5 - Consulter son emploi du temps : créneaux publiés et séances de la semaine, avec annulations et reports. */
+/** CU5 - Consulter son emploi du temps : créneaux publiés et séances de la semaine, avec les annulations. */
 export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "etudiant" | "enseignant"; onSelection?: (s: SeanceVue) => void }) {
   const [lundi, setLundi] = useState(() => lundiDe(dateISO()));
   // Filtres UE / classe : réservés à l'enseignant, qui peut assurer plusieurs UE devant plusieurs classes.
   const filtres = useFiltresEnseignement({ actif: perspective === "enseignant" });
   const critere = `${filtres.ueId ? `&ueId=${filtres.ueId}` : ""}${filtres.classeId ? `&classeId=${filtres.classeId}` : ""}`;
   const { donnees, erreur, nature, recharger } = useDonnees<SeanceVue[]>(`seances?du=${lundi}&au=${ajouterJours(lundi, 6)}${critere}`);
-  const annulees = donnees?.filter((s) => s.statut === "annulee" || s.statut === "reportee") ?? [];
+  const annulees = donnees?.filter((s) => s.statut === "annulee") ?? [];
 
   return (
     <div>
@@ -37,7 +37,7 @@ export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "e
       {annulees.length > 0 && (
         <div className="mb-4">
           <Alerte ton="warning">
-            Cette semaine : {annulees.map((s) => `${s.ue.nom} du ${s.date} ${s.statut === "annulee" ? "annulé" : `reporté${s.reporteeVers ? ` au ${s.reporteeVers.date} à ${s.reporteeVers.heureDebut}` : ""}`}`).join(" · ")}
+            Cette semaine : {annulees.map((s) => `${s.ue.nom} du ${s.date} annulé`).join(" · ")}
           </Alerte>
         </div>
       )}

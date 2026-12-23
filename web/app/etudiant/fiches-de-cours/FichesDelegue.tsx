@@ -5,67 +5,63 @@ import { FilePenLine, Send } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeSignature, Bouton, Chargement, EtatVide, Onglets, PageHeader, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
-import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
+import { api, messageErreur, useDonnees } from "@/lib/client/api";
 import type { FicheVue, SeanceVue } from "@/lib/api-types";
-import type { Chapitre } from "@/lib/domain";
+import type { ContenuNotionnel } from "@/lib/domain";
 import { formatDateLongue } from "@/lib/dates";
+import { texteLibre } from "@/lib/fiche";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 type Onglet = "a_rediger" | "conteste" | "en_attente" | "signe";
 
-function SelecteurChapitres({ chapitres, selection, onChange }: { chapitres: Chapitre[]; selection: string[]; onChange: (ids: string[]) => void }) {
-  const racines = chapitres.filter((c) => !c.parentId).sort((a, b) => a.ordre - b.ordre);
+/** Contenus notionnels de l'ECUE, dans l'ordre du programme, à cocher. */
+function SelecteurContenus({ contenus, selection, onChange }: { contenus: ContenuNotionnel[]; selection: string[]; onChange: (ids: string[]) => void }) {
   const basculer = (id: string) => onChange(selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id]);
-  const caseChapitre = (c: Chapitre, sous = false) => (
-    <label key={c.id} className={`flex cursor-pointer items-start gap-2.5 rounded-xl px-3 py-2 text-sm hover:bg-paper ${sous ? "ml-6" : ""}`}>
-      <input type="checkbox" className="mt-0.5 accent-[var(--color-accent)]" checked={selection.includes(c.id)} onChange={() => basculer(c.id)} />
-      <span>
-        <span className={sous ? "text-ink" : "font-medium text-ink"}>{c.titre}</span>
-        {c.objectifPedagogique && <span className="block text-xs text-ink-muted">{c.objectifPedagogique}</span>}
-      </span>
-    </label>
-  );
   return (
     <div className="max-h-64 overflow-y-auto rounded-xl border border-border p-1">
-      {racines.map((r) => (
-        <div key={r.id}>
-          {caseChapitre(r)}
-          {chapitres
-            .filter((c) => c.parentId === r.id)
-            .sort((a, b) => a.ordre - b.ordre)
-            .map((s) => caseChapitre(s, true))}
-        </div>
-      ))}
+      {[...contenus]
+        .sort((a, b) => a.ordre - b.ordre)
+        .map((c) => (
+          <label key={c.id} className="flex cursor-pointer items-start gap-2.5 rounded-xl px-3 py-2 text-sm hover:bg-paper">
+            <input type="checkbox" className="mt-0.5 accent-[var(--color-accent)]" checked={selection.includes(c.id)} onChange={() => basculer(c.id)} />
+            <span>
+              <span className="font-medium text-ink">{c.titre}</span>
+              {c.objectifPedagogique && <span className="block text-xs text-ink-muted">{c.objectifPedagogique}</span>}
+            </span>
+          </label>
+        ))}
     </div>
   );
 }
 
 function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null; onFermer: () => void; onSoumise: () => void }) {
   const notifier = useToast();
-  const { referentiel } = useReferentiel();
+  const { donnees: contenusEcue } = useDonnees<ContenuNotionnel[]>(seance ? `contenus?ecueId=${encodeURIComponent(seance.ue.id)}` : null);
   const { donnees: existante } = useDonnees<FicheVue | null>(seance?.fiche ? `seances/${seance.id}/fiche` : null);
   const [contenu, setContenu] = useState("");
   const [remarques, setRemarques] = useState("");
-  const [chapitreIds, setChapitreIds] = useState<string[]>([]);
+  const [contenuIds, setContenuIds] = useState<string[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
 
   useEffect(() => {
+    // Le contenu traité enregistré commence par les lignes « • titre » des contenus cochés : seul le texte libre
+    // revient dans la zone de saisie, les contenus reviennent cochés.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setContenu(existante?.contenuTraite ?? "");
+    setContenu(existante ? (existante.texteLibre ?? texteLibre(existante.contenuTraite)) : "");
     setRemarques(existante?.remarques ?? "");
-    setChapitreIds(existante?.chapitres.map((c) => c.id) ?? []);
+    setContenuIds(existante ? (existante.contenuIds ?? existante.contenus.map((c) => c.id)) : []);
     setErreur(null);
   }, [existante, seance?.id]);
 
-  const chapitres = referentiel?.chapitres.filter((c) => c.ueId === seance?.ue.id) ?? [];
+  const contenus = contenusEcue ?? [];
 
   const soumettre = async () => {
     if (!seance) return;
     setErreur(null);
     setEnCours(true);
     try {
-      await api(`seances/${seance.id}/fiche`, { methode: "POST", corps: { contenuTraite: contenu, remarques, chapitreIds } });
+      await api(`seances/${seance.id}/fiche`, { methode: "POST", corps: { contenuTraite: contenu, remarques, contenuIds } });
       notifier(`Fiche soumise à ${seance.enseignant.nom} pour signature.`);
       onSoumise();
     } catch (e) {
@@ -85,16 +81,16 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
       <div className="flex flex-col gap-4">
         {erreur && <Alerte>{erreur}</Alerte>}
         {existante?.motifContestation && <Alerte ton="warning">Contestée par l&apos;enseignant : {existante.motifContestation}</Alerte>}
-        <FormField label="Chapitre(s) traité(s) (facultatif)">
-          <p className="mb-2 text-xs text-ink-muted">Les chapitres cochés comptent dans l&apos;avancement du programme.</p>
-          {chapitres.length ? (
-            <SelecteurChapitres chapitres={chapitres} selection={chapitreIds} onChange={setChapitreIds} />
+        <FormField label="Contenus notionnels traités">
+          <p className="mb-2 text-xs text-ink-muted">Les contenus cochés comptent dans l&apos;avancement du programme, une fois la fiche signée.</p>
+          {contenus.length ? (
+            <SelecteurContenus contenus={contenus} selection={contenuIds} onChange={setContenuIds} />
           ) : (
-            <p className="text-sm text-ink-muted">Aucun chapitre n&apos;est encore défini pour cet ECUE : décrivez simplement le contenu ci-dessous.</p>
+            <p className="text-sm text-ink-muted">Aucun contenu notionnel n&apos;est encore défini pour cet ECUE : décrivez simplement le contenu ci-dessous.</p>
           )}
         </FormField>
-        <FormField label="Contenu réellement traité">
-          <textarea className={`${inputClasses} min-h-24`} value={contenu} onChange={(e) => setContenu(e.target.value)} placeholder="Notions abordées, exercices, travaux demandés…" />
+        <FormField label={contenuIds.length ? "Précisions (facultatif)" : "Contenu réellement traité"}>
+          <textarea className={`${inputClasses} min-h-24`} value={contenu} onChange={(e) => setContenu(e.target.value)} placeholder="Exercices, travaux demandés, notions abordées hors programme…" />
         </FormField>
         <FormField label="Remarques (facultatif)">
           <input className={inputClasses} value={remarques} onChange={(e) => setRemarques(e.target.value)} placeholder="Ex. vidéoprojecteur en panne" />
@@ -104,7 +100,7 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
         <Bouton variante="secondaire" onClick={onFermer}>
           Annuler
         </Bouton>
-        <Bouton icone={<Send size={15} />} chargement={enCours} disabled={!contenu.trim()} onClick={soumettre}>
+        <Bouton icone={<Send size={15} />} chargement={enCours} disabled={!contenu.trim() && contenuIds.length === 0} onClick={soumettre}>
           Soumettre à la signature
         </Bouton>
       </ModalFooter>

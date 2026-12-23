@@ -16,20 +16,21 @@ import { periodeDe, periodeParDefaut } from "@/lib/client/periodes";
 import type { FicheVue, LigneAvancement, ProgressionUE, SeanceVue } from "@/lib/api-types";
 import { formatDateLongue } from "@/lib/dates";
 import { retardProgramme } from "@/lib/progression";
-import { LIBELLE_NIVEAU, NIVEAUX } from "@/lib/domain";
+import { niveauxTries } from "@/lib/lmd";
+import { texteLibre } from "@/lib/fiche";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 type Detail = { progression: ProgressionUE; seances: { seance: SeanceVue; fiche: FicheVue | null }[] };
 
-const retardDe = (l: LigneAvancement) => retardProgramme(l.taux, l.heuresEffectuees, l.ue.volumeHoraire);
+const retardDe = (l: LigneAvancement) => retardProgramme(l.taux, l.tauxContenus);
 
 /** CU23 - Contrôler l'avancement des programmes à partir des fiches de cours signées. */
 export default function PageAvancement() {
   const { referentiel } = useReferentiel();
   const [filtresOuverts, setFiltresOuverts] = useState(false);
   const filtresRef = useRef<HTMLDivElement>(null);
-  const [departementId, setDepartementId] = useState("");
+  const [parcoursId, setParcoursId] = useState("");
   const [classeId, setClasseId] = useState("");
   const [niveau, setNiveau] = useState("");
   const [periode, setPeriode] = useState<{ du: string; au: string } | null>(null);
@@ -39,16 +40,21 @@ export default function PageAvancement() {
   const defaut = referentiel ? (annee ? periodeDe(annee, referentiel.aujourdhui) : periodeParDefaut(referentiel)) : null;
   const du = periode?.du ?? defaut?.du ?? "";
   const au = periode?.au ?? defaut?.au ?? "";
-  const query = new URLSearchParams({ du, au, ...(departementId && { departementId }), ...(classeId && { classeId }) });
+  const query = new URLSearchParams({ du, au, ...(classeId && { classeId }) });
   const { donnees: lignesServeur, erreur, nature, recharger } = useDonnees<LigneAvancement[]>(referentiel ? `avancement?${query}` : null);
-  // Le niveau se filtre ici : l'API ne connaît que le département et la classe.
-  const niveauDe = new Map((referentiel?.classes ?? []).map((c) => [c.id, c.niveau]));
-  const lignes = lignesServeur?.filter((l) => !niveau || niveauDe.get(l.classe.id) === niveau);
+  // Parcours et niveau se filtrent ici, d'après la classe de chaque ligne : l'API ne connaît que la classe.
+  const classeParId = new Map((referentiel?.classes ?? []).map((c) => [c.id, c]));
+  const lignes = lignesServeur?.filter((l) => {
+    const c = classeParId.get(l.classe.id);
+    return (!niveau || c?.niveauId === niveau) && (!parcoursId || c?.parcoursId === parcoursId);
+  });
   const { donnees: detail } = useDonnees<Detail>(ouverte ? `avancement/detail?ueId=${ouverte.ue.id}&classeId=${ouverte.classe.id}&du=${du}&au=${au}` : null);
-  const departementChoisi = referentiel?.departements.find((d) => d.id === departementId);
+  const parcoursChoisi = referentiel?.parcours.find((p) => p.id === parcoursId);
   const classeChoisie = referentiel?.classes.find((c) => c.id === classeId);
-  const nombreFiltresActifs = Number(Boolean(departementId)) + Number(Boolean(niveau)) + Number(Boolean(classeId)) + Number(Boolean(periode));
-  const niveaux = NIVEAUX.filter((n) => (referentiel?.classes ?? []).some((c) => c.niveau === n));
+  const nombreFiltresActifs = Number(Boolean(parcoursId)) + Number(Boolean(niveau)) + Number(Boolean(classeId)) + Number(Boolean(periode));
+  const niveaux = referentiel ? niveauxTries(referentiel).filter((n) => referentiel.classes.some((c) => c.niveauId === n.id)) : [];
+  const niveauChoisi = niveaux.find((n) => n.id === niveau);
+  const parcoursProposes = (referentiel?.parcours ?? []).filter((p) => (referentiel?.classes ?? []).some((c) => c.parcoursId === p.id)).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
 
   useEffect(() => {
     if (!filtresOuverts) return;
@@ -69,7 +75,7 @@ export default function PageAvancement() {
       <PageHeader
         titre="Avancement des programmes"
         cas="CU23 · CU24 · CU25"
-        description="Chapitres prévus au référentiel confrontés aux fiches de cours signées. Les fiches en attente ou contestées sont comptées à part : seul le contenu validé fait foi."
+        description="Contenus notionnels prévus au programme confrontés aux fiches de cours signées. Les fiches en attente ou contestées sont comptées à part : seul le contenu validé fait foi."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <AssistantAvancement />
@@ -83,14 +89,14 @@ export default function PageAvancement() {
                   <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
                     <div>
                       <h2 className="text-sm font-semibold text-ink">Périmètre de l’avancement</h2>
-                      <p className="mt-0.5 text-xs text-ink-muted">{du ? `${formatDateLongue(du)} – ${formatDateLongue(au)}` : "Période"}{departementChoisi ? ` · ${departementChoisi.nom}` : ""}{niveau && !classeChoisie ? ` · ${niveau}` : ""}{classeChoisie ? ` · ${classeChoisie.nom}` : ""}</p>
+                      <p className="mt-0.5 text-xs text-ink-muted">{du ? `${formatDateLongue(du)} – ${formatDateLongue(au)}` : "Période"}{parcoursChoisi ? ` · ${parcoursChoisi.nom}` : ""}{niveauChoisi && !classeChoisie ? ` · ${niveauChoisi.libelle}` : ""}{classeChoisie ? ` · ${classeChoisie.nom}` : ""}</p>
                     </div>
                     <button type="button" aria-label="Fermer les filtres" onClick={() => setFiltresOuverts(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink"><X size={17} /></button>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="min-w-0"><LibelleFiltre>Département</LibelleFiltre><Select className="w-full" variant="pill" value={departementId} onChange={(id) => { setDepartementId(id); setClasseId(""); }} options={[{ value: "", label: "Tous les départements" }, ...(referentiel?.departements ?? []).map((d) => ({ value: d.id, label: d.nom }))]} /></div>
-                    <div className="min-w-0"><LibelleFiltre>Niveau</LibelleFiltre><Select className="w-full" variant="pill" value={niveau} onChange={(n) => { setNiveau(n); setClasseId(""); }} options={[{ value: "", label: "Tous les niveaux" }, ...niveaux.map((n) => ({ value: n, label: LIBELLE_NIVEAU[n] }))]} /></div>
-                    <div className="min-w-0 sm:col-span-2"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).filter((c) => (!departementId || c.departementId === departementId) && (!niveau || c.niveau === niveau)).sort((a, b) => a.nom.localeCompare(b.nom)).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
+                    <div className="min-w-0"><LibelleFiltre>Parcours</LibelleFiltre><Select className="w-full" variant="pill" value={parcoursId} onChange={(id) => { setParcoursId(id); setClasseId(""); }} options={[{ value: "", label: "Tous les parcours" }, ...parcoursProposes.map((p) => ({ value: p.id, label: p.nom }))]} /></div>
+                    <div className="min-w-0"><LibelleFiltre>Niveau</LibelleFiltre><Select className="w-full" variant="pill" value={niveau} onChange={(n) => { setNiveau(n); setClasseId(""); }} options={[{ value: "", label: "Tous les niveaux" }, ...niveaux.map((n) => ({ value: n.id, label: n.libelle }))]} /></div>
+                    <div className="min-w-0 sm:col-span-2"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={classeId} onChange={setClasseId} options={[{ value: "", label: "Toutes les classes" }, ...(referentiel?.classes ?? []).filter((c) => (!parcoursId || c.parcoursId === parcoursId) && (!niveau || c.niveauId === niveau)).sort((a, b) => a.nom.localeCompare(b.nom)).map((c) => ({ value: c.id, label: c.nom }))]} /></div>
                     {du && <div className="sm:col-span-2"><FiltresPeriode du={du} au={au} onChange={(d, a) => setPeriode({ du: d, au: a })} /></div>}
                   </div>
                 </div>
@@ -103,7 +109,7 @@ export default function PageAvancement() {
               ]}
               filtres={["classe", "ue", "enseignant", "periode"]}
               initial={{ du, au, classeId }}
-              fixes={{ departementId }}
+              fixes={{ parcoursId }}
             />
           </div>
         }
@@ -120,7 +126,7 @@ export default function PageAvancement() {
                 <th className="px-5 py-3 font-medium">Classe · ECUE</th>
                 <th className="px-3 py-3 font-medium">Avancement</th>
                 <th className="px-3 py-3 text-right font-medium">Heures</th>
-                <th className="px-3 py-3 text-right font-medium">Chapitres non traités</th>
+                <th className="px-3 py-3 text-right font-medium">Contenus non traités</th>
                 <th className="px-3 py-3 text-right font-medium">Séances sans fiche</th>
                 <th className="px-3 py-3 text-right font-medium">Fiches en attente</th>
                 <th className="px-5 py-3 text-right font-medium">Contestées</th>
@@ -145,15 +151,15 @@ export default function PageAvancement() {
                     {/* CU23, alternative 3 : le retard est signalé, sans qu'aucune action n'en découle. */}
                     {retardDe(l) > 0 && (
                       <p className="mt-1 text-xs font-medium text-warning">
-                        Programme en retard de {retardDe(l)} points sur les heures consommées
+                        Programme en retard de {retardDe(l)} points : {l.tauxContenus} % des contenus traités
                       </p>
                     )}
                   </td>
                   <td data-label="Heures" className="tabular px-3 py-3 text-right text-ink">
-                    {l.heuresEffectuees} / {l.ue.volumeHoraire} h
+                    {l.heuresSignees} / {l.ue.volumeHoraire} h
                   </td>
-                  <td data-label="Chapitres non traités" className="tabular px-3 py-3 text-right text-ink">
-                    {l.chapitresNonTraites} / {l.chapitresTotal}
+                  <td data-label="Contenus non traités" className="tabular px-3 py-3 text-right text-ink">
+                    {l.contenusNonTraites} / {l.contenusTotal}
                   </td>
                   <td data-label="Séances sans fiche" className={`tabular px-3 py-3 text-right ${l.seancesNonDocumentees ? "font-semibold text-danger" : "text-ink-muted"}`}>{l.seancesNonDocumentees}</td>
                   <td data-label="Fiches en attente" className={`tabular px-3 py-3 text-right ${l.fichesEnAttente ? "font-semibold text-warning" : "text-ink-muted"}`}>{l.fichesEnAttente}</td>
@@ -183,8 +189,8 @@ export default function PageAvancement() {
                     <div className="min-w-[220px] flex-1">
                       {fiche ? (
                         <>
-                          <p className="text-ink">{fiche.chapitres.map((c) => c.titre).join(" · ")}</p>
-                          <p className="text-xs text-ink-muted">{fiche.contenuTraite}</p>
+                          <p className="text-ink">{fiche.contenus.map((c) => c.titre).join(" · ")}</p>
+                          <p className="whitespace-pre-line text-xs text-ink-muted">{fiche.texteLibre ?? texteLibre(fiche.contenuTraite)}</p>
                         </>
                       ) : (
                         <p className="italic text-danger">Séance non documentée</p>

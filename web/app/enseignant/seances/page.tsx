@@ -110,7 +110,7 @@ function MesClasses({ classes, moi }: { classes: Classe[]; moi?: string }) {
   // Séances que l'enseignant assure lui-même (pas celles confiées à un remplaçant), encore à faire.
   const aFaire = (seances ?? []).filter((s) => (!moi || s.enseignant.id === moi) && (s.statut === "en_cours" || (s.statut === "prevue" && !s.nonAssuree)));
   const maintenant = aFaire.find((s) => s.statut === "en_cours") ?? aFaire.find((s) => peutDemarrer(s));
-  const duJour = (seances ?? []).filter((s) => s.date === aujourdhui && s.statut !== "annulee" && s.statut !== "reportee").length;
+  const duJour = (seances ?? []).filter((s) => s.date === aujourdhui && s.statut !== "annulee").length;
 
   return (
     <div>
@@ -212,7 +212,7 @@ function TableauClasse({ classe, moi, ueInitiale }: { classe: Classe; moi?: stri
   const { donnees: assiduite, erreur, nature, recharger } = useDonnees<AssiduiteCours>(referentiel ? `assiduite-cours?du=${debut}&au=${aujourdhui}&${critere}` : null);
   const { demarrer, enCours } = useDemarrage();
 
-  const valides = (aVenir ?? []).filter((s) => s.statut !== "annulee" && s.statut !== "reportee");
+  const valides = (aVenir ?? []).filter((s) => s.statut !== "annulee");
   const duJour = valides.filter((s) => s.date === aujourdhui);
   const prochaine = valides.find((s) => s.date > aujourdhui && s.statut === "prevue");
   const uesAffichees = ueId ? classe.ues.filter((u) => u.id === ueId) : classe.ues;
@@ -408,11 +408,11 @@ function EnteteBloc({ titre, lien, libelleLien }: { titre: string; lien?: string
   );
 }
 
-/** Avancement d'une UE pour cette classe : chapitres traités, heures faites, fiches en attente. */
+/** Avancement d'un ECUE pour cette classe : contenus notionnels traités, heures faites, fiches en attente. */
 function ProgressionUeClasse({ ue, classeId }: { ue: { id: string; nom: string }; classeId: string }) {
   const { donnees: p } = useDonnees<ProgressionUE>(`progression?ueId=${encodeURIComponent(ue.id)}&classeId=${encodeURIComponent(classeId)}`);
   const lien = `/enseignant/progression?ueId=${encodeURIComponent(ue.id)}&classeId=${encodeURIComponent(classeId)}`;
-  const termines = p?.chapitres.filter((c) => c.statut === "termine").length ?? 0;
+  const termines = p?.contenusTraites ?? 0;
   return (
     <li>
       <Link href={lien} className="group block">
@@ -425,7 +425,7 @@ function ProgressionUeClasse({ ue, classeId }: { ue: { id: string; nom: string }
         </div>
         {p && (
           <p className="mt-1.5 text-xs text-ink-muted">
-            {termines}/{p.chapitres.length} chapitres traités · {p.heuresEffectuees} h sur {p.ue.volumeHoraire} h
+            {termines}/{p.contenusTotal} contenus notionnels traités · {p.heuresSignees} h signées sur {p.ue.volumeHoraire} h
             {p.fichesEnAttente > 0 && <span className="text-warning"> · {p.fichesEnAttente} fiche{p.fichesEnAttente > 1 ? "s" : ""} à signer</span>}
             {p.seancesNonDocumentees > 0 && <span className="text-warning"> · {p.seancesNonDocumentees} séance{p.seancesNonDocumentees > 1 ? "s" : ""} sans fiche</span>}
           </p>

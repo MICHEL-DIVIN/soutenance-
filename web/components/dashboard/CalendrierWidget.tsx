@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { useReferentiel } from "@/lib/client/api";
 import { TYPES_SUSPENDANT_COURS } from "@/lib/domain";
 import { dateISO } from "@/lib/dates";
+import { periodesSemestres } from "@/lib/lmd";
 import { joursFeriesCongo, matriceMois, moisCourant, moisLibelle, moisSuivant } from "@/lib/calendrier";
 
 const JOURS_ENTETE = ["L", "M", "M", "J", "V", "S", "D"];
@@ -34,7 +35,7 @@ export function CalendrierWidget({ className = "" }: { className?: string }) {
   const evenementsDuJourChoisi: Evenement[] = !jourChoisi
     ? []
     : [
-        ...(referentiel?.semestres ?? []).flatMap((sem): Evenement[] => [
+        ...(referentiel ? periodesSemestres(referentiel) : []).flatMap((sem): Evenement[] => [
           ...(sem.dateDebut === jourChoisi ? [{ date: jourChoisi, libelle: `Début ${sem.libelle}`, tone: "jalon" as const }] : []),
           ...(sem.dateFin === jourChoisi ? [{ date: jourChoisi, libelle: `Fin ${sem.libelle}`, tone: "jalon" as const }] : []),
         ]),

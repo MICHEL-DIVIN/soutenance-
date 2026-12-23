@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRightLeft, Ban, Pencil, RotateCcw, Smartphone, Trash2, UserMinus, UserPlus } from "lucide-react";
+import { ArrowRightLeft, Ban, Pencil, RotateCcw, Smartphone, Trash2, UserMinus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { StatutSms } from "@/components/auth/StatutSms";
 import { Alerte, BadgeCompte, Bouton, Chargement, PageHeader, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
-import type { ChargeEnseignant, CompteEnseignantVue, EnseignantRef, ReponseSms } from "@/lib/api-types";
+import type { ChargeEnseignant, CompteEnseignantVue, EnseignantRef } from "@/lib/api-types";
 import { JOURS } from "@/lib/domain";
+import { libelleUeParId, semestresDates } from "@/lib/lmd";
 import { formatHeures, minutes } from "@/lib/dates";
 import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { MESSAGE_FORMAT_TELEPHONE, MOTIF_TELEPHONE } from "@/lib/telephone";
@@ -70,61 +70,30 @@ function GrilleDisponibilite({ charge }: { charge: ChargeEnseignant }) {
   );
 }
 
-/** Charge et disponibilité des enseignants ; Créer le compte d'un enseignant recruté. */
+/** Charge et disponibilité des enseignants, affectations et remplacements. Les comptes des enseignants sont créés
+ * par l'administrateur (Administration, « Comptes et rôles »). */
 export default function PageEnseignants() {
   const notifier = useToast();
   const { referentiel, rafraichir } = useReferentiel();
   const [anneeChoisie, setAnneeChoisie] = useState("");
   const [ordreChoisi, setOrdreChoisi] = useState("");
-  const [departementId, setDepartementId] = useState("");
-  const [recrutement, setRecrutement] = useState(false);
-  const [form, setForm] = useState({ nom: "", prenom: "", specialite: "", contact: "", departementId: "" });
-  const [resultat, setResultat] = useState<({ enseignant: EnseignantRef } & ReponseSms) | null>(null);
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [enCours, setEnCours] = useState(false);
   const [actionCompte, setActionCompte] = useState<ActionCompte | null>(null);
   const [enCoursAction, setEnCoursAction] = useState(false);
-  const [enEdition, setEnEdition] = useState<{ id: string; nom: string; prenom: string; contact: string; specialite: string; roleAdministratif: string; departementId: string } | null>(null);
+  const [enEdition, setEnEdition] = useState<{ id: string; nom: string; prenom: string; contact: string; specialite: string; roleAdministratif: string } | null>(null);
   const [chargementEditionId, setChargementEditionId] = useState<string | null>(null);
   const [enregistrementEdition, setEnregistrementEdition] = useState(false);
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
   const [transfert, setTransfert] = useState<ChargeEnseignant | null>(null);
   const [retrait, setRetrait] = useState<ChargeEnseignant | null>(null);
-  // Période consultée = une année + 1re ou 2e période : licence et master y sont réunis (un enseignant peut
-  // faire cours en L3 et en M1 la même semaine). Par défaut, l'année et la période en cours.
-  const semestreCourant = referentiel?.semestres.find((s) => s.id === referentiel.semestreCourantId);
-  const anneeId = anneeChoisie || referentiel?.anneeCouranteId || semestreCourant?.anneeId || referentiel?.annees[0]?.id || "";
-  const ordre = ordreChoisi || (semestreCourant && semestreCourant.anneeId === anneeId ? String(semestreCourant.ordre) : "1");
-  const { donnees: charges, recharger } = useDonnees<ChargeEnseignant[]>(anneeId ? `enseignants/charge?anneeId=${anneeId}&ordre=${ordre}${departementId ? `&departementId=${departementId}` : ""}` : null);
+  // Période consultée = une année + les semestres impairs (1re période) ou pairs (2e période), qui tournent en même
+  // temps : un enseignant peut faire cours en L3 et en M1 la même semaine. Par défaut, l'année et la période en cours.
+  const anneeId = anneeChoisie || referentiel?.anneeCouranteId || referentiel?.annees[0]?.id || "";
+  const aujourdhui = referentiel?.aujourdhui ?? "";
+  const semestreEnCours = referentiel ? semestresDates(referentiel, anneeId).find((s) => s.dateDebut <= aujourdhui && aujourdhui <= s.dateFin) : undefined;
+  const ordre = ordreChoisi || (semestreEnCours?.type === "pair" ? "2" : "1");
+  const { donnees: charges, recharger } = useDonnees<ChargeEnseignant[]>(anneeId ? `enseignants/charge?anneeId=${anneeId}&ordre=${ordre}` : null);
 
   if (!referentiel) return <Chargement />;
-
-  const recruter = async () => {
-    setErreur(null);
-    if (!form.departementId) {
-      setErreur("Choisissez le département de l'enseignant.");
-      return;
-    }
-    setEnCours(true);
-    try {
-      const r = await api<{ enseignant: EnseignantRef } & ReponseSms>("enseignants", { methode: "POST", corps: form });
-      setResultat(r);
-      notifier(`Compte créé pour ${r.enseignant.prenom} ${r.enseignant.nom} (${r.enseignant.matricule}).`);
-      rafraichir();
-      await recharger();
-    } catch (e) {
-      setErreur(messageErreur(e));
-    } finally {
-      setEnCours(false);
-    }
-  };
-
-  const fermer = () => {
-    setRecrutement(false);
-    setResultat(null);
-    setErreur(null);
-    setForm({ nom: "", prenom: "", specialite: "", contact: "", departementId: "" });
-  };
 
   const confirmerAction = async () => {
     if (!actionCompte) return;
@@ -148,7 +117,7 @@ export default function PageEnseignants() {
     setChargementEditionId(id);
     try {
       const c = await api<CompteEnseignantVue>(`enseignants/${id}`);
-      setEnEdition({ id: c.id, nom: c.nom, prenom: c.prenom, contact: c.contact, specialite: c.specialite, roleAdministratif: c.roleAdministratif ?? "", departementId: c.departementId ?? "" });
+      setEnEdition({ id: c.id, nom: c.nom, prenom: c.prenom, contact: c.contact, specialite: c.specialite, roleAdministratif: c.roleAdministratif ?? "" });
     } catch (e) {
       notifier(messageErreur(e), "danger");
     } finally {
@@ -163,7 +132,7 @@ export default function PageEnseignants() {
     try {
       await api(`enseignants/${enEdition.id}`, {
         methode: "PATCH",
-        corps: { nom: enEdition.nom, prenom: enEdition.prenom, contact: enEdition.contact, specialite: enEdition.specialite, roleAdministratif: enEdition.roleAdministratif || null, departementId: enEdition.departementId || null },
+        corps: { nom: enEdition.nom, prenom: enEdition.prenom, contact: enEdition.contact, specialite: enEdition.specialite, roleAdministratif: enEdition.roleAdministratif || null },
       });
       notifier("Enseignant modifié.");
       setEnEdition(null);
@@ -180,23 +149,16 @@ export default function PageEnseignants() {
     <div>
       <PageHeader
         titre="Enseignants"
-        description="ECUE dont chacun est titulaire, volume horaire et créneaux occupés : l'information de disponibilité qui éclaire l'affectation, la planification et le choix d'un remplaçant."
-        actions={
-          <Bouton icone={<UserPlus size={15} />} onClick={() => setRecrutement(true)}>
-            Enregistrer un recrutement
-          </Bouton>
-        }
+        description="ECUE dont chacun est titulaire, volume horaire et créneaux occupés : l'information de disponibilité qui éclaire l'affectation, la planification et le choix d'un remplaçant. Le compte d'un enseignant recruté est créé par l'administrateur."
       />
       <BarreFiltres>
         <div className="min-w-[220px]"><LibelleFiltre>Année</LibelleFiltre><Select variant="pill" value={anneeId} onChange={(v) => { setAnneeChoisie(v); setOrdreChoisi(""); }} options={referentiel.annees.map((a) => ({ value: a.id, label: a.libelle + (a.id === referentiel.anneeCouranteId ? " (en cours)" : "") }))} /></div>
         <div className="min-w-[210px]"><LibelleFiltre>Période</LibelleFiltre><Select variant="pill" value={ordre} onChange={setOrdreChoisi} options={[{ value: "1", label: "1re période · S1 · S3 · S5 · S7 · S9" }, { value: "2", label: "2e période · S2 · S4 · S6 · S8 · S10" }]} /></div>
-        <div className="min-w-[190px]"><LibelleFiltre>Département</LibelleFiltre><Select variant="pill" value={departementId} onChange={setDepartementId} options={[{ value: "", label: "Tous les départements" }, ...referentiel.departements.map((d) => ({ value: d.id, label: d.nom }))]} /></div>
       </BarreFiltres>
       {!charges ? (
         <Chargement />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-          {/* Le serveur filtre déjà : membres du département + ceux qui y enseignent. */}
           {charges.map((c) => (
             <Card key={c.enseignant.id} className="flex flex-col gap-4">
               <div className="flex items-start justify-between gap-3">
@@ -207,16 +169,6 @@ export default function PageEnseignants() {
                   <p className="text-xs text-ink-muted">
                     <span className="font-mono">{c.enseignant.matricule}</span> · {c.enseignant.specialite}
                   </p>
-                  {(() => {
-                    const dep = referentiel.departements.find((d) => d.id === c.enseignant.departementId);
-                    if (!dep) return null;
-                    return (
-                      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
-                        Département {dep.nom}
-                        {dep.chefId === c.enseignant.id && <Badge tone="info">Chef de département</Badge>}
-                      </p>
-                    );
-                  })()}
                 </div>
                 {c.enseignant.statutCompte === "actif" && c.ues.length === 0 && c.creneaux.length === 0 ? <Badge tone="success">Disponible</Badge> : <BadgeCompte statut={c.enseignant.statutCompte} />}
               </div>
@@ -238,7 +190,7 @@ export default function PageEnseignants() {
                 {c.ues.length === 0 && <span className="text-xs text-ink-muted">Aucun ECUE sur cette période</span>}
                 {c.ues.map((u) => (
                   <span key={u.id} className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent" title={u.nom}>
-                    {u.semestreLmd ? `S${u.semestreLmd} · ` : ""}{u.nom} · {u.volumeHoraire} h
+                    {u.numeroSemestre ? `S${u.numeroSemestre} · ${u.nom}` : libelleUeParId(referentiel, u.id, u.nom)} · {u.volumeHoraire} h
                   </span>
                 ))}
               </p>
@@ -280,53 +232,6 @@ export default function PageEnseignants() {
           ))}
         </div>
       )}
-
-      <Modal open={recrutement} onClose={fermer} title="Créer le compte d'un enseignant recruté" description="Un matricule et un mot de passe temporaire sont générés ; ce dernier est envoyé par SMS et devra être changé à la première connexion.">
-        {resultat ? (
-          <div className="flex flex-col gap-4">
-            <Alerte ton="success">
-              Compte actif : identifiant <span className="font-mono">{resultat.enseignant.matricule}</span>.
-            </Alerte>
-            <StatutSms sms={resultat.sms} />
-            <ModalFooter>
-              <Bouton onClick={fermer}>Terminer</Bouton>
-            </ModalFooter>
-          </div>
-        ) : (
-          <>
-            {erreur && (
-              <div className="mb-4">
-                <Alerte>{erreur}</Alerte>
-              </div>
-            )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Nom">
-                <input className={inputClasses} value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} />
-              </FormField>
-              <FormField label="Prénom">
-                <input className={inputClasses} value={form.prenom} onChange={(e) => setForm({ ...form, prenom: e.target.value })} />
-              </FormField>
-              <FormField label="Spécialité">
-                <input className={inputClasses} value={form.specialite} onChange={(e) => setForm({ ...form, specialite: e.target.value })} />
-              </FormField>
-              <FormField label="Département">
-                <Select value={form.departementId} onChange={(v) => setForm({ ...form, departementId: v })} options={[{ value: "", label: "- Choisir -" }, ...referentiel.departements.map((d) => ({ value: d.id, label: d.nom }))]} />
-              </FormField>
-              <FormField label="Téléphone">
-                <input className={inputClasses} value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
-              </FormField>
-            </div>
-            <ModalFooter>
-              <Bouton variante="secondaire" onClick={fermer}>
-                Annuler
-              </Bouton>
-              <Bouton icone={<UserPlus size={15} />} chargement={enCours} onClick={recruter}>
-                Créer le compte
-              </Bouton>
-            </ModalFooter>
-          </>
-        )}
-      </Modal>
 
       <Modal
         open={actionCompte !== null}
@@ -393,9 +298,6 @@ export default function PageEnseignants() {
               </FormField>
               <FormField label="Spécialité">
                 <input className={inputClasses} value={enEdition.specialite} onChange={(e) => setEnEdition({ ...enEdition, specialite: e.target.value })} />
-              </FormField>
-              <FormField label="Département">
-                <Select value={enEdition.departementId} onChange={(v) => setEnEdition({ ...enEdition, departementId: v })} options={[{ value: "", label: "- Aucun -" }, ...referentiel.departements.map((d) => ({ value: d.id, label: d.nom }))]} />
               </FormField>
               <FormField label="Téléphone">
                 <input className={inputClasses} value={enEdition.contact} onChange={(e) => setEnEdition({ ...enEdition, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />

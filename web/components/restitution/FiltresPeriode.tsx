@@ -1,6 +1,6 @@
 "use client";
 
-import { nomSemestre } from "@/lib/lmd";
+import { periodesSemestres } from "@/lib/lmd";
 import { inputClasses } from "@/components/ui/Modal";
 import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { Select } from "@/components/ui/Select";
@@ -16,7 +16,8 @@ export function FiltresPeriode({ du, au, onChange }: { du: string; au: string; o
   const { referentiel } = useReferentiel();
   const aujourdhui = referentiel?.aujourdhui ?? "";
   const annee = referentiel && du ? anneeDe(referentiel, du) : null;
-  const semestres = referentiel && annee ? referentiel.semestres.filter((s) => s.anneeId === annee.id).sort((a, b) => a.dateDebut.localeCompare(b.dateDebut) || a.cycle.localeCompare(b.cycle)) : [];
+  // Les semestres qui tournent en même temps (S1, S3 et S5) forment une seule période.
+  const semestres = referentiel && annee ? periodesSemestres(referentiel, annee.id) : [];
   const correspond = (p: { dateDebut: string; dateFin: string }) => {
     const attendu = periodeDe(p, aujourdhui);
     return attendu.du === du && attendu.au === au;
@@ -61,7 +62,7 @@ export function FiltresPeriode({ du, au, onChange }: { du: string; au: string; o
                 }}
                 options={[
                   { value: "annee", label: "Toute l'année" },
-                  ...semestres.map((s) => ({ value: s.id, label: nomSemestre(s) })),
+                  ...semestres.map((s) => ({ value: s.id, label: s.libelle })),
                   ...(choixSemestre === "perso" ? [{ value: "perso", label: "Dates personnalisées", disabled: true }] : []),
                 ]}
               />

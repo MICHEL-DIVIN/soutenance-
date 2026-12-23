@@ -18,14 +18,14 @@ const VERT = "#0b7a47";
 
 /** Ce que chaque page permet, dit simplement (repris des descriptions des pages elles-mêmes). */
 const AIDE_PAGE: Record<string, string> = {
-  "/etudiant/emploi-du-temps": "Vos cours de la semaine : horaires, salles et enseignants. Un cours annulé, reporté ou remplacé y apparaît aussitôt.",
+  "/etudiant/emploi-du-temps": "Vos cours de la semaine : horaires, salles et enseignants. Un cours annulé ou remplacé y apparaît aussitôt.",
   "/etudiant/presences": "Votre historique de présence, séance par séance. Touchez une absence non justifiée pour envoyer un justificatif.",
   "/etudiant/cahier-de-texte": "Ce qui a vraiment été fait en cours, séance par séance, tel que validé par vos enseignants.",
   "/etudiant/fiches-de-cours": "En tant que délégué, vous décrivez ici ce qui a été traité à chaque séance. L'enseignant relit puis signe votre fiche.",
   "/enseignant/seances": "Vos classes : choisissez-en une pour lancer l'appel du jour (QR code de présence) et suivre son assiduité et sa progression.",
   "/enseignant/emploi-du-temps": "Vos créneaux de la semaine, classe par classe.",
   "/enseignant/fiches": "Les fiches de cours rédigées par les délégués. Vous les signez, ou les contestez si le contenu est inexact.",
-  "/enseignant/progression": "Pour chaque ECUE que vous assurez : les chapitres prévus comparés aux chapitres réellement traités.",
+  "/enseignant/progression": "Pour chaque ECUE que vous assurez : les contenus notionnels prévus comparés à ceux réellement traités.",
   "/enseignant/assiduite": "La présence de vos étudiants sur les séances que vous avez assurées. Vous pouvez l'exporter.",
   "/scolarite/tableau-de-bord": "Les chiffres de l'assiduité : taux de présence, absences, classes et cours à surveiller.",
   "/scolarite/etudiants": "Inscrire les étudiants (un par un ou en important la liste) et ouvrir le dossier de chacun : photo, parents, présences.",
@@ -39,13 +39,13 @@ const AIDE_PAGE: Record<string, string> = {
   "/administration/surveillance": "L'état du serveur, de la base de données, de la file des SMS et des traitements automatiques.",
   "/administration/sauvegarde": "Télécharger une sauvegarde complète des données ou l’une des sauvegardes automatiques de la nuit, et archiver une année académique terminée.",
   "/direction/tableau-de-bord": "Les chiffres de l'assiduité pour piloter l'école, en consultation seule.",
-  "/direction/avancement": "Où en est chaque programme : les chapitres prévus comparés aux fiches de cours signées.",
-  "/direction/structure": "L'organisation de l'école : départements, années et semestres ; les classes et les salles, créées par la scolarité, y sont consultables.",
-  "/direction/ues": "Les UE, les ECUE qu'elles regroupent, leurs chapitres et l'enseignant titulaire de chaque ECUE.",
-  "/direction/calendrier-academique": "Les grandes dates de l'année : congés, examens, soutenances…",
+  "/direction/avancement": "Où en est chaque programme : les contenus notionnels prévus comparés aux fiches de cours signées.",
+  "/direction/structure": "L'organisation LMD de l'école : cycles, filières, parcours et niveaux couverts ; les classes et les salles, créées par la scolarité, y sont consultables.",
+  "/direction/ues": "Les UE d'un parcours et d'un semestre, les ECUE qu'elles regroupent, leurs contenus notionnels et l'enseignant titulaire de chaque ECUE.",
+  "/direction/calendrier-academique": "L'année, les dates de ses semestres et leur publication, puis les grandes dates : congés, examens, soutenances…",
   "/direction/emploi-du-temps": "Construire l'emploi du temps de chaque classe au brouillon, puis le publier en une fois.",
-  "/direction/seances": "Agir sur une séance précise : l'annuler, la reporter, changer de salle ou désigner un remplaçant.",
-  "/direction/enseignants": "Les enseignants : création de compte, ECUE assurés, charge horaire et disponibilités.",
+  "/direction/seances": "Agir sur une séance précise : l'annuler, changer de salle ou désigner un remplaçant.",
+  "/direction/enseignants": "Les enseignants : ECUE assurés, charge horaire et disponibilités. Leurs comptes sont créés par l'administrateur.",
 };
 
 const BIENVENUE: Record<Role, string> = {
