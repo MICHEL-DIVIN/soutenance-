@@ -14,6 +14,7 @@ import type { FicheVue } from "@/lib/api-types";
 import type { StatutSignature } from "@/lib/domain";
 import { formatDateLongue } from "@/lib/dates";
 import { erreurSignature } from "@/lib/signature";
+import { texteLibre } from "@/lib/fiche";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 export default function PageFichesASigner() {
@@ -105,13 +106,13 @@ export default function PageFichesASigner() {
             </div>
             <div className="rounded-2xl bg-paper px-4 py-3">
               <p className="mb-2 flex flex-wrap gap-1.5">
-                {f.chapitres.map((c) => (
+                {f.contenus.map((c) => (
                   <span key={c.id} className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-ink">
                     <BookOpen size={12} className="text-accent" /> {c.titre}
                   </span>
                 ))}
               </p>
-              <p className="text-sm text-ink">{f.contenuTraite}</p>
+              <p className="whitespace-pre-line text-sm text-ink">{f.texteLibre ?? texteLibre(f.contenuTraite)}</p>
               {f.remarques && <p className="mt-2 text-xs text-ink-muted">Remarques : {f.remarques}</p>}
             </div>
             <p className="text-xs text-ink-muted">
@@ -146,7 +147,7 @@ export default function PageFichesASigner() {
       >
         {aSigner && (
           <div className="flex flex-col gap-3">
-            <p className="rounded-2xl bg-paper px-4 py-3 text-sm text-ink">{aSigner.contenuTraite}</p>
+            <p className="whitespace-pre-line rounded-2xl bg-paper px-4 py-3 text-sm text-ink">{aSigner.contenuTraite}</p>
             <p className="text-xs text-ink-muted">En signant, vous validez le contenu déclaré par le délégué. Signez comme au bas d&apos;une page.</p>
             <PadSignature ref={pad} onChange={setTraits} />
             {traits.length > 0 && erreurSignature({ traits }) && <p className="text-xs text-warning">{erreurSignature({ traits })}</p>}

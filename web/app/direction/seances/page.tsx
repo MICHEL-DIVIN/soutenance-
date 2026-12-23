@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Ban, CalendarClock, CalendarX2, DoorOpen, FilterX, UserRoundCog } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeSeance, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
-import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
+import { FormField, Modal, ModalFooter } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { NavigationSemaine } from "@/components/seances/GrilleEmploiDuTemps";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
@@ -26,21 +26,15 @@ const OPTIONS_STATUT = [
 const correspondStatut = (s: SeanceVue, statut: string) =>
   !statut || (statut === "non_assuree" ? Boolean(s.nonAssuree) : s.statut === statut && !(statut === "prevue" && s.nonAssuree));
 
-/** Prochaine date possible pour un rattrapage : le même jour de la semaine, à partir de demain. */
-function dateRattrapage(date: string): string {
-  let d = ajouterJours(date, 7);
-  while (d <= dateISO()) d = ajouterJours(d, 7);
-  return d;
-}
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 type Action =
   | { type: "annulation"; seance: SeanceVue }
-  | { type: "report"; seance: SeanceVue; date: string }
   | { type: "salle"; seance: SeanceVue; salleId: string }
   | { type: "remplacant"; seance: SeanceVue; enseignantId: string };
 
-/** Séance exceptionnelle (annulation, report, salle) ; Enseignant remplaçant. */
+/** Séance exceptionnelle (annulation, salle) ; enseignant remplaçant. Le report n'existe plus : une séance
+ * empêchée est annulée, ou assurée par un remplaçant. */
 export default function PageSeancesDirection() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
@@ -75,14 +69,9 @@ export default function PageSeancesDirection() {
     try {
       const { seance } = action;
       if (action.type === "annulation") await api(`seances/${seance.id}/annulation`, { methode: "POST" });
-      if (action.type === "report") await api(`seances/${seance.id}/report`, { methode: "POST", corps: { date: action.date } });
       if (action.type === "salle") await api(`seances/${seance.id}/salle`, { methode: "POST", corps: { salleId: action.salleId } });
       if (action.type === "remplacant") await api(`seances/${seance.id}/remplacant`, { methode: "POST", corps: { enseignantId: action.enseignantId || null } });
-      notifier(
-        action.type === "report" && seance.nonAssuree
-          ? "Rattrapage programmé : la séance d'origine reste tracée comme non assurée."
-          : { annulation: "Séance annulée.", report: "Séance reportée : une nouvelle occurrence a été créée.", salle: "Salle modifiée pour cette séance.", remplacant: "Remplacement enregistré, créneau d'origine inchangé." }[action.type]
-      );
+      notifier({ annulation: "Séance annulée.", salle: "Salle modifiée pour cette séance.", remplacant: "Remplacement enregistré, créneau d'origine inchangé." }[action.type]);
       setAction(null);
       await recharger();
     } catch (e) {
@@ -94,7 +83,7 @@ export default function PageSeancesDirection() {
 
   if (!referentiel) return <Chargement />;
   const salles = referentiel.salles.map((s) => ({ value: s.id, label: `${s.nom} (${s.capacite} places)` }));
-  // Classe et enseignant filtrent côté serveur ; département/niveau (sans classe choisie), statut et recherche ici.
+  // Classe et enseignant filtrent côté serveur ; parcours/niveau (sans classe choisie), statut et recherche ici.
   const { retientId, actif: filtreDeClasse } = classesFiltrees(referentiel, classe);
   const visibles = (seances ?? []).filter(
     (s) => retientId(s.classe.id) && correspondStatut(s, statut) && correspond(q, s.ue.nom, s.ue.code, s.salle.nom, s.enseignant.nom, s.titulaire.nom, s.remplacant?.nom)
@@ -113,7 +102,7 @@ export default function PageSeancesDirection() {
     <div>
       <PageHeader
         titre="Séances"
-        description="Traiter une séance précise sans toucher au créneau récurrent : annulation, report, changement de salle exceptionnel ou désignation d'un remplaçant."
+        description="Traiter une séance précise sans toucher au créneau récurrent : annulation, changement de salle exceptionnel ou désignation d'un remplaçant."
         actions={periode === "semaine" ? <NavigationSemaine lundi={lundi} onChange={setLundi} /> : undefined}
       />
       <BarreFiltres>
@@ -181,16 +170,9 @@ export default function PageSeancesDirection() {
                   <p className="text-xs text-ink-muted">
                     {s.salle.nom}
                     {s.salle.exceptionnelle && " (exceptionnelle)"} · {s.remplacant ? `${s.remplacant.nom}, remplace ${s.titulaire.nom}` : s.enseignant.nom}
-                    {s.reportDe && ` · report de la séance du ${s.reportDe.date}`}
-                    {s.reporteeVers && ` · ${s.nonAssuree ? "rattrapage le" : "reportée au"} ${s.reporteeVers.date} ${s.reporteeVers.heureDebut}`}
                   </p>
                 </div>
                 <BadgeSeance statut={s.statut} nonAssuree={s.nonAssuree} />
-                {s.nonAssuree && !s.reporteeVers && (
-                  <Bouton taille="sm" variante="fantome" icone={<CalendarClock size={13} />} onClick={() => ouvrir({ type: "report", seance: s, date: dateRattrapage(s.date) })}>
-                    Programmer un rattrapage
-                  </Bouton>
-                )}
                 {s.statut === "prevue" && !s.nonAssuree && (
                   <div className="flex flex-wrap gap-1.5">
                     <Bouton taille="sm" variante="fantome" icone={<UserRoundCog size={13} />} onClick={() => ouvrir({ type: "remplacant", seance: s, enseignantId: s.remplacant?.id ?? "" })}>
@@ -198,14 +180,6 @@ export default function PageSeancesDirection() {
                     </Bouton>
                     <Bouton taille="sm" variante="fantome" icone={<DoorOpen size={13} />} onClick={() => ouvrir({ type: "salle", seance: s, salleId: s.salle.id })}>
                       Salle
-                    </Bouton>
-                    <Bouton
-                      taille="sm"
-                      variante="fantome"
-                      icone={<CalendarClock size={13} />}
-                      onClick={() => ouvrir({ type: "report", seance: s, date: ajouterJours(s.date, 7) })}
-                    >
-                      Reporter
                     </Bouton>
                     <Bouton taille="sm" variante="fantome" icone={<Ban size={13} />} className="text-danger" onClick={() => ouvrir({ type: "annulation", seance: s })}>
                       Annuler
@@ -221,24 +195,12 @@ export default function PageSeancesDirection() {
       <Modal
         open={action !== null}
         onClose={() => setAction(null)}
-        title={action ? { annulation: "Annuler la séance", report: action.seance.nonAssuree ? "Programmer un rattrapage" : "Reporter la séance", salle: "Changer de salle", remplacant: "Affecter un remplaçant" }[action.type] : ""}
+        title={action ? { annulation: "Annuler la séance", salle: "Changer de salle", remplacant: "Affecter un remplaçant" }[action.type] : ""}
         description={action ? `${action.seance.ue.nom} · ${action.seance.classe.nom} · ${formatDateLongue(action.seance.date)}, ${action.seance.heureDebut}–${action.seance.heureFin}` : undefined}
       >
         <div className="flex flex-col gap-4">
           {erreur && <Alerte>{erreur}</Alerte>}
           {action?.type === "annulation" && <p className="text-sm text-ink">La séance passera au statut « annulée » : elle ne produira ni pointage ni absence, et l&apos;emploi du temps consulté sera mis à jour.</p>}
-          {action?.type === "report" && (
-            <div className="grid gap-4">
-              {action.seance.nonAssuree && (
-                <p className="text-sm text-ink">
-                  Cette séance n&apos;a pas été assurée. Le rattrapage crée une nouvelle séance au même horaire ; celle-ci reste tracée comme non assurée.
-                </p>
-              )}
-              <FormField label={action.seance.nonAssuree ? "Date du rattrapage" : "Nouvelle date"}>
-                <input type="date" className={inputClasses} value={action.date} min={dateISO()} onChange={(e) => setAction({ ...action, date: e.target.value })} />
-              </FormField>
-            </div>
-          )}
           {action?.type === "salle" && (
             <FormField label="Salle exceptionnelle">
               <Select value={action.salleId} onChange={(v) => setAction({ ...action, salleId: v })} options={salles} />

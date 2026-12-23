@@ -7,6 +7,7 @@ import { Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { Select } from "@/components/ui/Select";
 import { useDonnees } from "@/lib/client/api";
 import type { CahierEntree } from "@/lib/api-types";
+import { texteLibre } from "@/lib/fiche";
 import { formatDate, formatDateLongue } from "@/lib/dates";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
@@ -46,13 +47,13 @@ export default function PageCahierDeTexte() {
               {fiche ? (
                 <>
                   <p className="flex flex-wrap gap-1.5">
-                    {fiche.chapitres.map((c) => (
+                    {fiche.contenus.map((c) => (
                       <span key={c.id} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent">
                         <BookOpen size={12} /> {c.titre}
                       </span>
                     ))}
                   </p>
-                  <p className="text-sm text-ink">{fiche.contenuTraite}</p>
+                  <p className="whitespace-pre-line text-sm text-ink">{fiche.texteLibre ?? texteLibre(fiche.contenuTraite)}</p>
                   {fiche.remarques && <p className="text-xs text-ink-muted">Remarques : {fiche.remarques}</p>}
                   {fiche.dateSignature && <p className="text-xs text-ink-muted">Validée par l&apos;enseignant le {formatDate(fiche.dateSignature)}</p>}
                 </>

@@ -1,6 +1,6 @@
 "use client";
 
-import { nomSemestre } from "@/lib/lmd";
+import { libelleNumero, semestresDates, type SemestreDate } from "@/lib/lmd";
 import { useState } from "react";
 import { CalendarOff, CalendarRange, Pencil, Plus, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -12,7 +12,7 @@ import { useConfirmation } from "@/components/ui/Confirmation";
 import { api, messageErreur, useReferentiel } from "@/lib/client/api";
 import { LIBELLE_TYPE_EVENEMENT, TYPES_EVENEMENT_ACADEMIQUE, TYPES_SUSPENDANT_COURS, type TypeEvenementAcademique } from "@/lib/domain";
 import { formatDateCourte, formatDateLongue, parseDate } from "@/lib/dates";
-import type { AnneeAcademique, EvenementAcademique, Semestre } from "@/lib/domain";
+import type { AnneeAcademique, EvenementAcademique } from "@/lib/domain";
 
 const TONE_TYPE: Record<TypeEvenementAcademique, BadgeTone> = {
   conge: "info",
@@ -27,9 +27,13 @@ const TONE_TYPE: Record<TypeEvenementAcademique, BadgeTone> = {
 
 type Form = { anneeId: string; type: TypeEvenementAcademique; libelle: string; dateDebut: string; dateFin: string; semestresConcernes: "" | "impairs" | "pairs" };
 type Edition = { id?: string; valeurs: Form };
+/** Nouvelle année : ses dates, et celles des semestres impairs (S1, S3…) et pairs (S2, S4…) qui en découlent. */
+type ValeursAnnee = { libelle: string; dateDebut: string; dateFin: string; impairsDu: string; impairsAu: string; pairsDu: string; pairsAu: string };
 type EditionPeriode =
-  | { type: "annee"; id?: string; valeurs: { libelle: string; dateDebut: string; dateFin: string } }
-  | { type: "semestre"; id?: string; valeurs: { anneeId: string; libelle: string; cycle: string; ordre: string; dateDebut: string; dateFin: string } };
+  | { type: "annee"; id?: string; valeurs: ValeursAnnee }
+  | { type: "semestre"; id?: string; anneeId: string; valeurs: { semestreId: string; dateDebut: string; dateFin: string } };
+
+const ANNEE_VIDE: ValeursAnnee = { libelle: "", dateDebut: "", dateFin: "", impairsDu: "", impairsAu: "", pairsDu: "", pairsAu: "" };
 
 /** Couleur d'un événement sur la frise : les périodes sans cours ressortent, le reste reste discret. */
 const COULEUR_TYPE: Record<TypeEvenementAcademique, string> = {
@@ -46,8 +50,15 @@ const COULEUR_TYPE: Record<TypeEvenementAcademique, string> = {
 const MS_JOUR = 86_400_000;
 const jours = (du: string, au: string) => Math.round((parseDate(au).getTime() - parseDate(du).getTime()) / MS_JOUR);
 
-/** Frise de l'année : une ligne par cycle (semestres), une ligne pour les événements, et le repère d'aujourd'hui. */
-function FriseAnnee({ annee, semestres, evenements, aujourdhui }: { annee: AnneeAcademique; semestres: Semestre[]; evenements: EvenementAcademique[]; aujourdhui: string }) {
+/** Semestres d'un même type qui partagent leurs dates : un seul bloc « S1 · S3 · S5 » sur la frise. */
+function blocsDeType(semestres: SemestreDate[], type: "impair" | "pair") {
+  const groupes = new Map<string, SemestreDate[]>();
+  for (const s of semestres.filter((x) => x.type === type)) groupes.set(`${s.dateDebut}|${s.dateFin}`, [...(groupes.get(`${s.dateDebut}|${s.dateFin}`) ?? []), s]);
+  return [...groupes.values()].map((liste) => ({ id: liste[0].id, libelle: liste.map((s) => s.libelle).join(" · "), dateDebut: liste[0].dateDebut, dateFin: liste[0].dateFin }));
+}
+
+/** Frise de l'année : une ligne pour les semestres impairs, une pour les pairs, une pour les événements, et le repère d'aujourd'hui. */
+function FriseAnnee({ annee, semestres, evenements, aujourdhui }: { annee: AnneeAcademique; semestres: SemestreDate[]; evenements: EvenementAcademique[]; aujourdhui: string }) {
   const total = Math.max(1, jours(annee.dateDebut, annee.dateFin) + 1);
   const position = (du: string, au: string) => {
     const debut = du < annee.dateDebut ? annee.dateDebut : du;
@@ -64,7 +75,7 @@ function FriseAnnee({ annee, semestres, evenements, aujourdhui }: { annee: Annee
     mois.push({ date: iso, libelle: d.toLocaleDateString("fr-FR", { month: "short" }) });
     d.setMonth(d.getMonth() + 1, 1);
   }
-  const cycles = (["licence", "master"] as const).filter((c) => semestres.some((s) => s.cycle === c));
+  const types = (["impair", "pair"] as const).filter((t) => semestres.some((s) => s.type === t));
   const dansAnnee = annee.dateDebut <= aujourdhui && aujourdhui <= annee.dateFin;
   const ligne = "relative h-8 rounded-lg bg-paper";
 
@@ -79,20 +90,18 @@ function FriseAnnee({ annee, semestres, evenements, aujourdhui }: { annee: Annee
           ))}
         </div>
         <div className="flex flex-col gap-2">
-          {cycles.map((cycle) => (
-            <div key={cycle} className="flex items-center gap-3">
-              <span className="w-21 shrink-0 text-xs font-medium text-ink-muted">{cycle === "licence" ? "Licences" : "Masters"}</span>
+          {types.map((type) => (
+            <div key={type} className="flex items-center gap-3">
+              <span className="w-21 shrink-0 text-xs font-medium text-ink-muted">{type === "impair" ? "Impairs" : "Pairs"}</span>
               <div className={`${ligne} flex-1`}>
-                {semestres
-                  .filter((s) => s.cycle === cycle)
-                  .map((s) => (
+                {blocsDeType(semestres, type).map((s) => (
                     <div
                       key={s.id}
-                      title={`${nomSemestre(s)} · ${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)}`}
+                      title={`${s.libelle} · ${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)}`}
                       className="absolute inset-y-1 flex items-center overflow-hidden rounded-md border border-accent/30 bg-accent/10 px-2 text-[11px] font-semibold text-accent"
                       style={position(s.dateDebut, s.dateFin)}
                     >
-                      <span className="truncate">{nomSemestre(s)}</span>
+                      <span className="truncate">{s.libelle}</span>
                     </div>
                   ))}
                 {dansAnnee && <span className="absolute inset-y-0 w-0.5 bg-danger" style={{ left: position(aujourdhui, aujourdhui).left }} title="Aujourd'hui" />}
@@ -131,9 +140,8 @@ function FriseAnnee({ annee, semestres, evenements, aujourdhui }: { annee: Annee
   );
 }
 
-/** Calendrier académique : l'année, ses semestres (qui bornent les
- * emplois du temps,) et ses événements - congés, sessions d'examens, conseils pédagogiques, soutenances,
- * concours d'entrée. Les années et semestres restent aussi modifiables dans « Structure ». */
+/** Calendrier académique : l'année, les dates de ses semestres S1 à S10 (qui bornent la génération des séances à la
+ * publication) et ses événements : congés, sessions d'examens, conseils pédagogiques, soutenances, concours d'entrée. */
 export default function PageCalendrierAcademique() {
   const notifier = useToast();
   const confirmer = useConfirmation();
@@ -147,16 +155,34 @@ export default function PageCalendrierAcademique() {
 
   const annees = [...referentiel.annees].sort((a, b) => b.dateDebut.localeCompare(a.dateDebut));
   const annee = annees.find((a) => a.id === anneeChoisie) ?? annees.find((a) => a.id === referentiel.anneeCouranteId) ?? annees[0];
-  const semestres = annee ? referentiel.semestres.filter((s) => s.anneeId === annee.id).sort((a, b) => a.cycle.localeCompare(b.cycle) || a.ordre - b.ordre) : [];
+  const semestres = annee ? semestresDates(referentiel, annee.id).sort((a, b) => a.numero - b.numero) : [];
+  const catalogue = [...referentiel.semestres].sort((a, b) => a.numero - b.numero);
   const enregistrerPeriode = async () => {
     if (!editionPeriode) return;
     setEnCours(true);
     try {
-      const ressource = editionPeriode.type === "annee" ? "annees" : "semestres";
-      const corps = editionPeriode.type === "semestre" ? { ...editionPeriode.valeurs, ordre: Number(editionPeriode.valeurs.ordre) } : editionPeriode.valeurs;
-      const r = await api<{ id: string }>(editionPeriode.id ? `${ressource}/${editionPeriode.id}` : ressource, { methode: editionPeriode.id ? "PATCH" : "POST", corps });
-      notifier(`${editionPeriode.type === "annee" ? "Année académique" : "Semestre"} ${editionPeriode.id ? "modifié(e)" : "créé(e)"}.`);
-      if (editionPeriode.type === "annee" && !editionPeriode.id && r?.id) setAnneeChoisie(r.id);
+      if (editionPeriode.type === "annee") {
+        const { libelle, dateDebut, dateFin, impairsDu, impairsAu, pairsDu, pairsAu } = editionPeriode.valeurs;
+        if (editionPeriode.id) {
+          await api(`annees/${editionPeriode.id}`, { methode: "PATCH", corps: { libelle, dateDebut, dateFin } });
+          notifier("Année académique modifiée.");
+        } else {
+          // Les semestres impairs (S1, S3…) tournent ensemble, les pairs aussi : deux plages de dates suffisent.
+          const semestresAnnee = catalogue.flatMap((s) => {
+            const [du, au] = s.type === "impair" ? [impairsDu, impairsAu] : [pairsDu, pairsAu];
+            return du && au ? [{ semestreId: s.id, dateDebut: du, dateFin: au }] : [];
+          });
+          const r = await api<{ id: string }>("annees", { methode: "POST", corps: { libelle, dateDebut, dateFin, semestres: semestresAnnee } });
+          notifier(`Année académique créée${semestresAnnee.length ? ` avec ${semestresAnnee.length} semestre(s)` : ""}.`);
+          if (r?.id) setAnneeChoisie(r.id);
+        }
+      } else if (editionPeriode.id) {
+        await api(`semestres-annees/${editionPeriode.id}`, { methode: "PATCH", corps: { dateDebut: editionPeriode.valeurs.dateDebut, dateFin: editionPeriode.valeurs.dateFin } });
+        notifier("Dates du semestre modifiées.");
+      } else {
+        await api(`annees/${editionPeriode.anneeId}/semestres`, { methode: "POST", corps: editionPeriode.valeurs });
+        notifier("Semestre ouvert pour l'année.");
+      }
       setEditionPeriode(null);
       rafraichir();
     } catch (e) {
@@ -165,6 +191,24 @@ export default function PageCalendrierAcademique() {
       setEnCours(false);
     }
   };
+
+  const retirerSemestre = async (s: SemestreDate) => {
+    const ok = await confirmer({
+      titre: `Retirer ${s.libelle} de l'année ?`,
+      texte: <>Ses dates sont effacées. Le retrait est refusé si des séances ont déjà été générées pour ce semestre.</>,
+      bouton: "Retirer",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api(`semestres-annees/${s.id}`, { methode: "DELETE" });
+      notifier(`${s.libelle} retiré de l'année.`);
+      rafraichir();
+    } catch (e) {
+      notifier(messageErreur(e), "danger");
+    }
+  };
+  const nonOuverts = catalogue.filter((c) => !semestres.some((s) => s.semestreId === c.id));
 
   const nouveau = () =>
     setEdition({ valeurs: { anneeId: annee?.id ?? "", type: "conge", libelle: "", dateDebut: "", dateFin: "", semestresConcernes: "" } });
@@ -205,7 +249,7 @@ export default function PageCalendrierAcademique() {
     <div>
       <PageHeader
         titre="Calendrier académique"
-        description="L'année académique, ses semestres et ses grandes dates. Les dates des semestres bornent les emplois du temps : à la publication, une séance est créée chaque semaine du semestre, sauf les jours de congé ou d'examens saisis ici."
+        description="L'année académique, les dates de ses semestres et ses grandes dates. Les dates d'un semestre bornent ses séances : à sa publication (emploi du temps), une séance est créée chaque semaine, sauf les jours de congé ou d'examens saisis ici."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {annees.length > 0 && (
@@ -216,7 +260,7 @@ export default function PageCalendrierAcademique() {
                 options={annees.map((a) => ({ value: a.id, label: a.id === referentiel.anneeCouranteId ? `${a.libelle} (en cours)` : a.libelle }))}
               />
             )}
-            <Bouton variante="secondaire" icone={<CalendarRange size={15} />} onClick={() => setEditionPeriode({ type: "annee", valeurs: { libelle: "", dateDebut: "", dateFin: "" } })}>
+            <Bouton variante="secondaire" icone={<CalendarRange size={15} />} onClick={() => setEditionPeriode({ type: "annee", valeurs: ANNEE_VIDE })}>
               Nouvelle année
             </Bouton>
             {annee && (
@@ -229,7 +273,7 @@ export default function PageCalendrierAcademique() {
       />
 
       {!annee ? (
-        <EtatVide icone={<CalendarRange size={20} />} titre="Aucune année académique" texte="Crée d'abord l'année (ex. 2026-2027) et ses semestres : sans eux, aucun emploi du temps ne peut être publié." />
+        <EtatVide icone={<CalendarRange size={20} />} titre="Aucune année académique" texte="Créez d'abord l'année (ex. 2026-2027) et les dates de ses semestres : sans elles, aucun emploi du temps ne peut être publié." />
       ) : (
         <>
           <Card className="mb-6 flex flex-col gap-5">
@@ -242,41 +286,46 @@ export default function PageCalendrierAcademique() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <Bouton taille="sm" variante="fantome" icone={<Pencil size={13} />} onClick={() => setEditionPeriode({ type: "annee", id: annee.id, valeurs: { libelle: annee.libelle, dateDebut: annee.dateDebut, dateFin: annee.dateFin } })}>
+                <Bouton taille="sm" variante="fantome" icone={<Pencil size={13} />} onClick={() => setEditionPeriode({ type: "annee", id: annee.id, valeurs: { ...ANNEE_VIDE, libelle: annee.libelle, dateDebut: annee.dateDebut, dateFin: annee.dateFin } })}>
                   Modifier l&apos;année
                 </Bouton>
-                <Bouton
-                  taille="sm"
-                  variante="secondaire"
-                  icone={<Plus size={13} />}
-                  onClick={() => setEditionPeriode({ type: "semestre", valeurs: { anneeId: annee.id, libelle: "", cycle: "licence", ordre: "1", dateDebut: "", dateFin: "" } })}
-                >
-                  Ajouter un semestre
-                </Bouton>
+                {nonOuverts.length > 0 && (
+                  <Bouton
+                    taille="sm"
+                    variante="secondaire"
+                    icone={<Plus size={13} />}
+                    onClick={() => setEditionPeriode({ type: "semestre", anneeId: annee.id, valeurs: { semestreId: nonOuverts[0].id, dateDebut: "", dateFin: "" } })}
+                  >
+                    Ajouter un semestre
+                  </Bouton>
+                )}
               </div>
             </div>
 
             {semestres.length === 0 ? (
-              <Alerte ton="warning">Aucun semestre pour cette année : les emplois du temps ne peuvent pas être créés ni publiés tant qu&apos;il manque les semestres (licences et masters ont chacun les leurs).</Alerte>
+              <Alerte ton="warning">Aucun semestre n&apos;est daté pour cette année : les emplois du temps ne peuvent pas être publiés tant que les semestres n&apos;ont pas leurs dates.</Alerte>
             ) : (
-              <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
                 {semestres.map((sem) => (
-                  <li key={sem.id} className="flex items-center justify-between gap-2 rounded-2xl border border-line px-4 py-3">
+                  <li key={sem.id} className="flex items-center justify-between gap-1 rounded-2xl border border-line px-4 py-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-ink">
-                        {nomSemestre(sem)} <span className="font-normal text-ink-muted">· {sem.cycle === "licence" ? "Licences" : "Masters"}</span>
+                        {sem.libelle} <span className="font-normal text-ink-muted">· {sem.type === "pair" ? "pair" : "impair"}</span>
                       </p>
                       <p className="text-xs text-ink-muted">
                         {formatDateCourte(sem.dateDebut)} → {formatDateCourte(sem.dateFin)}
                       </p>
                     </div>
-                    <Bouton
-                      taille="sm"
-                      variante="fantome"
-                      icone={<Pencil size={13} />}
-                      aria-label={`Modifier ${sem.libelle}`}
-                      onClick={() => setEditionPeriode({ type: "semestre", id: sem.id, valeurs: { anneeId: sem.anneeId, libelle: sem.libelle, cycle: sem.cycle, ordre: String(sem.ordre), dateDebut: sem.dateDebut, dateFin: sem.dateFin } })}
-                    />
+                    <div className="flex shrink-0">
+                      <Bouton
+                        taille="sm"
+                        variante="fantome"
+                        icone={<Pencil size={13} />}
+                        aria-label={`Modifier les dates de ${sem.libelle}`}
+                        onClick={() => setEditionPeriode({ type: "semestre", id: sem.id, anneeId: sem.anneeId, valeurs: { semestreId: sem.semestreId, dateDebut: sem.dateDebut, dateFin: sem.dateFin } })}
+                      />
+                      <Bouton taille="sm" variante="fantome" icone={<Trash2 size={13} />} aria-label={`Retirer ${sem.libelle}`} onClick={() => retirerSemestre(sem)} />
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -420,8 +469,8 @@ export default function PageCalendrierAcademique() {
       <Modal
         open={editionPeriode !== null}
         onClose={() => setEditionPeriode(null)}
-        title={editionPeriode?.type === "annee" ? (editionPeriode.id ? "Modifier l'année académique" : "Nouvelle année académique") : editionPeriode?.id ? "Modifier le semestre" : "Ajouter un semestre"}
-        description={editionPeriode?.type === "semestre" ? "Les licences et les masters ont chacun leurs semestres, avec leurs propres dates." : undefined}
+        title={editionPeriode?.type === "annee" ? (editionPeriode.id ? "Modifier l'année académique" : "Nouvelle année académique") : editionPeriode?.id ? "Modifier les dates du semestre" : "Ajouter un semestre à l'année"}
+        description={editionPeriode?.type === "semestre" ? "Chaque semestre du catalogue (S1 à S10) a ses propres dates dans l'année." : undefined}
       >
         {editionPeriode?.type === "annee" && (
           <div className="grid gap-4 sm:grid-cols-3">
@@ -434,34 +483,43 @@ export default function PageCalendrierAcademique() {
             <FormField label="Fin">
               <input type="date" className={inputClasses} value={editionPeriode.valeurs.dateFin} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, dateFin: e.target.value } })} />
             </FormField>
+            {!editionPeriode.id && (
+              <>
+                <p className="text-xs text-ink-muted sm:col-span-3">
+                  Facultatif : les dates des semestres impairs (S1, S3, S5, S7, S9) et pairs (S2, S4, S6, S8, S10). Chaque semestre reste modifiable ensuite.
+                </p>
+                <FormField label="Impairs, du">
+                  <input type="date" className={inputClasses} value={editionPeriode.valeurs.impairsDu} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, impairsDu: e.target.value } })} />
+                </FormField>
+                <FormField label="au">
+                  <input type="date" className={inputClasses} value={editionPeriode.valeurs.impairsAu} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, impairsAu: e.target.value } })} />
+                </FormField>
+                <div className="hidden sm:block" />
+                <FormField label="Pairs, du">
+                  <input type="date" className={inputClasses} value={editionPeriode.valeurs.pairsDu} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, pairsDu: e.target.value } })} />
+                </FormField>
+                <FormField label="au">
+                  <input type="date" className={inputClasses} value={editionPeriode.valeurs.pairsAu} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, pairsAu: e.target.value } })} />
+                </FormField>
+              </>
+            )}
           </div>
         )}
         {editionPeriode?.type === "semestre" && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Libellé">
-              <input className={inputClasses} value={editionPeriode.valeurs.libelle} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, libelle: e.target.value } })} placeholder="Semestre 1" />
-            </FormField>
-            <FormField label="Cycle">
-              <Select
-                value={editionPeriode.valeurs.cycle}
-                onChange={(v) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, cycle: v } })}
-                options={[
-                  { value: "licence", label: "Licences (L1/L2/L3)" },
-                  { value: "master", label: "Masters (M1/M2)" },
-                ]}
-              />
-            </FormField>
-            <FormField label="Ordre dans le cycle">
-              <Select
-                value={editionPeriode.valeurs.ordre}
-                onChange={(v) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, ordre: v } })}
-                options={[
-                  { value: "1", label: "1er semestre du cycle" },
-                  { value: "2", label: "2e semestre du cycle" },
-                ]}
-              />
-            </FormField>
-            <div />
+            <div className="sm:col-span-2">
+              <FormField label="Semestre">
+                {editionPeriode.id ? (
+                  <p className="text-sm font-semibold text-ink">{libelleNumero(catalogue.find((c) => c.id === editionPeriode.valeurs.semestreId)?.numero ?? 0)}</p>
+                ) : (
+                  <Select
+                    value={editionPeriode.valeurs.semestreId}
+                    onChange={(v) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, semestreId: v } })}
+                    options={nonOuverts.map((c) => ({ value: c.id, label: `${libelleNumero(c.numero)} (${c.type === "pair" ? "pair" : "impair"})` }))}
+                  />
+                )}
+              </FormField>
+            </div>
             <FormField label="Début">
               <input type="date" className={inputClasses} value={editionPeriode.valeurs.dateDebut} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, dateDebut: e.target.value } })} />
             </FormField>

@@ -190,7 +190,7 @@ export function ActionsExport({ parametres }: { parametres: Record<string, strin
   );
 }
 
-const TON_SEANCE: Record<StatutSeance, BadgeTone> = { prevue: "neutral", en_cours: "accent", effectuee: "success", annulee: "danger", reportee: "warning" };
+const TON_SEANCE: Record<StatutSeance, BadgeTone> = { prevue: "neutral", en_cours: "accent", effectuee: "success", annulee: "danger" };
 /** `nonAssuree` : séance prévue dont l'heure de fin est passée sans démarrage (calculé par le serveur). */
 export const BadgeSeance = ({ statut, nonAssuree }: { statut: StatutSeance; nonAssuree?: boolean }) =>
   nonAssuree ? <Badge tone="danger">Non assurée</Badge> : <Badge tone={TON_SEANCE[statut]}>{LIBELLE_STATUT_SEANCE[statut]}</Badge>;

@@ -98,7 +98,7 @@ export default function PageSeance() {
   // rythme plus lent (20 s) suffit - mais reste nécessaire : sans lui, le bouton « Démarrer » (gated par
   // `peutDemarrer`, qui dépend de l'heure actuelle) ne se réévalue jamais si l'onglet reste ouvert depuis
   // avant l'ouverture de la fenêtre des 30 minutes, tant que rien d'autre ne déclenche un rendu. Idem si la
-  // Direction annule/reporte la séance entre-temps : sans ce sondage, la page resterait figée sur
+  // La division annule la séance ou désigne un remplaçant entre-temps : sans ce sondage, la page resterait figée sur
   // un état périmé jusqu'au rechargement manuel.
   useEffect(() => {
     if (seance?.statut !== "prevue" && !enCours) return;

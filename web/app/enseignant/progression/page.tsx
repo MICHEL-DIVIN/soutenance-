@@ -19,9 +19,9 @@ export default function PageProgression() {
   return (
     <div>
       <PageHeader
-        titre="Progression des chapitres"
+        titre="Progression du programme"
         cas="CU21 · CU24 · CU25"
-        description="Pour un ECUE que vous assurez : chapitres prévus au programme comparés aux chapitres réellement traités en séance."
+        description="Pour un ECUE que vous assurez : contenus notionnels prévus au programme comparés à ceux réellement traités en séance, d'après les fiches signées."
         actions={
           <>
             <AssistantAvancement />

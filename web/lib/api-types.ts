@@ -1,9 +1,13 @@
 import type {
   AnneeAcademique,
-  Chapitre,
   Classe,
-  Departement,
+  ContenuNotionnel,
+  Cycle,
   EmploiDuTemps,
+  Filiere,
+  Niveau,
+  Parcours,
+  SemestreAnnee,
   EvenementAcademique,
   ModeValidation,
   Role,
@@ -23,23 +27,34 @@ import type { SignatureManuscrite } from "./signature";
 
 export type Ref = { id: string; libelle: string };
 
-export type EnseignantRef = { id: string; nom: string; prenom: string; matricule: string; specialite: string; statutCompte: StatutCompte; departementId?: string | null };
+export type EnseignantRef = { id: string; nom: string; prenom: string; matricule: string; specialite: string; statutCompte: StatutCompte };
 
 export type CompteEnseignantVue = EnseignantRef & { identifiant: string; contact: string; roleAdministratif: string | null; identifiantAppareil: string | null };
 
+/** Une année du référentiel, avec ses semestres datés (table semestres_annees). */
+export type AnneeReferentiel = AnneeAcademique & { semestres: SemestreAnnee[] };
+
 export type Referentiel = {
-  annees: AnneeAcademique[];
+  cycles: Cycle[];
+  filieres: Filiere[];
+  parcours: Parcours[];
+  /** Catalogue fixe : Licence 1 à Master 2. */
+  niveaux: Niveau[];
+  /** Catalogue fixe : S1 à S10. Les dates sont dans `annees[].semestres`. */
   semestres: Semestre[];
-  departements: Departement[];
+  annees: AnneeReferentiel[];
   classes: Classe[];
   unites: UniteEnseignement[];
   ues: UE[];
-  chapitres: Chapitre[];
+  /** Contenus notionnels des ECUE (aussi lisibles ECUE par ECUE : GET /contenus?ecueId=). */
+  contenus?: ContenuNotionnel[];
   salles: Salle[];
   enseignants: EnseignantRef[];
   evenementsAcademiques: EvenementAcademique[];
   anneeCouranteId: string | null;
-  semestreCourantId: string | null;
+  /** Semestre de l'année en cours aujourd'hui (identifiant de semestres_annees), et tous ceux en cours. */
+  semestreCourantId?: string | null;
+  semestresCourantsIds?: string[];
   aujourdhui: string;
 };
 
@@ -58,8 +73,6 @@ export type SeanceVue = {
   enseignant: { id: string; nom: string };
   titulaire: { id: string; nom: string };
   remplacant: { id: string; nom: string } | null;
-  reportDe: { id: string; date: string; heureDebut: string } | null;
-  reporteeVers: { id: string; date: string; heureDebut: string } | null;
   horodatageDemarrage: string | null;
   horodatageCloture: string | null;
   clotureAutomatique: boolean;
@@ -69,8 +82,11 @@ export type SeanceVue = {
   nbAbsents: number;
 };
 
+/** `anneeId` et `semestreId` (catalogue) sont lus dans l'UE de l'ECUE du créneau. */
 export type CreneauVue = EmploiDuTemps & {
-  ue: { id: string; code: string; nom: string };
+  anneeId?: string;
+  semestreId?: string;
+  ue: { id: string; code: string; nom: string; uniteId?: string };
   classe: { id: string; nom: string };
   salle: { id: string; nom: string; capacite: number };
   enseignant: { id: string; nom: string };
@@ -141,7 +157,9 @@ export type JustificatifVue = {
 export type FicheVue = {
   id: string;
   seance: SeanceVue;
-  redacteur: { id: string; nom: string };
+  /** Délégué qui a rédigé la fiche, et son mandat de bureau de classe (`mandatId`). */
+  redacteur: { id: string; nom: string; role?: string; mandatId?: string };
+  /** Enseignant qui a fait la séance : le remplaçant s’il y en a un, sinon l’enseignant du créneau. */
   signataire: { id: string; nom: string };
   contenuTraite: string;
   remarques: string;
@@ -149,7 +167,11 @@ export type FicheVue = {
   dateSignature: string | null;
   statutSignature: StatutSignature;
   motifContestation: string | null;
-  chapitres: { id: string; titre: string }[];
+  /** Texte libre du délégué, sans les lignes « • titre » des contenus cochés. */
+  texteLibre?: string;
+  contenuIds?: string[];
+  /** Contenus notionnels cochés (déduits des lignes « • titre » du contenu traité). */
+  contenus: { id: string; titre: string }[];
   /** Signature manuscrite de l'enseignant et sa référence (empreinte abrégée) ; null tant que la fiche n'est pas signée. */
   signature: SignatureManuscrite | null;
   referenceSignature: string | null;
@@ -159,21 +181,28 @@ export type FicheVue = {
 
 export type StatutProgression = "non_commence" | "en_cours" | "termine";
 
-export type ChapitreProgression = {
+/** Un contenu notionnel est « traité » (`termine`) dès qu’une fiche signée de l’ECUE contient sa ligne « • titre ». */
+export type ContenuProgression = {
   id: string;
   titre: string;
   objectifPedagogique: string;
   ordre: number;
   statut: StatutProgression;
+  traite: boolean;
   fiches: { id: string; date: string; classe: string }[];
-  sousChapitres: ChapitreProgression[];
 };
 
 export type ProgressionUE = {
   ue: { id: string; code: string; nom: string; volumeHoraire: number };
   classes: { id: string; nom: string }[];
-  chapitres: ChapitreProgression[];
+  contenus: ContenuProgression[];
+  /** Avancement horaire (en %) : heures des séances à fiche signée sur le volume horaire. */
   taux: number;
+  /** Part des contenus notionnels traités (en %). */
+  tauxContenus: number;
+  heuresSignees: number;
+  contenusTraites: number;
+  contenusTotal: number;
   seancesEffectuees: number;
   heuresEffectuees: number;
   fichesSignees: number;
@@ -184,17 +213,22 @@ export type ProgressionUE = {
 
 export type CahierEntree = {
   seance: SeanceVue;
-  fiche: { contenuTraite: string; remarques: string; dateSignature: string | null; chapitres: { id: string; titre: string }[] } | null;
+  fiche: { contenuTraite: string; texteLibre?: string; remarques: string; dateSignature: string | null; contenus: { id: string; titre: string }[] } | null;
 };
 
 export type LigneAvancement = {
   classe: { id: string; nom: string };
   ue: { id: string; code: string; nom: string; volumeHoraire: number };
   enseignant: string;
+  /** Avancement horaire (en %), d'après les seules fiches signées. */
   taux: number;
+  /** Part des contenus notionnels traités (en %). */
+  tauxContenus: number;
   heuresEffectuees: number;
-  chapitresNonTraites: number;
-  chapitresTotal: number;
+  heuresSignees: number;
+  contenusTraites: number;
+  contenusNonTraites: number;
+  contenusTotal: number;
   seancesEffectuees: number;
   seancesNonDocumentees: number;
   fichesEnAttente: number;
@@ -203,7 +237,7 @@ export type LigneAvancement = {
 
 export type ChargeEnseignant = {
   enseignant: EnseignantRef;
-  ues: { id: string; code: string; nom: string; volumeHoraire: number; semestreLmd?: number | null }[];
+  ues: { id: string; code: string; nom: string; volumeHoraire: number; uniteId: string; semestreId: string | null; numeroSemestre: number | null }[];
   volumePrevu: number;
   heuresHebdo: number;
   heuresHebdoProvisoires: number;
@@ -243,8 +277,10 @@ export type AssiduiteEtudiant = {
   totaux: { seances: number; presents: number; absents: number; justifiees: number; enAttente: number; taux: number };
 };
 
+/** Mandat d’un élu : son inscription (`inscriptionId`) donne l’étudiant, l’année et la classe. */
 export type MandatVue = {
   id: string;
+  inscriptionId: string;
   classeId: string;
   anneeId: string;
   role: RoleBureau;

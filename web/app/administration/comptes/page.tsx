@@ -16,6 +16,7 @@ import { ChampRecherche } from "@/components/ui/ChampRecherche";
 import { correspond } from "@/components/ui/FiltreClasses";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 import { MESSAGE_FORMAT_TELEPHONE, MOTIF_TELEPHONE } from "@/lib/telephone";
+import { FenetreCreationEnseignant } from "@/components/admin/FenetreCreationEnseignant";
 
 const LIBELLE_TYPE: Record<CompteAdministrationVue["type"], string> = {
   etudiant: "Étudiant",
@@ -42,7 +43,7 @@ type Action = { compte: CompteAdministrationVue; type: "suspension" | "reactivat
 const peutReinitialiser = (c: CompteAdministrationVue) => c.type === "enseignant" || c.type === "personnel";
 
 /**
- * Espace de l'administrateur. Il voit tous les comptes, crée ceux du personnel administratif,
+ * Espace de l'administrateur. Il voit tous les comptes, crée ceux du personnel (enseignants compris),
  * donne ou retire un rôle administratif à un enseignant, suspend ou réactive un compte, ferme ses sessions et
  * réinitialise son mot de passe. Il ne voit aucune donnée
  * pédagogique : ni présences, ni justificatifs, ni emploi du temps.
@@ -52,6 +53,7 @@ export default function PageComptesEtRoles() {
   const { donnees: comptes, erreur, nature, recharger } = useDonnees<CompteAdministrationVue[]>("administration/comptes");
   const [filtres, setFiltres] = useState<Filtres>(AUCUN_FILTRE);
   const [creation, setCreation] = useState(false);
+  const [creationEnseignant, setCreationEnseignant] = useState(false);
   const [form, setForm] = useState(FORMULAIRE_VIDE);
   const [erreurForm, setErreurForm] = useState<string | null>(null);
   const [roleDe, setRoleDe] = useState<{ compte: CompteAdministrationVue; valeur: string } | null>(null);
@@ -130,13 +132,19 @@ export default function PageComptesEtRoles() {
     <div>
       <PageHeader
         titre="Comptes et rôles"
-        description="Créer les comptes de la division de la scolarité et des examens et de la division des affaires pédagogiques, attribuer un rôle administratif à un enseignant, suspendre ou réactiver un accès, fermer des sessions et réinitialiser un mot de passe. Aucune donnée pédagogique n'est visible ici."
+        description="Créer les comptes des enseignants et des deux divisions (scolarité et examens, affaires pédagogiques), attribuer un rôle administratif à un enseignant, suspendre ou réactiver un accès, fermer des sessions et réinitialiser un mot de passe. Aucune donnée pédagogique n'est visible ici."
         actions={
-          <Bouton icone={<UserPlus size={15} />} onClick={() => setCreation(true)}>
-            Créer un compte du personnel
-          </Bouton>
+          <div className="flex flex-wrap gap-2">
+            <Bouton variante="secondaire" icone={<UserPlus size={15} />} onClick={() => setCreationEnseignant(true)}>
+              Créer un compte enseignant
+            </Bouton>
+            <Bouton icone={<UserPlus size={15} />} onClick={() => setCreation(true)}>
+              Créer un compte du personnel administratif
+            </Bouton>
+          </div>
         }
       />
+      <FenetreCreationEnseignant ouverte={creationEnseignant} onFermer={() => setCreationEnseignant(false)} onCree={() => void recharger()} />
       <BarreFiltres>
         <div className="w-full min-w-[220px] flex-1 sm:max-w-xs">
           <LibelleFiltre>Recherche</LibelleFiltre>
@@ -248,7 +256,7 @@ export default function PageComptesEtRoles() {
       <Modal
         open={creation}
         onClose={() => setCreation(false)}
-        title="Créer un compte du personnel"
+        title="Créer un compte du personnel administratif"
         description="Un identifiant et un mot de passe temporaire sont générés ; ils sont envoyés par SMS et le mot de passe devra être changé à la première connexion."
       >
         {erreurForm && (
