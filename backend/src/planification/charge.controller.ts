@@ -8,14 +8,11 @@ import { ChargeService } from "./services/charge.service.js";
 export class ChargeController {
   constructor(private readonly charge: ChargeService) {}
 
+  /** Période : `semestreAnneeId` (un semestre d'une année : sa parité), ou `anneeId` + `ordre` (1 = semestres impairs,
+   * 2 = pairs) ; sans filtre, la période en cours. */
   @Get()
-  obtenir(
-    @Query("anneeId") anneeId?: string,
-    @Query("ordre") ordre?: string,
-    @Query("semestreId") semestreId?: string,
-    @Query("departementId") departementId?: string,
-  ) {
-    if (ordre !== undefined && ordre !== "1" && ordre !== "2") throw new InvalideException("La période est 1 ou 2.");
-    return this.charge.obtenir({ anneeId, ordre: ordre ? (Number(ordre) as 1 | 2) : undefined, semestreId, departementId });
+  obtenir(@Query("anneeId") anneeId?: string, @Query("ordre") ordre?: string, @Query("semestreAnneeId") semestreAnneeId?: string) {
+    if (ordre !== undefined && ordre !== "1" && ordre !== "2") throw new InvalideException("La période est 1 (semestres impairs) ou 2 (semestres pairs).");
+    return this.charge.obtenir({ anneeId, ordre: ordre ? (Number(ordre) as 1 | 2) : undefined, semestreAnneeId });
   }
 }

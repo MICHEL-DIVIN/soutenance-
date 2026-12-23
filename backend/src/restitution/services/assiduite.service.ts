@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { SeanceEntity } from "../../planification/entities/seance.entity.js";
-import { SemestreEntity } from "../../planification/entities/semestre.entity.js";
+import { SemestreAnneeEntity } from "../../planification/entities/semestre-annee.entity.js";
 import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { ajouterJours, aujourdhui as dateDuJour } from "../../common/util/dates.js";
@@ -20,7 +20,7 @@ export type FiltresAssiduite = { du?: string; au?: string; classeId?: string; ue
 export class AssiduiteService {
   constructor(
     @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
-    @InjectRepository(SemestreEntity) private readonly semestres: Repository<SemestreEntity>,
+    @InjectRepository(SemestreAnneeEntity) private readonly semestres: Repository<SemestreAnneeEntity>,
     @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
     @InjectRepository(EtudiantEntity) private readonly etudiants: Repository<EtudiantEntity>,
     private readonly seanceVues: SeanceVueService,
@@ -36,13 +36,12 @@ export class AssiduiteService {
       .createQueryBuilder("s")
       .leftJoinAndSelect("s.emploiDuTemps", "edt")
       .leftJoinAndSelect("edt.ue", "ue")
+      .leftJoinAndSelect("ue.unite", "unite")
       .leftJoinAndSelect("edt.classe", "classe")
       .leftJoinAndSelect("edt.salle", "salleCreneau")
       .leftJoinAndSelect("edt.enseignant", "titulaire")
-      .leftJoinAndSelect("edt.semestre", "semestre")
       .leftJoinAndSelect("s.remplacant", "remplacant")
       .leftJoinAndSelect("s.salle", "salle")
-      .leftJoinAndSelect("s.reportDe", "reportDe")
       .where("s.statut = 'effectuee'")
       .andWhere("s.date >= :du AND s.date <= :au", { du, au })
       .andWhere("(edt.enseignantId = :moi OR s.remplacantId = :moi)", { moi: enseignantId })

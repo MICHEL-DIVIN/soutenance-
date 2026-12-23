@@ -70,7 +70,8 @@ export type FiltresExport = {
   au?: string;
   classeId?: string;
   ueId?: string;
-  departementId?: string;
+  /** Parcours : les classes de ce parcours. */
+  parcoursId?: string;
   enseignantId?: string;
   etudiantId?: string;
   seanceId?: string;
@@ -103,7 +104,7 @@ export class ExportService {
   }
 
   private async construire(etat: EtatExportable, utilisateurId: string, roles: Role[], f: FiltresExport): Promise<Record<string, unknown>[]> {
-    const { du, au, classeId, ueId, departementId, enseignantId } = f;
+    const { du, au, classeId, ueId, enseignantId } = f;
     switch (etat) {
       case "tableau-de-bord": {
         const t = await this.tableauDeBord.obtenir({ du, au, classeId, ueId, enseignantId });
@@ -140,7 +141,7 @@ export class ExportService {
         return aplatir(p.chapitres);
       }
       case "avancement": {
-        const lignes = await this.suivi.avancement({ departementId, classeId, ueId, enseignantId, du, au });
+        const lignes = await this.suivi.avancement({ classeId, ueId, enseignantId, du, au });
         return lignes.map((l) => ({
           Classe: l.classe.nom,
           UE: l.ue.nom,
@@ -180,7 +181,7 @@ export class ExportService {
     if (f.au) qb.andWhere("s.date <= :au", { au: f.au });
     if (f.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: f.classeId });
     if (f.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: f.ueId });
-    if (f.departementId) qb.andWhere("(classe.departementId = :depId OR ue.departementId = :depId)", { depId: f.departementId });
+    if (f.parcoursId) qb.andWhere("classe.parcoursId = :parcoursId", { parcoursId: f.parcoursId });
     if (f.etudiantId) qb.andWhere("p.etudiantId = :etudiantId", { etudiantId: f.etudiantId });
     if (f.enseignantId) qb.andWhere("(edt.enseignantId = :ens OR s.remplacantId = :ens)", { ens: f.enseignantId });
     if (restreintA) qb.andWhere("(edt.enseignantId = :moi OR s.remplacantId = :moi)", { moi: restreintA });

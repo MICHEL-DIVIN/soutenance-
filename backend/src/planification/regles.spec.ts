@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chevauche, compteDansLeVolume, dansValidite, dureeEnHeures, plafonnerAuVolume, datesDesSeances, estNonAssuree, numeroSemestreLmd, pariteSemestreLmd, ueCompatibleAvecClasse, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
+import { chevauche, compteDansLeVolume, dansValidite, dureeEnHeures, plafonnerAuVolume, datesDesSeances, estNonAssuree, evenementConcerneSemestre, incoherenceClasseUe, incoherenceSemestresAnnee, ordreNiveauDuSemestre, pariteDuSemestre, periodesSeRecouvrent, typeDuSemestre, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
 
 const annees = [
   { id: "a2024", dateDebut: "2024-09-01", dateFin: "2025-07-31" },
@@ -80,41 +80,66 @@ describe("datesDesSeances", () => {
   });
 });
 
-describe("numeroSemestreLmd", () => {
-  it("dérive S1/S2 pour L1, S3/S4 pour L2, S5/S6 pour L3, S7/S8 pour M1, S9/S10 pour M2", () => {
-    expect(numeroSemestreLmd("L1", 1)).toBe(1);
-    expect(numeroSemestreLmd("L1", 2)).toBe(2);
-    expect(numeroSemestreLmd("L2", 1)).toBe(3);
-    expect(numeroSemestreLmd("L2", 2)).toBe(4);
-    expect(numeroSemestreLmd("L3", 1)).toBe(5);
-    expect(numeroSemestreLmd("L3", 2)).toBe(6);
-    expect(numeroSemestreLmd("M1", 1)).toBe(7);
-    expect(numeroSemestreLmd("M1", 2)).toBe(8);
-    expect(numeroSemestreLmd("M2", 1)).toBe(9);
-    expect(numeroSemestreLmd("M2", 2)).toBe(10);
+describe("semestres du catalogue", () => {
+  it("rattache S1/S2 à la Licence 1, S5/S6 à la Licence 3 et S9/S10 au Master 2", () => {
+    expect(ordreNiveauDuSemestre(1)).toBe(1);
+    expect(ordreNiveauDuSemestre(2)).toBe(1);
+    expect(ordreNiveauDuSemestre(5)).toBe(3);
+    expect(ordreNiveauDuSemestre(6)).toBe(3);
+    expect(ordreNiveauDuSemestre(9)).toBe(5);
+    expect(ordreNiveauDuSemestre(10)).toBe(5);
+  });
+  it("donne le type et la parité selon le numéro", () => {
+    expect(typeDuSemestre(1)).toBe("impair");
+    expect(typeDuSemestre(8)).toBe("pair");
+    expect(pariteDuSemestre(7)).toBe("impairs");
+    expect(pariteDuSemestre(4)).toBe("pairs");
+  });
+  it("un événement sans parité concerne tous les semestres, sinon seulement ceux de sa parité", () => {
+    expect(evenementConcerneSemestre(null, 3)).toBe(true);
+    expect(evenementConcerneSemestre("impairs", 3)).toBe(true);
+    expect(evenementConcerneSemestre("pairs", 3)).toBe(false);
+    expect(evenementConcerneSemestre("pairs", 10)).toBe(true);
   });
 });
 
-describe("ueCompatibleAvecClasse", () => {
-  it("accepte une UE de S5 en L3 au 1er semestre, la refuse en L3 au 2e ou en L2", () => {
-    expect(ueCompatibleAvecClasse(5, "L3", 1)).toBe(true);
-    expect(ueCompatibleAvecClasse(5, "L3", 2)).toBe(false);
-    expect(ueCompatibleAvecClasse(5, "L2", 1)).toBe(false);
-    expect(ueCompatibleAvecClasse(8, "M1", 2)).toBe(true);
+describe("incoherenceClasseUe", () => {
+  const unite = { code: "UE-RES", parcoursId: "par_gl" };
+  const s5 = { numero: 5, niveauId: "niv_L3" };
+  it("accepte une classe du parcours de l'UE, au niveau de son semestre", () => {
+    expect(incoherenceClasseUe({ nom: "L3 GL", parcoursId: "par_gl", niveauId: "niv_L3" }, unite, s5, "Réseaux")).toBeNull();
   });
-  it("accepte toujours une UE non classée", () => {
-    expect(ueCompatibleAvecClasse(null, "L1", 1)).toBe(true);
-    expect(ueCompatibleAvecClasse(undefined, "M2", 2)).toBe(true);
+  it("refuse une classe d'un autre parcours", () => {
+    expect(incoherenceClasseUe({ nom: "L3 RT", parcoursId: "par_rt", niveauId: "niv_L3" }, unite, s5, "Réseaux", { parcoursUe: "Génie logiciel" })).toContain("suit un autre parcours");
+  });
+  it("refuse une classe d'un autre niveau (une UE de S5 se suit en Licence 3)", () => {
+    const raison = incoherenceClasseUe({ nom: "L2 GL", parcoursId: "par_gl", niveauId: "niv_L2" }, unite, s5, "Réseaux", { niveauClasse: "Licence 2", niveauSemestre: "Licence 3" });
+    expect(raison).toContain("S5 (Licence 3)");
+    expect(raison).toContain("est en Licence 2");
   });
 });
 
-describe("pariteSemestreLmd", () => {
-  it("classe L1/L3/M1 en semestres impairs (S1/S5/S7) et L2/M2 en pairs (S4/S10) selon l'ordre", () => {
-    expect(pariteSemestreLmd("L1", 1)).toBe("impairs");
-    expect(pariteSemestreLmd("L3", 1)).toBe("impairs");
-    expect(pariteSemestreLmd("M1", 1)).toBe("impairs");
-    expect(pariteSemestreLmd("L2", 2)).toBe("pairs");
-    expect(pariteSemestreLmd("M2", 2)).toBe("pairs");
+describe("incoherenceSemestresAnnee", () => {
+  const annee = { libelle: "2026-2027", dateDebut: "2026-10-01", dateFin: "2027-09-30" };
+  const s = (numero: number, dateDebut: string, dateFin: string) => ({ semestreId: `sem_S${numero}`, numero, dateDebut, dateFin });
+  it("accepte des semestres dans l'année, licence et master qui se chevauchent", () => {
+    expect(incoherenceSemestresAnnee(annee, [s(1, "2026-10-05", "2027-02-15"), s(2, "2027-02-22", "2027-07-15"), s(7, "2026-11-02", "2027-03-15")])).toBeNull();
+  });
+  it("refuse un semestre qui sort de l'année", () => {
+    expect(incoherenceSemestresAnnee(annee, [s(1, "2026-09-15", "2027-02-15")])).toContain("doit tenir dans l'année");
+  });
+  it("refuse deux fois le même semestre", () => {
+    expect(incoherenceSemestresAnnee(annee, [s(3, "2026-10-05", "2027-01-15"), s(3, "2027-01-20", "2027-02-15")])).toContain("figure deux fois");
+  });
+  it("refuse un semestre pair qui commence avant la fin de l'impair du même niveau", () => {
+    expect(incoherenceSemestresAnnee(annee, [s(5, "2026-10-05", "2027-02-15"), s(6, "2027-02-10", "2027-07-15")])).toContain("S5 doit se terminer avant le début du S6");
+  });
+  it("refuse des dates inversées", () => {
+    expect(incoherenceSemestresAnnee(annee, [s(1, "2027-02-15", "2026-10-05")])).toContain("ne peut pas précéder");
+  });
+  it("compare deux périodes datées, bornes incluses", () => {
+    expect(periodesSeRecouvrent({ dateDebut: "2026-10-05", dateFin: "2027-02-15" }, { dateDebut: "2027-02-15", dateFin: "2027-07-01" })).toBe(true);
+    expect(periodesSeRecouvrent({ dateDebut: "2026-10-05", dateFin: "2027-02-14" }, { dateDebut: "2027-02-15", dateFin: "2027-07-01" })).toBe(false);
   });
 });
 
@@ -131,7 +156,7 @@ describe("estNonAssuree", () => {
     expect(estNonAssuree(seance, new Date(2026, 11, 9))).toBe(true);
   });
 
-  it.each(["en_cours", "effectuee", "annulee", "reportee"])("une séance %s n'est jamais non assurée", (statut) => {
+  it.each(["en_cours", "effectuee", "annulee"])("une séance %s n'est jamais non assurée", (statut) => {
     expect(estNonAssuree({ ...seance, statut }, new Date(2027, 0, 1))).toBe(false);
   });
 });
@@ -188,13 +213,12 @@ describe("dureeEnHeures et compteDansLeVolume", () => {
     expect(dureeEnHeures("10:00", "08:00")).toBe(0);
   });
 
-  it("une séance à venir, en cours ou effectuée compte ; annulée, reportée ou non assurée ne compte pas", () => {
+  it("une séance à venir, en cours ou effectuée compte ; annulée ou non assurée ne compte pas", () => {
     const maintenant = new Date(2026, 9, 15, 12, 0);
     const base = { date: "2026-10-20", heureFin: "10:00" };
     expect(compteDansLeVolume({ ...base, statut: "prevue" }, maintenant)).toBe(true);
     expect(compteDansLeVolume({ ...base, statut: "effectuee" }, maintenant)).toBe(true);
     expect(compteDansLeVolume({ ...base, statut: "annulee" }, maintenant)).toBe(false);
-    expect(compteDansLeVolume({ ...base, statut: "reportee" }, maintenant)).toBe(false);
     expect(compteDansLeVolume({ date: "2026-10-01", heureFin: "10:00", statut: "prevue" }, maintenant)).toBe(false);
   });
 });

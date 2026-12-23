@@ -3,20 +3,20 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Brackets, DataSource, EntityManager, In, Repository } from "typeorm";
 import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "../entities/seance.entity.js";
-import { SemestreEntity } from "../entities/semestre.entity.js";
+import { SemestreAnneeEntity } from "../entities/semestre-annee.entity.js";
 import { UeEntity } from "../entities/ue.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
-import { FicheDeCoursEntity } from "../../suivi/entities/fiche-de-cours.entity.js";
 import { SessionService } from "../../auth/services/session.service.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { ajouterJours, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
-import { chevauche, nomComplet, validitesSeRecouvrent } from "../regles.js";
+import { chevauche, nomComplet, periodesSeRecouvrent, validitesSeRecouvrent } from "../regles.js";
+import { cleDuCreneau, cleSemestreAnnee, cleVerrouCreneaux, RELATIONS_PERIODE_CRENEAU, semestresAnneeParCle } from "./semestres-annee.js";
 
 export type DemandeTransfert = {
   remplacantId: string;
-  /** Portée : un semestre, ou toute une année académique (tous ses semestres). */
-  semestreId?: string;
+  /** Portée : un semestre d'une année (`semestres_annees.id`), ou toute une année académique (tous ses semestres). */
+  semestreAnneeId?: string;
   anneeId?: string;
   /** Premier jour où le nouvel enseignant fait cours (au plus tôt demain). */
   aPartirDu: string;
@@ -36,7 +36,7 @@ export type BilanTransfert = { creneaux: number; seances: number; uesTitulaire: 
  *
  * Pour un créneau publié, le créneau d'origine est borné (`valableAu`) et un créneau jumeau, au nom du nouvel
  * enseignant, prend le relais (`valableDu`) : les séances à venir y sont rattachées telles quelles (même identifiant,
- * même date, mêmes reports), et une nouvelle publication du semestre ne régénère rien en double.
+ * même date), et une nouvelle publication du semestre ne régénère rien en double.
  */
 @Injectable()
 export class AffectationsService {
@@ -64,16 +64,20 @@ export class AffectationsService {
 
     const semestres = await this.semestresVises(manager, demande);
     if (semestres.length === 0) return { creneaux: 0, seances: 0, uesTitulaire: 0 };
+    const visees = new Set(semestres.map((s) => cleSemestreAnnee(s.anneeId, s.semestreId)));
 
+    // Le semestre d'un créneau se lit dans l'UE de son ECUE.
     const repoCreneaux = manager.getRepository(EmploiDuTempsEntity);
     const qb = repoCreneaux
       .createQueryBuilder("c")
+      .innerJoinAndSelect("c.ue", "ue")
+      .innerJoinAndSelect("ue.unite", "unite")
       .where("c.enseignantId = :enseignantId", { enseignantId })
-      .andWhere("c.semestreId IN (:...semestres)", { semestres: semestres.map((s) => s.id) })
       .andWhere('(c."valableAu" IS NULL OR c."valableAu" >= :aPartirDu)', { aPartirDu });
     if (demande.ueId) qb.andWhere("c.ueId = :ueId", { ueId: demande.ueId });
     if (demande.classeId) qb.andWhere("c.classeId = :classeId", { classeId: demande.classeId });
-    const creneaux = await qb.getMany();
+    const creneaux = (await qb.getMany()).filter((c) => visees.has(cleDuCreneau(c)));
+    const periodes = await semestresAnneeParCle(manager, semestres.map((s) => s.anneeId));
 
     const repoSeances = manager.getRepository(SeanceEntity);
     let seancesTransferees = 0;
@@ -81,10 +85,10 @@ export class AffectationsService {
 
     for (const c of creneaux) {
       uesConcernees.add(c.ueId);
-      // Même verrou que la création d'un créneau : deux écritures sur le même semestre et le même jour sont sérialisées.
-      await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${c.semestreId}|${c.jour}`]);
+      // Même verrou que la création d'un créneau : deux écritures sur la même année et le même jour sont sérialisées.
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [cleVerrouCreneaux(c.ue.unite.anneeId, c.jour)]);
       const debut = c.valableDu && c.valableDu > aPartirDu ? c.valableDu : aPartirDu;
-      await this.verifierDisponibilite(manager, remplacantId, c, { valableDu: debut, valableAu: c.valableAu });
+      await this.verifierDisponibilite(manager, remplacantId, c, periodes, { valableDu: debut, valableAu: c.valableAu });
 
       if (c.statut === "brouillon") {
         // Pas encore de séances : le créneau change simplement d'enseignant.
@@ -108,7 +112,8 @@ export class AffectationsService {
         c.enseignantId = remplacantId;
         await repoCreneaux.save(c);
       } else {
-        cible = repoCreneaux.create({ ...c, id: genererId("edt"), enseignantId: remplacantId, valableDu: debut, valableAu: c.valableAu });
+        const { ue: _ue, ...sansRelation } = c;
+        cible = repoCreneaux.create({ ...sansRelation, id: genererId("edt"), enseignantId: remplacantId, valableDu: debut, valableAu: c.valableAu });
         c.valableAu = ajouterJours(debut, -1);
         await repoCreneaux.save(c);
         await repoCreneaux.save(cible);
@@ -143,10 +148,10 @@ export class AffectationsService {
       if (!(aPartirDu > dateDuJour())) throw new InvalideException("Le retrait prend effet au plus tôt demain.");
 
       let transfert: BilanTransfert = { creneaux: 0, seances: 0, uesTitulaire: 0 };
-      const semestres = await manager.getRepository(SemestreEntity).createQueryBuilder("s").where('s."dateFin" >= :aPartirDu', { aPartirDu }).getMany();
+      const semestres = await manager.getRepository(SemestreAnneeEntity).createQueryBuilder("s").where('s."dateFin" >= :aPartirDu', { aPartirDu }).getMany();
       if (demande.remplacantId) {
         for (const s of semestres) {
-          const b = await this.transfererDans(manager, enseignantId, { remplacantId: demande.remplacantId, semestreId: s.id, aPartirDu, devenirTitulaire: true });
+          const b = await this.transfererDans(manager, enseignantId, { remplacantId: demande.remplacantId, semestreAnneeId: s.id, aPartirDu, devenirTitulaire: true });
           transfert = { creneaux: transfert.creneaux + b.creneaux, seances: transfert.seances + b.seances, uesTitulaire: transfert.uesTitulaire + b.uesTitulaire };
         }
       } else {
@@ -162,7 +167,10 @@ export class AffectationsService {
         }
         // Créneaux encore au brouillon : jamais publiés, ils disparaissent avec lui.
         if (semestres.length > 0) {
-          await manager.getRepository(EmploiDuTempsEntity).delete({ enseignantId, statut: "brouillon", semestreId: In(semestres.map((s) => s.id)) });
+          const visees = new Set(semestres.map((s) => cleSemestreAnnee(s.anneeId, s.semestreId)));
+          const brouillons = (await manager.getRepository(EmploiDuTempsEntity).find({ where: { enseignantId, statut: "brouillon" }, relations: RELATIONS_PERIODE_CRENEAU }))
+            .filter((c) => visees.has(cleDuCreneau(c)));
+          if (brouillons.length > 0) await manager.getRepository(EmploiDuTempsEntity).delete({ id: In(brouillons.map((c) => c.id)) });
         }
         const res = await manager.getRepository(UeEntity).update({ titulaireId: enseignantId }, { titulaireId: null });
         transfert.uesTitulaire = res.affected ?? 0;
@@ -187,7 +195,7 @@ export class AffectationsService {
 
   /**
    * Suppression définitive : seulement pour un compte qui n'a laissé aucune trace (créé par erreur, en double). Dès
-   * qu'il a un créneau, une séance faite en remplacement ou une fiche de cours, on le retire (compte suspendu) : le
+   * qu'il a un créneau ou une séance faite en remplacement (donc des fiches qu'il a signées), on le retire (compte suspendu) : le
    * supprimer effacerait qui a fait cours.
    */
   async supprimer(enseignantId: string): Promise<void> {
@@ -196,7 +204,6 @@ export class AffectationsService {
       const traces = await Promise.all([
         manager.getRepository(EmploiDuTempsEntity).count({ where: { enseignantId } }),
         manager.getRepository(SeanceEntity).count({ where: { remplacantId: enseignantId } }),
-        manager.getRepository(FicheDeCoursEntity).count({ where: { signataireId: enseignantId } }),
       ]);
       if (traces.some((n) => n > 0)) {
         throw new ConflitException("Cet enseignant a déjà des cours dans l'emploi du temps ou un historique : retirez-le plutôt (ses cours passent à un autre enseignant et son compte est suspendu).");
@@ -207,25 +214,38 @@ export class AffectationsService {
     await this.sessions.supprimerToutesDe(enseignantId);
   }
 
-  private async semestresVises(manager: EntityManager, demande: DemandeTransfert): Promise<SemestreEntity[]> {
-    const repo = manager.getRepository(SemestreEntity);
-    if (demande.semestreId) {
-      const s = await repo.findOne({ where: { id: demande.semestreId } });
-      if (!s) throw new IntrouvableException("Semestre introuvable.");
+  private async semestresVises(manager: EntityManager, demande: DemandeTransfert): Promise<SemestreAnneeEntity[]> {
+    const repo = manager.getRepository(SemestreAnneeEntity);
+    if (demande.semestreAnneeId) {
+      const s = await repo.findOne({ where: { id: demande.semestreAnneeId } });
+      if (!s) throw new IntrouvableException("Semestre de l'année introuvable.");
       return s.dateFin >= demande.aPartirDu ? [s] : [];
     }
     if (demande.anneeId) {
       const liste = await repo.find({ where: { anneeId: demande.anneeId } });
-      if (liste.length === 0) throw new IntrouvableException("Aucun semestre pour cette année académique.");
+      if (liste.length === 0) throw new IntrouvableException("Aucun semestre n'est ouvert dans cette année académique.");
       return liste.filter((s) => s.dateFin >= demande.aPartirDu);
     }
     throw new InvalideException("Précisez l'année ou le semestre concerné.");
   }
 
-  /** Le nouvel enseignant n'a pas déjà un cours à la même heure, le même jour, sur la même période. */
-  private async verifierDisponibilite(manager: EntityManager, remplacantId: string, c: EmploiDuTempsEntity, periode: { valableDu: string | null; valableAu: string | null }): Promise<void> {
-    const siens = await manager.getRepository(EmploiDuTempsEntity).find({ where: { enseignantId: remplacantId, semestreId: c.semestreId, jour: c.jour }, relations: { classe: true } });
-    const conflit = siens.find((x) => chevauche(c, x) && validitesSeRecouvrent(periode, x));
+  /** Le nouvel enseignant n'a pas déjà un cours à la même heure, le même jour, dans un semestre de la même année qui se
+   * déroule en même temps (licence et master compris), sur la même période de validité. */
+  private async verifierDisponibilite(
+    manager: EntityManager,
+    remplacantId: string,
+    c: EmploiDuTempsEntity,
+    periodes: Map<string, SemestreAnneeEntity>,
+    validite: { valableDu: string | null; valableAu: string | null },
+  ): Promise<void> {
+    const dates = periodes.get(cleDuCreneau(c));
+    const siens = (await manager.getRepository(EmploiDuTempsEntity).find({ where: { enseignantId: remplacantId, jour: c.jour }, relations: { classe: true, ...RELATIONS_PERIODE_CRENEAU } }))
+      .filter((x) => x.ue.unite.anneeId === c.ue.unite.anneeId);
+    const memeMoment = (x: EmploiDuTempsEntity) => {
+      const autres = periodes.get(cleDuCreneau(x));
+      return !dates || !autres || periodesSeRecouvrent(dates, autres);
+    };
+    const conflit = siens.find((x) => memeMoment(x) && chevauche(c, x) && validitesSeRecouvrent(validite, x));
     if (conflit) {
       throw new ConflitException(`Le nouvel enseignant a déjà cours le ${c.jour} de ${conflit.heureDebut} à ${conflit.heureFin} (${conflit.classe.nom}) : changez d'abord ce créneau.`);
     }

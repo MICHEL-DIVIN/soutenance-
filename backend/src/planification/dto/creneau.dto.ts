@@ -29,10 +29,6 @@ export class CreerCreneauDto {
   @IsString()
   @IsNotEmpty()
   salleId!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  semestreId!: string;
 }
 
 export class ModifierCreneauDto extends PartialType(CreerCreneauDto) {}

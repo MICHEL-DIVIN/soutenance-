@@ -1,26 +1,22 @@
 import { PartialType } from "@nestjs/mapped-types";
 import { Transform } from "class-transformer";
-import { IsIn, IsNotEmpty, IsOptional, IsString, Matches } from "class-validator";
+import { IsNotEmpty, IsOptional, IsString, Matches } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
-import { NIVEAUX, type Niveau } from "../entities/enums.js";
 
 export class CreerClasseDto {
   @TexteNettoye()
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: "Donnez le nom de la classe." })
   nom!: string;
 
-  @TexteNettoye()
   @IsString()
-  @IsNotEmpty()
-  filiere!: string;
+  @IsNotEmpty({ message: "Choisissez le parcours de la classe." })
+  parcoursId!: string;
 
-  @IsIn(NIVEAUX)
-  niveau!: Niveau;
-
+  /** Niveau (« niv_L1 »…) : l'un de ceux que le parcours couvre. */
   @IsString()
-  @IsNotEmpty()
-  departementId!: string;
+  @IsNotEmpty({ message: "Choisissez le niveau de la classe." })
+  niveauId!: string;
 
   /** Code de la filière dans le matricule (LA, LC, AP, RT…), en majuscules ; vide → aucun. */
   @IsOptional()

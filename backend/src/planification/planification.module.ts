@@ -2,14 +2,18 @@ import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { IdentityModule } from "../identity/identity.module.js";
 import { AuthModule } from "../auth/auth.module.js";
-import { DepartementEntity } from "./entities/departement.entity.js";
+import { CycleEntity } from "./entities/cycle.entity.js";
+import { FiliereEntity } from "./entities/filiere.entity.js";
+import { ParcoursEntity } from "./entities/parcours.entity.js";
+import { ParcoursNiveauEntity } from "./entities/parcours-niveau.entity.js";
+import { NiveauEntity } from "./entities/niveau.entity.js";
+import { SemestreEntity } from "./entities/semestre.entity.js";
+import { SemestreAnneeEntity } from "./entities/semestre-annee.entity.js";
 import { ClasseEntity } from "./entities/classe.entity.js";
 import { UeEntity } from "./entities/ue.entity.js";
 import { UniteEnseignementEntity } from "./entities/unite-enseignement.entity.js";
-import { ChapitreEntity } from "./entities/chapitre.entity.js";
 import { SalleEntity } from "./entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "./entities/annee-academique.entity.js";
-import { SemestreEntity } from "./entities/semestre.entity.js";
 import { EmploiDuTempsEntity } from "./entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "./entities/seance.entity.js";
 import { EvenementAcademiqueEntity } from "./entities/evenement-academique.entity.js";
@@ -22,6 +26,7 @@ import { CreneauxService } from "./services/creneaux.service.js";
 import { SeancesService } from "./services/seances.service.js";
 import { ChargeService } from "./services/charge.service.js";
 import { SeanceVueService } from "./services/seance-vue.service.js";
+import { PublicationService } from "./services/publication.service.js";
 import { EvenementsAcademiquesService } from "./services/evenements-academiques.service.js";
 import { ReferentielController } from "./referentiel.controller.js";
 import { StructureController } from "./structure.controller.js";
@@ -35,7 +40,8 @@ import { AffectationsController } from "./affectations.controller.js";
 import { AffectationsService } from "./services/affectations.service.js";
 
 /**
- * (structure)/10/11/12/13/32 - structure académique, créneaux, séances, charge enseignants.
+ * Structure académique LMD (cycles, filières, parcours, niveaux, semestres, UE, ECUE, classes, salles, années et leurs
+ * semestres datés), créneaux, publication et séances, charge des enseignants.
  *
  * Enregistre aussi `InscriptionEntity`/`PresenceEntity`/`FicheDeCoursEntity` (possédées par les modules
  * Dossier/Pointage/Suivi) : `SeanceVueService` en a besoin pour construire `SeanceVue` (effectif inscrit,
@@ -47,14 +53,18 @@ import { AffectationsService } from "./services/affectations.service.js";
     IdentityModule,
     AuthModule,
     TypeOrmModule.forFeature([
-      DepartementEntity,
+      CycleEntity,
+      FiliereEntity,
+      ParcoursEntity,
+      ParcoursNiveauEntity,
+      NiveauEntity,
+      SemestreEntity,
+      SemestreAnneeEntity,
       ClasseEntity,
       UeEntity,
       UniteEnseignementEntity,
-      ChapitreEntity,
       SalleEntity,
       AnneeAcademiqueEntity,
-      SemestreEntity,
       EmploiDuTempsEntity,
       SeanceEntity,
       EvenementAcademiqueEntity,
@@ -64,7 +74,7 @@ import { AffectationsService } from "./services/affectations.service.js";
     ]),
   ],
   controllers: [ReferentielController, StructureController, ClassesSallesController, CreneauxController, SemestresController, SeancesController, ChargeController, EvenementsAcademiquesController, AffectationsController],
-  providers: [ReferentielService, StructureService, CreneauxService, SeancesService, ChargeService, SeanceVueService, EvenementsAcademiquesService, AffectationsService],
-  exports: [TypeOrmModule, SeancesService, CreneauxService, SeanceVueService],
+  providers: [ReferentielService, StructureService, CreneauxService, SeancesService, ChargeService, SeanceVueService, PublicationService, EvenementsAcademiquesService, AffectationsService],
+  exports: [TypeOrmModule, SeancesService, CreneauxService, SeanceVueService, PublicationService],
 })
 export class PlanificationModule {}

@@ -6,7 +6,6 @@ import { SeanceEntity } from "../planification/entities/seance.entity.js";
 import { PresenceEntity } from "../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
 import { UeEntity } from "../planification/entities/ue.entity.js";
-import { ChapitreEntity } from "../planification/entities/chapitre.entity.js";
 import { AnneeAcademiqueEntity } from "../planification/entities/annee-academique.entity.js";
 import { BureauDeClasseEntity } from "../dossier/entities/bureau-de-classe.entity.js";
 import { DossierModule } from "../dossier/dossier.module.js";
@@ -26,7 +25,7 @@ import { RestitutionController } from "./restitution.controller.js";
     IdentityModule,
     DossierModule,
     PlanificationModule,
-    TypeOrmModule.forFeature([EmploiDuTempsEntity, SeanceEntity, PresenceEntity, FicheDeCoursEntity, UeEntity, ChapitreEntity, AnneeAcademiqueEntity, BureauDeClasseEntity]),
+    TypeOrmModule.forFeature([EmploiDuTempsEntity, SeanceEntity, PresenceEntity, FicheDeCoursEntity, UeEntity, AnneeAcademiqueEntity, BureauDeClasseEntity]),
   ],
   controllers: [RestitutionController],
   providers: [TableauDeBordService, AssiduiteService, NotificationsService, ExportService, SuiviService, ModeleLangageService],

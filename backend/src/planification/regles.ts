@@ -1,6 +1,6 @@
 /** Porte `anneeCourante`/`semestreCourant` de `lib/server/regles.ts` - logique pure, aucune dépendance DB. */
 
-import type { Niveau, PariteSemestre } from "./entities/enums.js";
+import type { PariteSemestre, TypeSemestre } from "./entities/enums.js";
 
 type Periode = { id: string; dateDebut: string; dateFin: string };
 
@@ -63,7 +63,7 @@ export function finDeSeance(seance: { date: string; heureFin: string }): Date {
 
 /**
  * Séance non assurée : toujours « prévue » alors que son heure de fin est passée. Personne ne l'a démarrée (le
- * démarrage n'est plus possible après la fin), ni annulée, ni reportée : l'enseignant n'a pas fait cours. État
+ * démarrage n'est plus possible après la fin), ni annulée : l'enseignant n'a pas fait cours. État
  * calculé, jamais stocké - il apparaît tout seul à l'heure de fin, sans tâche planifiée ni migration.
  */
 export function estNonAssuree(seance: { statut: string; date: string; heureFin: string }, maintenant: Date = new Date()): boolean {
@@ -99,29 +99,82 @@ export function datesDesSeances(jour: string, dateDebutSemestre: string, dateFin
   return dates;
 }
 
-/** Numéro LMD du 1er semestre de chaque niveau (le 2e est `+1`) : L1→S1/S2, L2→S3/S4, L3→S5/S6, M1→S7/S8,
- * M2→S9/S10 - reproduit `lib/lmd.ts` côté web. */
-const BASE_SEMESTRE_LMD: Partial<Record<Niveau, number>> = { L1: 1, L2: 3, L3: 5, M1: 7, M2: 9 };
+// ---------------------------------------------------------------------------------------------------------
+// Structure LMD : niveaux, semestres, parcours, classes, UE
+// ---------------------------------------------------------------------------------------------------------
 
-export function numeroSemestreLmd(niveau: Niveau, ordre: 1 | 2): number | null {
-  const base = BASE_SEMESTRE_LMD[niveau];
-  return base === undefined ? null : base + (ordre - 1);
+/** Rang du niveau d'un semestre du catalogue : S1/S2 → 1 (Licence 1), S3/S4 → 2… S9/S10 → 5 (Master 2). */
+export function ordreNiveauDuSemestre(numero: number): number {
+  return Math.ceil(numero / 2);
 }
 
-/** Une UE classée dans un semestre LMD (ex. S5) ne se place que dans une classe dont le semestre courant porte ce
- * numéro (L3 au 1er semestre du calendrier licence). UE non classée : toujours acceptée. */
-export function ueCompatibleAvecClasse(semestreUe: number | null | undefined, niveau: Niveau, ordre: 1 | 2): boolean {
-  if (semestreUe == null) return true;
-  const n = numeroSemestreLmd(niveau, ordre);
-  return n === null || n === semestreUe;
+/** Type d'un semestre selon son numéro : impair (S1, S3…) ou pair (S2, S4…). */
+export function typeDuSemestre(numero: number): TypeSemestre {
+  return numero % 2 === 1 ? "impair" : "pair";
 }
 
-/** Une session d'examens/rattrapage/résultats déclarée « semestres impairs » ou « pairs » (comme au
- * CFI-CIRAS) ne concerne QUE les classes dont le numéro LMD a cette parité (les événements `null`, ex.
- * congé, s'appliquent à tout le monde). */
-export function pariteSemestreLmd(niveau: Niveau, ordre: 1 | 2): PariteSemestre | null {
-  const n = numeroSemestreLmd(niveau, ordre);
-  return n === null ? null : n % 2 === 1 ? "impairs" : "pairs";
+/** Une session d'examens/rattrapage/résultats déclarée « semestres impairs » ou « pairs » (comme au CFI-CIRAS) ne
+ * concerne QUE les séances d'un semestre de cette parité (les événements `null`, ex. congé, s'appliquent à tous). */
+export function pariteDuSemestre(numero: number): PariteSemestre {
+  return numero % 2 === 1 ? "impairs" : "pairs";
+}
+
+/** Un événement du calendrier académique concerne-t-il un semestre de ce numéro ? */
+export function evenementConcerneSemestre(semestresConcernes: PariteSemestre | null, numero: number): boolean {
+  return semestresConcernes === null || semestresConcernes === pariteDuSemestre(numero);
+}
+
+/** Niveau, semestre et parcours réduits à ce que les règles de cohérence lisent. */
+type ClasseLmd = { nom: string; parcoursId: string; niveauId: string };
+type UniteLmd = { code: string; parcoursId: string };
+type SemestreLmd = { numero: number; niveauId: string };
+
+/**
+ * Un ECUE ne se programme que pour une classe qui suit le parcours de son UE, au niveau du semestre de cette UE (une
+ * UE de S5 se suit en Licence 3). Renvoie la raison du refus, ou `null` si la classe peut suivre l'ECUE.
+ */
+export function incoherenceClasseUe(classe: ClasseLmd, unite: UniteLmd, semestre: SemestreLmd, nomEcue: string, libelles: { niveauClasse?: string; niveauSemestre?: string; parcoursUe?: string } = {}): string | null {
+  if (classe.parcoursId !== unite.parcoursId) {
+    return `« ${nomEcue} » appartient à l'UE ${unite.code}${libelles.parcoursUe ? ` du parcours « ${libelles.parcoursUe} »` : ""} : la classe ${classe.nom} suit un autre parcours.`;
+  }
+  if (classe.niveauId !== semestre.niveauId) {
+    const niveauSemestre = libelles.niveauSemestre ? ` (${libelles.niveauSemestre})` : "";
+    const niveauClasse = libelles.niveauClasse ? ` est en ${libelles.niveauClasse}` : " n'est pas à ce niveau";
+    return `« ${nomEcue} » se déroule en S${semestre.numero}${niveauSemestre} : la classe ${classe.nom}${niveauClasse}.`;
+  }
+  return null;
+}
+
+/** Deux périodes datées (`AAAA-MM-JJ`, bornes incluses) se recouvrent-elles ? */
+export function periodesSeRecouvrent(a: { dateDebut: string; dateFin: string }, b: { dateDebut: string; dateFin: string }): boolean {
+  return a.dateDebut <= b.dateFin && b.dateDebut <= a.dateFin;
+}
+
+/**
+ * Semestres d'une même année : chacun tient dans l'année, un semestre n'y figure qu'une fois et, pour un même niveau,
+ * le semestre impair se termine avant le début du pair (S1 avant S2). Les semestres de niveaux différents (licence et
+ * master) peuvent se chevaucher. Renvoie la première incohérence, ou `null`.
+ */
+export function incoherenceSemestresAnnee(
+  annee: { libelle: string; dateDebut: string; dateFin: string },
+  semestres: { semestreId: string; numero: number; dateDebut: string; dateFin: string }[],
+): string | null {
+  const vus = new Set<string>();
+  for (const s of semestres) {
+    if (s.dateFin < s.dateDebut) return `S${s.numero} : la date de fin ne peut pas précéder la date de début.`;
+    if (s.dateDebut < annee.dateDebut || s.dateFin > annee.dateFin) {
+      return `Le semestre S${s.numero} doit tenir dans l'année « ${annee.libelle} » (${annee.dateDebut} → ${annee.dateFin}).`;
+    }
+    if (vus.has(s.semestreId)) return `Le semestre S${s.numero} figure deux fois dans l'année « ${annee.libelle} ».`;
+    vus.add(s.semestreId);
+  }
+  for (const impair of semestres.filter((s) => s.numero % 2 === 1)) {
+    const pair = semestres.find((s) => s.numero === impair.numero + 1);
+    if (pair && impair.dateFin >= pair.dateDebut) {
+      return `Le semestre S${impair.numero} doit se terminer avant le début du S${pair.numero} (${pair.dateDebut}).`;
+    }
+  }
+  return null;
 }
 
 /** Bornes de validité facultatives d'un créneau dans son semestre (`null` : sans limite de ce côté). */
@@ -143,7 +196,7 @@ export function dureeEnHeures(heureDebut: string, heureFin: string): number {
 
 /**
  * Une séance « compte » dans le volume horaire tant qu'elle aura lieu ou a eu lieu : à venir, en cours ou
- * effectuée. Une séance annulée, reportée (sa remplaçante compte à sa place) ou non assurée ne consomme rien.
+ * effectuée. Une séance annulée ou non assurée ne consomme rien.
  */
 export function compteDansLeVolume(seance: { statut: string; date: string; heureFin: string }, maintenant: Date = new Date()): boolean {
   return (seance.statut === "prevue" || seance.statut === "en_cours" || seance.statut === "effectuee") && !estNonAssuree(seance, maintenant);

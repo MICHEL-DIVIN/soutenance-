@@ -8,32 +8,38 @@ import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "../../identity/entities/personnel-administratif.entity.js";
 import { ParentEntity } from "../../identity/entities/parent.entity.js";
-import { DepartementEntity } from "../entities/departement.entity.js";
+import { CycleEntity } from "../entities/cycle.entity.js";
+import { FiliereEntity } from "../entities/filiere.entity.js";
+import { ParcoursEntity } from "../entities/parcours.entity.js";
+import { ParcoursNiveauEntity } from "../entities/parcours-niveau.entity.js";
+import { NiveauEntity } from "../entities/niveau.entity.js";
+import { SemestreEntity } from "../entities/semestre.entity.js";
+import { SemestreAnneeEntity } from "../entities/semestre-annee.entity.js";
 import { ClasseEntity } from "../entities/classe.entity.js";
 import { UeEntity } from "../entities/ue.entity.js";
 import { UniteEnseignementEntity } from "../entities/unite-enseignement.entity.js";
-import { ChapitreEntity } from "../entities/chapitre.entity.js";
 import { SalleEntity } from "../entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
-import { SemestreEntity } from "../entities/semestre.entity.js";
 import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "../entities/seance.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
 
 /**
- * Contre un vrai Postgres (docker-compose.test.yml). Preuve que le verrou consultatif Postgres pris dans
- * `CreneauxService.creer` (sur `semestreId|jour`) sérialise réellement les créations concurrentes : sans lui,
- * N créations simultanées d'un créneau chevauchant le MÊME enseignant pourraient toutes lire « pas de conflit »
- * avant qu'aucune n'ait committé.
+ * Contre un vrai Postgres (docker-compose.test.yml, catalogue des niveaux et semestres rempli par la migration).
+ * Preuve que le verrou consultatif Postgres pris dans `CreneauxService.creer` (sur `année|jour`) sérialise réellement
+ * les créations concurrentes : sans lui, N créations simultanées d'un créneau chevauchant le MÊME enseignant
+ * pourraient toutes lire « pas de conflit » avant qu'aucune n'ait committé.
  */
 describe("CreneauxService - concurrence réelle", () => {
   let dataSource: DataSource;
   let service: CreneauxService;
-  let departementId: string;
+  let cycleId: string;
+  let filiereId: string;
+  let parcoursId: string;
   let classeId: string;
+  let uniteId: string;
   let ueId: string;
-  let semestreId: string;
   let anneeId: string;
   let enseignantId: string;
   const idsSalles: string[] = [];
@@ -52,41 +58,53 @@ describe("CreneauxService - concurrence réelle", () => {
         EtudiantEntity,
         PersonnelAdministratifEntity,
         ParentEntity,
-        DepartementEntity,
+        CycleEntity,
+        FiliereEntity,
+        ParcoursEntity,
+        ParcoursNiveauEntity,
+        NiveauEntity,
+        SemestreEntity,
+        SemestreAnneeEntity,
         ClasseEntity,
         UeEntity,
         UniteEnseignementEntity,
-        ChapitreEntity,
         SalleEntity,
         AnneeAcademiqueEntity,
-        SemestreEntity,
         EmploiDuTempsEntity,
         SeanceEntity,
         InscriptionEntity,
       ],
     });
     await dataSource.initialize();
-    service = new CreneauxService(dataSource.getRepository(EmploiDuTempsEntity), dataSource.getRepository(AnneeAcademiqueEntity), dataSource.getRepository(InscriptionEntity), dataSource);
+    service = new CreneauxService(
+      dataSource.getRepository(EmploiDuTempsEntity),
+      dataSource.getRepository(AnneeAcademiqueEntity),
+      dataSource.getRepository(SemestreAnneeEntity),
+      dataSource.getRepository(InscriptionEntity),
+      dataSource,
+    );
+    const suffixe = Date.now();
 
-    const departements = dataSource.getRepository(DepartementEntity);
-    const departement = await departements.save(departements.create({ id: genererId("dep"), nom: "Test", code: `INT-${Date.now()}` }));
-    departementId = departement.id;
-
-    const classes = dataSource.getRepository(ClasseEntity);
-    const classe = await classes.save(classes.create({ id: genererId("cls"), nom: "L3", filiere: "GL", niveau: "L3", departementId }));
-    classeId = classe.id;
-
-    const ues = dataSource.getRepository(UeEntity);
-    const ue = await ues.save(ues.create({ id: genererId("ue"), nom: "Test", code: `INT-${Date.now()}`, volumeHoraire: 20, departementId, titulaireId: null }));
-    ueId = ue.id;
+    const cycle = await dataSource.getRepository(CycleEntity).save({ id: genererId("cyc"), nom: `Cycle INT ${suffixe}` });
+    cycleId = cycle.id;
+    const filiere = await dataSource.getRepository(FiliereEntity).save({ id: genererId("fil"), nom: `Filière INT ${suffixe}`, code: `INT${suffixe}`, cycleId });
+    filiereId = filiere.id;
+    const parcours = await dataSource.getRepository(ParcoursEntity).save({ id: genererId("par"), nom: "Génie logiciel", troncCommun: false, filiereId });
+    parcoursId = parcours.id;
+    await dataSource.getRepository(ParcoursNiveauEntity).save({ parcoursId, niveauId: "niv_L3" });
 
     const annees = dataSource.getRepository(AnneeAcademiqueEntity);
-    const annee = await annees.save(annees.create({ id: genererId("ann"), libelle: "Test", dateDebut: "2025-09-01", dateFin: "2026-07-31" }));
+    const annee = await annees.save(annees.create({ id: genererId("ann"), libelle: `Test ${suffixe}`, dateDebut: "2025-09-01", dateFin: "2026-07-31" }));
     anneeId = annee.id;
+    await dataSource.getRepository(SemestreAnneeEntity).save({ id: genererId("sma"), anneeId, semestreId: "sem_S5", dateDebut: "2025-09-01", dateFin: "2025-12-31" });
 
-    const semestres = dataSource.getRepository(SemestreEntity);
-    const semestre = await semestres.save(semestres.create({ id: genererId("sem"), anneeId: annee.id, libelle: "Test", cycle: "licence", ordre: 1, dateDebut: "2025-09-01", dateFin: "2025-12-31" }));
-    semestreId = semestre.id;
+    const classe = await dataSource.getRepository(ClasseEntity).save({ id: genererId("cls"), nom: `L3 INT ${suffixe}`, codeMatricule: null, parcoursId, niveauId: "niv_L3" });
+    classeId = classe.id;
+
+    const unite = await dataSource.getRepository(UniteEnseignementEntity).save({ id: genererId("uni"), nom: "Test", code: `INT-${suffixe}`, parcoursId, anneeId, semestreId: "sem_S5" });
+    uniteId = unite.id;
+    const ue = await dataSource.getRepository(UeEntity).save({ id: genererId("ue"), nom: "Test", code: `INT-${suffixe}`, volumeHoraire: 20, uniteId, titulaireId: null });
+    ueId = ue.id;
 
     const utilisateurs = dataSource.getRepository(UtilisateurEntity);
     const enseignant = await utilisateurs.manager.save(
@@ -111,16 +129,17 @@ describe("CreneauxService - concurrence réelle", () => {
   });
 
   afterAll(async () => {
-    // `idsSalles` (ou les id ci-dessous) peuvent rester vides si `beforeAll` a échoué avant de les remplir -
-    // `.delete([])`/`.delete({ id: undefined })` lève "Empty criteria(s)" chez TypeORM, ce qui masquerait
-    // l'erreur d'origine derrière une seconde erreur de nettoyage sans rapport.
+    // Les id ci-dessous peuvent rester vides si `beforeAll` a échoué avant de les remplir - `.delete([])`/
+    // `.delete({ id: undefined })` lève "Empty criteria(s)" chez TypeORM, ce qui masquerait l'erreur d'origine.
     await dataSource.query('DELETE FROM "emplois_du_temps"');
     if (idsSalles.length > 0) await dataSource.getRepository(SalleEntity).delete(idsSalles);
     if (ueId) await dataSource.getRepository(UeEntity).delete({ id: ueId });
+    if (uniteId) await dataSource.getRepository(UniteEnseignementEntity).delete({ id: uniteId });
     if (classeId) await dataSource.getRepository(ClasseEntity).delete({ id: classeId });
-    if (semestreId) await dataSource.getRepository(SemestreEntity).delete({ id: semestreId });
     if (anneeId) await dataSource.getRepository(AnneeAcademiqueEntity).delete({ id: anneeId });
-    if (departementId) await dataSource.getRepository(DepartementEntity).delete({ id: departementId });
+    if (parcoursId) await dataSource.getRepository(ParcoursEntity).delete({ id: parcoursId });
+    if (filiereId) await dataSource.getRepository(FiliereEntity).delete({ id: filiereId });
+    if (cycleId) await dataSource.getRepository(CycleEntity).delete({ id: cycleId });
     if (enseignantId) await dataSource.getRepository(UtilisateurEntity).delete({ id: enseignantId });
     await dataSource.destroy();
   });
@@ -137,7 +156,6 @@ describe("CreneauxService - concurrence réelle", () => {
           enseignantId,
           classeId,
           salleId: idsSalles[i], // salles différentes : seul l'enseignant est en conflit ici
-          semestreId,
         }),
       ),
     );

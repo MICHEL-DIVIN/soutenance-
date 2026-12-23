@@ -1,16 +1,6 @@
-// Reproduit lib/domain.ts::NIVEAUX : Licence 1 à Licence 3, Master 1 et Master 2 (pas de doctorat au CFI-CIRAS).
-export const NIVEAUX = ["L1", "L2", "L3", "M1", "M2"] as const;
-export type Niveau = (typeof NIVEAUX)[number];
-
-/** CIRAS : toutes les licences (L1/L2/L3) démarrent au même moment (même semestre, mêmes dates) ; les masters
- * ont leur propre rentrée, distincte - d'où deux calendriers de semestre par année plutôt qu'un seul. */
-export const CYCLES = ["licence", "master"] as const;
-export type Cycle = (typeof CYCLES)[number];
-
-const CYCLE_PAR_NIVEAU: Record<Niveau, Cycle> = { L1: "licence", L2: "licence", L3: "licence", M1: "master", M2: "master" };
-export function cycleDuNiveau(niveau: Niveau): Cycle {
-  return CYCLE_PAR_NIVEAU[niveau];
-}
+/** Type d'un semestre du catalogue : impair (S1, S3…, 1er semestre d'un niveau) ou pair (S2, S4…). */
+export const TYPES_SEMESTRE = ["impair", "pair"] as const;
+export type TypeSemestre = (typeof TYPES_SEMESTRE)[number];
 
 export const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
 export type Jour = (typeof JOURS)[number];
@@ -18,7 +8,8 @@ export type Jour = (typeof JOURS)[number];
 export const STATUT_EMPLOI_DU_TEMPS = ["brouillon", "publie"] as const;
 export type StatutEmploiDuTemps = (typeof STATUT_EMPLOI_DU_TEMPS)[number];
 
-export const STATUT_SEANCE = ["prevue", "en_cours", "effectuee", "annulee", "reportee"] as const;
+/** Plus de statut « reportee » : le report de séance a été retiré (seule l'annulation reste). */
+export const STATUT_SEANCE = ["prevue", "en_cours", "effectuee", "annulee"] as const;
 export type StatutSeance = (typeof STATUT_SEANCE)[number];
 
 /**

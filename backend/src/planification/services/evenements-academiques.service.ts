@@ -6,7 +6,7 @@ import { EvenementAcademiqueEntity } from "../entities/evenement-academique.enti
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
 import { SeanceEntity } from "../entities/seance.entity.js";
 import { suspendLesCours } from "../entities/enums.js";
-import { pariteSemestreLmd } from "../regles.js";
+import { evenementConcerneSemestre } from "../regles.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { normaliserLibelle } from "../../common/util/texte.js";
@@ -83,9 +83,9 @@ export class EvenementsAcademiquesService {
   /**
    * Un congé/une session d'examens/de rattrapage annule rétroactivement les séances déjà générées qui
    * tombent dans sa période et concernent sa parité de semestres (ou tout le monde, si `semestresConcernes`
-   * est `null`) - seulement celles encore `prevue` (jamais une séance déjà en cours, effectuée, annulée ou
-   * reportée : on ne défait jamais un fait accompli). Empêche aussi une nouvelle génération sur ces dates,
-   * voir `SeancesService.publierSemestre`.
+   * est `null`) - seulement celles encore `prevue` (jamais une séance déjà en cours, effectuée ou annulée : on
+   * ne défait jamais un fait accompli). Empêche aussi une nouvelle génération sur ces dates,
+   * voir `PublicationService.publier`.
    */
   private async annulerSeancesSuspendues(evenement: EvenementAcademiqueEntity): Promise<number> {
     if (!suspendLesCours(evenement.type)) return 0;
@@ -94,17 +94,19 @@ export class EvenementsAcademiquesService {
       .createQueryBuilder("s")
       .innerJoinAndSelect("s.emploiDuTemps", "edt")
       .innerJoinAndSelect("edt.classe", "cls")
-      .innerJoinAndSelect("edt.semestre", "sem")
+      .innerJoinAndSelect("edt.ue", "ue")
+      .innerJoinAndSelect("ue.unite", "unite")
+      .innerJoinAndSelect("unite.semestre", "sem")
       .where("s.statut = :statut", { statut: "prevue" })
       .andWhere("s.date >= :debut", { debut: evenement.dateDebut })
       .andWhere("s.date <= :fin", { fin: evenement.dateFin })
-      .andWhere("sem.anneeId = :anneeId", { anneeId: evenement.anneeId })
+      .andWhere("unite.anneeId = :anneeId", { anneeId: evenement.anneeId })
       .getMany();
 
     const idsAAnnuler = candidates
       .filter((s) => {
-        const parite = pariteSemestreLmd(s.emploiDuTemps.classe.niveau, s.emploiDuTemps.semestre.ordre);
-        return evenement.semestresConcernes === null || evenement.semestresConcernes === parite;
+        // Le semestre de la séance se lit dans l'UE de son ECUE.
+        return evenementConcerneSemestre(evenement.semestresConcernes, s.emploiDuTemps.ue.unite.semestre.numero);
       })
       .map((s) => s.id);
 

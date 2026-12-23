@@ -1,41 +1,33 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Max, Min, ValidateIf } from "class-validator";
+import { Transform } from "class-transformer";
+import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 
+/** ECUE (table technique `ues`) : appartient toujours à une UE et se déroule dans le semestre de cette UE (RG3). */
 export class CreerUeDto {
   @TexteNettoye()
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: "Donnez le nom de l'ECUE." })
   nom!: string;
 
-  /** Champ historique toléré pour les anciens clients, toujours remplacé par le serveur. */
-  @IsOptional()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim().toUpperCase() : value))
   @IsString()
-  code?: string;
+  @IsNotEmpty({ message: "Donnez le code de l'ECUE." })
+  code!: string;
 
-  @IsInt()
-  @IsPositive()
+  @IsInt({ message: "Le volume horaire est un nombre entier d'heures." })
+  @IsPositive({ message: "Le volume horaire doit être supérieur à zéro." })
   volumeHoraire!: number;
 
-  /** Semestre du parcours LMD, S1…S10 : obligatoire, il décide des classes qui peuvent suivre l'UE. */
-  @IsInt({ message: "Choisissez le semestre de l'UE (S1 à S10)." })
-  @Min(1, { message: "Le semestre de l'UE va de S1 à S10." })
-  @Max(10, { message: "Le semestre de l'UE va de S1 à S10." })
-  semestreLmd!: number;
-
   @IsString()
-  @IsNotEmpty()
-  departementId!: string;
+  @IsNotEmpty({ message: "Choisissez l'UE qui regroupe cet ECUE." })
+  uniteId!: string;
 
-  @IsOptional()
-  @IsString()
-  titulaireId?: string | null;
-
-  /** UE qui regroupe cet ECUE (RG3) ; `null` pour le retirer de son UE. */
+  /** Enseignant titulaire ; `null` pour le retirer. */
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsString()
-  uniteId?: string | null;
+  titulaireId?: string | null;
 }
 
 export class ModifierUeDto extends PartialType(CreerUeDto) {}

@@ -1,39 +1,67 @@
 import { Body, Controller, Delete, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { StructureService } from "./services/structure.service.js";
-import { CreerDepartementDto, ModifierDepartementDto } from "./dto/departement.dto.js";
+import { CreerCycleDto, CreerFiliereDto, CreerParcoursDto, ModifierCycleDto, ModifierFiliereDto, ModifierParcoursDto } from "./dto/structure-lmd.dto.js";
 import { CreerUeDto, ModifierUeDto } from "./dto/ue.dto.js";
 import { CreerUniteDto, ModifierUniteDto } from "./dto/unite.dto.js";
 import { Journaliser } from "../systeme/journaliser.js";
-import { CreerChapitreDto, DeplacerChapitreDto, ModifierChapitreDto } from "./dto/chapitre.dto.js";
-import { CreerAnneeDto, ModifierAnneeDto, CreerSemestreDto, ModifierSemestreDto } from "./dto/annee-semestre.dto.js";
+import { CreerAnneeDto, ModifierAnneeDto, SemestreAnneeDto } from "./dto/annee-semestre.dto.js";
 
-/** Consulter la structure académique ; y ajouter, modifier ou supprimer un élément. Réservé au service des
- * affaires pédagogiques (départements, UE, ECUE, chapitres, années, semestres) ; les classes et les salles relèvent du service de la
- * scolarité et des examens (`ClassesSallesController`, RG14). */
+/** Consulter la structure académique ; y ajouter, modifier ou supprimer un élément. Réservé à la division des
+ * affaires pédagogiques (cycles, filières, parcours, UE, ECUE, années et leurs semestres) ; les classes et les salles
+ * relèvent de la division de la scolarité (`ClassesSallesController`, RG14). Les niveaux et les semestres du
+ * catalogue sont en lecture seule (GET /referentiel). Les semestres d'une année : `SemestresController`. */
 @Roles("direction")
 @Controller()
 export class StructureController {
   constructor(private readonly structure: StructureService) {}
 
-  // Ajouter un élément de la structure académique.
-  @Post("departements")
-  creerDepartement(@Body() dto: CreerDepartementDto) {
-    return this.structure.creerDepartement(dto);
+  // Cycles (Licence, Master).
+  @Post("cycles")
+  creerCycle(@Body() dto: CreerCycleDto) {
+    return this.structure.creerCycle(dto);
   }
-  // Modifier un élément de la structure académique.
-  @Patch("departements/:id")
-  modifierDepartement(@Param("id") id: string, @Body() dto: ModifierDepartementDto) {
-    return this.structure.modifierDepartement(id, dto);
+  @Patch("cycles/:id")
+  modifierCycle(@Param("id") id: string, @Body() dto: ModifierCycleDto) {
+    return this.structure.modifierCycle(id, dto);
   }
-  // Supprimer un élément de la structure académique.
-  @Delete("departements/:id")
+  @Delete("cycles/:id")
   @HttpCode(HttpStatus.NO_CONTENT)
-  supprimerDepartement(@Param("id") id: string) {
-    return this.structure.supprimerDepartement(id);
+  supprimerCycle(@Param("id") id: string) {
+    return this.structure.supprimerCycle(id);
   }
 
-  // Ajouter une UE, qui regroupe des ECUE (RG3).
+  // Filières d'un cycle.
+  @Post("filieres")
+  creerFiliere(@Body() dto: CreerFiliereDto) {
+    return this.structure.creerFiliere(dto);
+  }
+  @Patch("filieres/:id")
+  modifierFiliere(@Param("id") id: string, @Body() dto: ModifierFiliereDto) {
+    return this.structure.modifierFiliere(id, dto);
+  }
+  @Delete("filieres/:id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  supprimerFiliere(@Param("id") id: string) {
+    return this.structure.supprimerFiliere(id);
+  }
+
+  // Parcours d'une filière, avec les niveaux qu'il couvre (`niveauIds`).
+  @Post("parcours")
+  creerParcours(@Body() dto: CreerParcoursDto) {
+    return this.structure.creerParcours(dto);
+  }
+  @Patch("parcours/:id")
+  modifierParcours(@Param("id") id: string, @Body() dto: ModifierParcoursDto) {
+    return this.structure.modifierParcours(id, dto);
+  }
+  @Delete("parcours/:id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  supprimerParcours(@Param("id") id: string) {
+    return this.structure.supprimerParcours(id);
+  }
+
+  // Ajouter une UE d'un parcours pour une année, rattachée à un seul semestre (RG3).
   @Post("unites")
   @Journaliser({ action: "ue_ajoutee", cible: (c) => c.decrire.nom("unites_enseignement", c.decrire.idDe(c.resultat)) })
   creerUnite(@Body() dto: CreerUniteDto) {
@@ -53,7 +81,7 @@ export class StructureController {
     return this.structure.supprimerUnite(id);
   }
 
-  // Ajouter un ECUE (table technique `ues`).
+  // Ajouter un ECUE (table technique `ues`) dans une UE.
   @Post("ues")
   @Journaliser({ action: "ecue_ajoute", cible: (c) => c.decrire.nom("ues", c.decrire.idDe(c.resultat)) })
   creerUe(@Body() dto: CreerUeDto) {
@@ -73,60 +101,23 @@ export class StructureController {
     return this.structure.supprimerUe(id);
   }
 
-  // Ajouter un élément de la structure académique.
-  @Post("chapitres")
-  creerChapitre(@Body() dto: CreerChapitreDto) {
-    return this.structure.creerChapitre(dto);
-  }
-  // Modifier un élément de la structure académique.
-  @Patch("chapitres/:id")
-  modifierChapitre(@Param("id") id: string, @Body() dto: ModifierChapitreDto) {
-    return this.structure.modifierChapitre(id, dto);
-  }
-  // Ajouter un élément de la structure académique.
-  @Post("chapitres/:id/deplacement")
-  @HttpCode(HttpStatus.OK)
-  deplacerChapitre(@Param("id") id: string, @Body() dto: DeplacerChapitreDto) {
-    return this.structure.deplacerChapitre(id, dto.ordre);
-  }
-  // Supprimer un élément de la structure académique.
-  @Delete("chapitres/:id")
-  @HttpCode(HttpStatus.NO_CONTENT)
-  supprimerChapitre(@Param("id") id: string) {
-    return this.structure.supprimerChapitre(id);
-  }
-
-  // Ajouter un élément de la structure académique.
+  // Années académiques, avec leurs semestres datés (`semestres: [{ semestreId, dateDebut, dateFin }]`).
   @Post("annees")
   creerAnnee(@Body() dto: CreerAnneeDto) {
     return this.structure.creerAnnee(dto);
   }
-  // Modifier un élément de la structure académique.
   @Patch("annees/:id")
   modifierAnnee(@Param("id") id: string, @Body() dto: ModifierAnneeDto) {
     return this.structure.modifierAnnee(id, dto);
   }
-  // Supprimer un élément de la structure académique.
   @Delete("annees/:id")
   @HttpCode(HttpStatus.NO_CONTENT)
   supprimerAnnee(@Param("id") id: string) {
     return this.structure.supprimerAnnee(id);
   }
-
-  // Ajouter un élément de la structure académique.
-  @Post("semestres")
-  creerSemestre(@Body() dto: CreerSemestreDto) {
-    return this.structure.creerSemestre(dto);
-  }
-  // Modifier un élément de la structure académique.
-  @Patch("semestres/:id")
-  modifierSemestre(@Param("id") id: string, @Body() dto: ModifierSemestreDto) {
-    return this.structure.modifierSemestre(id, dto);
-  }
-  // Supprimer un élément de la structure académique.
-  @Delete("semestres/:id")
-  @HttpCode(HttpStatus.NO_CONTENT)
-  supprimerSemestre(@Param("id") id: string) {
-    return this.structure.supprimerSemestre(id);
+  // Ajouter un semestre du catalogue à une année, avec ses dates.
+  @Post("annees/:id/semestres")
+  ajouterSemestreAnnee(@Param("id") id: string, @Body() dto: SemestreAnneeDto) {
+    return this.structure.ajouterSemestreAnnee(id, dto);
   }
 }

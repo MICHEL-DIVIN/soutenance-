@@ -5,7 +5,7 @@ import { SeanceEntity } from "../../planification/entities/seance.entity.js";
 import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { ClasseEntity } from "../../planification/entities/classe.entity.js";
 import { UeEntity } from "../../planification/entities/ue.entity.js";
-import { SemestreEntity } from "../../planification/entities/semestre.entity.js";
+import { SemestreAnneeEntity } from "../../planification/entities/semestre-annee.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { ajouterJours, lundiDe, aujourdhui as dateDuJour } from "../../common/util/dates.js";
@@ -25,7 +25,7 @@ export class TableauDeBordService {
     @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
     @InjectRepository(ClasseEntity) private readonly classes: Repository<ClasseEntity>,
     @InjectRepository(UeEntity) private readonly ues: Repository<UeEntity>,
-    @InjectRepository(SemestreEntity) private readonly semestres: Repository<SemestreEntity>,
+    @InjectRepository(SemestreAnneeEntity) private readonly semestres: Repository<SemestreAnneeEntity>,
     @InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>,
     @InjectRepository(EtudiantEntity) private readonly etudiants: Repository<EtudiantEntity>,
   ) {}

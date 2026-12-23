@@ -60,7 +60,7 @@ export class RestitutionController {
     @Query("classeId") classeId: string | undefined,
     @Query("du") du: string | undefined,
     @Query("au") au: string | undefined,
-    @Query("departementId") departementId: string | undefined,
+    @Query("parcoursId") parcoursId: string | undefined,
     // Exporter un état précis plutôt que tout regroupé : un enseignant, un étudiant, une séance, une partie.
     @Query("enseignantId") enseignantId: string | undefined,
     @Query("etudiantId") etudiantId: string | undefined,
@@ -76,7 +76,7 @@ export class RestitutionController {
       classeId,
       du,
       au,
-      departementId,
+      parcoursId,
       enseignantId,
       etudiantId,
       seanceId,

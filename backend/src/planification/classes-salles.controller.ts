@@ -6,7 +6,7 @@ import { CreerSalleDto, ModifierSalleDto } from "./dto/salle.dto.js";
 import { Journaliser } from "../systeme/journaliser.js";
 
 /**
- * pour les classes et les salles : c'est la division de la scolarité et des examens qui les crée, les
+ * Pour les classes (parcours et niveau couvert par ce parcours) et les salles : c'est la division de la scolarité et des examens qui les crée, les
  * modifie et les supprime (RG14) ; la division des affaires pédagogiques les consulte (GET /referentiel) et les
  * utilise pour l'emploi du temps. Chaque action est inscrite au journal.
  */

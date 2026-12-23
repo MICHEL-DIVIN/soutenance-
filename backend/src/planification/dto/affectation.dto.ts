@@ -2,7 +2,8 @@ import { IsBoolean, IsNotEmpty, IsOptional, IsString, Matches } from "class-vali
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Changement d'enseignant sur un semestre ou une année (voir `AffectationsService.transferer`). */
+/** Changement d'enseignant sur un semestre d'une année (`semestreAnneeId`, id de `semestres_annees`) ou sur toute une
+ * année (`anneeId`) - voir `AffectationsService.transferer`. */
 export class TransfertEnseignantDto {
   @IsString()
   @IsNotEmpty()
@@ -13,7 +14,7 @@ export class TransfertEnseignantDto {
 
   @IsOptional()
   @IsString()
-  semestreId?: string;
+  semestreAnneeId?: string;
 
   @IsOptional()
   @IsString()

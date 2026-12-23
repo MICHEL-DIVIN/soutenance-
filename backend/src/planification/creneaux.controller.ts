@@ -10,9 +10,18 @@ import { lirePerimetre } from "./perimetre.js";
 export class CreneauxController {
   constructor(private readonly creneaux: CreneauxService) {}
 
+  /** Filtres facultatifs : `semestreAnneeId` (un semestre d'une année), ou `anneeId` et/ou `semestreId` (catalogue,
+   * « sem_S3 »), et `classeId`. */
   @Get()
-  lister(@Req() requete: RequeteAuthentifiee, @Query("semestreId") semestreId?: string, @Query("classeId") classeId?: string, @Query("perimetre") perimetre?: string) {
-    return this.creneaux.lister({ semestreId, classeId }, { roles: requete.roles ?? [], utilisateurId: requete.utilisateur?.id, perimetre: lirePerimetre(perimetre) });
+  lister(
+    @Req() requete: RequeteAuthentifiee,
+    @Query("semestreAnneeId") semestreAnneeId?: string,
+    @Query("anneeId") anneeId?: string,
+    @Query("semestreId") semestreId?: string,
+    @Query("classeId") classeId?: string,
+    @Query("perimetre") perimetre?: string,
+  ) {
+    return this.creneaux.lister({ semestreAnneeId, anneeId, semestreId, classeId }, { roles: requete.roles ?? [], utilisateurId: requete.utilisateur?.id, perimetre: lirePerimetre(perimetre) });
   }
 
   @Roles("direction")
