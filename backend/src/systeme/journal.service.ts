@@ -23,6 +23,8 @@ export const ACTIONS_JOURNAL = {
   sauvegarde_telechargee: "Sauvegarde téléchargée",
   sauvegarde_automatique: "Sauvegarde automatique",
   sauvegarde_restauree: "Sauvegarde restaurée",
+  donnees_purgees: "Données de plus d'un an purgées",
+  purge_donnees_echouee: "Purge des données échouée",
   annee_archivee: "Année académique archivée",
   presence_saisie: "Présence saisie à la main",
   justificatif_accepte: "Justificatif accepté",
