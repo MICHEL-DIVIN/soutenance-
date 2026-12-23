@@ -261,7 +261,7 @@ function LignePresence({ p, premiere, derniere }: { p: PresenceEtudiantVue; prem
 
         {ouvert && (
           <View style={styles.detail}>
-            <Ligne icone="location-outline" texte={p.seance.salle.nom} />
+            <Ligne icone="location-outline" texte={p.seance.salle?.nom ?? "Salle à définir"} />
             <Ligne icone="person-outline" texte={p.seance.enseignant.nom} />
             <Ligne icone={p.modeValidation === "manuel" ? "create-outline" : "qr-code-outline"} texte={pointage} />
           </View>

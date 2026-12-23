@@ -101,7 +101,7 @@ export default function AccueilEtudiant() {
   const searching = q.length > 0;
   const resultats = searching
     ? (presences ?? []).filter((p) =>
-        [p.seance.ue.nom, p.seance.ue.code, p.seance.enseignant.nom, p.seance.salle.nom, formatCourt(p.seance.date), libelleRelatif(p.seance.date, aujourdhui), nomJour(p.seance.date), libelleStatut(p)].some(
+        [p.seance.ue.nom, p.seance.ue.code, p.seance.enseignant.nom, p.seance.salle?.nom ?? "Salle à définir", formatCourt(p.seance.date), libelleRelatif(p.seance.date, aujourdhui), nomJour(p.seance.date), libelleStatut(p)].some(
           (champ) => normaliser(champ).includes(q)
         )
       )
@@ -123,7 +123,7 @@ export default function AccueilEtudiant() {
       id: "seance",
       kicker: ongoing ? `Séance en cours · ${cible.heureDebut}–${cible.heureFin}` : `Aujourd'hui · ${cible.heureDebut}`,
       title: cible.ue.nom,
-      subtitle: `${cible.salle.nom} - ${cible.enseignant.nom}`,
+      subtitle: `${cible.salle?.nom ?? "Salle à définir"} - ${cible.enseignant.nom}`,
       live: ongoing,
       ctaLabel: ongoing ? (dejaScanne ? "Présence envoyée" : "Scanner mon code") : "Emploi du temps",
       ctaIcon: ongoing && dejaScanne ? "checkmark-circle" : undefined,

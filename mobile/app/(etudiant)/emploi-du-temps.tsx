@@ -158,7 +158,7 @@ export default function EmploiDuTempsEtudiant() {
                           {annulee && <Text style={styles.warn}>Séance annulée : aucun pointage</Text>}
                           <View style={styles.metaRow}>
                             <Meta icon="time-outline" text={`${seance.heureDebut} - ${seance.heureFin}`} />
-                            <Meta icon="location-outline" text={seance.salle.nom} />
+                            <Meta icon="location-outline" text={seance.salle?.nom ?? "Salle à définir"} />
                           </View>
                           <Meta icon="person-outline" text={seance.enseignant.nom} />
                           {ongoing && !scanned && (

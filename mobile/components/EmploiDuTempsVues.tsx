@@ -181,7 +181,7 @@ export function GrilleSemaine({
                         key={s.id}
                         onPress={(e) => surSeance(s, anchorOf(e))}
                         accessibilityRole="button"
-                        accessibilityLabel={`${s.ue.nom}, ${s.heureDebut} à ${s.heureFin}, ${s.salle.nom}`}
+                        accessibilityLabel={`${s.ue.nom}, ${s.heureDebut} à ${s.heureFin}, ${s.salle?.nom ?? "Salle à définir"}`}
                         style={({ pressed }) => [
                           styles.bloc,
                           { top: haut, height: h, backgroundColor: tint.bg },
@@ -195,7 +195,7 @@ export function GrilleSemaine({
                         </Text>
                         {h >= 40 && (
                           <Text style={[styles.blocSalle, { color: tint.fg }]} numberOfLines={1}>
-                            {s.salle.nom}
+                            {s.salle?.nom ?? "Salle à définir"}
                           </Text>
                         )}
                         {h >= 62 && (
@@ -242,7 +242,7 @@ export function DetailSeance({
   const lignes: { icone: IoniconName; texte: string }[] = [
     { icone: "calendar-outline", texte: formatJour(s.date) },
     { icone: "time-outline", texte: `${s.heureDebut} - ${s.heureFin}` },
-    { icone: "location-outline", texte: s.salle.nom },
+    { icone: "location-outline", texte: s.salle?.nom ?? "Salle à définir" },
     personne,
   ];
   return (

@@ -166,7 +166,7 @@ export function EmploiDuTemps() {
                           <Text style={[styles.cardTitle, s.statut === "annulee" && { textDecorationLine: "line-through" }]}>{s.ue.nom}</Text>
                           <View style={styles.metaRow}>
                             <Meta icon="time-outline" text={`${s.heureDebut} - ${s.heureFin}`} />
-                            <Meta icon="location-outline" text={s.salle.nom} />
+                            <Meta icon="location-outline" text={s.salle?.nom ?? "Salle à définir"} />
                           </View>
                           <Meta icon="people-outline" text={`${s.classe.nom} · ${s.nbInscrits} inscrits`} />
                           {enCours && !assureeParAutre && <Button label="Afficher le QR et l'appel" icon="qr-code-outline" onPress={() => router.push(`/seance/${s.id}`)} style={styles.action} />}

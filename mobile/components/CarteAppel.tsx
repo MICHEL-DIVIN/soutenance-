@@ -39,7 +39,7 @@ export function CarteAppel({ seance: s, onOuvrir, onDemarrer, demarrageEnCours =
             {s.heureDebut} – {s.heureFin}
           </Text>
           <Text style={styles.meta} numberOfLines={1}>
-            {s.classe.nom} · {s.salle.nom}
+            {s.classe.nom} · {s.salle?.nom ?? "Salle à définir"}
           </Text>
         </View>
       </View>

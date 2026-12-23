@@ -26,7 +26,7 @@ export function ProgrammeDuJour({ seances }: { seances: SeanceVue[] }) {
         const dernier = i === liste.length - 1;
         const estompe = s.statut === "effectuee" || s.statut === "annulee";
         return (
-          <View key={s.id} style={styles.ligne} accessible accessibilityLabel={`${s.heureDebut} à ${s.heureFin}, ${s.ue.nom}, ${s.salle.nom}`}>
+          <View key={s.id} style={styles.ligne} accessible accessibilityLabel={`${s.heureDebut} à ${s.heureFin}, ${s.ue.nom}, ${s.salle?.nom ?? "Salle à définir"}`}>
             <View style={styles.rail}>
               <View style={[styles.repere, { backgroundColor: s.statut === "prevue" ? colors.surface : REPERE[s.statut], borderColor: REPERE[s.statut] }, enCours && styles.repereEnCours]} />
               {!dernier && <View style={styles.trait} />}
@@ -42,7 +42,7 @@ export function ProgrammeDuJour({ seances }: { seances: SeanceVue[] }) {
                 {s.ue.nom}
               </Text>
               <Text style={styles.meta} numberOfLines={1}>
-                {s.salle.nom} · {s.enseignant.nom}
+                {s.salle?.nom ?? "Salle à définir"} · {s.enseignant.nom}
               </Text>
             </View>
           </View>

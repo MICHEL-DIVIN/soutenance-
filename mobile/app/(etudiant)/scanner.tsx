@@ -222,7 +222,7 @@ export default function ScannerScreen() {
                   {enCours.ue.nom}
                 </Text>
                 <Text style={styles.sessionMeta} numberOfLines={1}>
-                  {enCours.salle.nom} - {enCours.enseignant.nom}
+                  {enCours.salle?.nom ?? "Salle à définir"} - {enCours.enseignant.nom}
                 </Text>
               </>
             ) : (
@@ -336,7 +336,7 @@ function FeuilleResultat({
             <View style={styles.resultCard}>
               <LigneResultat icone="book-outline" libelle="Cours" valeur={resultat.seance.ue.nom} />
               <LigneResultat icone="time-outline" libelle="Créneau" valeur={`${resultat.seance.heureDebut}–${resultat.seance.heureFin}`} />
-              <LigneResultat icone="location-outline" libelle="Salle" valeur={`${resultat.seance.salle.nom} - ${resultat.seance.enseignant.nom}`} />
+              <LigneResultat icone="location-outline" libelle="Salle" valeur={`${resultat.seance.salle?.nom ?? "Salle à définir"} - ${resultat.seance.enseignant.nom}`} />
             </View>
           )}
           <View style={styles.resultActions}>

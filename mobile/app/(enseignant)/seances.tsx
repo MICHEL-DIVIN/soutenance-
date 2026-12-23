@@ -101,7 +101,7 @@ export default function MesClassesScreen() {
                       <Text style={[styles.prochaineTitre, enCoursIci && { color: colors.primary }]}>{enCoursIci ? "Appel en cours" : "Prochaine séance"}</Text>
                       <Text style={styles.prochaineQuand}>{quand(prochaine, aujourdhui)}</Text>
                       <Text style={styles.prochaineLieu} numberOfLines={1}>
-                        {prochaine.salle.nom} · {prochaine.ue.nom}
+                        {prochaine.salle?.nom ?? "Salle à définir"} · {prochaine.ue.nom}
                       </Text>
                     </>
                   ) : (

@@ -88,7 +88,7 @@ export function AttendanceList({
                   </Text>
                   <View style={styles.bottomRow}>
                     <Text style={styles.metaText} numberOfLines={1}>
-                      {e.seance.salle.nom} · {e.seance.enseignant.nom}
+                      {e.seance.salle?.nom ?? "Salle à définir"} · {e.seance.enseignant.nom}
                     </Text>
                     <View style={styles.statusCol}>
                       {flagged && <View style={styles.flagDot} />}

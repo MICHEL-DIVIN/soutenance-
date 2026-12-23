@@ -213,7 +213,7 @@ export default function SeanceScreen() {
           <Ionicons name={iconeUE(seance.ue.code, seance.ue.nom)} size={20} color={tint.fg} />
         </View>
         <Text style={styles.resumeTexte} numberOfLines={1}>
-          {seance.classe.nom} · {seance.salle.nom}
+          {seance.classe.nom} · {seance.salle?.nom ?? "Salle à définir"}
         </Text>
         <PastilleSeance statut={seance.statut} nonAssuree={seance.nonAssuree} />
       </View>
@@ -382,7 +382,7 @@ export default function SeanceScreen() {
           </Pressable>
           <Text style={styles.pleinTitre}>{seance.ue.nom}</Text>
           <Text style={styles.meta}>
-            {seance.classe.nom} · {seance.salle.nom}
+            {seance.classe.nom} · {seance.salle?.nom ?? "Salle à définir"}
           </Text>
           {horsLigne && <Bandeau ton="warning" texte="Hors ligne : QR généré localement." />}
           <View style={{ marginTop: 20 }}>

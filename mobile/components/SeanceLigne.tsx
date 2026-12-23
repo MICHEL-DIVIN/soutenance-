@@ -66,7 +66,7 @@ export function SeanceLigne({
 
           <View style={styles.metas}>
             <Meta icone="people-outline" texte={s.classe.nom} />
-            <Meta icone="location-outline" texte={s.salle.nom} />
+            <Meta icone="location-outline" texte={s.salle?.nom ?? "Salle à définir"} />
           </View>
 
           {effectuee && taux !== null && (

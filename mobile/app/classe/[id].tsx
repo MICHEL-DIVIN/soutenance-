@@ -104,7 +104,7 @@ export default function ClasseScreen() {
           </View>
           {prochaine && (
             <Text style={styles.videProchaine}>
-              Prochaine : <Text style={{ fontFamily: fontFamily.bodySemiBold }}>{quand(prochaine, aujourdhui)}</Text> · {prochaine.salle.nom}
+              Prochaine : <Text style={{ fontFamily: fontFamily.bodySemiBold }}>{quand(prochaine, aujourdhui)}</Text> · {prochaine.salle?.nom ?? "Salle à définir"}
             </Text>
           )}
         </Carte>

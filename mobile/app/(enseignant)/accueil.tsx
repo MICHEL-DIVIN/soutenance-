@@ -105,7 +105,7 @@ export default function AccueilEnseignant() {
     heroSlides.push({
       id: "seance",
       // La salle passe dans le surtitre (pleine largeur) : le sous-titre, borné par l'illustration, n'a plus à la porter.
-      kicker: ongoing ? `En cours · ${cible.heureDebut}–${cible.heureFin} · ${cible.salle.nom}` : `Aujourd'hui · ${cible.heureDebut} · ${cible.salle.nom}`,
+      kicker: ongoing ? `En cours · ${cible.heureDebut}–${cible.heureFin} · ${cible.salle?.nom ?? "Salle à définir"}` : `Aujourd'hui · ${cible.heureDebut} · ${cible.salle?.nom ?? "Salle à définir"}`,
       title: cible.ue.nom,
       subtitle: cible.classe.nom,
       live: ongoing,
