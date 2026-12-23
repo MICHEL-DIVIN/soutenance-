@@ -14,8 +14,8 @@ import { Segments } from "@/components/Segments";
 import { Chargement, PastilleSeance } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { useFiltresEnseignement } from "@/lib/filtresEnseignement";
-import { ajouterJours, dateISO, formatCourt, formatJour, libelleRelatif, lundiDe, parseDate } from "@/lib/dates";
-import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
+import { ajouterJours, dateISO, formatJour, libelleRelatif, lundiDe, parseDate } from "@/lib/dates";
+import { libelleSemestre, semestreCourantDeClasse } from "@/lib/lmd";
 import { useSession } from "@/lib/session";
 import { iconeUE, teinteUE } from "@/lib/subjectVisuals";
 import type { Referentiel, SeanceVue } from "@/lib/types";
@@ -52,13 +52,10 @@ export function EmploiDuTemps() {
 
   if (!profil) return null;
 
-  // CIRAS : le calendrier de semestre diffère entre licences et masters. Un enseignant peut voir des séances
-  // des deux cycles à la fois (`semestreCourantId` seul serait donc ambigu, voire faux) - on ne calcule un
-  // numéro LMD que lorsqu'une classe précise est filtrée ; sinon, pas de semestre affiché plutôt qu'un
-  // numéro potentiellement erroné pour certaines des séances listées.
-  const classeFiltree = filtres.classeId ? referentiel?.classes.find((c) => c.id === filtres.classeId) : undefined;
-  const semestreDuCycle = classeFiltree && referentiel ? semestreCourantDuCycle(referentiel, cycleDuNiveau(classeFiltree.niveau)) : null;
-  const semestre = classeFiltree && semestreDuCycle ? (libelleSemestreLmd(classeFiltree.niveau, semestreDuCycle.ordre) ?? semestreDuCycle.libelle) : undefined;
+  // Le semestre (S1 à S10) dépend du niveau de la classe : un enseignant voit des séances de plusieurs niveaux,
+  // on ne l'affiche donc que lorsqu'une classe précise est filtrée (voir lib/lmd.ts).
+  const semestreDuNiveau = filtres.classeId && referentiel ? semestreCourantDeClasse(referentiel, filtres.classeId) : null;
+  const semestre = semestreDuNiveau ? libelleSemestre(semestreDuNiveau) : undefined;
   const parJour = (iso: string) => (seances ?? []).filter((s) => s.date === iso && s.statut !== "annulee").sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   // Le samedi n'apparaît que s'il porte au moins une séance.
   const nbJours = (seances ?? []).some((s) => s.date === ajouterJours(semaineDebut, 5) && s.statut !== "annulee") ? 6 : 5;
@@ -167,14 +164,8 @@ export function EmploiDuTemps() {
                             ) : null}
                           </View>
                           <Text style={[styles.cardTitle, s.statut === "annulee" && { textDecorationLine: "line-through" }]}>{s.ue.nom}</Text>
-                          {(s.remplacant || s.reporteeVers) && (
-                            <Text style={styles.warn}>
-                              {s.reporteeVers
-                                ? `Reportée au ${formatCourt(s.reporteeVers.date)} à ${s.reporteeVers.heureDebut}`
-                                : assureeParAutre
-                                  ? `Assurée par ${s.remplacant!.nom}`
-                                  : `Vous remplacez ${s.titulaire.nom}`}
-                            </Text>
+                          {s.remplacant && (
+                            <Text style={styles.warn}>{assureeParAutre ? `Assurée par ${s.remplacant.nom}` : `Vous remplacez ${s.titulaire.nom}`}</Text>
                           )}
                           <View style={styles.metaRow}>
                             <Meta icon="time-outline" text={`${s.heureDebut} - ${s.heureFin}`} />

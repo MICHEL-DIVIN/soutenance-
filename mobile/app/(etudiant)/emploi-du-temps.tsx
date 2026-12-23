@@ -12,8 +12,8 @@ import { Segments } from "@/components/Segments";
 import { StatusPill } from "@/components/StatusPill";
 import { Chargement, PastilleSeance } from "@/components/Ui";
 import { useApi } from "@/lib/api";
-import { ajouterJours, dateISO, formatCourt, formatJour, libelleRelatif, lundiDe, parseDate } from "@/lib/dates";
-import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
+import { ajouterJours, dateISO, formatJour, libelleRelatif, lundiDe, parseDate } from "@/lib/dates";
+import { libelleSemestre, semestreCourantDeClasse } from "@/lib/lmd";
 import { iconeUE, teinteUE } from "@/lib/subjectVisuals";
 import { useSession } from "@/lib/session";
 import type { PresenceEtudiantVue, Referentiel, SeanceVue } from "@/lib/types";
@@ -54,13 +54,11 @@ export default function EmploiDuTempsEtudiant() {
 
   const classeInfo = referentiel?.classes.find((c) => c.id === profil.classeId);
   const classe = classeInfo?.nom ?? "";
-  // CIRAS : le calendrier de semestre diffère entre licences et masters - jamais `semestreCourantId` seul,
-  // qui peut pointer vers l'autre cycle que celui de l'étudiant. Le numéro LMD (S5, S7...) dépend du niveau
-  // de sa classe, pas juste de l'ordre du semestre dans l'année - voir lib/lmd.ts.
-  const semestreDuCycle = classeInfo && referentiel ? semestreCourantDuCycle(referentiel, cycleDuNiveau(classeInfo.niveau)) : null;
-  const semestre = classeInfo && semestreDuCycle ? (libelleSemestreLmd(classeInfo.niveau, semestreDuCycle.ordre) ?? semestreDuCycle.libelle) : undefined;
+  // Semestre en cours du niveau de la classe (S1 à S10) : voir lib/lmd.ts.
+  const semestreDuNiveau = referentiel ? semestreCourantDeClasse(referentiel, profil.classeId) : null;
+  const semestre = semestreDuNiveau ? libelleSemestre(semestreDuNiveau) : undefined;
   const semaineCourante = semaineDebut === lundiDe(dateISO());
-  // Les compteurs ne comptent que les séances qui auront lieu ; la liste du jour, elle, signale aussi les annulées et les reportées (CU5, étape 4).
+  // Les compteurs ne comptent que les séances qui auront lieu ; la liste du jour, elle, signale aussi les annulées (CU5, étape 4).
   const parJour = (iso: string) => (seances ?? []).filter((s) => s.date === iso && s.statut !== "annulee").sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   const seancesDuJour = (seances ?? []).filter((s) => s.date === dateSelectionnee).sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   const totalSemaine = jours.reduce((n, j) => n + parJour(j).length, 0);
@@ -157,15 +155,9 @@ export default function EmploiDuTempsEtudiant() {
                             ) : null}
                           </View>
                           <Text style={[styles.cardTitle, annulee && styles.titreBarre]}>{seance.ue.nom}</Text>
-                          {(annulee || seance.statut === "reportee" || seance.remplacant) && (
+                          {(annulee || seance.remplacant) && (
                             <Text style={styles.warn}>
-                              {annulee
-                                ? "Séance annulée : aucun pointage"
-                                : seance.statut === "reportee"
-                                  ? seance.reporteeVers
-                                    ? `Reportée au ${formatCourt(seance.reporteeVers.date)} à ${seance.reporteeVers.heureDebut}`
-                                    : "Séance reportée"
-                                  : `Remplacement : ${seance.remplacant!.nom}`}
+                              {annulee ? "Séance annulée : aucun pointage" : `Remplacement : ${seance.remplacant!.nom}`}
                             </Text>
                           )}
                           <View style={styles.metaRow}>

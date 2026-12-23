@@ -259,11 +259,6 @@ export function DetailSeance({
           </View>
         ))}
         {s.remplacant && <Text style={styles.detailAlerte}>Remplacement : {s.remplacant.nom}</Text>}
-        {s.reporteeVers && (
-          <Text style={styles.detailAlerte}>
-            Reportée au {formatCourt(s.reporteeVers.date)} à {s.reporteeVers.heureDebut}
-          </Text>
-        )}
         {act && <SheetRow icon={act.icone} label={act.libelle} onPress={act.onPress} />}
       </View>
     </PopupSheet>

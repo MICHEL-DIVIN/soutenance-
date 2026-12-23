@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { api, useApi } from "@/lib/api";
 import { useAvatar } from "@/lib/avatar";
-import { cycleDuNiveau, libelleSemestreLmd, semestreCourantDuCycle } from "@/lib/lmd";
+import { infosClasse, libelleSemestre, semestreCourantDeClasse } from "@/lib/lmd";
 import { fermerSession, useSession } from "@/lib/session";
 import { retirerPush } from "@/lib/push";
 import { confirmerDeconnexion } from "@/lib/confirmerDeconnexion";
@@ -40,10 +40,12 @@ export default function ProfilEtudiant() {
 
   const classeInfo = referentiel?.classes.find((c) => c.id === profil.classeId);
   const classe = classeInfo?.nom;
-  // CIRAS : le calendrier de semestre diffère entre licences et masters - jamais `semestreCourantId` seul,
-  // qui peut pointer vers l'autre cycle que celui de l'étudiant. Voir lib/lmd.ts.
-  const semestreActuel = classeInfo && referentiel ? semestreCourantDuCycle(referentiel, cycleDuNiveau(classeInfo.niveau)) : undefined;
-  const semestreLibelle = classeInfo && semestreActuel ? (libelleSemestreLmd(classeInfo.niveau, semestreActuel.ordre) ?? semestreActuel.libelle) : "";
+  // Niveau (« Licence 1 ») et filière (par le parcours) de la classe.
+  const infos = referentiel ? infosClasse(referentiel, profil.classeId) : null;
+  const formation = [infos?.niveau, infos?.filiere ?? infos?.parcours].filter(Boolean).join(" · ");
+  // Semestre en cours du niveau de la classe (S1 à S10) : voir lib/lmd.ts.
+  const semestreActuel = referentiel ? semestreCourantDeClasse(referentiel, profil.classeId) : null;
+  const semestreLibelle = semestreActuel ? libelleSemestre(semestreActuel) : "";
   const anneeAcademique = referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId)?.libelle ?? "-";
   const presencesPeriode = semestreActuel ? (presences ?? []).filter((p) => p.seance.date >= semestreActuel.dateDebut && p.seance.date <= semestreActuel.dateFin) : presences ?? [];
   const presents = presencesPeriode.filter((p) => p.statut === "present").length;
@@ -93,6 +95,7 @@ export default function ProfilEtudiant() {
         <GroupTitle>Informations</GroupTitle>
         <GroupCard>
           <InfoRow icon="school-outline" label="Classe" value={classe ?? "-"} />
+          {formation ? <InfoRow icon="ribbon-outline" label="Formation" value={formation} /> : null}
           <InfoRow icon="id-card-outline" label="Matricule" value={profil.matricule ?? profil.identifiant} />
           <InfoRow icon="call-outline" label="Téléphone" value={profil.contact ?? "Non renseigné"} last />
         </GroupCard>

@@ -13,6 +13,8 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { TuilesChiffres } from "@/components/TuilesChiffres";
 import { Bandeau, Carte, Chargement, Ecran, Pastille, PastilleJustificatif, PastillePresence, PastilleSeance, PastilleSignature } from "@/components/Ui";
 import { api, messageErreur, useApi } from "@/lib/api";
+import { contenusDeFiche, signataireDe, texteLibreDeFiche } from "@/lib/contenus";
+import { useSession } from "@/lib/session";
 import { EtatErreur } from "@/components/EtatErreur";
 import { dateHeure, formatJour, peutDemarrer } from "@/lib/dates";
 import { qrLocal } from "@/lib/qrHorsLigne";
@@ -120,6 +122,7 @@ export default function SeanceScreen() {
   // CU3 : une fois la séance effectuée, la fiche rédigée par le délégué se lit et se signe ici même.
   const { donnees: fiche, recharger: rechargerFiche } = useApi<FicheVue>(seance?.statut === "effectuee" && seance.fiche ? `seances/${id}/fiche` : null);
   const [aSigner, setASigner] = useState<FicheVue | null>(null);
+  const { profil } = useSession();
   const [pleinEcran, setPleinEcran] = useState(false);
   const [filtreChoisi, setFiltreChoisi] = useState<FiltreAppel | null>(null);
   const [action, setAction] = useState<string | null>(null);
@@ -270,16 +273,22 @@ export default function SeanceScreen() {
             <Chargement />
           ) : (
             <>
-              {fiche.chapitres.length > 0 && (
-                <View style={styles.chapitres}>
-                  {fiche.chapitres.map((c) => (
+              {contenusDeFiche(fiche).length > 0 && (
+                <View style={styles.contenus}>
+                  {contenusDeFiche(fiche).map((c) => (
                     <Pastille key={c.id} texte={c.titre} ton="neutre" icone="bookmark-outline" />
                   ))}
                 </View>
               )}
-              <Text style={styles.ficheContenu}>{fiche.contenuTraite}</Text>
-              {fiche.statutSignature === "en_attente" && <Button label="Lire et signer" icon="pencil" onPress={() => setASigner(fiche)} style={{ marginTop: 14 }} />}
-              {fiche.statutSignature === "signe" && fiche.signature && <BlocSignature signature={fiche.signature} nom={fiche.signataire.nom} date={fiche.dateSignature} reference={fiche.referenceSignature} />}
+              {texteLibreDeFiche(fiche) ? <Text style={styles.ficheContenu}>{texteLibreDeFiche(fiche)}</Text> : null}
+              {/* Seul l'enseignant qui a fait la séance (le remplaçant s'il y en a un) signe la fiche. */}
+              {fiche.statutSignature === "en_attente" &&
+                (!profil || signataireDe(fiche).id === profil.id ? (
+                  <Button label="Lire et signer" icon="pencil" onPress={() => setASigner(fiche)} style={{ marginTop: 14 }} />
+                ) : (
+                  <Text style={styles.info}>À signer par {signataireDe(fiche).nom}, qui a fait la séance.</Text>
+                ))}
+              {fiche.statutSignature === "signe" && fiche.signature && <BlocSignature signature={fiche.signature} nom={signataireDe(fiche).nom} date={fiche.dateSignature} reference={fiche.referenceSignature} />}
               {fiche.statutSignature === "conteste" && fiche.motifContestation && <Text style={styles.ficheMotif}>Contestée : {fiche.motifContestation}</Text>}
             </>
           )}
@@ -406,7 +415,7 @@ const styles = StyleSheet.create({
   heroJauge: { height: "100%", borderRadius: 3, backgroundColor: colors.primary },
   actions: { flexDirection: "row", gap: 10, marginTop: 16, alignSelf: "stretch" },
   ficheEntete: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 },
-  chapitres: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 },
+  contenus: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 },
   ficheContenu: { fontFamily: fontFamily.body, fontSize: 14, color: colors.ink, lineHeight: 20 },
   ficheMotif: { fontFamily: fontFamily.bodyMedium, fontSize: 13, color: colors.dangerInk, marginTop: 10 },
   sectionEntete: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 10 },

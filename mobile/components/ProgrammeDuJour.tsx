@@ -10,7 +10,6 @@ const REPERE: Record<StatutSeance, string> = {
   effectuee: colors.success,
   en_cours: colors.primary,
   annulee: colors.danger,
-  reportee: colors.warning,
   prevue: colors.border,
 };
 

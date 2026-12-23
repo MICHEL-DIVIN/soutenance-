@@ -14,9 +14,11 @@ import { Bandeau, Carte, Chargement, Ecran, PastilleSignature } from "@/componen
 import { useApi } from "@/lib/api";
 import { classesDe, HORIZON_JOURS, quand, SEUIL_ASSIDUITE } from "@/lib/classesEnseignant";
 import { ajouterJours, dateISO, formatJour } from "@/lib/dates";
+import { normaliserProgression } from "@/lib/contenus";
+import { infosClasse } from "@/lib/lmd";
 import { useDemarrerSeance } from "@/lib/seances";
 import { useSession } from "@/lib/session";
-import type { AssiduiteCours, MesUE, ProgressionUE, SeanceVue } from "@/lib/types";
+import type { AssiduiteCours, MesUE, ProgressionUE, Referentiel, SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { radius } from "@/theme/layout";
 import { fontFamily } from "@/theme/typography";
@@ -44,6 +46,10 @@ export default function ClasseScreen() {
   // Taux de chaque UE dans la classe : toujours sur toutes les UE, même quand une UE est choisie.
   const { donnees: assiduiteClasse } = useApi<AssiduiteCours>(`assiduite-cours?classeId=${id}`);
   const { demarrer, enCours: demarrage, erreur: erreurAction } = useDemarrerSeance();
+  // Niveau (« Licence 1 ») et filière (par le parcours) de la classe, lus dans le référentiel.
+  const { donnees: referentiel } = useApi<Referentiel>("referentiel");
+  const infos = referentiel ? infosClasse(referentiel, id) : null;
+  const libelleClasse = [infos?.niveau, infos?.filiere ?? infos?.parcours].filter(Boolean).join(" · ");
 
   if (!profil) return null;
   if (erreurUes && !ues) {
@@ -64,7 +70,7 @@ export default function ClasseScreen() {
     );
   }
 
-  const valides = (aVenir ?? []).filter((s) => s.statut !== "annulee" && s.statut !== "reportee");
+  const valides = (aVenir ?? []).filter((s) => s.statut !== "annulee");
   const duJour = valides.filter((s) => s.date === aujourdhui).sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   const prochaine = valides.filter((s) => s.date > aujourdhui && s.statut === "prevue").sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut))[0];
   const uesAffichees = ueId ? classe.ues.filter((u) => u.id === ueId) : classe.ues;
@@ -84,7 +90,7 @@ export default function ClasseScreen() {
 
   return (
     <Ecran bas={40} onRefresh={() => Promise.all([rechargerSeances(), recharger()])}>
-      <ScreenHeader back title={classe.nom} subtitle="L'appel du jour et le suivi de vos cours" />
+      <ScreenHeader back title={classe.nom} subtitle={libelleClasse ? `${libelleClasse} · l'appel du jour et le suivi de vos cours` : "L'appel du jour et le suivi de vos cours"} />
       {erreurAction && <Bandeau texte={erreurAction} />}
 
       <SectionHeader title="Aujourd'hui · appel" />
@@ -218,10 +224,11 @@ export default function ClasseScreen() {
   );
 }
 
-/** Avancement d'une UE pour cette classe : chapitres traités, heures faites, fiches en attente. */
+/** Avancement d'un ECUE pour cette classe : contenus notionnels traités, heures faites, fiches en attente. */
 function ProgressionUeClasse({ ue, classeId }: { ue: { id: string; nom: string }; classeId: string }) {
-  const { donnees: p } = useApi<ProgressionUE>(`progression?ueId=${ue.id}&classeId=${classeId}`);
-  const termines = p?.chapitres.filter((c) => c.statut === "termine").length ?? 0;
+  const { donnees: brute } = useApi<ProgressionUE>(`progression?ueId=${ue.id}&classeId=${classeId}`);
+  const p = normaliserProgression(brute);
+  const traites = p?.contenus.filter((c) => c.traite).length ?? 0;
   return (
     <Pressable onPress={() => router.push({ pathname: "/progression", params: { ueId: ue.id, classeId } })} style={({ pressed }) => pressed && { opacity: 0.7 }}>
       <View style={styles.progressionTete}>
@@ -235,7 +242,7 @@ function ProgressionUeClasse({ ue, classeId }: { ue: { id: string; nom: string }
       </View>
       {p && (
         <Text style={styles.etudiantDetail}>
-          {termines}/{p.chapitres.length} chapitres traités · {p.heuresEffectuees} h sur {p.ue.volumeHoraire} h
+          {traites}/{p.contenus.length} contenus traités · {p.heuresEffectuees} h sur {p.ue.volumeHoraire} h
           {p.fichesEnAttente > 0 && <Text style={{ color: colors.warningInk }}> · {p.fichesEnAttente} fiche{p.fichesEnAttente > 1 ? "s" : ""} à signer</Text>}
           {p.seancesNonDocumentees > 0 && <Text style={{ color: colors.warningInk }}> · {p.seancesNonDocumentees} séance{p.seancesNonDocumentees > 1 ? "s" : ""} sans fiche</Text>}
         </Text>

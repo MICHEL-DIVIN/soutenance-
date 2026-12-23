@@ -17,7 +17,7 @@ import { useApi } from "@/lib/api";
 import { classesDe } from "@/lib/classesEnseignant";
 import { useAvatar } from "@/lib/avatar";
 import { dateHeure, dateISO, formatCourt, libelleRelatif, peutDemarrer } from "@/lib/dates";
-import { debutPeriodeTousCycles } from "@/lib/lmd";
+import { debutPeriodeTousNiveaux } from "@/lib/lmd";
 import { useDemarrerSeance } from "@/lib/seances";
 import { useSession } from "@/lib/session";
 import type { FicheVue, MesUE, Notification, Referentiel, SeanceVue } from "@/lib/types";
@@ -46,10 +46,9 @@ export default function AccueilEnseignant() {
   const { donnees: ues, erreur: erreurUes } = useApi<MesUE>("enseignant/ues");
   const { donnees: notifications } = useApi<Notification[]>("notifications");
 
-  // Un enseignant peut assurer des UE de licence ET de master, deux calendriers distincts (voir lib/lmd.ts) :
-  // la période « ce semestre » démarre donc au plus tôt des deux, jamais au début d'un seul cycle choisi
-  // arbitrairement (qui exclurait à tort les séances de l'autre).
-  const debutPeriode = referentiel ? debutPeriodeTousCycles(referentiel) : undefined;
+  // Un enseignant peut assurer des ECUE de plusieurs niveaux, dont les semestres n'ont pas forcément les mêmes
+  // dates (voir lib/lmd.ts) : la période « ce semestre » démarre au plus tôt de leurs semestres en cours.
+  const debutPeriode = referentiel ? debutPeriodeTousNiveaux(referentiel) : undefined;
   const { donnees: effectuees, recharger: rechargerEffectuees } = useApi<SeanceVue[]>(debutPeriode ? `seances?du=${debutPeriode}&au=${aujourdhui}&statut=effectuee` : null);
 
   // Séances réellement animées par l'enseignant (un remplaçant peut avoir pris la place du titulaire).
@@ -68,7 +67,7 @@ export default function AccueilEnseignant() {
     () =>
       classesDe(ues).map((c) => {
         const ici = miennes.filter((s) => s.classe.id === c.id);
-        const duJourIci = (seancesDuJour ?? []).filter((s) => s.classe.id === c.id && s.enseignant.id === profil?.id && s.statut !== "annulee" && s.statut !== "reportee");
+        const duJourIci = (seancesDuJour ?? []).filter((s) => s.classe.id === c.id && s.enseignant.id === profil?.id && s.statut !== "annulee");
         return {
           ...c,
           taux: pourcentage(

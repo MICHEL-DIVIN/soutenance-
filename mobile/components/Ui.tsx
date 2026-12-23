@@ -107,7 +107,7 @@ export function Pastille({ texte, ton = "neutre", icone }: { texte: string; ton?
   );
 }
 
-const TON_SEANCE: Record<StatutSeance, Ton> = { prevue: "neutre", en_cours: "primary", effectuee: "success", annulee: "danger", reportee: "warning" };
+const TON_SEANCE: Record<StatutSeance, Ton> = { prevue: "neutre", en_cours: "primary", effectuee: "success", annulee: "danger" };
 /** `nonAssuree` : séance prévue dont l'heure de fin est passée sans démarrage (calculé par le serveur). */
 export const PastilleSeance = ({ statut, nonAssuree }: { statut: StatutSeance; nonAssuree?: boolean }) =>
   nonAssuree ? <Pastille texte="Non assurée" ton="danger" /> : <Pastille texte={LIBELLE_STATUT_SEANCE[statut]} ton={TON_SEANCE[statut]} />;
