@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { sansIndefinis } from "../../common/util/sans-indefinis.js";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, Repository } from "typeorm";
 import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
@@ -113,11 +114,11 @@ export class CreneauxService {
       if (existant.statut === "publie") {
         throw new ConflitException("Ce créneau est publié et ses séances sont générées : modifiez plutôt une séance (salle, remplaçant) ou annulez-la.");
       }
-      const futur: ChampsCreneau = Object.assign({}, existant, dto);
+      const futur: ChampsCreneau = { ...existant, ...sansIndefinis(dto) };
       const periode = await this.verifierReferences(manager, futur);
       await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [cleVerrouCreneaux(periode.anneeId, futur.jour)]);
       await this.verifierAbsenceConflit(manager, futur, periode, id);
-      Object.assign(existant, dto);
+      Object.assign(existant, sansIndefinis(dto));
       await repo.save(existant);
     });
     return creneauVue(await this.avecRelations(id));

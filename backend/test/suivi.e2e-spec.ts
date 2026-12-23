@@ -383,19 +383,19 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       .expect(400);
   });
 
-  it("CU2 : le délégué peut soumettre une fiche rédigée sans cocher de contenu notionnel, mais jamais sans texte", async () => {
+  it("CU2 : le délégué coche des contenus notionnels, écrit un texte libre, ou les deux ; jamais ni l'un ni l'autre", async () => {
     const seances = dataSource.getRepository(SeanceEntity);
     const seance3 = await seances.save(
       seances.create({ id: genererId("sea"), emploiDuTempsId, date: "2021-03-17", heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
     );
 
-    // Texte vide (ou fait d'espaces) : refusé, même avec un contenu notionnel coché.
-    const sansTexte = await request(app.getHttpServer())
+    // Ni texte (vide ou fait d'espaces) ni contenu coché : refusé.
+    const vide = await request(app.getHttpServer())
       .post(`/seances/${seance3.id}/fiche`)
       .set("Cookie", cookieEtudiant)
-      .send({ contenuTraite: "   ", remarques: "", contenuIds: [contenuId] })
+      .send({ contenuTraite: "   ", remarques: "", contenuIds: [] })
       .expect(400);
-    expect(sansTexte.body.code).toBe("INVALIDE");
+    expect(vide.body.code).toBe("INVALIDE");
 
     // Texte rédigé, aucun contenu coché : acceptée, en attente de signature, sans contenu notionnel associé.
     const sansContenu = await request(app.getHttpServer())

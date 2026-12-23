@@ -103,6 +103,9 @@ export class RefonteModeleLmd1792022400000 implements MigrationInterface {
              'sem_S' || ((n."ordre" - 1) * 2 + s."ordre"), s."dateDebut", s."dateFin"
       FROM "_sem" s JOIN "niveaux" n ON (s."cycle" = 'licence' AND n."ordre" <= 3) OR (s."cycle" = 'master' AND n."ordre" >= 4)
       ORDER BY s."anneeId", (n."ordre" - 1) * 2 + s."ordre", s."dateDebut"`);
+    // Une année contient tous ses semestres : elle s'étend au besoin jusqu'au dernier (le master finit plus tard).
+    await q.query(`UPDATE "annees_academiques" a SET "dateDebut" = LEAST(a."dateDebut", x."debut"), "dateFin" = GREATEST(a."dateFin", x."fin")
+      FROM (SELECT "anneeId", MIN("dateDebut") AS "debut", MAX("dateFin") AS "fin" FROM "semestres_annees" GROUP BY "anneeId") x WHERE x."anneeId" = a."id"`);
     await q.query(`DELETE FROM "semestres"`);
     await q.query(`DROP INDEX IF EXISTS "public"."IDX_d6de0248d11f02fb59e83fc932"`);
     await q.query(`DROP INDEX IF EXISTS "public"."IDX_semestres_annee_cycle_ordre"`);

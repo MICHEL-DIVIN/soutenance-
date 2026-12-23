@@ -196,14 +196,15 @@ describe("Structure académique (e2e)", () => {
     const s3 = annee.semestres[0] as { dateDebut: string; dateFin: string };
     // S4 commence avant la fin de S3 : refusé ; S3 une seconde fois : refusé ; hors de l'année : refusé.
     await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: "sem_S4", dateDebut: s3.dateFin, dateFin: annee.dateFin }).expect(400);
-    await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: "sem_S3", dateDebut: s3.dateDebut, dateFin: s3.dateFin }).expect(400);
+    await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: "sem_S3", dateDebut: s3.dateDebut, dateFin: s3.dateFin }).expect(409);
     await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: "sem_S7", dateDebut: s3.dateDebut, dateFin: `${Number(annee.dateFin.slice(0, 4)) + 1}-01-01` }).expect(400);
     // Le master (S7) se déroule en même temps que la licence : accepté.
     const s7 = await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: "sem_S7", dateDebut: s3.dateDebut, dateFin: s3.dateFin }).expect(201);
     expect(s7.body).toMatchObject({ anneeId: s.anneeId, semestreId: "sem_S7", numero: 7 });
     await http().patch(`/semestres-annees/${s7.body.id}`).set("Cookie", direction).send({ dateFin: annee.dateFin }).expect(200);
     // L'année ne peut plus se raccourcir sous ses semestres.
-    await http().patch(`/annees/${s.anneeId}`).set("Cookie", direction).send({ dateFin: s3.dateFin }).expect(400);
+    // (S3 couvre ici toute l'année : on la fait finir le jour où S3 commence.)
+    await http().patch(`/annees/${s.anneeId}`).set("Cookie", direction).send({ dateFin: s3.dateDebut }).expect(400);
     await http().delete(`/semestres-annees/${s7.body.id}`).set("Cookie", direction).expect(204);
   });
 });

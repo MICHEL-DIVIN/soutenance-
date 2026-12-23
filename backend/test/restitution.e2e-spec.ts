@@ -253,7 +253,7 @@ describe("Restitution (e2e)", () => {
 
     const csvProgression = await request(app.getHttpServer()).get(`/export?etat=progression&ueId=${ueId}`).set("Cookie", cookieEnseignant).expect(200);
     expect(csvProgression.text).toContain("Introduction");
-    expect(csvProgression.text).toContain("termine"); // le contenu notionnel a été traité (fiche signée)
+    expect(csvProgression.text).toContain("traité"); // le contenu notionnel a été traité (fiche signée)
 
     const csvAvancement = await request(app.getHttpServer()).get("/export?etat=avancement").set("Cookie", cookieDirection).expect(200);
     expect(csvAvancement.text).toContain("Avancement (%)");

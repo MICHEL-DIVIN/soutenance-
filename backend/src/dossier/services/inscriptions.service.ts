@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { sansIndefinis } from "../../common/util/sans-indefinis.js";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { InscriptionEntity } from "../entities/inscription.entity.js";
@@ -47,7 +48,7 @@ export class InscriptionsService {
     if (dto.classeId !== undefined && dto.classeId !== i.classeId && (await this.inscriptions.manager.getRepository(BureauDeClasseEntity).exists({ where: { inscriptionId: id } }))) {
       throw new ConflitException("Cet étudiant a été élu au bureau de sa classe cette année : son inscription ne peut pas changer de classe.");
     }
-    Object.assign(i, dto);
+    Object.assign(i, sansIndefinis(dto));
     return this.inscriptions.save(i);
   }
 

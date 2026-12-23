@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { sansIndefinis } from "../../common/util/sans-indefinis.js";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, In, Not, Repository, type FindOptionsWhere, type ObjectLiteral } from "typeorm";
 import { CycleEntity } from "../entities/cycle.entity.js";
@@ -96,7 +97,7 @@ export class StructureService {
     if (dto.cycleId !== undefined) await this.trouver(this.cycles, dto.cycleId, "Cycle introuvable.");
     if (dto.nom !== undefined) await this.exigerLibelleLibre(this.filieres, "nom", dto.nom, {}, id, (n) => `Une filière « ${n} » existe déjà.`);
     if (dto.code !== undefined) await this.exigerLibelleLibre(this.filieres, "code", dto.code, {}, id, (n) => `Le code de filière « ${n} » est déjà pris.`);
-    Object.assign(f, dto);
+    Object.assign(f, sansIndefinis(dto));
     return this.enregistrer(() => this.filieres.save(f), "Cette filière existe déjà (même nom ou même code).");
   }
   async supprimerFiliere(id: string) {
@@ -221,7 +222,7 @@ export class StructureService {
       await this.exigerCreneauxCompatibles({ ...c, ...futur });
     }
     if (dto.nom !== undefined) await this.exigerLibelleLibre(this.classes, "nom", dto.nom, {}, id, (n) => `Une classe « ${n} » existe déjà.`);
-    Object.assign(c, dto);
+    Object.assign(c, sansIndefinis(dto));
     return this.enregistrer(() => this.classes.save(c), "Cette classe existe déjà.");
   }
   async supprimerClasse(id: string) {
@@ -276,7 +277,7 @@ export class StructureService {
   async modifierUnite(id: string, dto: ModifierUniteDto) {
     const u = await this.trouver(this.unites, id, "UE introuvable.");
     await exigerAnneeOuverte(this.unites.manager, u.anneeId);
-    const futur = { ...u, ...dto };
+    const futur = { ...u, ...sansIndefinis(dto) };
     const rattachementChange = futur.parcoursId !== u.parcoursId || futur.anneeId !== u.anneeId || futur.semestreId !== u.semestreId;
     if (rattachementChange) {
       await this.exigerUniteCoherente(futur);
@@ -288,7 +289,7 @@ export class StructureService {
     if (dto.code !== undefined || dto.nom !== undefined || futur.anneeId !== u.anneeId) {
       await this.exigerCodeEtNomLibresDansAnnee(futur.anneeId, futur.code, futur.nom, id);
     }
-    Object.assign(u, dto);
+    Object.assign(u, sansIndefinis(dto));
     return this.enregistrer(() => this.unites.save(u), "Une UE de même code ou de même nom existe déjà cette année.");
   }
   async supprimerUnite(id: string) {
@@ -360,7 +361,7 @@ export class StructureService {
   async modifierSalle(id: string, dto: ModifierSalleDto) {
     const s = await this.trouver(this.salles, id, "Salle introuvable.");
     if (dto.nom !== undefined) await this.exigerLibelleLibre(this.salles, "nom", dto.nom, {}, id, (n) => `Une salle « ${n} » existe déjà.`);
-    Object.assign(s, dto);
+    Object.assign(s, sansIndefinis(dto));
     return this.enregistrer(() => this.salles.save(s), "Cette salle existe déjà.");
   }
   async supprimerSalle(id: string) {
@@ -403,12 +404,14 @@ export class StructureService {
       const a = await repo.findOne({ where: { id } });
       if (!a) throw new IntrouvableException("Année académique introuvable.");
       await exigerAnneeOuverte(m, id);
-      const futur = Object.assign({}, a, dto);
+      // Seuls les champs envoyés comptent : un champ absent du DTO (undefined) ne doit pas effacer la valeur actuelle.
+      const changements = sansIndefinis(dto);
+      const futur = { ...a, ...changements };
       this.exigerOrdreDates(futur.dateDebut, futur.dateFin);
       await this.exigerAnneeCompatible(m, futur);
       const existants = await m.getRepository(SemestreAnneeEntity).find({ where: { anneeId: id } });
       await this.exigerSemestresAnneeCoherents(m, futur, existants);
-      Object.assign(a, dto);
+      Object.assign(a, changements);
       return this.anneeVue(m, await repo.save(a));
     });
   }
@@ -429,6 +432,12 @@ export class StructureService {
       await exigerAnneeOuverte(m, anneeId);
       const repo = m.getRepository(SemestreAnneeEntity);
       const existants = await repo.find({ where: { anneeId } });
+      // Un semestre déjà tenu par l'année : doublon (409), avant les contrôles de dates (400).
+      const doublon = existants.find((e) => e.semestreId === dto.semestreId);
+      if (doublon) {
+        const numero = (await catalogueSemestres(m)).get(dto.semestreId)?.numero;
+        throw new ConflitException(`Le semestre S${numero ?? "?"} figure déjà dans l'année « ${annee.libelle} ».`);
+      }
       await this.exigerSemestresAnneeCoherents(m, annee, [...existants, dto]);
       const cree = await repo.save(repo.create({ id: genererId("sma"), anneeId, semestreId: dto.semestreId, dateDebut: dto.dateDebut, dateFin: dto.dateFin }));
       return semestreAnneeVue(cree, await catalogueSemestres(m));
@@ -441,7 +450,8 @@ export class StructureService {
       const s = await repo.findOne({ where: { id } });
       if (!s) throw new IntrouvableException("Semestre de l'année introuvable.");
       await exigerAnneeOuverte(m, s.anneeId);
-      const futur = { ...s, ...dto };
+      const changements = sansIndefinis(dto);
+      const futur = { ...s, ...changements };
       this.exigerOrdreDates(futur.dateDebut, futur.dateFin);
       const datesChangent = futur.dateDebut !== s.dateDebut || futur.dateFin !== s.dateFin;
       // Les séances d'un semestre publié ont été générées d'après ses dates : les déplacer laisserait des séances hors période.
@@ -451,7 +461,7 @@ export class StructureService {
       const annee = await m.getRepository(AnneeAcademiqueEntity).findOneOrFail({ where: { id: s.anneeId } });
       const autres = (await repo.find({ where: { anneeId: s.anneeId } })).filter((x) => x.id !== id);
       await this.exigerSemestresAnneeCoherents(m, annee, [...autres, futur]);
-      Object.assign(s, dto);
+      Object.assign(s, changements);
       return semestreAnneeVue(await repo.save(s), await catalogueSemestres(m));
     });
   }

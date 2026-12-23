@@ -256,7 +256,11 @@ describe("Intégrité des données (e2e)", () => {
     it("RG3 : un ECUE se déroule dans le semestre de son UE, qui doit être celui du niveau de la classe", async () => {
       // ECUE sans UE : refusé (l'UE est obligatoire).
       await http().post("/ues").set("Cookie", dir).send({ code: `SANS-${x}`, nom: `ECUE sans UE ${x}`, volumeHoraire: 10 }).expect(400);
-      // UE de S3 (niveau L2) : son ECUE ne se place pas dans la classe de L1.
+      // UE de S3 (niveau L2) : son ECUE ne se place pas dans la classe de L1. S3 s'ouvre d'abord dans l'année,
+      // aux mêmes dates que S1 (deux niveaux différents peuvent se dérouler en même temps).
+      const ref = (await http().get("/referentiel").set("Cookie", dir).expect(200)).body as { annees: { id: string; semestres: { id: string; dateDebut: string; dateFin: string }[] }[] };
+      const s1 = ref.annees.find((a) => a.id === anneeId)!.semestres.find((s) => s.id === semestreAnneeId)!;
+      await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: "sem_S3", dateDebut: s1.dateDebut, dateFin: s1.dateFin }).expect(201);
       const uniteS3 = (await http().post("/unites").set("Cookie", dir).send({ parcoursId: maquette!.parcoursId, anneeId, semestreId: "sem_S3", code: `UE3-${x}`, nom: `UE S3 ${x}` }).expect(201)).body.id;
       ids.unites.push(uniteS3);
       const ecueS3 = (await http().post("/ues").set("Cookie", dir).send({ uniteId: uniteS3, code: `EC3-${x}`, nom: `ECUE S3 ${x}`, volumeHoraire: 10 }).expect(201)).body.id;

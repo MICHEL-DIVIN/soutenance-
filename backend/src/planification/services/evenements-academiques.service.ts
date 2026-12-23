@@ -1,4 +1,5 @@
 import { AvisPushService } from "../../push/avis-push.service.js";
+import { sansIndefinis } from "../../common/util/sans-indefinis.js";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
@@ -42,8 +43,8 @@ export class EvenementsAcademiquesService {
     await exigerAnneeOuverte(this.evenements.manager, e.anneeId);
     if (dto.anneeId) await exigerAnneeOuverte(this.evenements.manager, dto.anneeId);
     this.verifierDates(dto.dateDebut ?? e.dateDebut, dto.dateFin ?? e.dateFin);
-    await this.verifierCoherence(Object.assign({}, e, dto));
-    Object.assign(e, dto);
+    await this.verifierCoherence({ ...e, ...sansIndefinis(dto) });
+    Object.assign(e, sansIndefinis(dto));
     const sauvegarde = await this.evenements.save(e);
     const seancesAnnulees = await this.annulerSeancesSuspendues(sauvegarde);
     return Object.assign({}, sauvegarde, { seancesAnnulees });

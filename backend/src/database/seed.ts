@@ -14,14 +14,19 @@ import { SessionEntity } from "../auth/entities/session.entity.js";
 import { CodeVerificationEntity } from "../auth/entities/code-verification.entity.js";
 import { EnvoiSmsEntity } from "../auth/entities/envoi-sms.entity.js";
 import { SequenceEntity } from "../common/entities/sequence.entity.js";
-import { DepartementEntity } from "../planification/entities/departement.entity.js";
+import { CycleEntity } from "../planification/entities/cycle.entity.js";
+import { FiliereEntity } from "../planification/entities/filiere.entity.js";
+import { ParcoursEntity } from "../planification/entities/parcours.entity.js";
+import { ParcoursNiveauEntity } from "../planification/entities/parcours-niveau.entity.js";
+import { NiveauEntity } from "../planification/entities/niveau.entity.js";
 import { ClasseEntity } from "../planification/entities/classe.entity.js";
 import { UeEntity } from "../planification/entities/ue.entity.js";
 import { UniteEnseignementEntity } from "../planification/entities/unite-enseignement.entity.js";
-import { ChapitreEntity } from "../planification/entities/chapitre.entity.js";
+import { ContenuNotionnelEntity } from "../planification/entities/contenu-notionnel.entity.js";
 import { SalleEntity } from "../planification/entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "../planification/entities/annee-academique.entity.js";
 import { SemestreEntity } from "../planification/entities/semestre.entity.js";
+import { SemestreAnneeEntity } from "../planification/entities/semestre-annee.entity.js";
 import { EmploiDuTempsEntity } from "../planification/entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "../planification/entities/seance.entity.js";
 import { InscriptionEntity } from "../dossier/entities/inscription.entity.js";
@@ -35,6 +40,9 @@ import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
  * unique en clair affiché à la fin (jamais consigné ailleurs). Sert à la vérification manuelle de la Phase 6
  * (bascule web/mobile) : contrairement aux tests e2e, qui créent puis suppriment leurs propres comptes, ces
  * comptes-ci restent en base pour qu'un humain (ou un script de fumée) puisse s'y connecter.
+ *
+ * Structure minimale : les deux cycles (Licence, Master), créés s'ils manquent. Les niveaux (L1 à M2) et les
+ * semestres (S1 à S10) forment un catalogue fixe, créé par la migration RefonteModeleLmd, jamais par un seed.
  *
  * Usage : npm run seed   (lit backend/.env - DIRECT_URL, jamais DATABASE_URL, pour les mêmes raisons que les
  * migrations : le pooler en mode transaction ne convient pas à une session de plusieurs requêtes liées).
@@ -57,14 +65,19 @@ const dataSource = new DataSource({
     CodeVerificationEntity,
     EnvoiSmsEntity,
     SequenceEntity,
-    DepartementEntity,
+    CycleEntity,
+    FiliereEntity,
+    ParcoursEntity,
+    ParcoursNiveauEntity,
+    NiveauEntity,
     ClasseEntity,
     UeEntity,
     UniteEnseignementEntity,
-    ChapitreEntity,
+    ContenuNotionnelEntity,
     SalleEntity,
     AnneeAcademiqueEntity,
     SemestreEntity,
+    SemestreAnneeEntity,
     EmploiDuTempsEntity,
     SeanceEntity,
     InscriptionEntity,
@@ -88,6 +101,17 @@ async function creerSiAbsent<T extends { identifiant: string }>(repo: import("ty
 async function main() {
   await dataSource.initialize();
   const motDePasseHash = await hacherMotDePasse(MOT_DE_PASSE_DEMO);
+
+  // ---- Structure minimale : les deux cycles du LMD (niveaux et semestres : catalogue de la migration). ----
+  const cycles = dataSource.getRepository(CycleEntity);
+  for (const nom of ["Licence", "Master"]) {
+    if (await cycles.findOne({ where: { nom } })) {
+      console.log(`↷ cycle ${nom} existe déjà, inchangé.`);
+    } else {
+      await cycles.insert({ id: genererId("cyc"), nom });
+      console.log(`✓ cycle ${nom} créé.`);
+    }
+  }
 
   await creerSiAbsent(dataSource.getRepository(AdministrateurEntity), "ADMIN", async (): Promise<Partial<AdministrateurEntity>> => ({
     id: genererId("usr"),

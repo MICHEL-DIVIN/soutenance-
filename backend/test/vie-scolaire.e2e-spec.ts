@@ -237,7 +237,7 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
     await avis.rappelerFichesDuJour(aujourdhui);
     await avis.rappelerJustificatifsDuJour(aujourdhui);
     await attendre(() => transport.de(JETON_DEL, "RAPPEL_FICHE").length === 1 && transport.de(JETON_ETU, "RAPPEL_JUSTIFICATIF").length === 1);
-    expect(transport.de(JETON_DEL, "RAPPEL_FICHE")[0].body).toContain(`VS UE ${x}`);
+    expect(transport.de(JETON_DEL, "RAPPEL_FICHE")[0].body).toContain(`VS ECUE ${x}`);
     expect(transport.de(JETON_DEL, "RAPPEL_FICHE")[0].data).toMatchObject({ lien: "/etudiant/fiches-de-cours" });
     expect(transport.de(JETON_ETU, "RAPPEL_JUSTIFICATIF")[0].data).toMatchObject({ lien: "/etudiant/presences" });
     // L'étudiant non délégué ne reçoit pas le rappel des fiches.
