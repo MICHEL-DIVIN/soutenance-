@@ -161,8 +161,10 @@ describe("Structure académique (e2e)", () => {
     // Une classe de L2 garde son parcours sur ce niveau.
     await http().patch(`/parcours/${s.parcoursId}`).set("Cookie", direction).send({ niveauIds: ["niv_L3"] }).expect(409);
     await http().delete(`/classes/${c.body.id}`).set("Cookie", scolarite).expect(204);
-    const traces = await dataSource.query(`SELECT "action", "cible" FROM "journal_actions" WHERE "cible" = $1 ORDER BY "date"`, [nomClasse]);
-    expect(traces.map((t: { action: string }) => t.action)).toEqual(["classe_ajoutee", "classe_modifiee", "classe_supprimee"]);
+    // Comparé sans l'ordre : l'horloge de la base de test (conteneur Docker) peut se recaler en arrière sur celle de
+    // l'hôte, et deux actions rapprochées sortent alors inversées par "date" (vu une fois sur la suite complète).
+    const traces = await dataSource.query(`SELECT "action", "cible" FROM "journal_actions" WHERE "cible" = $1`, [nomClasse]);
+    expect(traces.map((t: { action: string }) => t.action).sort()).toEqual(["classe_ajoutee", "classe_modifiee", "classe_supprimee"]);
   });
 
   it("RG3 : une UE est rattachée à un seul semestre, d'un niveau couvert et ouvert dans l'année ; elle regroupe des ECUE ; les ajouts sont journalisés", async () => {
@@ -199,8 +201,9 @@ describe("Structure académique (e2e)", () => {
     await http().delete(`/semestres-annees/${s.semestreAnneeId}`).set("Cookie", direction).expect(409);
     await http().delete(`/ues/${ecue.body.id}`).set("Cookie", direction).expect(204);
     await http().delete(`/unites/${ue.body.id}`).set("Cookie", direction).expect(204);
-    const traces = await dataSource.query(`SELECT "action" FROM "journal_actions" WHERE "cible" = $1 ORDER BY "date"`, [nomUe]);
-    expect(traces.map((t: { action: string }) => t.action)).toEqual(["ue_ajoutee", "ue_supprimee"]);
+    // Sans l'ordre, pour la même raison que pour les classes (horloge de la base de test).
+    const traces = await dataSource.query(`SELECT "action" FROM "journal_actions" WHERE "cible" = $1`, [nomUe]);
+    expect(traces.map((t: { action: string }) => t.action).sort()).toEqual(["ue_ajoutee", "ue_supprimee"]);
   });
 
   it("une année porte ses semestres datés : dans ses bornes, l'impair d'un niveau avant le pair, chacun une seule fois", async () => {

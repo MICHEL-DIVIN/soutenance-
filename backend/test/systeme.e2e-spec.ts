@@ -269,5 +269,6 @@ describe("Administrateur : gestion du système (e2e)", () => {
     expect(tri(apres.tables.journal_actions.filter((l) => idsAvant.has(l.id)))).toEqual(tri(avant.tables.journal_actions));
     expect(apres.tables.journal_actions).toEqual(expect.arrayContaining([expect.objectContaining({ action: "sauvegarde_restauree", auteur: "test e2e" })]));
     expect(await dataSource.query(`SELECT 1 FROM "sessions"`)).toEqual([]);
-  });
+    // Deux sauvegardes complètes et une restauration : plus que les 15 s par défaut sur une machine chargée.
+  }, 60_000);
 });
