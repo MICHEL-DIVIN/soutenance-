@@ -169,7 +169,9 @@ export function marquerObsolete(prefixes?: string[]) {
  * elles sont rangées sous son identifiant et effacées à la déconnexion (`viderCache`).
  */
 const PERSISTABLE = /^(?:(?:referentiel|notifications|presences\/moi|cahier-de-texte|fiches|enseignant\/ues|delegue\/seances|progression|assiduite-cours)(?:\?|$)|seances\?)/;
-const CLE_STOCKAGE = "ciras:cache:v1:";
+// v2 (refonte du 23 déc. 2026) : contenus notionnels, plus de report, classes par parcours et niveau. Une sauvegarde v1
+// n'a plus la forme attendue : elle est ignorée.
+const CLE_STOCKAGE = "ciras:cache:v2:";
 /** Au-delà, une donnée sauvegardée n'est plus affichée à l'ouverture : mieux vaut un squelette qu'une donnée de la veille. */
 const AGE_MAX_SAUVEGARDE = 24 * 60 * MINUTE;
 /** AsyncStorage (Android) refuse les lignes trop grosses : on garde les plus récentes sous ce plafond. */

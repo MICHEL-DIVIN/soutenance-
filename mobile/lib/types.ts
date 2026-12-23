@@ -3,16 +3,13 @@ import type { SignatureManuscrite } from "./signature";
 // Copie des contrats de l'API (lib/domain.ts et lib/api-types.ts de l'application web) :
 // l'application mobile est un projet Expo séparé, qui ne peut pas importer ces fichiers.
 
-export type Role = "etudiant" | "enseignant" | "scolarite" | "direction";
-export type StatutSeance = "prevue" | "en_cours" | "effectuee" | "annulee" | "reportee";
+export type Role = "etudiant" | "enseignant" | "scolarite" | "direction" | "administrateur";
+/** Plus de report de séance : une séance qui n'a pas lieu est annulée (le remplaçant reste possible). */
+export type StatutSeance = "prevue" | "en_cours" | "effectuee" | "annulee";
 export type StatutPresence = "present" | "absent" | "absent_justifie";
 export type ModeValidation = "automatique" | "automatique_differe" | "manuel";
 export type StatutJustificatif = "en_attente" | "valide" | "refuse";
 export type StatutSignature = "en_attente" | "signe" | "conteste";
-export type Niveau = "L1" | "L2" | "L3" | "M1" | "M2";
-/** CIRAS : les licences (L1/L2/L3) partagent un calendrier de semestre, les masters (M1/M2) le leur - voir
- * `lib/lmd.ts`. */
-export type Cycle = "licence" | "master";
 
 export type ProfilSession = {
   id: string;
@@ -44,8 +41,6 @@ export type SeanceVue = {
   enseignant: { id: string; nom: string };
   titulaire: { id: string; nom: string };
   remplacant: { id: string; nom: string } | null;
-  reportDe: { id: string; date: string; heureDebut: string } | null;
-  reporteeVers: { id: string; date: string; heureDebut: string } | null;
   horodatageDemarrage: string | null;
   horodatageCloture: string | null;
   clotureAutomatique: boolean;
@@ -100,18 +95,27 @@ export type PresenceEtudiantVue = {
   justifiableJusquau?: string;
 };
 
+/** Contenu notionnel cité dans une fiche (le serveur écrit une ligne « • <titre> » par contenu coché dans `contenuTraite`). */
+export type ContenuCite = { id: string; titre: string };
+
 export type FicheVue = {
   id: string;
   seance: SeanceVue;
+  /** Le délégué qui a rédigé la fiche (son mandat au bureau de la classe, côté serveur). */
   redacteur: { id: string; nom: string };
-  signataire: { id: string; nom: string };
+  /** La fiche est signée par l'enseignant qui a fait la séance (le remplaçant s'il existe, sinon l'enseignant du
+   * créneau), c'est-à-dire `seance.enseignant`. Facultatif : voir `signataireDe` (lib/contenus.ts). */
+  signataire?: { id: string; nom: string } | null;
+  /** Une ligne « • <titre> » par contenu notionnel coché, puis le texte libre. */
   contenuTraite: string;
   remarques: string;
   dateSaisie: string;
   dateSignature: string | null;
   statutSignature: StatutSignature;
   motifContestation: string | null;
-  chapitres: { id: string; titre: string }[];
+  /** Contenus notionnels cités, déduits par le serveur des lignes « • <titre> » (voir `contenusDeFiche`). */
+  contenus?: ContenuCite[];
+  contenuIds?: string[];
   /** Signature manuscrite de l'enseignant et sa référence ; null tant que la fiche n'est pas signée. */
   signature: SignatureManuscrite | null;
   referenceSignature: string | null;
@@ -119,38 +123,52 @@ export type FicheVue = {
   soumissionsRestantes?: number;
 };
 
-export type Chapitre = { id: string; ueId: string; parentId: string | null; titre: string; objectifPedagogique: string; ordre: number };
+/** Contenu notionnel d'un ECUE (table `contenus_notionnels`) : remplace les chapitres, sans sous-niveau. */
+export type ContenuNotionnel = { id: string; ecueId: string; titre: string; objectifPedagogique: string; ordre: number };
 
+/** Semestre du catalogue fixe (S1 à S10) : ids "sem_S1" à "sem_S10", niveau d'ordre ceil(numero / 2). */
+export type SemestreCatalogue = { id: string; numero: number; type: "impair" | "pair"; niveauId: string };
+/** Semestre d'une année et ses dates (table `semestres_annees`) : `id` est celui de `semestres_annees`. */
+export type SemestreAnnee = { id: string; semestreId: string; numero: number; dateDebut: string; dateFin: string };
+
+/** GET /referentiel. Seules les clés lues par l'application mobile sont typées. */
 export type Referentiel = {
-  chapitres: Chapitre[];
-  classes: { id: string; nom: string; niveau: Niveau }[];
-  annees: { id: string; libelle: string }[];
+  cycles?: { id: string; nom: string }[];
+  filieres?: { id: string; nom: string; code: string; cycleId: string }[];
+  parcours?: { id: string; nom: string; troncCommun?: boolean; filiereId: string; niveauIds: string[] }[];
+  /** Catalogue fixe : ids "niv_L1" à "niv_M2", libellés « Licence 1 » à « Master 2 », ordre 1 à 5. */
+  niveaux: { id: string; libelle: string; ordre: number }[];
+  semestres: SemestreCatalogue[];
+  annees: { id: string; libelle: string; semestres: SemestreAnnee[] }[];
+  /** UE : rattachée à un seul semestre d'une année ; l'ECUE se déroule dans le semestre de son UE (RG3). */
+  unites?: { id: string; nom: string; code: string; parcoursId: string; anneeId: string; semestreId: string }[];
+  /** ECUE (table `ues`). */
+  ues?: { id: string; nom: string; code: string; volumeHoraire: number; uniteId: string; titulaireId: string | null }[];
+  contenus: ContenuNotionnel[];
+  classes: { id: string; nom: string; codeMatricule?: string | null; parcoursId: string; niveauId: string }[];
   anneeCouranteId: string | null;
   aujourdhui: string;
-  semestreCourantId: string | null;
-  /** `ordre` : 1er ou 2e semestre DU CYCLE - voir `lib/lmd.ts`. */
-  semestres: { id: string; libelle: string; cycle: Cycle; ordre: 1 | 2; dateDebut: string; dateFin: string }[];
 };
 
 export type CahierEntree = {
   seance: SeanceVue;
-  fiche: { contenuTraite: string; remarques: string; dateSignature: string | null; chapitres: { id: string; titre: string }[] } | null;
+  fiche: { contenuTraite: string; remarques: string; dateSignature: string | null; contenus?: ContenuCite[]; contenuIds?: string[] } | null;
 };
 
-export type StatutProgression = "non_commence" | "en_cours" | "termine";
-export type ChapitreProgression = {
+/** Un contenu notionnel est « traité » dès qu'une fiche signée de l'ECUE le cite (calcul du serveur). */
+export type ContenuProgression = {
   id: string;
   titre: string;
   objectifPedagogique: string;
   ordre: number;
-  statut: StatutProgression;
+  traite: boolean;
+  /** Fiches signées qui citent ce contenu. */
   fiches: { id: string; date: string; classe: string }[];
-  sousChapitres: ChapitreProgression[];
 };
 export type ProgressionUE = {
   ue: { id: string; code: string; nom: string; volumeHoraire: number };
   classes: { id: string; nom: string }[];
-  chapitres: ChapitreProgression[];
+  contenus: ContenuProgression[];
   taux: number;
   seancesEffectuees: number;
   heuresEffectuees: number;
@@ -185,7 +203,6 @@ export const LIBELLE_STATUT_SEANCE: Record<StatutSeance, string> = {
   en_cours: "En cours",
   effectuee: "Effectuée",
   annulee: "Annulée",
-  reportee: "Reportée",
 };
 
 export const LIBELLE_PRESENCE: Record<StatutPresence, string> = { present: "Présent", absent: "Absent", absent_justifie: "Justifiée" };

@@ -6,6 +6,7 @@ import { ChevronDepliant } from "@/components/ChevronDepliant";
 import { Pagination } from "@/components/Pagination";
 import { Pastille } from "@/components/Ui";
 import { formatCourt, formatJour } from "@/lib/dates";
+import { contenusDeFiche, texteLibreDeFiche } from "@/lib/contenus";
 import { animerDepliage } from "@/lib/depliage";
 import type { CahierEntree } from "@/lib/types";
 import { colors } from "@/theme/colors";
@@ -17,7 +18,7 @@ const PAR_PAGE = 5;
 const SEUIL_TEXTE = 170;
 
 /**
- * Vue liste du cahier de texte : cinq séances par page, une carte par séance (pastille de date, matière, chapitres,
+ * Vue liste du cahier de texte : cinq séances par page, une carte par séance (pastille de date, matière, contenus notionnels,
  * contenu traité, remarques, validation), et une pagination en pied de liste plutôt qu'un défilement sans fin.
  * `surChangementPage` laisse l'écran remonter en haut de la liste quand on change de page.
  */
@@ -53,7 +54,10 @@ export function CahierListe({ entrees, surChangementPage }: { entrees: CahierEnt
 function Entree({ e }: { e: CahierEntree }) {
   const { seance, fiche } = e;
   const [ouvert, setOuvert] = useState(false);
-  const long = !!fiche && fiche.contenuTraite.length > SEUIL_TEXTE;
+  // Les contenus notionnels cochés s'affichent en pastilles ; le texte libre de la fiche vient dessous.
+  const contenus = fiche ? contenusDeFiche(fiche) : [];
+  const texteLibre = fiche ? texteLibreDeFiche(fiche) : "";
+  const long = texteLibre.length > SEUIL_TEXTE;
   const [, mois] = formatCourt(seance.date).split(" ");
   const jourSemaine = formatJour(seance.date).split(" ")[0].slice(0, 3).toUpperCase();
 
@@ -83,16 +87,18 @@ function Entree({ e }: { e: CahierEntree }) {
 
       {fiche ? (
         <View style={styles.corps}>
-          {fiche.chapitres.length > 0 && (
-            <View style={styles.chapitres}>
-              {fiche.chapitres.map((c) => (
+          {contenus.length > 0 && (
+            <View style={styles.contenus}>
+              {contenus.map((c) => (
                 <Pastille key={c.id} texte={c.titre} ton="primary" icone="bookmark-outline" />
               ))}
             </View>
           )}
-          <Text style={styles.contenu} numberOfLines={ouvert || !long ? undefined : 4}>
-            {fiche.contenuTraite}
-          </Text>
+          {texteLibre ? (
+            <Text style={styles.contenu} numberOfLines={ouvert || !long ? undefined : 4}>
+              {texteLibre}
+            </Text>
+          ) : null}
           {long && (
             <Pressable
               onPress={() => {
@@ -143,7 +149,7 @@ const styles = StyleSheet.create({
   horaire: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 4 },
   metaFine: { fontFamily: fontFamily.body, fontSize: 12.5, color: colors.inkMuted },
   corps: { marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: 10 },
-  chapitres: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  contenus: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   contenu: { fontFamily: fontFamily.body, fontSize: 14.5, color: colors.ink, lineHeight: 22 },
   plus: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start" },
   plusTexte: { fontFamily: fontFamily.bodySemiBold, fontSize: 13.5, color: colors.primary },

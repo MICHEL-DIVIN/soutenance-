@@ -15,6 +15,7 @@ import { Segments } from "@/components/Segments";
 import { Bandeau, Carte, Chargement, Ecran, Pastille } from "@/components/Ui";
 import { api, messageErreur, useApi } from "@/lib/api";
 import { animerDepliage } from "@/lib/depliage";
+import { contenusDeFiche, signataireDe, texteLibreDeFiche } from "@/lib/contenus";
 import { useFiltresEnseignement } from "@/lib/filtresEnseignement";
 import { formatCourt, formatJour } from "@/lib/dates";
 import type { IoniconName } from "@/lib/icons";
@@ -47,8 +48,11 @@ function Meta({ icone, texte }: { icone: IoniconName; texte: string }) {
 
 function FicheCarte({ f, enCours, onSigner, onContester }: { f: FicheVue; enCours: string | null; onSigner: (f: FicheVue) => void; onContester: (f: FicheVue) => void }) {
   const [ouvert, setOuvert] = useState(false);
-  const long = f.contenuTraite.length > SEUIL_REPLI || f.chapitres.length > 2 || !!f.remarques;
-  const chapitres = ouvert ? f.chapitres : f.chapitres.slice(0, 2);
+  // Contenus notionnels cochés par le délégué (en pastilles), puis son texte libre.
+  const cites = contenusDeFiche(f);
+  const texteLibre = texteLibreDeFiche(f);
+  const long = texteLibre.length > SEUIL_REPLI || cites.length > 2 || !!f.remarques;
+  const contenus = ouvert ? cites : cites.slice(0, 2);
 
   return (
     <Carte style={{ padding: 14 }}>
@@ -72,22 +76,22 @@ function FicheCarte({ f, enCours, onSigner, onContester }: { f: FicheVue; enCour
       {/* Ni pastille de statut ni intitulés de rubrique : l'onglet actif dit déjà « à signer / contestées / signées ». Le
           contenu traité est posé sur un fond doux, comme une note, pour se distinguer de l'en-tête. */}
       <View style={styles.corps}>
-        <View style={styles.note}>
-          <Text style={styles.contenu} numberOfLines={ouvert ? undefined : 3}>
-            {f.contenuTraite}
-          </Text>
-        </View>
-
-        {chapitres.length > 0 && (
-          <>
-            <View style={[styles.chapitres, { marginTop: 10 }]}>
-              {chapitres.map((c) => (
-                <Pastille key={c.id} texte={c.titre} ton="neutre" icone="bookmark-outline" />
-              ))}
-              {!ouvert && f.chapitres.length > chapitres.length && <Pastille texte={`+${f.chapitres.length - chapitres.length}`} ton="neutre" />}
-            </View>
-          </>
+        {contenus.length > 0 && (
+          <View style={styles.contenus}>
+            {contenus.map((c) => (
+              <Pastille key={c.id} texte={c.titre} ton="neutre" icone="bookmark-outline" />
+            ))}
+            {!ouvert && cites.length > contenus.length && <Pastille texte={`+${cites.length - contenus.length}`} ton="neutre" />}
+          </View>
         )}
+
+        {texteLibre ? (
+          <View style={[styles.note, contenus.length > 0 && { marginTop: 10 }]}>
+            <Text style={styles.contenu} numberOfLines={ouvert ? undefined : 3}>
+              {texteLibre}
+            </Text>
+          </View>
+        ) : null}
 
         {ouvert && f.remarques ? (
           <>
@@ -118,7 +122,7 @@ function FicheCarte({ f, enCours, onSigner, onContester }: { f: FicheVue; enCour
         </Text>
       </View>
 
-      {f.statutSignature === "signe" && f.signature && <BlocSignature signature={f.signature} nom={f.signataire.nom} date={f.dateSignature} reference={f.referenceSignature} />}
+      {f.statutSignature === "signe" && f.signature && <BlocSignature signature={f.signature} nom={signataireDe(f).nom} date={f.dateSignature} reference={f.referenceSignature} />}
 
       {f.statutSignature === "conteste" && f.motifContestation && (
         <View style={styles.motif}>
@@ -282,7 +286,7 @@ const styles = StyleSheet.create({
   remarques: { backgroundColor: colors.warningSoft, borderRadius: radius.md, padding: 12, marginTop: 10, gap: 4 },
   etiquette: { fontFamily: fontFamily.bodyBold, fontSize: 10.5, color: colors.warningInk, textTransform: "uppercase", letterSpacing: 0.7 },
   contenu: { fontFamily: fontFamily.body, fontSize: 14, color: colors.ink, lineHeight: 20 },
-  chapitres: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  contenus: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   plus: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", marginTop: 10 },
   plusTexte: { fontFamily: fontFamily.bodySemiBold, fontSize: 13, color: colors.primary },
   pied: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 12 },

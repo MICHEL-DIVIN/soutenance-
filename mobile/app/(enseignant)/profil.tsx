@@ -12,7 +12,7 @@ import { StudentIDCard } from "@/components/StudentIDCard";
 import { api, useApi } from "@/lib/api";
 import { useAvatar } from "@/lib/avatar";
 import { dateISO } from "@/lib/dates";
-import { debutPeriodeTousCycles } from "@/lib/lmd";
+import { debutPeriodeTousNiveaux } from "@/lib/lmd";
 import { fermerSession, useSession } from "@/lib/session";
 import { retirerPush } from "@/lib/push";
 import { confirmerDeconnexion } from "@/lib/confirmerDeconnexion";
@@ -36,8 +36,8 @@ export default function ProfilEnseignant() {
   const { donnees: notifications } = useApi<Notification[]>("notifications");
   const nonLues = (notifications ?? []).filter((n) => !n.lue).length;
   const { donnees: referentiel } = useApi<Referentiel>("referentiel");
-  // Un enseignant peut assurer des UE de licence ET de master, deux calendriers distincts - voir lib/lmd.ts.
-  const debutPeriode = referentiel ? debutPeriodeTousCycles(referentiel) : undefined;
+  // Un enseignant peut assurer des ECUE de plusieurs niveaux, aux semestres datés différemment : voir lib/lmd.ts.
+  const debutPeriode = referentiel ? debutPeriodeTousNiveaux(referentiel) : undefined;
   const { donnees: effectuees } = useApi<SeanceVue[]>(debutPeriode ? `seances?du=${debutPeriode}&au=${dateISO()}&statut=effectuee` : null);
 
   if (!profil) return null;

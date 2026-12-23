@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMouvementReduit } from "@/components/Animations";
 import { Fleche } from "@/components/Pagination";
 import { Pastille } from "@/components/Ui";
+import { contenusDeFiche, texteLibreDeFiche } from "@/lib/contenus";
 import { formatCourt, formatJour } from "@/lib/dates";
 import type { CahierEntree } from "@/lib/types";
 import { colors } from "@/theme/colors";
@@ -170,7 +171,7 @@ export function CahierLivre({ entrees }: { entrees: CahierEntree[] }) {
   );
 }
 
-/** Une feuille : en-tête (date, matière, chapitres), puis la zone à lignes où s'écrit le contenu traité. */
+/** Une feuille : en-tête (date, matière, contenus notionnels), puis la zone à lignes où s'écrit le contenu traité. */
 function Page({ entree, numero, total, hauteur, memoire }: { entree: CahierEntree; numero: number; total: number; hauteur: number; memoire: Record<string, number> }) {
   const { seance, fiche } = entree;
   const defilement = useRef<ScrollViewInstance>(null);
@@ -195,9 +196,9 @@ function Page({ entree, numero, total, hauteur, memoire }: { entree: CahierEntre
         <Text style={styles.meta} numberOfLines={1}>
           {seance.ue.code} · {seance.enseignant.nom} · {seance.heureDebut}–{seance.heureFin}
         </Text>
-        {fiche && fiche.chapitres.length > 0 && (
-          <View style={styles.chapitres}>
-            {fiche.chapitres.map((c) => (
+        {fiche && contenusDeFiche(fiche).length > 0 && (
+          <View style={styles.contenus}>
+            {contenusDeFiche(fiche).map((c) => (
               <Pastille key={c.id} texte={c.titre} ton="primary" icone="bookmark-outline" />
             ))}
           </View>
@@ -229,7 +230,7 @@ function Page({ entree, numero, total, hauteur, memoire }: { entree: CahierEntre
         >
           {fiche ? (
             <>
-              <Text style={styles.texte}>{fiche.contenuTraite}</Text>
+              {texteLibreDeFiche(fiche) ? <Text style={styles.texte}>{texteLibreDeFiche(fiche)}</Text> : null}
               {fiche.remarques ? <Text style={[styles.texte, styles.remarque]}>Remarque : {fiche.remarques}</Text> : null}
               {fiche.dateSignature ? (
                 <View style={styles.cachet}>
@@ -266,7 +267,7 @@ const styles = StyleSheet.create({
   date: { fontFamily: fontFamily.bodySemiBold, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", color: colors.primary },
   ue: { fontFamily: fontFamily.bodyBold, fontSize: 19, color: colors.ink, letterSpacing: -0.3, lineHeight: 24, marginTop: 4 },
   meta: { fontFamily: fontFamily.body, fontSize: 12.5, color: colors.inkSecondary, marginTop: 4 },
-  chapitres: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
+  contenus: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
 
   zoneLignes: { flex: 1, overflow: "hidden", borderTopWidth: 1.5, borderTopColor: LIGNE },
   ligne: { height: INTERLIGNE, borderBottomWidth: 1, borderBottomColor: LIGNE },

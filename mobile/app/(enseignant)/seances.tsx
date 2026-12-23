@@ -39,7 +39,7 @@ export default function MesClassesScreen() {
     .filter((s) => s.enseignant.id === profil.id && estAFaire(s))
     .sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut));
   const maintenant = aFaire.find((s) => s.statut === "en_cours") ?? aFaire.find((s) => peutDemarrer(s));
-  const duJour = (seances ?? []).filter((s) => s.date === aujourdhui && s.statut !== "annulee" && s.statut !== "reportee").length;
+  const duJour = (seances ?? []).filter((s) => s.date === aujourdhui && s.statut !== "annulee").length;
 
   return (
     <Ecran onRefresh={() => Promise.all([rechargerUes(), recharger()])}>

@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Button } from "@/components/Button";
 import { Pastille, PastilleSeance, PastilleSignature } from "@/components/Ui";
-import { formatCourt, peutDemarrer } from "@/lib/dates";
+import { peutDemarrer } from "@/lib/dates";
 import type { IoniconName } from "@/lib/icons";
 import type { SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
@@ -70,11 +70,6 @@ export function SeanceLigne({
           </View>
 
           {s.remplacant && <Text style={styles.alerte}>{assureeParAutre ? `Assurée par ${s.remplacant.nom}` : `Vous remplacez ${s.titulaire.nom}`}</Text>}
-          {s.reporteeVers && (
-            <Text style={styles.alerte}>
-              Reportée au {formatCourt(s.reporteeVers.date)} à {s.reporteeVers.heureDebut}
-            </Text>
-          )}
 
           {effectuee && taux !== null && (
             <View style={styles.presence}>
