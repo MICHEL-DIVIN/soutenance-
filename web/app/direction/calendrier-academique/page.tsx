@@ -2,31 +2,16 @@
 
 import { libelleNumero, semestresDates, type SemestreDate } from "@/lib/lmd";
 import { useState } from "react";
-import { CalendarOff, CalendarRange, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarRange, Pencil, Plus, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Alerte, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
 import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { useConfirmation } from "@/components/ui/Confirmation";
 import { api, messageErreur, useReferentiel } from "@/lib/client/api";
-import { LIBELLE_TYPE_EVENEMENT, TYPES_EVENEMENT_ACADEMIQUE, TYPES_SUSPENDANT_COURS, type TypeEvenementAcademique } from "@/lib/domain";
 import { formatDateCourte, formatDateLongue, parseDate } from "@/lib/dates";
-import type { AnneeAcademique, EvenementAcademique } from "@/lib/domain";
+import type { AnneeAcademique } from "@/lib/domain";
 
-const TONE_TYPE: Record<TypeEvenementAcademique, BadgeTone> = {
-  conge: "info",
-  session_examens: "warning",
-  session_rattrapage: "danger",
-  soutenances: "accent",
-  conseil_pedagogique: "neutral",
-  concours_entree: "success",
-  resultats: "info",
-  autre: "neutral",
-};
-
-type Form = { anneeId: string; type: TypeEvenementAcademique; libelle: string; dateDebut: string; dateFin: string; semestresConcernes: "" | "impairs" | "pairs" };
-type Edition = { id?: string; valeurs: Form };
 /** Nouvelle année : ses dates, et celles des semestres impairs (S1, S3…) et pairs (S2, S4…) qui en découlent. */
 type ValeursAnnee = { libelle: string; dateDebut: string; dateFin: string; impairsDu: string; impairsAu: string; pairsDu: string; pairsAu: string };
 type EditionPeriode =
@@ -34,18 +19,6 @@ type EditionPeriode =
   | { type: "semestre"; id?: string; anneeId: string; valeurs: { semestreId: string; dateDebut: string; dateFin: string } };
 
 const ANNEE_VIDE: ValeursAnnee = { libelle: "", dateDebut: "", dateFin: "", impairsDu: "", impairsAu: "", pairsDu: "", pairsAu: "" };
-
-/** Couleur d'un événement sur la frise : les périodes sans cours ressortent, le reste reste discret. */
-const COULEUR_TYPE: Record<TypeEvenementAcademique, string> = {
-  conge: "var(--tone-blue)",
-  session_examens: "var(--tone-orange)",
-  session_rattrapage: "var(--tone-purple)",
-  soutenances: "var(--tone-teal)",
-  conseil_pedagogique: "var(--tone-green)",
-  concours_entree: "var(--tone-green)",
-  resultats: "var(--tone-teal)",
-  autre: "#94a3b8",
-};
 
 const MS_JOUR = 86_400_000;
 const jours = (du: string, au: string) => Math.round((parseDate(au).getTime() - parseDate(du).getTime()) / MS_JOUR);
@@ -57,8 +30,8 @@ function blocsDeType(semestres: SemestreDate[], type: "impair" | "pair") {
   return [...groupes.values()].map((liste) => ({ id: liste[0].id, libelle: liste.map((s) => s.libelle).join(" · "), dateDebut: liste[0].dateDebut, dateFin: liste[0].dateFin }));
 }
 
-/** Frise de l'année : une ligne pour les semestres impairs, une pour les pairs, une pour les événements, et le repère d'aujourd'hui. */
-function FriseAnnee({ annee, semestres, evenements, aujourdhui }: { annee: AnneeAcademique; semestres: SemestreDate[]; evenements: EvenementAcademique[]; aujourdhui: string }) {
+/** Frise de l'année : une ligne pour les semestres impairs, une pour les pairs, et le repère d'aujourd'hui. */
+function FriseAnnee({ annee, semestres, aujourdhui }: { annee: AnneeAcademique; semestres: SemestreDate[]; aujourdhui: string }) {
   const total = Math.max(1, jours(annee.dateDebut, annee.dateFin) + 1);
   const position = (du: string, au: string) => {
     const debut = du < annee.dateDebut ? annee.dateDebut : du;
@@ -108,27 +81,8 @@ function FriseAnnee({ annee, semestres, evenements, aujourdhui }: { annee: Annee
               </div>
             </div>
           ))}
-          <div className="flex items-center gap-3">
-            <span className="w-21 shrink-0 text-xs font-medium text-ink-muted">Événements</span>
-            <div className={`${ligne} flex-1`}>
-              {evenements.map((e) => (
-                <div
-                  key={e.id}
-                  title={`${e.libelle} · ${formatDateCourte(e.dateDebut)}${e.dateFin !== e.dateDebut ? ` → ${formatDateCourte(e.dateFin)}` : ""}`}
-                  className="absolute inset-y-1.5 rounded-md opacity-80"
-                  style={{ ...position(e.dateDebut, e.dateFin), backgroundColor: COULEUR_TYPE[e.type] }}
-                />
-              ))}
-              {dansAnnee && <span className="absolute inset-y-0 w-0.5 bg-danger" style={{ left: position(aujourdhui, aujourdhui).left }} title="Aujourd'hui" />}
-            </div>
-          </div>
         </div>
         <div className="ml-24 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-muted">
-          {(["conge", "session_examens", "session_rattrapage", "soutenances", "conseil_pedagogique"] as const).map((t) => (
-            <span key={t} className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COULEUR_TYPE[t] }} /> {LIBELLE_TYPE_EVENEMENT[t]}
-            </span>
-          ))}
           {dansAnnee && (
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-0.5 bg-danger" /> Aujourd&apos;hui
@@ -140,13 +94,12 @@ function FriseAnnee({ annee, semestres, evenements, aujourdhui }: { annee: Annee
   );
 }
 
-/** Calendrier académique : l'année, les dates de ses semestres S1 à S10 (qui bornent la génération des séances à la
- * publication) et ses événements : congés, sessions d'examens, conseils pédagogiques, soutenances, concours d'entrée. */
+/** Calendrier académique : l'année et les dates de ses semestres S1 à S10, qui bornent la génération des séances à la
+ * publication de l'emploi du temps. */
 export default function PageCalendrierAcademique() {
   const notifier = useToast();
   const confirmer = useConfirmation();
   const { referentiel, rafraichir } = useReferentiel();
-  const [edition, setEdition] = useState<Edition | null>(null);
   const [enCours, setEnCours] = useState(false);
   const [anneeChoisie, setAnneeChoisie] = useState("");
   const [editionPeriode, setEditionPeriode] = useState<EditionPeriode | null>(null);
@@ -210,46 +163,11 @@ export default function PageCalendrierAcademique() {
   };
   const nonOuverts = catalogue.filter((c) => !semestres.some((s) => s.semestreId === c.id));
 
-  const nouveau = () =>
-    setEdition({ valeurs: { anneeId: annee?.id ?? "", type: "conge", libelle: "", dateDebut: "", dateFin: "", semestresConcernes: "" } });
-
-  const enregistrer = async () => {
-    if (!edition) return;
-    setEnCours(true);
-    try {
-      const { semestresConcernes, ...reste } = edition.valeurs;
-      const corps = { ...reste, semestresConcernes: semestresConcernes || null };
-      const r = await api<{ seancesAnnulees: number }>(edition.id ? `evenements-academiques/${edition.id}` : "evenements-academiques", { methode: edition.id ? "PATCH" : "POST", corps });
-      notifier(`Événement ${edition.id ? "modifié" : "créé"}.` + (r.seancesAnnulees > 0 ? ` ${r.seancesAnnulees} séance(s) déjà générée(s) annulée(s) en conséquence.` : ""));
-      setEdition(null);
-      rafraichir();
-    } catch (e) {
-      notifier(messageErreur(e), "danger");
-    } finally {
-      setEnCours(false);
-    }
-  };
-
-  const supprimer = async (id: string) => {
-    try {
-      await api(`evenements-academiques/${id}`, { methode: "DELETE" });
-      notifier("Événement supprimé.");
-      rafraichir();
-    } catch (e) {
-      notifier(messageErreur(e), "danger");
-    }
-  };
-
-  const evenements = referentiel.evenementsAcademiques.filter((e) => e.anneeId === annee?.id).sort((a, b) => a.dateDebut.localeCompare(b.dateDebut));
-  // Sans congés ni examens saisis, la publication d'un semestre génère des séances toutes les semaines, vacances comprises.
-  const anneeAVenirOuEnCours = annee ? annee.dateFin >= referentiel.aujourdhui : false;
-  const manque = (["conge", "session_examens"] as const).filter((t) => !evenements.some((e) => e.type === t));
-
   return (
     <div>
       <PageHeader
         titre="Calendrier académique"
-        description="L'année académique, les dates de ses semestres et ses grandes dates. Les dates d'un semestre bornent ses séances : à sa publication (emploi du temps), une séance est créée chaque semaine, sauf les jours de congé ou d'examens saisis ici."
+        description="L'année académique et les dates de ses semestres. Les dates d'un semestre bornent ses séances : à sa publication (emploi du temps), une séance est créée chaque semaine."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {annees.length > 0 && (
@@ -263,11 +181,6 @@ export default function PageCalendrierAcademique() {
             <Bouton variante="secondaire" icone={<CalendarRange size={15} />} onClick={() => setEditionPeriode({ type: "annee", valeurs: ANNEE_VIDE })}>
               Nouvelle année
             </Bouton>
-            {annee && (
-              <Bouton icone={<Plus size={15} />} onClick={nouveau}>
-                Ajouter un événement
-              </Bouton>
-            )}
           </div>
         }
       />
@@ -331,141 +244,11 @@ export default function PageCalendrierAcademique() {
               </ul>
             )}
 
-            <FriseAnnee annee={annee} semestres={semestres} evenements={evenements} aujourdhui={referentiel.aujourdhui} />
+            <FriseAnnee annee={annee} semestres={semestres} aujourdhui={referentiel.aujourdhui} />
           </Card>
 
-          {anneeAVenirOuEnCours && semestres.length > 0 && manque.length > 0 && (
-            <div className="mb-6">
-              <Alerte ton="warning">
-                {manque.length === 2 ? "Aucun congé ni aucune session d'examens" : manque[0] === "conge" ? "Aucun congé" : "Aucune session d'examens"} saisi pour {annee.libelle} : à la publication d&apos;un
-                semestre, des séances seront générées aussi pendant ces périodes. Ajoutez-les ci-dessous avant de publier (les séances déjà générées sur ces dates sont annulées automatiquement).
-              </Alerte>
-            </div>
-          )}
-
-          <h2 className="mb-3 text-base font-semibold text-ink">Événements de l&apos;année</h2>
         </>
       )}
-      {!annee ? null : evenements.length === 0 ? (
-        <EtatVide icone={<CalendarOff size={20} />} titre="Aucun événement académique" texte="Ajoute la rentrée, les congés, les sessions d'examens..." />
-      ) : (
-        <Card className="overflow-x-auto p-0">
-          <table className="data-table table-cartes w-full min-w-[760px] text-sm">
-            <thead>
-              <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
-                <th className="px-5 py-3 font-medium">Période</th>
-                <th className="px-3 py-3 font-medium">Type</th>
-                <th className="px-3 py-3 font-medium">Événement</th>
-                <th className="px-3 py-3 font-medium">Concerne</th>
-                <th className="px-5 py-3 text-right font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {evenements.map((e) => (
-                <tr key={e.id} className="border-b border-line last:border-0">
-                  <td className="whitespace-nowrap px-5 py-3 text-ink-muted">
-                    {e.dateDebut === e.dateFin ? formatDateLongue(e.dateDebut) : `${formatDateLongue(e.dateDebut)} → ${formatDateLongue(e.dateFin)}`}
-                  </td>
-                  <td data-label="Type" className="px-3 py-3">
-                    <Badge tone={TONE_TYPE[e.type]}>{LIBELLE_TYPE_EVENEMENT[e.type]}</Badge>
-                  </td>
-                  <td data-label="Événement" className="px-3 py-3 font-medium text-ink">
-                    {e.libelle}
-                    {TYPES_SUSPENDANT_COURS.includes(e.type) && <span className="ml-2 text-xs font-normal text-danger">· suspend les cours</span>}
-                  </td>
-                  <td data-label="Concerne" className="px-3 py-3 text-ink-muted">{e.semestresConcernes === "impairs" ? "Semestres impairs (1,3,5)" : e.semestresConcernes === "pairs" ? "Semestres pairs (2,4,6)" : "Tout le monde"}</td>
-                  <td className="px-5 py-3">
-                    <div className="flex justify-end gap-1.5">
-                      <Bouton
-                        taille="sm"
-                        variante="fantome"
-                        icone={<Pencil size={13} />}
-                        aria-label="Modifier"
-                        onClick={() =>
-                          setEdition({
-                            id: e.id,
-                            valeurs: { anneeId: e.anneeId, type: e.type, libelle: e.libelle, dateDebut: e.dateDebut, dateFin: e.dateFin, semestresConcernes: e.semestresConcernes ?? "" },
-                          })
-                        }
-                      />
-                      <Bouton
-                        taille="sm"
-                        variante="fantome"
-                        icone={<Trash2 size={13} />}
-                        aria-label="Supprimer"
-                        onClick={async () => {
-                          const ok = await confirmer({
-                            titre: "Supprimer cet événement ?",
-                            texte: <>« {e.libelle} » sera retiré du calendrier académique. Cette action est définitive.</>,
-                            bouton: "Supprimer",
-                            danger: true,
-                          });
-                          if (ok) supprimer(e.id);
-                        }}
-                      />
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
-
-      <Modal open={edition !== null} onClose={() => setEdition(null)} title={edition?.id ? "Modifier l'événement" : "Ajouter un événement"}>
-        {edition && (
-          <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <FormField label="Année académique">
-                  <Select value={edition.valeurs.anneeId} onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, anneeId: v } })} options={referentiel.annees.map((a) => ({ value: a.id, label: a.libelle }))} />
-                </FormField>
-              </div>
-              <FormField label="Type">
-                <Select
-                  value={edition.valeurs.type}
-                  onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, type: v as TypeEvenementAcademique } })}
-                  options={TYPES_EVENEMENT_ACADEMIQUE.map((t) => ({ value: t, label: LIBELLE_TYPE_EVENEMENT[t] }))}
-                />
-              </FormField>
-              <FormField label="Concerne">
-                <Select
-                  value={edition.valeurs.semestresConcernes}
-                  onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, semestresConcernes: v as Form["semestresConcernes"] } })}
-                  options={[
-                    { value: "", label: "Tout le monde" },
-                    { value: "impairs", label: "Semestres impairs (1, 3, 5)" },
-                    { value: "pairs", label: "Semestres pairs (2, 4, 6)" },
-                  ]}
-                />
-              </FormField>
-              <div className="sm:col-span-2">
-                <FormField label="Libellé">
-                  <input className={inputClasses} value={edition.valeurs.libelle} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, libelle: e.target.value } })} placeholder="Congés de Noël" />
-                </FormField>
-              </div>
-              <FormField label="Début">
-                <input type="date" className={inputClasses} value={edition.valeurs.dateDebut} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, dateDebut: e.target.value } })} />
-              </FormField>
-              <FormField label="Fin">
-                <input type="date" className={inputClasses} value={edition.valeurs.dateFin} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, dateFin: e.target.value } })} />
-              </FormField>
-            </div>
-            {TYPES_SUSPENDANT_COURS.includes(edition.valeurs.type) && (
-              <p className="mt-3 text-xs text-ink-muted">Ce type d&apos;événement suspend les cours des classes concernées pendant la période indiquée.</p>
-            )}
-            <ModalFooter>
-              <Bouton variante="secondaire" onClick={() => setEdition(null)}>
-                Annuler
-              </Bouton>
-              <Bouton chargement={enCours} onClick={enregistrer}>
-                Enregistrer
-              </Bouton>
-            </ModalFooter>
-          </>
-        )}
-      </Modal>
-
       <Modal
         open={editionPeriode !== null}
         onClose={() => setEditionPeriode(null)}

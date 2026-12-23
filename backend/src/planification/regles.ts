@@ -1,6 +1,6 @@
 /** Porte `anneeCourante`/`semestreCourant` de `lib/server/regles.ts` - logique pure, aucune dépendance DB. */
 
-import type { PariteSemestre, TypeSemestre } from "./entities/enums.js";
+import type { TypeSemestre } from "./entities/enums.js";
 
 type Periode = { id: string; dateDebut: string; dateFin: string };
 
@@ -111,17 +111,6 @@ export function ordreNiveauDuSemestre(numero: number): number {
 /** Type d'un semestre selon son numéro : impair (S1, S3…) ou pair (S2, S4…). */
 export function typeDuSemestre(numero: number): TypeSemestre {
   return numero % 2 === 1 ? "impair" : "pair";
-}
-
-/** Une session d'examens/rattrapage/résultats déclarée « semestres impairs » ou « pairs » (comme au CFI-CIRAS) ne
- * concerne QUE les séances d'un semestre de cette parité (les événements `null`, ex. congé, s'appliquent à tous). */
-export function pariteDuSemestre(numero: number): PariteSemestre {
-  return numero % 2 === 1 ? "impairs" : "pairs";
-}
-
-/** Un événement du calendrier académique concerne-t-il un semestre de ce numéro ? */
-export function evenementConcerneSemestre(semestresConcernes: PariteSemestre | null, numero: number): boolean {
-  return semestresConcernes === null || semestresConcernes === pariteDuSemestre(numero);
 }
 
 /** Niveau, semestre et parcours réduits à ce que les règles de cohérence lisent. */

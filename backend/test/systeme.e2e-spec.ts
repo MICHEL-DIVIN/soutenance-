@@ -244,8 +244,8 @@ describe("Administrateur : gestion du système (e2e)", () => {
 
     // La division des affaires pédagogiques ne peut plus rien écrire sur l'année archivée.
     const annee = (annees.body as { id: string; dateDebut: string }[]).find((a) => a.id === passee)!;
-    const evenement = { anneeId: passee, type: "conge", libelle: "Congé E2E", dateDebut: annee.dateDebut, dateFin: annee.dateDebut };
-    const refus = await http().post("/evenements-academiques").set("Cookie", cookieDirection).send(evenement).expect(409);
+    const semestre = { semestreId: "sem_S9", dateDebut: annee.dateDebut, dateFin: annee.dateDebut };
+    const refus = await http().post(`/annees/${passee}/semestres`).set("Cookie", cookieDirection).send(semestre).expect(409);
     expect(refus.body.erreur).toMatch(/archivée/);
     await http().patch(`/annees/${passee}`).set("Cookie", cookieDirection).send({ libelle: "Renommée" }).expect(409);
   });

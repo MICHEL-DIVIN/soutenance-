@@ -183,30 +183,6 @@ export class AvisPushService {
     });
   }
 
-  /** Un congé ou une session d'examens a annulé des séances déjà générées - un seul message par personne. */
-  seancesSuspendues(seanceIds: string[], libelleEvenement: string): Promise<void> {
-    return this.sansErreur("séances suspendues", async () => {
-      if (seanceIds.length === 0) return;
-      const seances = await this.seances.find({ where: { id: In(seanceIds) }, relations: RELATIONS });
-      const parPersonne = new Map<string, { nombre: number; lien: string }>();
-      const compter = (id: string, lien: string) => parPersonne.set(id, { nombre: (parPersonne.get(id)?.nombre ?? 0) + 1, lien });
-      for (const s of seances) {
-        for (const e of await this.etudiantsDe(s)) compter(e, "/etudiant/emploi-du-temps");
-        for (const e of this.enseignantsDe(s)) compter(e, "/enseignant/seances");
-      }
-      await Promise.all(
-        [...parPersonne].map(([id, { nombre, lien }]) =>
-          this.envoyer([id], {
-            titre: "Séances annulées",
-            corps: `${libelleEvenement} : ${nombre} séance${nombre > 1 ? "s" : ""} de votre emploi du temps ${nombre > 1 ? "sont annulées" : "est annulée"}.`,
-            lien,
-            type: "SEANCES_SUSPENDUES",
-          }),
-        ),
-      );
-    });
-  }
-
   // --- Rappels du soir (voir RappelsService) ---
 
   /** Au délégué et au sous-délégué en exercice : les séances effectuées aujourd'hui dans leur classe qui n'ont

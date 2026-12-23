@@ -17,7 +17,6 @@ import { SalleEntity } from "./entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "./entities/annee-academique.entity.js";
 import { EmploiDuTempsEntity } from "./entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "./entities/seance.entity.js";
-import { EvenementAcademiqueEntity } from "./entities/evenement-academique.entity.js";
 import { InscriptionEntity } from "../dossier/entities/inscription.entity.js";
 import { PresenceEntity } from "../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
@@ -28,7 +27,6 @@ import { SeancesService } from "./services/seances.service.js";
 import { ChargeService } from "./services/charge.service.js";
 import { SeanceVueService } from "./services/seance-vue.service.js";
 import { PublicationService } from "./services/publication.service.js";
-import { EvenementsAcademiquesService } from "./services/evenements-academiques.service.js";
 import { ReferentielController } from "./referentiel.controller.js";
 import { StructureController } from "./structure.controller.js";
 import { ClassesSallesController } from "./classes-salles.controller.js";
@@ -36,7 +34,6 @@ import { CreneauxController } from "./creneaux.controller.js";
 import { SemestresController } from "./semestres.controller.js";
 import { SeancesController } from "./seances.controller.js";
 import { ChargeController } from "./charge.controller.js";
-import { EvenementsAcademiquesController } from "./evenements-academiques.controller.js";
 import { AffectationsController } from "./affectations.controller.js";
 import { AffectationsService } from "./services/affectations.service.js";
 
@@ -68,15 +65,14 @@ import { AffectationsService } from "./services/affectations.service.js";
       AnneeAcademiqueEntity,
       EmploiDuTempsEntity,
       SeanceEntity,
-      EvenementAcademiqueEntity,
       InscriptionEntity,
       PresenceEntity,
       FicheDeCoursEntity,
       ContenuNotionnelEntity,
     ]),
   ],
-  controllers: [ReferentielController, StructureController, ClassesSallesController, CreneauxController, SemestresController, SeancesController, ChargeController, EvenementsAcademiquesController, AffectationsController],
-  providers: [ReferentielService, StructureService, CreneauxService, SeancesService, ChargeService, SeanceVueService, PublicationService, EvenementsAcademiquesService, AffectationsService],
+  controllers: [ReferentielController, StructureController, ClassesSallesController, CreneauxController, SemestresController, SeancesController, ChargeController, AffectationsController],
+  providers: [ReferentielService, StructureService, CreneauxService, SeancesService, ChargeService, SeanceVueService, PublicationService, AffectationsService],
   exports: [TypeOrmModule, SeancesService, CreneauxService, SeanceVueService, PublicationService],
 })
 export class PlanificationModule {}

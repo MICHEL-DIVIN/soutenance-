@@ -99,36 +99,6 @@ export type ContenuNotionnel = {
 
 export type AnneeAcademique = { id: string; libelle: string; dateDebut: string; dateFin: string };
 
-/** Calendrier académique institutionnel (congés, sessions d'examens, conseils pédagogiques,
- * soutenances, concours d'entrée...), distinct de l'emploi du temps par classe. */
-export const TYPES_EVENEMENT_ACADEMIQUE = ["conge", "session_examens", "session_rattrapage", "soutenances", "conseil_pedagogique", "concours_entree", "resultats", "autre"] as const;
-export type TypeEvenementAcademique = (typeof TYPES_EVENEMENT_ACADEMIQUE)[number];
-export const LIBELLE_TYPE_EVENEMENT: Record<TypeEvenementAcademique, string> = {
-  conge: "Congé",
-  session_examens: "Session d'examens",
-  session_rattrapage: "Session de rattrapage",
-  soutenances: "Soutenances",
-  conseil_pedagogique: "Conseil pédagogique",
-  concours_entree: "Concours d'entrée",
-  resultats: "Publication des résultats",
-  autre: "Autre",
-};
-/** Un congé ou une session d'examens/rattrapage suspend les cours des classes concernées ; les autres types
- * sont informatifs. Dérivé du type, jamais stocké séparément - voir `enums.ts` côté backend. */
-export const TYPES_SUSPENDANT_COURS: readonly TypeEvenementAcademique[] = ["conge", "session_examens", "session_rattrapage"];
-
-export type PariteSemestre = "impairs" | "pairs";
-export type EvenementAcademique = {
-  id: string;
-  anneeId: string;
-  type: TypeEvenementAcademique;
-  libelle: string;
-  dateDebut: string;
-  dateFin: string;
-  /** `null` = concerne tout le monde (congé, conseil pédagogique, concours...). */
-  semestresConcernes: PariteSemestre | null;
-};
-
 export type StatutInscription = "actif" | "redoublant" | "transfere" | "abandonne";
 export type Inscription = {
   id: string;

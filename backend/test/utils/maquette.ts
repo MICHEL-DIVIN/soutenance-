@@ -130,7 +130,6 @@ export async function supprimerMaquettes(q: Requete, maquettes: Maquette[]): Pro
   await q(`DELETE FROM "ues" WHERE "id" = ANY($1)`, [ues]);
   await q(`DELETE FROM "unites_enseignement" WHERE "id" = ANY($1)`, [maquettes.map((m) => m.uniteId)]);
   await q(`DELETE FROM "classes" WHERE "id" = ANY($1)`, [classes]);
-  await q(`DELETE FROM "evenements_academiques" WHERE "anneeId" = ANY($1)`, [annees]);
   await q(`DELETE FROM "semestres_annees" WHERE "anneeId" = ANY($1) OR "id" = ANY($2)`, [annees, maquettes.filter((m) => m.semestreAnneeCree).map((m) => m.semestreAnneeId)]);
   await q(`DELETE FROM "annees_academiques" WHERE "id" = ANY($1)`, [annees]);
   await q(`DELETE FROM "parcours_niveaux" WHERE "parcoursId" = ANY($1)`, [maquettes.map((m) => m.parcoursId)]);

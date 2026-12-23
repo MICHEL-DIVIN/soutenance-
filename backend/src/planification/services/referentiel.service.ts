@@ -13,7 +13,6 @@ import { UeEntity } from "../entities/ue.entity.js";
 import { UniteEnseignementEntity } from "../entities/unite-enseignement.entity.js";
 import { SalleEntity } from "../entities/salle.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
-import { EvenementAcademiqueEntity } from "../entities/evenement-academique.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { periodeCourante } from "../regles.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
@@ -41,13 +40,12 @@ export class ReferentielService {
     @InjectRepository(UniteEnseignementEntity) private readonly unites: Repository<UniteEnseignementEntity>,
     @InjectRepository(SalleEntity) private readonly salles: Repository<SalleEntity>,
     @InjectRepository(EnseignantEntity) private readonly enseignants: Repository<EnseignantEntity>,
-    @InjectRepository(EvenementAcademiqueEntity) private readonly evenementsAcademiques: Repository<EvenementAcademiqueEntity>,
     @InjectRepository(ContenuNotionnelEntity) private readonly contenus: Repository<ContenuNotionnelEntity>,
   ) {}
 
   async obtenir() {
     const maintenant = dateDuJour();
-    const [cycles, filieres, parcours, couvertures, niveaux, semestres, semestresAnnees, annees, classes, unites, ues, salles, enseignants, evenementsAcademiques, contenus] = await Promise.all([
+    const [cycles, filieres, parcours, couvertures, niveaux, semestres, semestresAnnees, annees, classes, unites, ues, salles, enseignants, contenus] = await Promise.all([
       this.cycles.find({ order: { nom: "ASC" } }),
       this.filieres.find({ order: { nom: "ASC" } }),
       this.parcours.find({ order: { nom: "ASC" } }),
@@ -62,7 +60,6 @@ export class ReferentielService {
       this.salles.find({ order: { nom: "ASC" } }),
       // Tri en mémoire : `nom` est chiffré au repos sur UtilisateurEntity, pas de ORDER BY SQL possible dessus.
       this.enseignants.find().then((l) => l.sort((a, b) => a.nom.localeCompare(b.nom))),
-      this.evenementsAcademiques.find({ order: { dateDebut: "ASC" } }),
       listerContenusNotionnels(this.contenus),
     ]);
 
@@ -86,7 +83,6 @@ export class ReferentielService {
       classes,
       salles,
       enseignants: enseignants.map((e) => ({ id: e.id, nom: e.nom, prenom: e.prenom, specialite: e.specialite })),
-      evenementsAcademiques,
       anneeCouranteId: periodeCourante(annees, maintenant)?.id ?? null,
       /** Semestre d'année (`semestres_annees.id`) en cours, ou à défaut le prochain ; le premier par numéro s'il y en a plusieurs. */
       semestreCourantId: courants[0]?.id ?? null,

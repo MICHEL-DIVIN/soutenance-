@@ -9,7 +9,8 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  * et se déroule dans le semestre de son UE (le créneau ne porte plus de semestre). Les chapitres deviennent les
  * contenus notionnels de l'ECUE ; une fiche cite les contenus traités par des lignes « • titre ». Le bureau désigne
  * une inscription ; la fiche est rédigée au titre d'un mandat (bureau), et sa signature revient au titulaire en
- * exercice (plus de `signataireId`). Le report de séance et les départements disparaissent.
+ * exercice (plus de `signataireId`). Le report de séance, les départements et les événements académiques
+ * (congés, examens) disparaissent.
  *
  * Conversion des données existantes, sans rien perdre en silence :
  *   - une filière par libellé de filière des classes et par cycle (licence si le niveau commence par L, sinon
@@ -246,6 +247,10 @@ export class RefonteModeleLmd1792022400000 implements MigrationInterface {
     await q.query(`DROP TABLE "fiches_chapitres"`);
     await q.query(`DROP TABLE "chapitres"`);
     await q.query(`DROP TABLE "departements"`);
+    // Le calendrier se limite aux années et à leurs semestres datés : plus d'événements académiques.
+    await q.query(`DROP TABLE "evenements_academiques"`);
+    await q.query(`DROP TYPE IF EXISTS "public"."type_evenement_academique"`);
+    await q.query(`DROP TYPE IF EXISTS "public"."parite_semestre"`);
 
     // ---------------------------------------------------------------- colonnes obligatoires, index et clés étrangères
     await q.query(`ALTER TABLE "classes" ALTER COLUMN "parcoursId" SET NOT NULL`);

@@ -5,15 +5,13 @@ import { SeanceEntity } from "../entities/seance.entity.js";
 import { SemestreAnneeEntity } from "../entities/semestre-annee.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
 import { UeEntity } from "../entities/ue.entity.js";
-import { EvenementAcademiqueEntity } from "../entities/evenement-academique.entity.js";
-import { suspendLesCours } from "../entities/enums.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { IntrouvableException } from "../../common/exceptions/domain-exception.js";
 import { exigerAnneeOuverte } from "../../systeme/annee-ouverte.js";
-import { compteDansLeVolume, dansValidite, datesDesSeances, dureeEnHeures, evenementConcerneSemestre, plafonnerAuVolume } from "../regles.js";
+import { compteDansLeVolume, dansValidite, datesDesSeances, dureeEnHeures, plafonnerAuVolume } from "../regles.js";
 import { catalogueSemestres } from "./semestres-annee.js";
 
-export type BilanPublication = { creneauxPublies: number; seancesCreees: number; datesSuspendues: number; horsVolume: number; libelle: string };
+export type BilanPublication = { creneauxPublies: number; seancesCreees: number; horsVolume: number; libelle: string };
 
 /**
  * Semestre.publier() : publication de l'emploi du temps d'un semestre d'une année (`semestres_annees`). Les créneaux
@@ -51,9 +49,6 @@ export class PublicationService {
       if (aPublier.length) await repoCreneaux.update({ id: In(aPublier) }, { statut: "publie" });
 
       const repoSeances = manager.getRepository(SeanceEntity);
-      const evenementsSuspendants = (await manager.getRepository(EvenementAcademiqueEntity).find({ where: { anneeId: periode.anneeId } }))
-        .filter((e) => suspendLesCours(e.type) && evenementConcerneSemestre(e.semestresConcernes, numero));
-      const suspendueA = (date: string) => evenementsSuspendants.some((e) => e.dateDebut <= date && date <= e.dateFin);
 
       const ueIds = [...new Set(tousLesCreneaux.map((c) => c.ueId))];
       const volumeParUe = new Map((ueIds.length ? await manager.getRepository(UeEntity).find({ where: { id: In(ueIds) } }) : []).map((u) => [u.id, u.volumeHoraire]));
@@ -62,7 +57,6 @@ export class PublicationService {
         : [];
 
       let seancesCreees = 0;
-      let datesSuspendues = 0;
       let horsVolume = 0;
 
       // Le volume horaire se consomme par ECUE et par classe, tous créneaux confondus (deux cours par semaine,
@@ -86,10 +80,6 @@ export class PublicationService {
           // Un créneau borné (changement d'enseignant) ne produit des séances que sur sa période de validité.
           for (const date of datesDesSeances(creneau.jour, periode.dateDebut, periode.dateFin)) {
             if (datesExistantes.has(date) || !dansValidite(creneau, date)) continue;
-            if (suspendueA(date)) {
-              datesSuspendues++;
-              continue;
-            }
             candidates.push({ creneau, date, heureDebut: creneau.heureDebut, heureFin: creneau.heureFin });
           }
         }
@@ -104,7 +94,7 @@ export class PublicationService {
         }
       }
 
-      return { creneauxPublies: aPublier.length, seancesCreees, datesSuspendues, horsVolume, libelle };
+      return { creneauxPublies: aPublier.length, seancesCreees, horsVolume, libelle };
     });
   }
 }

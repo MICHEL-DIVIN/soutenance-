@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chevauche, compteDansLeVolume, dansValidite, dureeEnHeures, plafonnerAuVolume, datesDesSeances, estNonAssuree, evenementConcerneSemestre, incoherenceClasseUe, incoherenceSemestresAnnee, ordreNiveauDuSemestre, pariteDuSemestre, periodesSeRecouvrent, typeDuSemestre, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
+import { chevauche, compteDansLeVolume, dansValidite, dureeEnHeures, plafonnerAuVolume, datesDesSeances, estNonAssuree, incoherenceClasseUe, incoherenceSemestresAnnee, ordreNiveauDuSemestre, periodesSeRecouvrent, typeDuSemestre, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
 
 const annees = [
   { id: "a2024", dateDebut: "2024-09-01", dateFin: "2025-07-31" },
@@ -89,17 +89,9 @@ describe("semestres du catalogue", () => {
     expect(ordreNiveauDuSemestre(9)).toBe(5);
     expect(ordreNiveauDuSemestre(10)).toBe(5);
   });
-  it("donne le type et la parité selon le numéro", () => {
+  it("donne le type selon le numéro", () => {
     expect(typeDuSemestre(1)).toBe("impair");
     expect(typeDuSemestre(8)).toBe("pair");
-    expect(pariteDuSemestre(7)).toBe("impairs");
-    expect(pariteDuSemestre(4)).toBe("pairs");
-  });
-  it("un événement sans parité concerne tous les semestres, sinon seulement ceux de sa parité", () => {
-    expect(evenementConcerneSemestre(null, 3)).toBe(true);
-    expect(evenementConcerneSemestre("impairs", 3)).toBe(true);
-    expect(evenementConcerneSemestre("pairs", 3)).toBe(false);
-    expect(evenementConcerneSemestre("pairs", 10)).toBe(true);
   });
 });
 

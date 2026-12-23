@@ -8,7 +8,6 @@ import type {
   Niveau,
   Parcours,
   SemestreAnnee,
-  EvenementAcademique,
   ModeValidation,
   Role,
   RoleBureau,
@@ -50,7 +49,6 @@ export type Referentiel = {
   contenus?: ContenuNotionnel[];
   salles: Salle[];
   enseignants: EnseignantRef[];
-  evenementsAcademiques: EvenementAcademique[];
   anneeCouranteId: string | null;
   /** Semestre de l'année en cours aujourd'hui (identifiant de semestres_annees), et tous ceux en cours. */
   semestreCourantId?: string | null;

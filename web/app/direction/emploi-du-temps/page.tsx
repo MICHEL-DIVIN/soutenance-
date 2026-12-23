@@ -165,11 +165,10 @@ export default function PageEmploiDuTempsDirection() {
     if (!semestreAnnee) return;
     setEnCours(true);
     try {
-      const r = await api<{ creneauxPublies: number; seancesCreees: number; datesSuspendues: number; horsVolume?: number }>(`semestres-annees/${semestreAnnee.id}/publication`, { methode: "POST" });
+      const r = await api<{ creneauxPublies: number; seancesCreees: number; horsVolume?: number }>(`semestres-annees/${semestreAnnee.id}/publication`, { methode: "POST" });
       const horsVolume = r.horsVolume ?? 0;
       notifier(
         `${r.creneauxPublies} créneau(x) publié(s), ${r.seancesCreees} séance(s) générée(s)` +
-          (r.datesSuspendues > 0 ? `, ${r.datesSuspendues} non générée(s) - congé(s)/session(s) d'examens du calendrier académique` : "") +
           (horsVolume > 0 ? `, ${horsVolume} non générée(s) car le volume horaire de l'ECUE est atteint` : "") +
           ".",
       );

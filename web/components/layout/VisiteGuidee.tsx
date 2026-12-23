@@ -42,7 +42,7 @@ const AIDE_PAGE: Record<string, string> = {
   "/direction/avancement": "Où en est chaque programme : les contenus notionnels prévus comparés aux fiches de cours signées.",
   "/direction/structure": "L'organisation LMD de l'école : cycles, filières, parcours et niveaux couverts ; les classes et les salles, créées par la scolarité, y sont consultables.",
   "/direction/ues": "Les UE d'un parcours et d'un semestre, les ECUE qu'elles regroupent, leurs contenus notionnels et l'enseignant titulaire de chaque ECUE.",
-  "/direction/calendrier-academique": "L'année, les dates de ses semestres et leur publication, puis les grandes dates : congés, examens, soutenances…",
+  "/direction/calendrier-academique": "L'année académique et les dates de ses semestres S1 à S10.",
   "/direction/emploi-du-temps": "Construire l'emploi du temps de chaque classe au brouillon, puis le publier en une fois.",
   "/direction/seances": "Agir sur une séance précise : l'annuler, changer de salle ou désigner un remplaçant.",
   "/direction/enseignants": "Les enseignants : ECUE assurés, charge horaire et disponibilités. Leurs comptes sont créés par l'administrateur.",
