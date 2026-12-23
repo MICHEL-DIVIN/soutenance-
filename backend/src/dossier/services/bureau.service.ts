@@ -2,17 +2,14 @@ import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { BureauDeClasseEntity, type RoleBureau } from "../entities/bureau-de-classe.entity.js";
+import { InscriptionEntity } from "../entities/inscription.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
-import { filtresDefinis } from "../../common/util/filtres.js";
 import type { CreerElectionDto } from "../dto/bureau.dto.js";
-import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
-import { ClasseEntity } from "../../planification/entities/classe.entity.js";
-import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
-import { InscriptionsService } from "./inscriptions.service.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { aujourdhui } from "../../common/util/dates.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { exigerAnneeOuverte } from "../../systeme/annee-ouverte.js";
+import { mandatActif, titulaireEnExercice } from "../mandat.js";
 
 const LIBELLE_ROLE: Record<RoleBureau, string> = { delegue: "délégué", sous_delegue: "sous-délégué" };
 
@@ -20,26 +17,23 @@ const LIBELLE_ROLE: Record<RoleBureau, string> = { delegue: "délégué", sous_d
 export class BureauService {
   constructor(
     @InjectRepository(BureauDeClasseEntity) private readonly bureaux: Repository<BureauDeClasseEntity>,
-    @InjectRepository(EtudiantEntity) private readonly etudiants: Repository<EtudiantEntity>,
-    @InjectRepository(ClasseEntity) private readonly classes: Repository<ClasseEntity>,
-    @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
-    private readonly inscriptions: InscriptionsService,
+    @InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>,
   ) {}
 
   /**
-   * CU7. L'élu est un ÉTUDIANT inscrit (actif ou redoublant) dans cette classe pour cette année ; la date
-   * d'élection tombe dans l'année et n'est pas dans le futur (une élection datée de demain évincerait dès
-   * aujourd'hui le délégué en place). Pas de doublon : une seule élection par rôle et par jour, pas de
-   * réélection du titulaire déjà en exercice, et le délégué ne peut pas être en même temps sous-délégué.
+   * Élection au bureau de classe, par la scolarité. L'élu est désigné par son inscription (active ou
+   * redoublant) : elle donne l'étudiant, la classe et l'année. La date d'élection tombe dans l'année et n'est pas
+   * dans le futur (une élection datée de demain évincerait dès aujourd'hui le délégué en place). Une seule
+   * élection par rôle et par jour dans la classe, pas de réélection du titulaire déjà en exercice, et le délégué
+   * ne peut pas être en même temps sous-délégué.
    */
   async creerElection(dto: CreerElectionDto) {
-    if (!(await this.classes.exists({ where: { id: dto.classeId } }))) throw new IntrouvableException("Classe introuvable.");
-    const annee = await this.annees.findOne({ where: { id: dto.anneeId } });
-    if (!annee) throw new IntrouvableException("Année académique introuvable.");
-    await exigerAnneeOuverte(this.annees.manager, annee.id);
-    if (!(await this.etudiants.exists({ where: { id: dto.etudiantId } }))) throw new IntrouvableException("Étudiant introuvable.");
-    if (!(await this.inscriptions.estInscrit(dto.etudiantId, dto.classeId, dto.anneeId))) {
-      throw new InvalideException("Cet étudiant n'est pas inscrit dans cette classe pour cette année.");
+    const inscription = await this.inscriptions.findOne({ where: { id: dto.inscriptionId }, relations: { annee: true } });
+    if (!inscription) throw new IntrouvableException("Inscription introuvable.");
+    const { annee, classeId, anneeId, etudiantId } = inscription;
+    await exigerAnneeOuverte(this.bureaux.manager, anneeId);
+    if (inscription.statut !== "actif" && inscription.statut !== "redoublant") {
+      throw new InvalideException("Seul un étudiant inscrit (actif ou redoublant) peut être élu au bureau de sa classe.");
     }
     if (dto.dateElection < annee.dateDebut || dto.dateElection > annee.dateFin) {
       throw new InvalideException(`La date d'élection doit tomber dans l'année « ${annee.libelle} » (${annee.dateDebut} → ${annee.dateFin}).`);
@@ -47,63 +41,71 @@ export class BureauService {
     if (dto.dateElection > aujourdhui()) throw new InvalideException("La date d'élection ne peut pas être dans le futur.");
 
     const role = LIBELLE_ROLE[dto.role];
-    const derniere = await this.bureaux.findOne({ where: { classeId: dto.classeId, anneeId: dto.anneeId, role: dto.role }, order: { dateElection: "DESC" } });
-    if (derniere?.etudiantId === dto.etudiantId) throw new ConflitException(`Cet étudiant est déjà ${role} en exercice de cette classe.`);
+    const derniere = await titulaireEnExercice(this.bureaux.manager, classeId, anneeId, dto.role);
+    if (derniere?.inscription.etudiantId === etudiantId) throw new ConflitException(`Cet étudiant est déjà ${role} en exercice de cette classe.`);
     if (derniere && derniere.dateElection >= dto.dateElection) {
       throw new ConflitException(`Une élection de ${role} du ${derniere.dateElection} existe déjà : une nouvelle élection doit être postérieure.`);
     }
     const autreRole: RoleBureau = dto.role === "delegue" ? "sous_delegue" : "delegue";
-    if ((await this.detenteurActuel(dto.classeId, dto.anneeId, autreRole)) === dto.etudiantId) {
+    const autre = await titulaireEnExercice(this.bureaux.manager, classeId, anneeId, autreRole);
+    if (autre?.inscription.etudiantId === etudiantId) {
       throw new ConflitException(`Cet étudiant est déjà ${LIBELLE_ROLE[autreRole]} de cette classe : un même étudiant ne cumule pas les deux mandats.`);
     }
 
     const cree = await avecContrainteFk(
-      () => this.bureaux.save(this.bureaux.create(Object.assign({ id: genererId("bur") }, dto))),
-      `Une élection de ${role} existe déjà à cette date pour cette classe.`,
+      () => this.bureaux.save(this.bureaux.create({ id: genererId("bur"), inscriptionId: inscription.id, role: dto.role, dateElection: dto.dateElection })),
+      `Une élection de ${role} existe déjà à cette date pour cet étudiant.`,
     );
-    const avecEtudiant = await this.bureaux.findOne({ where: { id: cree.id }, relations: { etudiant: true } });
-    return this.versVue(avecEtudiant as BureauDeClasseEntity);
+    const charge = await this.bureaux.findOne({ where: { id: cree.id }, relations: { inscription: { etudiant: true } } });
+    return this.versVue(charge as BureauDeClasseEntity, true);
   }
 
-  /** Porte `listerBureaux`/`MandatVue` de `lib/server/vues.ts` - « en exercice » = l'élection la plus
-   * récente pour ce (classe, année, rôle), voir `detenteurActuel`. */
+  /** Élections d'une classe et/ou d'une année (lues dans l'inscription de l'élu), la plus récente d'abord ;
+   * « en exercice » = l'élection la plus récente pour ce (classe, année, rôle). */
   async lister(classeId?: string, anneeId?: string) {
-    const bureaux = await this.bureaux.find({ where: filtresDefinis({ classeId, anneeId }), relations: { etudiant: true }, order: { dateElection: "DESC" } });
-    if (bureaux.length === 0) return [];
-    const enExercice = new Set<string>();
-    for (const cle of new Set(bureaux.map((b) => `${b.classeId}:${b.anneeId}:${b.role}`))) {
-      const [classe, annee, role] = cle.split(":");
-      const detenteur = bureaux.find((b) => b.classeId === classe && b.anneeId === annee && b.role === role);
-      if (detenteur) enExercice.add(detenteur.id);
-    }
-    return bureaux.map((b) => this.versVue(b, enExercice.has(b.id)));
+    const requete = this.bureaux
+      .createQueryBuilder("b")
+      .innerJoinAndSelect("b.inscription", "i")
+      .innerJoinAndSelect("i.etudiant", "e")
+      .orderBy('b."dateElection"', "DESC");
+    if (classeId) requete.andWhere('i."classeId" = :classeId', { classeId });
+    if (anneeId) requete.andWhere('i."anneeId" = :anneeId', { anneeId });
+    const bureaux = await requete.getMany();
+    const vus = new Set<string>();
+    return bureaux.map((b) => {
+      const cle = `${b.inscription.classeId}:${b.inscription.anneeId}:${b.role}`;
+      const enExercice = !vus.has(cle);
+      vus.add(cle);
+      return this.versVue(b, enExercice);
+    });
   }
 
-  private versVue(b: BureauDeClasseEntity, enExercice = false) {
+  private versVue(b: BureauDeClasseEntity, enExercice: boolean) {
+    const e = b.inscription.etudiant;
     return {
       id: b.id,
-      classeId: b.classeId,
-      anneeId: b.anneeId,
+      inscriptionId: b.inscriptionId,
+      classeId: b.inscription.classeId,
+      anneeId: b.inscription.anneeId,
       role: b.role,
       dateElection: b.dateElection,
-      etudiant: { id: b.etudiant.id, nom: b.etudiant.nom, prenom: b.etudiant.prenom, matricule: b.etudiant.matricule },
+      etudiant: { id: e.id, nom: e.nom, prenom: e.prenom, matricule: e.matricule },
       enExercice,
     };
   }
 
-  /** « En exercice » = l'élection la plus récente pour ce (classe, année, rôle) - jamais une suppression, une
-   * nouvelle élection supersède silencieusement la précédente. */
+  /** Étudiant titulaire en exercice d'un rôle pour une classe et une année, ou `null`. */
   async detenteurActuel(classeId: string, anneeId: string, role: RoleBureau): Promise<string | null> {
-    const election = await this.bureaux.findOne({ where: { classeId, anneeId, role }, order: { dateElection: "DESC" } });
-    return election?.etudiantId ?? null;
+    return (await titulaireEnExercice(this.bureaux.manager, classeId, anneeId, role))?.inscription.etudiantId ?? null;
   }
 
-  /** CU2 : un délégué OU un sous-délégué de sa classe actuelle peut soumettre la fiche de cours. */
+  /** Mandat (délégué ou sous-délégué) en exercice que l'étudiant détient dans cette classe pour cette année. */
+  mandatActif(etudiantId: string, classeId: string, anneeId: string): Promise<BureauDeClasseEntity | null> {
+    return mandatActif(this.bureaux.manager, etudiantId, classeId, anneeId);
+  }
+
+  /** Un délégué OU un sous-délégué de sa classe peut soumettre la fiche de cours. */
   async detientUnMandat(etudiantId: string, classeId: string, anneeId: string): Promise<boolean> {
-    const [delegue, sousDelegue] = await Promise.all([
-      this.detenteurActuel(classeId, anneeId, "delegue"),
-      this.detenteurActuel(classeId, anneeId, "sous_delegue"),
-    ]);
-    return delegue === etudiantId || sousDelegue === etudiantId;
+    return (await this.mandatActif(etudiantId, classeId, anneeId)) !== null;
   }
 }

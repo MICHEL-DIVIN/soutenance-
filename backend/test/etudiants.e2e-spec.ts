@@ -8,7 +8,6 @@ import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel
 import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
 import { EtudiantEntity } from "../src/identity/entities/etudiant.entity.js";
 import { ParentEntity } from "../src/identity/entities/parent.entity.js";
-import { DepartementEntity } from "../src/planification/entities/departement.entity.js";
 import { ClasseEntity } from "../src/planification/entities/classe.entity.js";
 import { AnneeAcademiqueEntity } from "../src/planification/entities/annee-academique.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
@@ -39,13 +38,12 @@ describe("Étudiants - dossier (e2e)", () => {
   let utilisateurs: Repository<UtilisateurEntity>;
   let etudiants: Repository<EtudiantEntity>;
   let parents: Repository<ParentEntity>;
-  let departements: Repository<DepartementEntity>;
   let classes: Repository<ClasseEntity>;
   let annees: Repository<AnneeAcademiqueEntity>;
   const idsUtilisateurs: string[] = [];
   const idsEtudiants: string[] = [];
   const idsParents: string[] = [];
-  let departementId: string;
+  const structure: { cycleId?: string; filiereId?: string; parcoursId?: string } = {};
   let classeId: string;
   let anneeId: string;
   let cookieScolarite: string;
@@ -74,17 +72,21 @@ describe("Étudiants - dossier (e2e)", () => {
     utilisateurs = dataSource.getRepository(UtilisateurEntity);
     etudiants = dataSource.getRepository(EtudiantEntity);
     parents = dataSource.getRepository(ParentEntity);
-    departements = dataSource.getRepository(DepartementEntity);
     classes = dataSource.getRepository(ClasseEntity);
     annees = dataSource.getRepository(AnneeAcademiqueEntity);
 
     const cookieDirection = await creerCompte("Direction");
-    const departement = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Test étudiants", code: `E2E-ETU-${Date.now()}` }).expect(201);
-    departementId = departement.body.id;
+    // Structure LMD (division des affaires pédagogiques) : cycle, filière, parcours qui couvre la Licence 1.
+    const marque = Date.now();
+    structure.cycleId = (await request(app.getHttpServer()).post("/cycles").set("Cookie", cookieDirection).send({ nom: `E2E-ETU cycle ${marque}` }).expect(201)).body.id;
+    structure.filiereId = (await request(app.getHttpServer()).post("/filieres").set("Cookie", cookieDirection)
+      .send({ nom: `E2E-ETU filière ${marque}`, code: `E2E-ETU-${marque}`, cycleId: structure.cycleId }).expect(201)).body.id;
+    structure.parcoursId = (await request(app.getHttpServer()).post("/parcours").set("Cookie", cookieDirection)
+      .send({ nom: "Tronc commun", troncCommun: true, filiereId: structure.filiereId, niveauIds: ["niv_L1"] }).expect(201)).body.id;
     const classe = await request(app.getHttpServer())
       .post("/classes")
       .set("Cookie", await sco())
-      .send({ codeMatricule: "LC", nom: "L1 Test", filiere: "GL", niveau: "L1", departementId })
+      .send({ codeMatricule: "LC", nom: "L1 Test", parcoursId: structure.parcoursId, niveauId: "niv_L1" })
       .expect(201);
     classeId = classe.body.id;
     const annee = await request(app.getHttpServer())
@@ -106,7 +108,9 @@ describe("Étudiants - dossier (e2e)", () => {
     if (idsParents.length > 0) await parents.delete(idsParents);
     if (anneeId) await annees.delete({ id: anneeId });
     if (classeId) await classes.delete({ id: classeId });
-    if (departementId) await departements.delete({ id: departementId });
+    if (structure.parcoursId) await dataSource.query('DELETE FROM "parcours" WHERE "id" = $1', [structure.parcoursId]);
+    if (structure.filiereId) await dataSource.query('DELETE FROM "filieres" WHERE "id" = $1', [structure.filiereId]);
+    if (structure.cycleId) await dataSource.query('DELETE FROM "cycles" WHERE "id" = $1', [structure.cycleId]);
     if (idsUtilisateurs.length > 0) await utilisateurs.delete(idsUtilisateurs);
     await app.close();
   });

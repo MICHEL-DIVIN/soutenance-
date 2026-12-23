@@ -20,7 +20,7 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   const idsUtilisateurs: string[] = [];
-  const nettoyage: { inscriptions: string[]; annees: string[]; classes: string[]; departements: string[] } = { inscriptions: [], annees: [], classes: [], departements: [] };
+  const nettoyage: { inscriptions: string[]; annees: string[]; classes: string[]; parcours: string[]; filieres: string[]; cycles: string[] } = { inscriptions: [], annees: [], classes: [], parcours: [], filieres: [], cycles: [] };
 
   let admin: AdministrateurEntity;
   let cookieAdmin: string;
@@ -62,7 +62,9 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
     if (nettoyage.inscriptions.length) await dataSource.query(`DELETE FROM "inscriptions" WHERE "id" = ANY($1)`, [nettoyage.inscriptions]);
     if (idsUtilisateurs.length) await utilisateurs.delete(idsUtilisateurs);
     if (nettoyage.classes.length) await dataSource.query(`DELETE FROM "classes" WHERE "id" = ANY($1)`, [nettoyage.classes]);
-    if (nettoyage.departements.length) await dataSource.query(`DELETE FROM "departements" WHERE "id" = ANY($1)`, [nettoyage.departements]);
+    if (nettoyage.parcours.length) await dataSource.query(`DELETE FROM "parcours" WHERE "id" = ANY($1)`, [nettoyage.parcours]);
+    if (nettoyage.filieres.length) await dataSource.query(`DELETE FROM "filieres" WHERE "id" = ANY($1)`, [nettoyage.filieres]);
+    if (nettoyage.cycles.length) await dataSource.query(`DELETE FROM "cycles" WHERE "id" = ANY($1)`, [nettoyage.cycles]);
     if (nettoyage.annees.length) await dataSource.query(`DELETE FROM "annees_academiques" WHERE "id" = ANY($1)`, [nettoyage.annees]);
     await app.close();
   });
@@ -79,8 +81,9 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
 
     it("n'a aucun droit sur le métier (étudiants, emploi du temps, séances)", async () => {
       await http().get("/etudiants").set("Cookie", cookieAdmin).expect(403);
-      await http().get("/enseignants").set("Cookie", cookieAdmin).expect(403);
-      await http().post("/departements").set("Cookie", cookieAdmin).send({ nom: "Interdit" }).expect(403);
+      // Les comptes enseignants relèvent de l'administrateur (il les crée) ; la structure académique, non.
+      await http().get("/enseignants").set("Cookie", cookieAdmin).expect(200);
+      await http().post("/cycles").set("Cookie", cookieAdmin).send({ nom: "Interdit" }).expect(403);
     });
 
     it("les autres rôles n'ont pas accès à l'administration", async () => {
@@ -164,11 +167,19 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
       // Années très loin dans le passé et dans le futur : jamais en chevauchement avec les vraies années de la base.
       const passe = 1900 + randomInt(0, 80);
       const futur = 2100 + randomInt(0, 80);
-      const departementId = genererId("dep");
-      await dataSource.query(`INSERT INTO "departements" ("id", "nom", "code") VALUES ($1, $2, $3)`, [departementId, `Exp ${suffixe()}`, `EXP${randomInt(0, 99999)}`]);
-      nettoyage.departements.push(departementId);
+      // Structure LMD minimale : cycle, filière, parcours qui couvre la Licence 1 (catalogue fixe « niv_L1 »).
+      const cycleId = genererId("cyc");
+      await dataSource.query(`INSERT INTO "cycles" ("id", "nom") VALUES ($1, $2)`, [cycleId, `Exp ${suffixe()}`]);
+      nettoyage.cycles.push(cycleId);
+      const filiereId = genererId("fil");
+      await dataSource.query(`INSERT INTO "filieres" ("id", "nom", "code", "cycleId") VALUES ($1, $2, $3, $4)`, [filiereId, `Exp ${suffixe()}`, `EXP${randomInt(0, 99999)}`, cycleId]);
+      nettoyage.filieres.push(filiereId);
+      const parcoursId = genererId("par");
+      await dataSource.query(`INSERT INTO "parcours" ("id", "nom", "troncCommun", "filiereId") VALUES ($1, 'Exp', true, $2)`, [parcoursId, filiereId]);
+      await dataSource.query(`INSERT INTO "parcours_niveaux" ("parcoursId", "niveauId") VALUES ($1, 'niv_L1')`, [parcoursId]);
+      nettoyage.parcours.push(parcoursId);
       const classeId = genererId("cls");
-      await dataSource.query(`INSERT INTO "classes" ("id", "nom", "filiere", "niveau", "departementId") VALUES ($1, 'L1 Exp', 'Exp', 'L1', $2)`, [classeId, departementId]);
+      await dataSource.query(`INSERT INTO "classes" ("id", "nom", "parcoursId", "niveauId") VALUES ($1, $2, $3, 'niv_L1')`, [classeId, `L1 Exp ${suffixe()}`, parcoursId]);
       nettoyage.classes.push(classeId);
       const annee = async (debut: number) => {
         const id = genererId("ann");

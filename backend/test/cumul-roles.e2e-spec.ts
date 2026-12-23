@@ -8,7 +8,6 @@ import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
 import { AdministrateurEntity } from "../src/identity/entities/administrateur.entity.js";
 import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
-import { DepartementEntity } from "../src/planification/entities/departement.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 import { numeroTest } from "./utils/numeros.js";
@@ -34,7 +33,6 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   const idsUtilisateurs: string[] = [];
-  let departementId: string;
 
   let cookieDirection: string;
   let cookieAdmin: string;
@@ -98,26 +96,35 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
     enseignantA = await creerEnseignant();
     enseignantB = await creerEnseignant();
 
-    const dep = await http().post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `CUM-${Date.now()}` }).expect(201);
-    departementId = dep.body.id;
-    const classe1 = await http().post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L3 GL cumul", filiere: "GL", niveau: "L3", departementId }).expect(201);
-    const classe2 = await http().post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L2 GL cumul", filiere: "GL", niveau: "L2", departementId }).expect(201);
-    const ue = await http().post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `CUM-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId }).expect(201);
-    const ueL2 = await http().post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux L2", code: `CUM2-${Date.now()}`, volumeHoraire: 40, semestreLmd: 3, departementId }).expect(201);
+    // Structure LMD : un parcours de Génie logiciel qui couvre la Licence 2 et la Licence 3.
+    const marque = Date.now();
+    const cycle = await http().post("/cycles").set("Cookie", cookieDirection).send({ nom: `Licence cumul ${marque}` }).expect(201);
+    const filiere = await http().post("/filieres").set("Cookie", cookieDirection).send({ nom: `GL cumul ${marque}`, code: `CUM-${marque}`, cycleId: cycle.body.id }).expect(201);
+    const parcours = await http().post("/parcours").set("Cookie", cookieDirection)
+      .send({ nom: "Génie logiciel", troncCommun: false, filiereId: filiere.body.id, niveauIds: ["niv_L2", "niv_L3"] }).expect(201);
+    const classe1 = await http().post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L3 GL cumul", parcoursId: parcours.body.id, niveauId: "niv_L3" }).expect(201);
+    const classe2 = await http().post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L2 GL cumul", parcoursId: parcours.body.id, niveauId: "niv_L2" }).expect(201);
     const salle1 = await http().post("/salles").set("Cookie", await sco()).send({ nom: "CUM1", capacite: 30, batiment: "A" }).expect(201);
     const salle2 = await http().post("/salles").set("Cookie", await sco()).send({ nom: "CUM2", capacite: 30, batiment: "A" }).expect(201);
     const annee = await http().post("/annees").set("Cookie", cookieDirection).send({ libelle: "Test cumul", dateDebut: "2020-01-01", dateFin: "2030-12-31" }).expect(201);
-    const semestre = await http().post("/semestres").set("Cookie", cookieDirection)
-      .send({ anneeId: annee.body.id, libelle: "S-cumul", cycle: "licence", ordre: 1, dateDebut: aujourdhui, dateFin: aujourdhui }).expect(201);
+    // Semestres S5 (Licence 3) et S3 (Licence 2) de l'année, d'un jour chacun : aujourd'hui.
+    const s5 = await http().post(`/annees/${annee.body.id}/semestres`).set("Cookie", cookieDirection).send({ semestreId: "sem_S5", dateDebut: aujourdhui, dateFin: aujourdhui }).expect(201);
+    const s3 = await http().post(`/annees/${annee.body.id}/semestres`).set("Cookie", cookieDirection).send({ semestreId: "sem_S3", dateDebut: aujourdhui, dateFin: aujourdhui }).expect(201);
+    // RG3 : une UE est rattachée à un seul semestre ; l'ECUE se déroule dans le semestre de son UE.
+    const ueS5 = await http().post("/unites").set("Cookie", cookieDirection).send({ parcoursId: parcours.body.id, anneeId: annee.body.id, semestreId: "sem_S5", code: `CUM-UE5-${marque}`, nom: `Réseaux S5 ${marque}` }).expect(201);
+    const ueS3 = await http().post("/unites").set("Cookie", cookieDirection).send({ parcoursId: parcours.body.id, anneeId: annee.body.id, semestreId: "sem_S3", code: `CUM-UE3-${marque}`, nom: `Réseaux S3 ${marque}` }).expect(201);
+    const ue = await http().post("/ues").set("Cookie", cookieDirection).send({ uniteId: ueS5.body.id, nom: "Réseaux", code: "CUM-1", volumeHoraire: 40 }).expect(201);
+    const ueL2 = await http().post("/ues").set("Cookie", cookieDirection).send({ uniteId: ueS3.body.id, nom: "Réseaux L2", code: "CUM-2", volumeHoraire: 40 }).expect(201);
 
     const maintenant = new Date();
     const creneau = { jour: JOURS_FR[maintenant.getDay()], heureDebut: formatHeure(new Date(maintenant.getTime() - 5 * 60_000)),
-      heureFin: formatHeure(new Date(maintenant.getTime() + 55 * 60_000)), ueId: ue.body.id, semestreId: semestre.body.id };
+      heureFin: formatHeure(new Date(maintenant.getTime() + 55 * 60_000)), ueId: ue.body.id };
     await http().post("/creneaux").set("Cookie", cookieDirection).send({ ...creneau, enseignantId: enseignantA.id, classeId: classe1.body.id, salleId: salle1.body.id }).expect(201);
     await http().post("/creneaux").set("Cookie", cookieDirection).send({ ...creneau, ueId: ueL2.body.id, enseignantId: enseignantB.id, classeId: classe2.body.id, salleId: salle2.body.id }).expect(201);
-    await http().post(`/semestres/${semestre.body.id}/publication`).set("Cookie", cookieDirection).expect(200);
+    await http().post(`/semestres-annees/${s5.body.id}/publication`).set("Cookie", cookieDirection).expect(200);
+    await http().post(`/semestres-annees/${s3.body.id}/publication`).set("Cookie", cookieDirection).expect(200);
 
-    const seances = await http().get(`/seances?semestreId=${semestre.body.id}`).set("Cookie", cookieDirection).expect(200);
+    const seances = await http().get(`/seances?du=${aujourdhui}&au=${aujourdhui}`).set("Cookie", cookieDirection).expect(200);
     seanceA = seances.body.find((s: { enseignant: { id: string } }) => s.enseignant.id === enseignantA.id).id;
     seanceB = seances.body.find((s: { enseignant: { id: string } }) => s.enseignant.id === enseignantB.id).id;
 
@@ -129,11 +136,15 @@ describe.skipIf(new Date().getDay() === 0)("Cumul enseignant + rôle administrat
     await dataSource.query('DELETE FROM "seances"');
     await dataSource.query('DELETE FROM "emplois_du_temps"');
     await dataSource.query('DELETE FROM "ues"');
+    await dataSource.query('DELETE FROM "unites_enseignement"');
     await dataSource.query('DELETE FROM "classes"');
-    await dataSource.query('DELETE FROM "semestres"');
+    // Le catalogue « semestres » (S1 à S10) reste : seules les dates de l'année (semestres_annees) partent avec elle.
+    await dataSource.query('DELETE FROM "semestres_annees"');
     await dataSource.query('DELETE FROM "annees_academiques"');
     await dataSource.query('DELETE FROM "salles"');
-    await dataSource.getRepository(DepartementEntity).delete([departementId]);
+    await dataSource.query('DELETE FROM "parcours"');
+    await dataSource.query('DELETE FROM "filieres"');
+    await dataSource.query('DELETE FROM "cycles"');
     await dataSource.query('DELETE FROM "sessions"');
     await utilisateurs.delete(idsUtilisateurs);
     await app.close();

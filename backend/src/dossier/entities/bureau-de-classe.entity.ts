@@ -1,46 +1,28 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
-import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
-import { ClasseEntity } from "../../planification/entities/classe.entity.js";
-import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
+import { InscriptionEntity } from "./inscription.entity.js";
 
 export const ROLE_BUREAU = ["delegue", "sous_delegue"] as const;
 export type RoleBureau = (typeof ROLE_BUREAU)[number];
 
 /**
- * Porte `BureauDeClasse` de `lib/domain.ts` (CU7). Table append-only : une élection n'écrase jamais la
- * précédente, « qui est en exercice » se dérive en prenant la plus récente `dateElection` par
- * (classe, année, rôle) - voir `BureauService.detenteurActuel`. Posé ici (comme `InscriptionEntity`) pour les
- * seuls besoins de lecture du module Suivi (CU2 : un délégué doit avoir un mandat actif pour soumettre une
- * fiche) ; la gestion complète des élections reste à construire dans la passe Dossier.
+ * `BureauDeClasse` du diagramme de classes : le mandat d'un élu (délégué ou sous-délégué). Il est rattaché à
+ * l'INSCRIPTION de l'élu, qui donne l'étudiant, la classe et l'année : plus de colonnes etudiantId, classeId,
+ * anneeId. Table append-only : une élection n'écrase jamais la précédente ; « qui est en exercice » se dérive en
+ * prenant la plus récente `dateElection` par (classe, année, rôle) de l'inscription (voir `dossier/mandat.ts`).
  */
 @Entity({ name: "bureaux_de_classe" })
-@Index(["classeId", "anneeId", "role"])
-/** Une seule élection par (classe, année, rôle) et par date : deux élections le même jour seraient indépartageables. */
-@Index("UQ_bureaux_election", ["classeId", "anneeId", "role", "dateElection"], { unique: true })
+/** Une seule élection par inscription, par rôle et par date. */
+@Index("UQ_bureaux_election", ["inscriptionId", "role", "dateElection"], { unique: true })
 export class BureauDeClasseEntity {
   @PrimaryColumn("text")
   id!: string;
 
   @Index()
   @Column("text")
-  classeId!: string;
-  @ManyToOne(() => ClasseEntity, { onDelete: "RESTRICT", nullable: false })
-  @JoinColumn({ name: "classeId" })
-  classe!: ClasseEntity;
-
-  @Index()
-  @Column("text")
-  anneeId!: string;
-  @ManyToOne(() => AnneeAcademiqueEntity, { onDelete: "RESTRICT", nullable: false })
-  @JoinColumn({ name: "anneeId" })
-  annee!: AnneeAcademiqueEntity;
-
-  @Index()
-  @Column("text")
-  etudiantId!: string;
-  @ManyToOne(() => EtudiantEntity, { onDelete: "RESTRICT", nullable: false })
-  @JoinColumn({ name: "etudiantId" })
-  etudiant!: EtudiantEntity;
+  inscriptionId!: string;
+  @ManyToOne(() => InscriptionEntity, { onDelete: "RESTRICT", nullable: false })
+  @JoinColumn({ name: "inscriptionId" })
+  inscription!: InscriptionEntity;
 
   @Column({ type: "enum", enum: ROLE_BUREAU, enumName: "role_bureau" })
   role!: RoleBureau;

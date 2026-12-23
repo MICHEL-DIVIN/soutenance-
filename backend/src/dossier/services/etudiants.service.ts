@@ -355,13 +355,13 @@ export class EtudiantsService {
     const [vue, inscriptions, mandats, notifications] = await Promise.all([
       this.versVue(etudiant),
       this.inscriptions.find({ where: { etudiantId: id }, relations: { classe: true, annee: true }, order: { dateInscription: "DESC" } }),
-      this.bureaux.find({ where: { etudiantId: id }, relations: { classe: true, annee: true } }),
+      this.bureaux.find({ where: { inscription: { etudiantId: id } }, relations: { inscription: { classe: true, annee: true } }, order: { dateElection: "DESC" } }),
       this.envois.find({ where: { etudiantId: id, objet: In(["absence", "regularisation", "message_scolarite"]) }, order: { date: "DESC" } }),
     ]);
     return {
       ...vue,
       inscriptions: inscriptions.map((i) => ({ id: i.id, anneeId: i.anneeId, annee: i.annee.libelle, classeId: i.classeId, classe: i.classe.nom, statut: i.statut, dateInscription: i.dateInscription })),
-      mandats: mandats.map((m) => ({ annee: m.annee.libelle, classe: m.classe.nom, role: m.role, dateElection: m.dateElection })),
+      mandats: mandats.map((m) => ({ annee: m.inscription.annee.libelle, classe: m.inscription.classe.nom, role: m.role, dateElection: m.dateElection })),
       notifications: notifications.map((n) => ({ id: n.id, date: n.date.toISOString(), destinataire: n.destinataire, message: n.message, statut: n.statut, objet: n.objet })),
     };
   }
