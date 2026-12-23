@@ -1,4 +1,4 @@
-import { Entity, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { Entity, JoinColumn, ManyToOne, PrimaryColumn, type Relation } from "typeorm";
 import { ParcoursEntity } from "./parcours.entity.js";
 import { NiveauEntity } from "./niveau.entity.js";
 
@@ -14,7 +14,7 @@ export class ParcoursNiveauEntity {
 
   @ManyToOne(() => ParcoursEntity, (p) => p.niveaux, { onDelete: "CASCADE", nullable: false })
   @JoinColumn({ name: "parcoursId" })
-  parcours!: ParcoursEntity;
+  parcours!: Relation<ParcoursEntity>;
 
   @ManyToOne(() => NiveauEntity, { onDelete: "CASCADE", nullable: false })
   @JoinColumn({ name: "niveauId" })

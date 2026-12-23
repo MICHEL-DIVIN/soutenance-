@@ -1,4 +1,4 @@
-import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryColumn } from "typeorm";
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, type Relation } from "typeorm";
 import { FiliereEntity } from "./filiere.entity.js";
 import { ParcoursNiveauEntity } from "./parcours-niveau.entity.js";
 
@@ -26,5 +26,6 @@ export class ParcoursEntity {
   filiere!: FiliereEntity;
 
   @OneToMany(() => ParcoursNiveauEntity, (pn) => pn.parcours)
-  niveaux?: ParcoursNiveauEntity[];
+  // `Relation<>` : parcours et parcours_niveaux se référencent (évite l'accès avant initialisation en ESM).
+  niveaux?: Relation<ParcoursNiveauEntity>[];
 }
