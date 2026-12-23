@@ -36,6 +36,13 @@ export class RefonteModeleLmd1792022400000 implements MigrationInterface {
       if (n > 0) throw new Error(`${message} (${n} ligne${n > 1 ? "s" : ""}).`);
     };
 
+    // Toutes les tables touchées sont verrouillées d'emblée, en une fois : l'application en ligne attend la fin de la
+    // migration au lieu de croiser ses verrous avec les nôtres (interblocage).
+    await q.query(`SET LOCAL lock_timeout = '60s'`);
+    await q.query(`LOCK TABLE "utilisateurs", "departements", "annees_academiques", "semestres", "classes", "inscriptions",
+      "bureaux_de_classe", "unites_enseignement", "ues", "chapitres", "emplois_du_temps", "seances", "presences",
+      "fiches_de_cours", "fiches_chapitres", "evenements_academiques" IN ACCESS EXCLUSIVE MODE`);
+
     // ---------------------------------------------------------------- nouvelles tables
     await q.query(`CREATE TABLE "cycles" ("id" text NOT NULL, "nom" text NOT NULL, CONSTRAINT "CHK_cycles_nom" CHECK (btrim("nom") <> ''), CONSTRAINT "PK_52e5eeb9c7c6e4ad1aed657967a" PRIMARY KEY ("id"))`);
     await q.query(`CREATE UNIQUE INDEX "UQ_cycles_nom" ON "cycles" ("nom")`);
