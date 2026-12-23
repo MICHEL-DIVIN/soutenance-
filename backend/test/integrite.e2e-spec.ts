@@ -5,6 +5,7 @@ import type { DataSource } from "typeorm";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { numeroTest } from "./utils/numeros.js";
 import { creerMaquette, supprimerMaquettes, type Maquette } from "./utils/maquette.js";
+import { semestreDuParcours } from "./utils/structure-lmd.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
 import { EtudiantEntity } from "../src/identity/entities/etudiant.entity.js";
@@ -147,10 +148,10 @@ describe("Intégrité des données (e2e)", () => {
       titulaireId: enseignantId,
     });
     ({ classeId, ueId, anneeId, semestreAnneeId } = maquette);
-    autreClasseId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Autre classe ${x}`, parcoursId: maquette.parcoursId, niveauId: "niv_L2" }).expect(201)).body.id;
-    ids.classes.push(autreClasseId);
     salleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `Salle ${x}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
     ids.salles.push(salleId);
+    autreClasseId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Autre classe ${x}`, parcoursId: maquette.parcoursId, niveauId: "niv_L2", salleId }).expect(201)).body.id;
+    ids.classes.push(autreClasseId);
 
     for (const n of [1, 2, 3]) etudiants.push(await creerEtudiant(n));
     for (const e of etudiants.slice(0, 2)) {
@@ -161,7 +162,7 @@ describe("Intégrité des données (e2e)", () => {
   afterAll(async () => {
     const q = (sql: string, liste: string[]) => (liste.length ? dataSource.query(sql, [liste]) : Promise.resolve());
     const tous = ids.utilisateurs;
-    await q(`DELETE FROM "bureaux_de_classe" WHERE "inscriptionId" IN (SELECT "id" FROM "inscriptions" WHERE "etudiantId" = ANY($1))`, tous);
+    await q(`DELETE FROM "bureaux_de_classe" WHERE "etudiantId" IN (SELECT "etudiantId" FROM "inscriptions" WHERE "etudiantId" = ANY($1))`, tous);
     await q(`DELETE FROM "inscriptions" WHERE "etudiantId" = ANY($1)`, tous);
     await q(`DELETE FROM "seances" WHERE "emploiDuTempsId" IN (SELECT "id" FROM "emplois_du_temps" WHERE "ueId" = ANY($1))`, ids.ues);
     await q(`DELETE FROM "emplois_du_temps" WHERE "ueId" = ANY($1)`, ids.ues);
@@ -185,7 +186,7 @@ describe("Intégrité des données (e2e)", () => {
       expect(r.body.code).toBe("CONFLIT");
     });
     it("refuse classe et salle en double (casse, accents, espaces et ponctuation ignorés), ECUE en double dans son UE", async () => {
-      await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `classe  ${x}`, parcoursId: maquette!.parcoursId, niveauId: "niv_L1" }).expect(409);
+      await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `classe  ${x}`, parcoursId: maquette!.parcoursId, niveauId: "niv_L1", salleId }).expect(409);
       await http().post("/salles").set("Cookie", sco).send({ nom: `SALLE ${x}`, capacite: 10, batiment: "B" }).expect(409);
       await http().post("/ues").set("Cookie", dir).send({ uniteId: maquette!.uniteId, code: `AUTRE-${x}`, nom: `UE ${x}`, volumeHoraire: 10 }).expect(409);
       await http().post("/ues").set("Cookie", dir).send({ uniteId: maquette!.uniteId, code: `EC-INT${x}`, nom: `Autre ECUE ${x}`, volumeHoraire: 10 }).expect(409);
@@ -206,9 +207,9 @@ describe("Intégrité des données (e2e)", () => {
 
   describe("références vérifiées avant l'écriture", () => {
     it("répond 404 pour une référence inconnue, jamais 500", async () => {
-      await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Orpheline ${x}`, parcoursId: "par_inconnu", niveauId: "niv_L1" }).expect(404);
+      await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Orpheline ${x}`, parcoursId: "par_inconnu", niveauId: "niv_L1", salleId }).expect(404);
       await http().post("/contenus").set("Cookie", dir).send({ ecueId: "ue_inconnue", titre: "T", objectifPedagogique: "O", ordre: 0 }).expect(404);
-      await http().post("/annees/ann_inconnue/semestres").set("Cookie", dir).send({ semestreId: "sem_S1", dateDebut: "2091-01-01", dateFin: "2091-06-01" }).expect(404);
+      await http().post("/annees/ann_inconnue/semestres").set("Cookie", dir).send({ semestreId: maquette!.semestreId, dateDebut: "2091-01-01", dateFin: "2091-06-01" }).expect(404);
       await http().post("/ues").set("Cookie", dir).send({ uniteId: "uni_inconnue", code: `X-${x}`, nom: `Sans UE ${x}`, volumeHoraire: 10 }).expect(404);
     });
     it("refuse un étudiant comme titulaire d'ECUE", async () => {
@@ -230,12 +231,13 @@ describe("Intégrité des données (e2e)", () => {
       await http().post("/annees").set("Cookie", dir).send({ libelle: `D ${x}`, dateDebut: decaler(-1), dateFin: decaler(1) }).expect(409);
     });
     it("garde chaque semestre dans son année, une seule fois par année", async () => {
-      await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: "sem_S10", dateDebut: "1990-01-01", dateFin: "1990-02-01" }).expect(400);
-      await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: "sem_S1", dateDebut: decaler(10), dateFin: decaler(11) }).expect(409);
-      await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: "sem_S11", dateDebut: decaler(10), dateFin: decaler(11) }).expect(404);
+      const s4 = await semestreDuParcours(app, dir, maquette!.parcoursId, 4);
+      await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: s4, dateDebut: "1990-01-01", dateFin: "1990-02-01" }).expect(400);
+      await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: maquette!.semestreId, dateDebut: decaler(10), dateFin: decaler(11) }).expect(409);
+      await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: "sem_inconnu", dateDebut: decaler(10), dateFin: decaler(11) }).expect(404);
     });
     it("refuse un créneau qui finit avant de commencer, ou confié à un étudiant", async () => {
-      const base = { jour: "samedi", ueId, classeId, salleId };
+      const base = { jour: "samedi", ueId, classeId };
       await http().post("/creneaux").set("Cookie", dir).send({ ...base, heureDebut: "14:00", heureFin: "10:00", enseignantId }).expect(400);
       await http().post("/creneaux").set("Cookie", dir).send({ ...base, heureDebut: "10:00", heureFin: "10:00", enseignantId }).expect(400);
       await http().post("/creneaux").set("Cookie", dir).send({ ...base, heureDebut: "10:00", heureFin: "12:00", enseignantId: etudiants[0].id }).expect(400);
@@ -248,7 +250,7 @@ describe("Intégrité des données (e2e)", () => {
 
   describe("créneau publié et programme", () => {
     it("ne modifie plus un créneau une fois publié", async () => {
-      const c = await http().post("/creneaux").set("Cookie", dir).send({ jour: "lundi", heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId, salleId }).expect(201);
+      const c = await http().post("/creneaux").set("Cookie", dir).send({ jour: "lundi", heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId }).expect(201);
       await http().post(`/semestres-annees/${semestreAnneeId}/publication`).set("Cookie", dir).expect(200);
       const r = await http().patch(`/creneaux/${c.body.id}`).set("Cookie", dir).send({ heureDebut: "06:00", heureFin: "07:00" }).expect(409);
       expect(r.body.code).toBe("CONFLIT");
@@ -260,12 +262,13 @@ describe("Intégrité des données (e2e)", () => {
       // aux mêmes dates que S1 (deux niveaux différents peuvent se dérouler en même temps).
       const ref = (await http().get("/referentiel").set("Cookie", dir).expect(200)).body as { annees: { id: string; semestres: { id: string; dateDebut: string; dateFin: string }[] }[] };
       const s1 = ref.annees.find((a) => a.id === anneeId)!.semestres.find((s) => s.id === semestreAnneeId)!;
-      await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: "sem_S3", dateDebut: s1.dateDebut, dateFin: s1.dateFin }).expect(201);
-      const uniteS3 = (await http().post("/unites").set("Cookie", dir).send({ parcoursId: maquette!.parcoursId, anneeId, semestreId: "sem_S3", code: `UE3-${x}`, nom: `UE S3 ${x}` }).expect(201)).body.id;
+      const s3 = await semestreDuParcours(app, dir, maquette!.parcoursId, 3);
+      await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: s3, dateDebut: s1.dateDebut, dateFin: s1.dateFin }).expect(201);
+      const uniteS3 = (await http().post("/unites").set("Cookie", dir).send({ parcoursId: maquette!.parcoursId, anneeId, semestreIds: [s3], code: `UE3-${x}`, nom: `UE S3 ${x}` }).expect(201)).body.id;
       ids.unites.push(uniteS3);
       const ecueS3 = (await http().post("/ues").set("Cookie", dir).send({ uniteId: uniteS3, code: `EC3-${x}`, nom: `ECUE S3 ${x}`, volumeHoraire: 10 }).expect(201)).body.id;
       ids.ues.push(ecueS3);
-      await http().post("/creneaux").set("Cookie", dir).send({ jour: "mardi", heureDebut: "08:00", heureFin: "10:00", ueId: ecueS3, enseignantId, classeId, salleId }).expect(400);
+      await http().post("/creneaux").set("Cookie", dir).send({ jour: "mardi", heureDebut: "08:00", heureFin: "10:00", ueId: ecueS3, enseignantId, classeId }).expect(400);
       // La classe de L1 suit une UE de S1 : elle ne peut pas passer en L2.
       await http().patch(`/classes/${classeId}`).set("Cookie", sco).send({ niveauId: "niv_L2" }).expect(409);
     });

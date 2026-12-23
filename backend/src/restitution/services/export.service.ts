@@ -173,7 +173,6 @@ export class ExportService {
       .innerJoinAndSelect("edt.ue", "ue")
       .innerJoinAndSelect("edt.classe", "classe")
       .innerJoinAndSelect("edt.enseignant", "titulaire")
-      .leftJoinAndSelect("s.remplacant", "remplacant")
       .innerJoinAndSelect("p.etudiant", "etudiant")
       .where("s.statut IN ('effectuee', 'en_cours')");
     if (f.seanceId) qb.andWhere("s.id = :seanceId", { seanceId: f.seanceId });
@@ -183,21 +182,21 @@ export class ExportService {
     if (f.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: f.ueId });
     if (f.parcoursId) qb.andWhere("classe.parcoursId = :parcoursId", { parcoursId: f.parcoursId });
     if (f.etudiantId) qb.andWhere("p.etudiantId = :etudiantId", { etudiantId: f.etudiantId });
-    if (f.enseignantId) qb.andWhere("(edt.enseignantId = :ens OR s.remplacantId = :ens)", { ens: f.enseignantId });
-    if (restreintA) qb.andWhere("(edt.enseignantId = :moi OR s.remplacantId = :moi)", { moi: restreintA });
+    if (f.enseignantId) qb.andWhere("edt.enseignantId = :ens", { ens: f.enseignantId });
+    if (restreintA) qb.andWhere("edt.enseignantId = :moi", { moi: restreintA });
     const presences = await qb.getMany();
 
     // Noms chiffrés en base : tri en mémoire, après déchiffrement transparent.
     return presences
       .sort((a, b) => (a.seance.date + a.seance.heureDebut).localeCompare(b.seance.date + b.seance.heureDebut) || a.etudiant.nom.localeCompare(b.etudiant.nom))
       .map((p) => {
-        const enseignant = p.seance.remplacant ?? p.seance.emploiDuTemps.enseignant;
+        const enseignant = p.seance.emploiDuTemps.enseignant;
         return {
           Date: p.seance.date,
           Horaire: `${p.seance.heureDebut}-${p.seance.heureFin}`,
           UE: p.seance.emploiDuTemps.ue.nom,
           Classe: p.seance.emploiDuTemps.classe.nom,
-          Enseignant: `${enseignant.prenom} ${enseignant.nom}${p.seance.remplacant ? " (remplaçant)" : ""}`,
+          Enseignant: `${enseignant.prenom} ${enseignant.nom}`,
           Matricule: p.etudiant.matricule,
           Nom: p.etudiant.nom,
           Prénom: p.etudiant.prenom,

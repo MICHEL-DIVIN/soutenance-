@@ -1,10 +1,10 @@
 import { PartialType } from "@nestjs/mapped-types";
 import { Transform } from "class-transformer";
-import { IsNotEmpty, IsString } from "class-validator";
+import { ArrayMinSize, ArrayUnique, IsArray, IsNotEmpty, IsOptional, IsString } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 
-/** UE d'un parcours pour une année : regroupe des ECUE, rattachée à un seul semestre (RG3). Code et nom uniques dans
- * l'année. */
+/** UE d'un parcours pour une année : regroupe des ECUE et se déroule au cours d'un ou de plusieurs semestres de son
+ * parcours. Code et nom uniques dans l'année. */
 export class CreerUniteDto {
   @TexteNettoye()
   @IsString()
@@ -24,10 +24,19 @@ export class CreerUniteDto {
   @IsNotEmpty({ message: "Choisissez l'année académique de l'UE." })
   anneeId!: string;
 
-  /** Semestre du catalogue (« sem_S1 » … « sem_S10 ») : obligatoire (RG3). */
-  @IsString({ message: "Choisissez le semestre de l'UE (S1 à S10)." })
-  @IsNotEmpty({ message: "Choisissez le semestre de l'UE (S1 à S10)." })
-  semestreId!: string;
+  /** Semestres du parcours où se déroule l'UE (identifiants de `semestres`, au moins un). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1, { message: "Choisissez au moins un semestre pour l'UE." })
+  @ArrayUnique({ message: "Un semestre ne figure qu'une fois dans l'UE." })
+  @IsString({ each: true })
+  semestreIds?: string[];
+
+  /** Ancienne forme (un seul semestre), encore acceptée : équivaut à `semestreIds: [semestreId]`. */
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  semestreId?: string;
 }
 
 export class ModifierUniteDto extends PartialType(CreerUniteDto) {}

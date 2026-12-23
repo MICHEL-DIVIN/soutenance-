@@ -4,10 +4,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, In, Repository } from "typeorm";
 import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "../entities/seance.entity.js";
-import { SemestreEntity } from "../entities/semestre.entity.js";
-import { SemestreAnneeEntity } from "../entities/semestre-annee.entity.js";
 import { AnneeAcademiqueEntity } from "../entities/annee-academique.entity.js";
-import { SalleEntity } from "../entities/salle.entity.js";
 import { UeEntity } from "../entities/ue.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
@@ -62,10 +59,8 @@ export class SeancesService {
       .leftJoinAndSelect("edt.ue", "ue")
       .leftJoinAndSelect("ue.unite", "unite")
       .leftJoinAndSelect("edt.classe", "classe")
-      .leftJoinAndSelect("edt.salle", "salleCreneau")
+      .leftJoinAndSelect("classe.salle", "salle")
       .leftJoinAndSelect("edt.enseignant", "titulaire")
-      .leftJoinAndSelect("s.remplacant", "remplacant")
-      .leftJoinAndSelect("s.salle", "salle")
       .where("s.date >= :du AND s.date <= :au", { du, au })
       .andWhere("edt.statut = 'publie'")
       .orderBy("s.date", "ASC")
@@ -76,18 +71,20 @@ export class SeancesService {
         const maClasse = await this.classeActuelleDe(appelant.utilisateurId as string);
         qb.andWhere("edt.classeId = :maClasse", { maClasse: maClasse ?? "__aucune__" });
       } else if (appelant.roles.includes("enseignant")) {
-        qb.andWhere("(edt.enseignantId = :moi OR s.remplacantId = :moi)", { moi: appelant.utilisateurId });
+        qb.andWhere("edt.enseignantId = :moi", { moi: appelant.utilisateurId });
       }
     }
-    // Le semestre se lit dans l'UE de l'ECUE (RG3). `semestreId` accepte un semestre d'une année
-    // (`semestres_annees.id`, cas des écrans) ou un semestre du catalogue (S1…S10, toutes années confondues).
+    // Les semestres se lisent dans l'UE de l'ECUE. `semestreId` accepte un semestre d'une année
+    // (`semestres_annees.id`, cas des écrans) ou un semestre d'un parcours (toutes années confondues) ; la séance doit
+    // en plus tomber dans les dates de ce semestre pour l'année (une UE peut couvrir plusieurs semestres).
     if (filtres.semestreId) {
       qb.andWhere(
-        `(unite.semestreId = :semestreId OR EXISTS (SELECT 1 FROM semestres_annees sa WHERE sa.id = :semestreId AND sa."anneeId" = unite.anneeId AND sa."semestreId" = unite.semestreId))`,
+        `(EXISTS (SELECT 1 FROM unites_enseignement_semestres us JOIN semestres_annees sa ON sa."semestreId" = us."semestreId" AND sa."anneeId" = unite."anneeId"
+                  WHERE us."uniteId" = unite.id AND (us."semestreId" = :semestreId OR sa.id = :semestreId) AND s.date BETWEEN sa."dateDebut" AND sa."dateFin"))`,
         { semestreId: filtres.semestreId },
       );
     }
-    if (filtres.enseignantId) qb.andWhere("(edt.enseignantId = :enseignantId OR s.remplacantId = :enseignantId)", { enseignantId: filtres.enseignantId });
+    if (filtres.enseignantId) qb.andWhere("edt.enseignantId = :enseignantId", { enseignantId: filtres.enseignantId });
     if (filtres.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: filtres.classeId });
     if (filtres.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: filtres.ueId });
     if (filtres.statut === "non_assuree" || filtres.statut === "prevue") {
@@ -112,7 +109,7 @@ export class SeancesService {
     const seance = await this.chargerAvecRelations(id);
     const personnel = appelant.roles.includes("direction") || appelant.roles.includes("scolarite");
     if (!personnel) {
-      const enseignantConcerne = seance.emploiDuTemps.enseignantId === appelant.utilisateurId || seance.remplacantId === appelant.utilisateurId;
+      const enseignantConcerne = seance.emploiDuTemps.enseignantId === appelant.utilisateurId;
       if (appelant.roles.includes("enseignant") && !enseignantConcerne) throw new InterditException();
       if (appelant.roles.includes("etudiant") && (await this.classeActuelleDe(appelant.utilisateurId as string)) !== seance.emploiDuTemps.classeId) {
         throw new InterditException();
@@ -135,65 +132,5 @@ export class SeancesService {
     const annulee = await this.seances.save(seance);
     void this.avis.seanceAnnulee(seance.id);
     return annulee;
-  }
-
-  async changerSalle(id: string, salleId: string): Promise<SeanceEntity> {
-    const seance = await this.obtenir(id);
-    if (!(await this.dataSource.getRepository(SalleEntity).exists({ where: { id: salleId } }))) throw new IntrouvableException("Salle introuvable.");
-    if (seance.statut !== "prevue" && seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est plus modifiable.");
-    if (estNonAssuree(seance)) throw new InvalideException(NON_ASSUREE_FIGEE);
-
-    const conflit = await this.seances
-      .createQueryBuilder("s")
-      .where("s.date = :date", { date: seance.date })
-      .andWhere("s.id != :id", { id: seance.id })
-      .andWhere("s.statut IN (:...statuts)", { statuts: ["prevue", "en_cours"] })
-      .andWhere("COALESCE(s.salleId, (SELECT edt.\"salleId\" FROM emplois_du_temps edt WHERE edt.id = s.\"emploiDuTempsId\")) = :salleId", { salleId })
-      .getMany();
-    if (conflit.some((c) => chevauche(seance, c))) throw new ConflitException("Cette salle est déjà occupée à cette heure.");
-
-    seance.salleId = salleId;
-    const enregistree = await this.seances.save(seance);
-    void this.avis.salleChangee(seance.id);
-    return enregistree;
-  }
-
-  /** lecture : enseignants sans conflit d'horaire ce jour-là (hors titulaire du créneau). */
-  async remplacantsPossibles(id: string): Promise<EnseignantEntity[]> {
-    const seance = await this.obtenir(id);
-    const occupes = await this.seances
-      .createQueryBuilder("s")
-      .leftJoin("s.emploiDuTemps", "edt")
-      .where("s.date = :date", { date: seance.date })
-      .andWhere("s.id != :id", { id: seance.id })
-      .andWhere("s.statut IN (:...statuts)", { statuts: ["prevue", "en_cours"] })
-      .select(["s.heureDebut", "s.heureFin", "s.remplacantId", "edt.enseignantId"])
-      .getRawMany<{ s_heureDebut: string; s_heureFin: string; s_remplacantId: string | null; edt_enseignantId: string }>();
-
-    const indisponibles = new Set(
-      occupes.filter((o) => chevauche(seance, { heureDebut: o.s_heureDebut, heureFin: o.s_heureFin })).map((o) => o.s_remplacantId ?? o.edt_enseignantId),
-    );
-    indisponibles.add(seance.emploiDuTemps.enseignantId);
-
-    // Tri en mémoire : `nom` est chiffré au repos (non déterministe), pas de ORDER BY SQL possible dessus.
-    const qb = this.enseignants.createQueryBuilder("e");
-    if (indisponibles.size > 0) qb.where("e.id NOT IN (:...ids)", { ids: [...indisponibles] });
-    return (await qb.getMany()).sort((a, b) => a.nom.localeCompare(b.nom));
-  }
-
-  async affecterRemplacant(id: string, enseignantId: string | null): Promise<SeanceEntity> {
-    const seance = await this.obtenir(id);
-    if (seance.statut !== "prevue" && seance.statut !== "en_cours") throw new InvalideException("Cette séance n'est plus modifiable.");
-    if (estNonAssuree(seance)) throw new InvalideException(NON_ASSUREE_FIGEE);
-    if (enseignantId === null) {
-      seance.remplacantId = null;
-      return this.seances.save(seance);
-    }
-    const possibles = await this.remplacantsPossibles(id);
-    if (!possibles.some((e) => e.id === enseignantId)) throw new ConflitException("Cet enseignant n'est pas disponible sur ce créneau.");
-    seance.remplacantId = enseignantId;
-    const enregistree = await this.seances.save(seance);
-    void this.avis.remplacantDesigne(seance.id);
-    return enregistree;
   }
 }

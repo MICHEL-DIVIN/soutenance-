@@ -84,14 +84,14 @@ export class Descripteur {
     table: "classes" | "salles" | "ues" | "unites_enseignement" | "semestres" | "semestres_annees" | "cycles" | "filieres" | "parcours" | "contenus_notionnels",
     id: string | null | undefined,
   ): Promise<string | null> {
-    // Catalogue des semestres : « S5 » ; semestre d'une année : « S5 2026-2027 ».
+    // Semestre d'un parcours : « S5 Génie logiciel » ; semestre d'une année : « S5 Génie logiciel 2026-2027 ».
     if (table === "semestres") {
-      const l = await this.une(`SELECT 'S' || "numero" AS nom FROM "semestres" WHERE "id" = $1`, id);
+      const l = await this.une(`SELECT 'S' || s."numero" || ' ' || p."nom" AS nom FROM "semestres" s JOIN "parcours" p ON p."id" = s."parcoursId" WHERE s."id" = $1`, id);
       return l ? l.nom : (id ?? null);
     }
     if (table === "semestres_annees") {
       const l = await this.une(
-        `SELECT 'S' || s."numero" || ' ' || a."libelle" AS nom FROM "semestres_annees" sa JOIN "semestres" s ON s."id" = sa."semestreId" JOIN "annees_academiques" a ON a."id" = sa."anneeId" WHERE sa."id" = $1`,
+        `SELECT 'S' || s."numero" || ' ' || p."nom" || ' ' || a."libelle" AS nom FROM "semestres_annees" sa JOIN "semestres" s ON s."id" = sa."semestreId" JOIN "parcours" p ON p."id" = s."parcoursId" JOIN "annees_academiques" a ON a."id" = sa."anneeId" WHERE sa."id" = $1`,
         id,
       );
       return l ? l.nom : (id ?? null);

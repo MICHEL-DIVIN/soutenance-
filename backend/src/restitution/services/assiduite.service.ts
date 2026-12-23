@@ -38,13 +38,11 @@ export class AssiduiteService {
       .leftJoinAndSelect("edt.ue", "ue")
       .leftJoinAndSelect("ue.unite", "unite")
       .leftJoinAndSelect("edt.classe", "classe")
-      .leftJoinAndSelect("edt.salle", "salleCreneau")
+      .leftJoinAndSelect("classe.salle", "salle")
       .leftJoinAndSelect("edt.enseignant", "titulaire")
-      .leftJoinAndSelect("s.remplacant", "remplacant")
-      .leftJoinAndSelect("s.salle", "salle")
       .where("s.statut = 'effectuee'")
       .andWhere("s.date >= :du AND s.date <= :au", { du, au })
-      .andWhere("(edt.enseignantId = :moi OR s.remplacantId = :moi)", { moi: enseignantId })
+      .andWhere("edt.enseignantId = :moi", { moi: enseignantId })
       .orderBy("s.date", "ASC")
       .addOrderBy("s.heureDebut", "ASC");
     if (filtres.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: filtres.classeId });

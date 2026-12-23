@@ -1,12 +1,13 @@
-import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, type Relation } from "typeorm";
 import { ParcoursEntity } from "./parcours.entity.js";
 import { AnneeAcademiqueEntity } from "./annee-academique.entity.js";
-import { SemestreEntity } from "./semestre.entity.js";
+import { UniteEnseignementSemestreEntity } from "./unite-enseignement-semestre.entity.js";
 
 /**
  * Unité d'enseignement (UE) d'un parcours pour une année académique : elle regroupe un ou plusieurs ECUE (table
- * technique `ues`, `UeEntity`). RG3 : une UE est rattachée à un seul semestre ; un ECUE se déroule dans le semestre
- * de son UE. Code et nom uniques dans une même année ; le semestre est l'un des niveaux couverts par le parcours.
+ * technique `ues`, `UeEntity`). Elle se déroule au cours d'un ou de plusieurs semestres de son parcours (association
+ * `unites_enseignement_semestres`) ; un ECUE se déroule dans les semestres de son UE. Code et nom uniques dans une
+ * même année.
  */
 @Entity({ name: "unites_enseignement" })
 @Index("UQ_unites_enseignement_code_annee", ["code", "anneeId"], { unique: true })
@@ -38,11 +39,6 @@ export class UniteEnseignementEntity {
   @JoinColumn({ name: "anneeId" })
   annee!: AnneeAcademiqueEntity;
 
-  @Index()
-  @Column("text")
-  semestreId!: string;
-
-  @ManyToOne(() => SemestreEntity, { onDelete: "RESTRICT", nullable: false })
-  @JoinColumn({ name: "semestreId" })
-  semestre!: SemestreEntity;
+  @OneToMany(() => UniteEnseignementSemestreEntity, (us) => us.unite)
+  semestres?: Relation<UniteEnseignementSemestreEntity>[];
 }

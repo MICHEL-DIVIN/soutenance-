@@ -45,7 +45,7 @@ export class TableauDeBordService {
       .andWhere("s.date >= :du AND s.date <= :au", { du, au });
     if (classeId) qb.andWhere("edt.classeId = :classeId", { classeId });
     if (ueId) qb.andWhere("edt.ueId = :ueId", { ueId });
-    if (filtres.enseignantId) qb.andWhere("(edt.enseignantId = :ens OR s.remplacantId = :ens)", { ens: filtres.enseignantId });
+    if (filtres.enseignantId) qb.andWhere("edt.enseignantId = :ens", { ens: filtres.enseignantId });
     const seances = await qb.getMany();
 
     const seanceParId = new Map(seances.map((s) => [s.id, s]));

@@ -117,12 +117,9 @@ describe("Notifications push (e2e)", () => {
       titulaireId: enseignant.id,
     });
     const { classeId, anneeId, ueId, semestreAnneeId: semestreId } = maquette;
-    const salleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `Push salle ${x}`, capacite: 20, batiment: "P" }).expect(201)).body.id;
-    const autreSalleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `Push salle bis ${x}`, capacite: 20, batiment: "P" }).expect(201)).body.id;
-    ids.salles.push(salleId, autreSalleId);
     await http().post("/inscriptions").set("Cookie", sco).send({ etudiantId: etudiant.id, classeId, anneeId, dateInscription: decaler(0) }).expect(201);
     for (const jour of ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]) {
-      await http().post("/creneaux").set("Cookie", dir).send({ jour, heureDebut: "07:00", heureFin: "08:00", ueId, enseignantId: enseignant.id, classeId, salleId }).expect(201);
+      await http().post("/creneaux").set("Cookie", dir).send({ jour, heureDebut: "07:00", heureFin: "08:00", ueId, enseignantId: enseignant.id, classeId }).expect(201);
     }
     await http().post(`/semestres-annees/${semestreId}/publication`).set("Cookie", dir).expect(200);
     const seances = (await http().get(`/seances?semestreId=${semestreId}&du=${decaler(1)}&au=${decaler(40)}`).set("Cookie", dir).expect(200)).body as { id: string }[];
@@ -168,16 +165,9 @@ describe("Notifications push (e2e)", () => {
     expect(ens.data).toMatchObject({ lien: `/enseignant/seances/${seanceIds[0]}` });
   });
 
-  it("annonce un changement de salle (le report de séance n'existe plus)", async () => {
+  it("n'a plus ni report ni changement de salle de séance (la salle est celle de la classe)", async () => {
     await http().post(`/seances/${seanceIds[1]}/report`).set("Cookie", dir).send({ date: decaler(5) }).expect(404);
-
-    const avant = transport.envoyes.length;
-    const salles = (await http().get("/referentiel").set("Cookie", dir).expect(200)).body.salles as { id: string; nom: string }[];
-    const bis = salles.find((s) => s.nom === `Push salle bis ${x}`)!;
-    await http().post(`/seances/${seanceIds[2]}/salle`).set("Cookie", dir).send({ salleId: bis.id }).expect(200);
-    await attendre(() => transport.envoyes.slice(avant).some((m) => m.to === jetonEtudiant && (m.data as { type?: string }).type === "SALLE_CHANGEE"));
-    const salle = transport.envoyes.slice(avant).find((m) => m.to === jetonEtudiant && (m.data as { type?: string }).type === "SALLE_CHANGEE")!;
-    expect(salle.body).toContain(`Push salle bis ${x}`);
+    await http().post(`/seances/${seanceIds[2]}/salle`).set("Cookie", dir).send({ salleId: maquette!.salleId }).expect(404);
   });
 
   it("rappelle une séance qui commence dans une vingtaine de minutes (une seule fois) et suit la lecture", async () => {

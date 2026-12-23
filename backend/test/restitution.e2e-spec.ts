@@ -127,7 +127,7 @@ describe("Restitution (e2e)", () => {
     const creneau = await request(app.getHttpServer())
       .post("/creneaux")
       .set("Cookie", cookieDirection)
-      .send({ jour: "lundi", heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId: classe.body.id, salleId })
+      .send({ jour: "lundi", heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId: classe.body.id })
       .expect(201);
 
     // `calculerProgression` (CU21, CU23) ne considère que les créneaux publiés - la séance est créée directement
@@ -144,7 +144,7 @@ describe("Restitution (e2e)", () => {
     await presences.save(presences.create({ id: genererId("pre"), seanceId: seance.id, etudiantId, statut: "absent", modeValidation: "automatique", sansTelephone: false, heureValidation: new Date() }));
 
     // Une fiche signée pour ce contenu notionnel, pour que progression/avancement aient quelque chose à montrer.
-    // Le délégué est élu sur son inscription (bureaux_de_classe.inscriptionId).
+    // Le délégué est un étudiant élu (bureaux_de_classe.etudiantId) ; son inscription de l'année donne la classe.
     const inscription = await request(app.getHttpServer())
       .post("/inscriptions")
       .set("Cookie", cookieScolarite)
@@ -153,7 +153,7 @@ describe("Restitution (e2e)", () => {
     await request(app.getHttpServer())
       .post("/bureaux")
       .set("Cookie", cookieScolarite)
-      .send({ inscriptionId: inscription.body.id, role: "delegue", dateElection: "2020-09-01" })
+      .send({ etudiantId, role: "delegue", dateElection: "2020-09-01" })
       .expect(201);
     const soumission = await request(app.getHttpServer())
       .post(`/seances/${seance.id}/fiche`)

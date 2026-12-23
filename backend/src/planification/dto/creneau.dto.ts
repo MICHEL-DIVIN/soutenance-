@@ -22,13 +22,10 @@ export class CreerCreneauDto {
   @IsNotEmpty()
   enseignantId!: string;
 
+  /** La salle est celle de la classe (plus de salle propre au créneau). */
   @IsString()
   @IsNotEmpty()
   classeId!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  salleId!: string;
 }
 
 export class ModifierCreneauDto extends PartialType(CreerCreneauDto) {}

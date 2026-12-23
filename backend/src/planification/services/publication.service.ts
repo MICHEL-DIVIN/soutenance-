@@ -9,14 +9,15 @@ import { genererId } from "../../common/util/id-generator.js";
 import { IntrouvableException } from "../../common/exceptions/domain-exception.js";
 import { exigerAnneeOuverte } from "../../systeme/annee-ouverte.js";
 import { compteDansLeVolume, dansValidite, datesDesSeances, dureeEnHeures, plafonnerAuVolume } from "../regles.js";
-import { catalogueSemestres } from "./semestres-annee.js";
+import { catalogueSemestres, creneauxDuSemestreAnnee } from "./semestres-annee.js";
 
 export type BilanPublication = { creneauxPublies: number; seancesCreees: number; horsVolume: number; libelle: string };
 
 /**
  * Semestre.publier() : publication de l'emploi du temps d'un semestre d'une année (`semestres_annees`). Les créneaux
- * concernés sont ceux dont l'ECUE appartient à une UE de cette année et de ce semestre (RG3 : le créneau ne porte pas
- * de semestre, il se lit dans l'UE). Publie les créneaux au brouillon puis matérialise les séances manquantes de TOUS
+ * concernés sont ceux dont l'ECUE appartient à une UE de cette année qui se déroule dans ce semestre, pour une classe
+ * du niveau de ce semestre (le créneau ne porte pas de semestre, il se lit dans l'UE). Une UE sur deux semestres voit
+ * ses créneaux produire des séances dans chacun, jusqu'au volume horaire de l'ECUE. Publie les créneaux au brouillon puis matérialise les séances manquantes de TOUS
  * ces créneaux entre les dates du semestre - idempotent, ne régénère jamais une date existante.
  *
  * Saute les dates couvertes par un congé ou une session d'examens/de rattrapage du calendrier académique qui concerne
@@ -38,13 +39,7 @@ export class PublicationService {
       const libelle = `S${numero} ${annee?.libelle ?? ""}`.trim();
 
       const repoCreneaux = manager.getRepository(EmploiDuTempsEntity);
-      const tousLesCreneaux = await repoCreneaux
-        .createQueryBuilder("edt")
-        .innerJoin("edt.ue", "ue")
-        .innerJoin("ue.unite", "unite")
-        .where("unite.anneeId = :anneeId", { anneeId: periode.anneeId })
-        .andWhere("unite.semestreId = :semestreId", { semestreId: periode.semestreId })
-        .getMany();
+      const tousLesCreneaux = await creneauxDuSemestreAnnee(manager, periode.anneeId, periode.semestreId).getMany();
       const aPublier = tousLesCreneaux.filter((c) => c.statut === "brouillon").map((c) => c.id);
       if (aPublier.length) await repoCreneaux.update({ id: In(aPublier) }, { statut: "publie" });
 

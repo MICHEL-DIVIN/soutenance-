@@ -27,14 +27,14 @@ export class SuiviController {
     return this.suivi.delegueSeances(etudiant.id);
   }
 
-  /** Direction, enseignant qui fait la séance (titulaire du créneau ou remplaçant), ou étudiant. */
+  /** Direction, enseignant qui fait la séance (enseignant du créneau), ou étudiant. */
   @Get("seances/:id/fiche")
   async ficheDeSeance(@Param("id") seanceId: string, @CurrentUser() utilisateur: UtilisateurEntity, @Req() requete: RequeteAuthentifiee) {
     const roles = requete.roles ?? [];
     if (!roles.includes("direction")) {
       const seance = await this.seances.findOne({ where: { id: seanceId }, relations: { emploiDuTemps: true } });
       if (!seance) throw new IntrouvableException("Séance introuvable.");
-      const estEnseignantAssigne = roles.includes("enseignant") && (seance.emploiDuTemps.enseignantId === utilisateur.id || seance.remplacantId === utilisateur.id);
+      const estEnseignantAssigne = roles.includes("enseignant") && seance.emploiDuTemps.enseignantId === utilisateur.id;
       if (!estEnseignantAssigne && !roles.includes("etudiant")) throw new InterditException();
       // Un étudiant qui n'a pas de mandat reçoit simplement `null` (voir soumettreFiche pour le contrôle strict à l'écriture).
     }

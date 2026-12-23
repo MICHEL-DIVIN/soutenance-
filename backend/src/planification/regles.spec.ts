@@ -97,23 +97,24 @@ describe("semestres du catalogue", () => {
 
 describe("incoherenceClasseUe", () => {
   const unite = { code: "UE-RES", parcoursId: "par_gl" };
-  const s5 = { numero: 5, niveauId: "niv_L3" };
-  it("accepte une classe du parcours de l'UE, au niveau de son semestre", () => {
-    expect(incoherenceClasseUe({ nom: "L3 GL", parcoursId: "par_gl", niveauId: "niv_L3" }, unite, s5, "Réseaux")).toBeNull();
+  const s5 = { numero: 5 };
+  it("accepte une classe du parcours de l'UE, au niveau de l'un de ses semestres", () => {
+    expect(incoherenceClasseUe({ nom: "L3 GL", parcoursId: "par_gl", ordreNiveau: 3 }, unite, [s5], "Réseaux")).toBeNull();
+    expect(incoherenceClasseUe({ nom: "L3 GL", parcoursId: "par_gl", ordreNiveau: 3 }, unite, [{ numero: 4 }, s5], "Réseaux")).toBeNull();
   });
   it("refuse une classe d'un autre parcours", () => {
-    expect(incoherenceClasseUe({ nom: "L3 RT", parcoursId: "par_rt", niveauId: "niv_L3" }, unite, s5, "Réseaux", { parcoursUe: "Génie logiciel" })).toContain("suit un autre parcours");
+    expect(incoherenceClasseUe({ nom: "L3 RT", parcoursId: "par_rt", ordreNiveau: 3 }, unite, [s5], "Réseaux", { parcoursUe: "Génie logiciel" })).toContain("suit un autre parcours");
   });
   it("refuse une classe d'un autre niveau (une UE de S5 se suit en Licence 3)", () => {
-    const raison = incoherenceClasseUe({ nom: "L2 GL", parcoursId: "par_gl", niveauId: "niv_L2" }, unite, s5, "Réseaux", { niveauClasse: "Licence 2", niveauSemestre: "Licence 3" });
-    expect(raison).toContain("S5 (Licence 3)");
+    const raison = incoherenceClasseUe({ nom: "L2 GL", parcoursId: "par_gl", ordreNiveau: 2 }, unite, [s5], "Réseaux", { niveauClasse: "Licence 2" });
+    expect(raison).toContain("S5");
     expect(raison).toContain("est en Licence 2");
   });
 });
 
 describe("incoherenceSemestresAnnee", () => {
   const annee = { libelle: "2026-2027", dateDebut: "2026-10-01", dateFin: "2027-09-30" };
-  const s = (numero: number, dateDebut: string, dateFin: string) => ({ semestreId: `sem_S${numero}`, numero, dateDebut, dateFin });
+  const s = (numero: number, dateDebut: string, dateFin: string, parcoursId = "par_gl") => ({ semestreId: `sem_${parcoursId}_S${numero}`, numero, parcoursId, dateDebut, dateFin });
   it("accepte des semestres dans l'année, licence et master qui se chevauchent", () => {
     expect(incoherenceSemestresAnnee(annee, [s(1, "2026-10-05", "2027-02-15"), s(2, "2027-02-22", "2027-07-15"), s(7, "2026-11-02", "2027-03-15")])).toBeNull();
   });
@@ -125,6 +126,9 @@ describe("incoherenceSemestresAnnee", () => {
   });
   it("refuse un semestre pair qui commence avant la fin de l'impair du même niveau", () => {
     expect(incoherenceSemestresAnnee(annee, [s(5, "2026-10-05", "2027-02-15"), s(6, "2027-02-10", "2027-07-15")])).toContain("S5 doit se terminer avant le début du S6");
+  });
+  it("n'oppose pas l'impair d'un parcours au pair d'un autre parcours", () => {
+    expect(incoherenceSemestresAnnee(annee, [s(5, "2026-10-05", "2027-02-15", "par_gl"), s(6, "2027-02-10", "2027-07-15", "par_rt")])).toBeNull();
   });
   it("refuse des dates inversées", () => {
     expect(incoherenceSemestresAnnee(annee, [s(1, "2027-02-15", "2026-10-05")])).toContain("ne peut pas précéder");

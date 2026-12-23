@@ -10,6 +10,8 @@ function managerSur(lignes: Ligne[]): EntityManager {
   const qb = (params: Record<string, string> = {}) => {
     const api = {
       innerJoinAndSelect: () => api,
+      innerJoinAndMapOne: () => api,
+      innerJoin: () => api,
       where: (_sql: string, p: Record<string, string>) => qb(p),
       orderBy: () => api,
       limit: () => api,
@@ -17,7 +19,7 @@ function managerSur(lignes: Ligne[]): EntityManager {
         const l = lignes
           .filter((x) => x.classeId === params.classeId && x.anneeId === params.anneeId && x.role === params.role)
           .sort((a, b) => b.dateElection.localeCompare(a.dateElection))[0];
-        return l ? ({ id: l.id, role: l.role, dateElection: l.dateElection, inscription: { etudiantId: l.etudiantId, classeId: l.classeId, anneeId: l.anneeId } } as unknown as BureauDeClasseEntity) : null;
+        return l ? ({ id: l.id, role: l.role, dateElection: l.dateElection, etudiantId: l.etudiantId, inscription: { etudiantId: l.etudiantId, classeId: l.classeId, anneeId: l.anneeId } } as unknown as BureauDeClasseEntity) : null;
       },
     };
     return api;

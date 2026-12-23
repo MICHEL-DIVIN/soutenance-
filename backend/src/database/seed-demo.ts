@@ -16,7 +16,7 @@ import { SequenceEntity } from "../common/entities/sequence.entity.js";
 import { CycleEntity } from "../planification/entities/cycle.entity.js";
 import { FiliereEntity } from "../planification/entities/filiere.entity.js";
 import { ParcoursEntity } from "../planification/entities/parcours.entity.js";
-import { ParcoursNiveauEntity } from "../planification/entities/parcours-niveau.entity.js";
+import { UniteEnseignementSemestreEntity } from "../planification/entities/unite-enseignement-semestre.entity.js";
 import { NiveauEntity } from "../planification/entities/niveau.entity.js";
 import { ClasseEntity } from "../planification/entities/classe.entity.js";
 import { UeEntity } from "../planification/entities/ue.entity.js";
@@ -43,9 +43,9 @@ import { formaterMatricule, prefixeMatricule } from "../dossier/matricule.js";
  * IDEMPOTENT au niveau global uniquement (s'arrête si des classes existent déjà) : contrairement à `seed.ts`
  * (comptes de démo, rejouable), celui-ci ne doit être exécuté qu'une fois sur une base vide/quasi vide.
  *
- * Modèle LMD : cycles → filières → parcours (niveaux couverts) → classes ; chaque ECUE a sa propre UE (même code,
- * même nom) dans le parcours de sa classe, au semestre du catalogue où il se déroule. Les niveaux (niv_L1…niv_M2)
- * et les semestres (sem_S1…sem_S10) viennent de la migration RefonteModeleLmd : ce seed ne les crée pas.
+ * Modèle LMD : cycles → filières → parcours (et leurs semestres) → salles → classes (chacune dans sa salle) ;
+ * chaque ECUE a sa propre UE (même code, même nom) dans le parcours de sa classe, rattachée au semestre du parcours
+ * où il se déroule. Les niveaux (niv_L1…niv_M2) viennent des migrations : ce seed ne les crée pas.
  *
  * Usage : npm run seed:demo   (lit backend/.env - DIRECT_URL, jamais DATABASE_URL, voir seed.ts).
  */
@@ -66,7 +66,7 @@ const dataSource = new DataSource({
     CycleEntity,
     FiliereEntity,
     ParcoursEntity,
-    ParcoursNiveauEntity,
+    UniteEnseignementSemestreEntity,
     NiveauEntity,
     ClasseEntity,
     UeEntity,
@@ -248,7 +248,7 @@ async function main() {
   const cycleRepo = dataSource.getRepository(CycleEntity);
   const filiereRepo = dataSource.getRepository(FiliereEntity);
   const parcoursRepo = dataSource.getRepository(ParcoursEntity);
-  const parcoursNiveauRepo = dataSource.getRepository(ParcoursNiveauEntity);
+  const uniteSemestreRepo = dataSource.getRepository(UniteEnseignementSemestreEntity);
   const classeRepo = dataSource.getRepository(ClasseEntity);
   const salleRepo = dataSource.getRepository(SalleEntity);
   const uniteRepo = dataSource.getRepository(UniteEnseignementEntity);
@@ -272,25 +272,22 @@ async function main() {
   void direction;
   void scolarite;
 
-  // ---- Catalogue LMD (créé par la migration RefonteModeleLmd, jamais par ce seed) ----
-  const catalogue = await semestreRepo.find({ order: { numero: "ASC" } });
-  if (catalogue.length !== 10) throw new Error(`Catalogue des semestres incomplet (${catalogue.length}/10) : lancez d'abord npm run migration:run.`);
-
-  // ---- Année académique / semestres de l'année (S1 à S10) ----
+  // ---- Année académique (ses semestres datés viennent après les parcours, qui portent les semestres) ----
   // CIRAS : toutes les licences démarrent au même moment ; les masters ont leur propre rentrée (décalée ici de
   // deux semaines, à titre illustratif - la Direction ajuste les vraies dates via « Structure académique »).
   const annee: AnneeAcademiqueEntity = { id: genererId("ann"), libelle: `${anneeDebut}-${anneeDebut + 1}`, dateDebut: `${anneeDebut}-09-01`, dateFin: `${anneeDebut + 1}-07-31` };
   await anneeRepo.insert(annee);
   type Periode = { dateDebut: string; dateFin: string };
-  const periodeDuSemestre = (s: SemestreEntity): Periode => {
+  const periodeDuSemestre = (s: { numero: number; type: SemestreEntity["type"] }): Periode => {
     const master = s.numero >= 7;
     if (s.type === "impair") return master ? { dateDebut: `${anneeDebut}-09-15`, dateFin: `${anneeDebut + 1}-02-14` } : { dateDebut: `${anneeDebut}-09-01`, dateFin: `${anneeDebut + 1}-01-31` };
     return master ? { dateDebut: `${anneeDebut + 1}-02-15`, dateFin: `${anneeDebut + 1}-07-31` } : { dateDebut: `${anneeDebut + 1}-02-01`, dateFin: `${anneeDebut + 1}-07-15` };
   };
-  const semestresAnnee = catalogue.map((s) => ({ id: genererId("sma"), anneeId: annee.id, semestreId: s.id, ...periodeDuSemestre(s) }));
-  await semestreAnneeRepo.insert(semestresAnnee);
-  const semestreId = (numero: number) => catalogue.find((s) => s.numero === numero)!.id;
-  /** Période (dates de l'année) d'un semestre du catalogue. */
+  const semestres: { id: string; numero: number; type: SemestreEntity["type"]; parcoursId: string }[] = [];
+  const semestresAnnee: { id: string; anneeId: string; semestreId: string; dateDebut: string; dateFin: string }[] = [];
+  /** Semestre `numero` d'un parcours. */
+  const semestreId = (parcoursId: string, numero: number) => semestres.find((s) => s.parcoursId === parcoursId && s.numero === numero)!.id;
+  /** Période (dates de l'année) d'un semestre. */
   const periodeDe = (semId: string): Periode => semestresAnnee.find((s) => s.semestreId === semId)!;
 
   // ---- Enseignants (ENS-0001 existe déjà) ----
@@ -308,7 +305,7 @@ async function main() {
     `INSERT INTO sequences (key, value) VALUES ('enseignant_matricule', 7) ON CONFLICT (key) DO UPDATE SET value = GREATEST(sequences.value, EXCLUDED.value)`,
   );
 
-  // ---- Structure académique : cycles → filières → parcours (niveaux couverts) → classes ----
+  // ---- Structure académique : cycles → filières → parcours (et leurs semestres) → classes ----
   // Les cycles Licence et Master sont normalement créés par `npm run seed` ; repris s'ils existent.
   const cycle = async (nom: string): Promise<CycleEntity> => {
     const existant = await cycleRepo.findOne({ where: { nom } });
@@ -321,26 +318,26 @@ async function main() {
   const master = await cycle("Master");
 
   // Une filière par cycle, un parcours par filière (nom = libellé de la filière sans le cycle).
-  const NIVEAUX_LICENCE = ["niv_L1", "niv_L2", "niv_L3"];
-  const NIVEAUX_MASTER = ["niv_M1", "niv_M2"];
-  const filiereEtParcours = async (nom: string, code: string, cycleId: string, nomParcours: string, niveaux: string[]) => {
+  // Un parcours de licence a les semestres S1 à S6 (Licence 1 à 3), un parcours de master S7 à S10 (Master 1 et 2) ;
+  // chacun est daté dans l'année.
+  const SEMESTRES_LICENCE = [1, 2, 3, 4, 5, 6];
+  const SEMESTRES_MASTER = [7, 8, 9, 10];
+  const filiereEtParcours = async (nom: string, code: string, cycleId: string, nomParcours: string, numeros: number[]) => {
     const filiere = { id: genererId("fil"), nom, code, cycleId };
     await filiereRepo.insert(filiere);
     const parcours = { id: genererId("par"), nom: nomParcours, troncCommun: false, filiereId: filiere.id };
     await parcoursRepo.insert(parcours);
-    await parcoursNiveauRepo.insert(niveaux.map((niveauId) => ({ parcoursId: parcours.id, niveauId })));
+    const siens = numeros.map((numero) => ({ id: genererId("sem"), numero, type: (numero % 2 === 1 ? "impair" : "pair") as SemestreEntity["type"], parcoursId: parcours.id }));
+    await semestreRepo.insert(siens);
+    semestres.push(...siens);
+    const dates = siens.map((s) => ({ id: genererId("sma"), anneeId: annee.id, semestreId: s.id, ...periodeDuSemestre(s) }));
+    await semestreAnneeRepo.insert(dates);
+    semestresAnnee.push(...dates);
     return parcours;
   };
-  const parcoursGl = await filiereEtParcours("Génie Logiciel (Licence)", "GL", licence.id, "Génie Logiciel", NIVEAUX_LICENCE);
-  const parcoursGlM = await filiereEtParcours("Génie Logiciel (Master)", "GL-M", master.id, "Génie Logiciel", NIVEAUX_MASTER);
-  const parcoursRt = await filiereEtParcours("Réseaux & Télécoms", "RT", licence.id, "Réseaux & Télécoms", NIVEAUX_LICENCE);
-
-  const classe = (nom: string, parcoursId: string, niveauId: string, codeMatricule: string) => ({ id: genererId("cls"), nom, parcoursId, niveauId, codeMatricule });
-  const l3gl = classe("L3 Génie Logiciel", parcoursGl.id, "niv_L3", "LC");
-  const m1gl = classe("M1 Génie Logiciel", parcoursGlM.id, "niv_M1", "MC");
-  const l2rt = classe("L2 Réseaux & Télécoms", parcoursRt.id, "niv_L2", "RT");
-  await classeRepo.insert([l3gl, m1gl, l2rt]);
-  type Classe = typeof l3gl;
+  const parcoursGl = await filiereEtParcours("Génie Logiciel (Licence)", "GL", licence.id, "Génie Logiciel", SEMESTRES_LICENCE);
+  const parcoursGlM = await filiereEtParcours("Génie Logiciel (Master)", "GL-M", master.id, "Génie Logiciel", SEMESTRES_MASTER);
+  const parcoursRt = await filiereEtParcours("Réseaux & Télécoms", "RT", licence.id, "Réseaux & Télécoms", SEMESTRES_LICENCE);
 
   const salle = (nom: string, capacite: number, batiment: string): SalleEntity => ({ id: genererId("sal"), nom, capacite, batiment });
   const s102 = salle("Salle 102", 40, "Bâtiment A");
@@ -350,19 +347,30 @@ async function main() {
   const labo2 = salle("Labo Info 2", 24, "Bâtiment B");
   await salleRepo.insert([s102, s105, s204, labo1, labo2]);
 
-  // Chaque ECUE reçoit sa propre UE (même code, même nom) dans le parcours de sa classe, au semestre du catalogue
+  // Chaque classe a sa salle attitrée : toutes ses séances y ont lieu.
+  const classe = (nom: string, parcoursId: string, niveauId: string, codeMatricule: string, salle: SalleEntity) => ({ id: genererId("cls"), nom, parcoursId, niveauId, codeMatricule, salleId: salle.id });
+  const l3gl = classe("L3 Génie Logiciel", parcoursGl.id, "niv_L3", "LC", s102);
+  const m1gl = classe("M1 Génie Logiciel", parcoursGlM.id, "niv_M1", "MC", s204);
+  const l2rt = classe("L2 Réseaux & Télécoms", parcoursRt.id, "niv_L2", "RT", labo2);
+  await classeRepo.insert([l3gl, m1gl, l2rt]);
+  type Classe = typeof l3gl;
+
+  // Chaque ECUE reçoit sa propre UE (même code, même nom) dans le parcours de sa classe, au semestre de ce parcours
   // où il se déroule. Les contenus notionnels suivent le programme : chaque partie, puis ses sous-parties.
-  type Unite = { id: string; code: string; nom: string; parcoursId: string; anneeId: string; semestreId: string };
+  type Unite = { id: string; code: string; nom: string; parcoursId: string; anneeId: string };
   type Ecue = { id: string; code: string; nom: string; volumeHoraire: number; uniteId: string; titulaireId: string | null };
   type Contenu = { id: string; ecueId: string; titre: string; objectifPedagogique: string; ordre: number };
   const unitesAInserer: Unite[] = [];
   const contenusAInserer: Contenu[] = [];
-  const semestreDeEcue = new Map<string, string>(); // ecueId → semestreId du catalogue
+  const liensUniteSemestre: { uniteId: string; semestreId: string }[] = [];
+  const semestreDeEcue = new Map<string, string>(); // ecueId → semestreId (semestre du parcours)
   const ecue = (code: string, nom: string, numeroSemestre: number, volumeHoraire: number, cls: Classe, titulaireId: string | null): Ecue => {
-    const unite: Unite = { id: genererId("uni"), code, nom, parcoursId: cls.parcoursId, anneeId: annee.id, semestreId: semestreId(numeroSemestre) };
+    const unite: Unite = { id: genererId("uni"), code, nom, parcoursId: cls.parcoursId, anneeId: annee.id };
     unitesAInserer.push(unite);
+    const semId = semestreId(cls.parcoursId, numeroSemestre);
+    liensUniteSemestre.push({ uniteId: unite.id, semestreId: semId });
     const e: Ecue = { id: genererId("ue"), code, nom, volumeHoraire, uniteId: unite.id, titulaireId };
-    semestreDeEcue.set(e.id, unite.semestreId);
+    semestreDeEcue.set(e.id, semId);
     let ordre = 1;
     for (const [titre, objectif, sous] of PROGRAMMES[code] ?? []) {
       contenusAInserer.push({ id: genererId("cnt"), ecueId: e.id, titre, objectifPedagogique: objectif, ordre: ordre++ });
@@ -392,6 +400,7 @@ async function main() {
   const rt230 = ecue("RT-230", "Transmission et signaux", 4, 40, l2rt, toure.id);
   const rt240 = ecue("RT-240", "Programmation réseau", 4, 50, l2rt, fall.id);
   await uniteRepo.insert(unitesAInserer);
+  await uniteSemestreRepo.insert(liensUniteSemestre);
   await ueRepo.insert([gl301, gl305, gl310, gl320, gl330, gl340, gl350, ma360, gl401, gl410, gl420, gl430, gl440, gl450, rt201, rt210, rt220, ma250, rt230, rt240]);
   await contenuRepo.insert(contenusAInserer);
 
@@ -475,9 +484,8 @@ async function main() {
   await inscriptionRepo.insert(inscriptions);
 
   const dateElection = `${anneeDebut}-09-10`;
-  // Le bureau désigne une inscription (l'étudiant dans sa classe pour l'année) : c'est le mandat.
-  const inscriptionDe = (etudiantId: string) => inscriptions.find((i) => i.etudiantId === etudiantId)!.id;
-  const mandat = (etudiantId: string, role: BureauDeClasseEntity["role"]) => ({ id: genererId("bur"), inscriptionId: inscriptionDe(etudiantId), role, dateElection });
+  // Le bureau désigne l'étudiant élu ; sa classe et son année se lisent dans son inscription de l'année.
+  const mandat = (etudiantId: string, role: BureauDeClasseEntity["role"]) => ({ id: genererId("bur"), etudiantId, role, dateElection });
   const bureauMabika = mandat(mabika.id, "delegue");
   const bureauObambi = mandat(obambi.id, "delegue");
   const bureauMavoungou = mandat(mavoungou.id, "delegue");
@@ -488,6 +496,7 @@ async function main() {
   const B: [string, string] = ["10:15", "12:15"];
   const C: [string, string] = ["13:30", "15:30"];
   const D: [string, string] = ["15:45", "17:45"];
+  // La salle de la grille n'est plus enregistrée : le cours a lieu dans la salle de la classe.
   type Ligne = [Jour, [string, string], Ecue, EnseignantEntity, Classe, SalleEntity];
   const grille: Ligne[] = [
     ["lundi", A, gl301, ndiaye, l3gl, s102],
@@ -527,10 +536,10 @@ async function main() {
 
   // Le créneau ne porte plus de semestre : il se lit dans l'UE de son ECUE (S5 pour GL-301, S6 pour GL-330…).
   // Un créneau est publié dès que son semestre a commencé ; ses séances couvrent les dates de ce semestre.
-  type Creneau = Omit<EmploiDuTempsEntity, "ue" | "enseignant" | "classe" | "salle">;
+  type Creneau = Omit<EmploiDuTempsEntity, "ue" | "enseignant" | "classe">;
   const periodeDuCreneau = (c: { ueId: string }) => periodeDe(semestreDeEcue.get(c.ueId)!);
   const creneaux: Creneau[] = [];
-  for (const [jour, [heureDebut, heureFin], u, ens, cls, sal] of [...grille, ...grille2]) {
+  for (const [jour, [heureDebut, heureFin], u, ens, cls] of [...grille, ...grille2]) {
     creneaux.push({
       id: genererId("edt"),
       jour,
@@ -540,14 +549,13 @@ async function main() {
       ueId: u.id,
       enseignantId: ens.id,
       classeId: cls.id,
-      salleId: sal.id,
       valableDu: null,
       valableAu: null,
     });
   }
   await edtRepo.insert(creneaux);
 
-  type Seance = Omit<SeanceEntity, "emploiDuTemps" | "remplacant" | "salle">;
+  type Seance = Omit<SeanceEntity, "emploiDuTemps">;
   const seancesAInserer: Seance[] = [];
   for (const edt of creneaux) {
     if (edt.statut !== "publie") continue;
@@ -563,8 +571,6 @@ async function main() {
         horodatageDemarrage: null,
         horodatageCloture: null,
         secretSeance: null,
-        remplacantId: null,
-        salleId: null,
       });
     }
   }
@@ -707,7 +713,7 @@ async function main() {
     } else if (seanceExistante) {
       await seanceRepo.update(seanceExistante.id, { statut: "prevue", heureDebut, heureFin, horodatageDemarrage: null, horodatageCloture: null });
     } else {
-      await seanceRepo.insert({ id: genererId("sea"), emploiDuTempsId: creneauDemo.id, date: aujourdhui, heureDebut, heureFin, statut: "prevue", horodatageDemarrage: null, horodatageCloture: null, secretSeance: null, remplacantId: null, salleId: null });
+      await seanceRepo.insert({ id: genererId("sea"), emploiDuTempsId: creneauDemo.id, date: aujourdhui, heureDebut, heureFin, statut: "prevue", horodatageDemarrage: null, horodatageCloture: null, secretSeance: null });
     }
   }
 

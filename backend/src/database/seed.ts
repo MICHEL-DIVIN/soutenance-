@@ -17,7 +17,7 @@ import { SequenceEntity } from "../common/entities/sequence.entity.js";
 import { CycleEntity } from "../planification/entities/cycle.entity.js";
 import { FiliereEntity } from "../planification/entities/filiere.entity.js";
 import { ParcoursEntity } from "../planification/entities/parcours.entity.js";
-import { ParcoursNiveauEntity } from "../planification/entities/parcours-niveau.entity.js";
+import { UniteEnseignementSemestreEntity } from "../planification/entities/unite-enseignement-semestre.entity.js";
 import { NiveauEntity } from "../planification/entities/niveau.entity.js";
 import { ClasseEntity } from "../planification/entities/classe.entity.js";
 import { UeEntity } from "../planification/entities/ue.entity.js";
@@ -41,8 +41,8 @@ import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
  * (bascule web/mobile) : contrairement aux tests e2e, qui créent puis suppriment leurs propres comptes, ces
  * comptes-ci restent en base pour qu'un humain (ou un script de fumée) puisse s'y connecter.
  *
- * Structure minimale : les deux cycles (Licence, Master), créés s'ils manquent. Les niveaux (L1 à M2) et les
- * semestres (S1 à S10) forment un catalogue fixe, créé par la migration RefonteModeleLmd, jamais par un seed.
+ * Structure minimale : les deux cycles (Licence, Master), créés s'ils manquent. Les niveaux (L1 à M2) forment un
+ * catalogue fixe, créé par les migrations, jamais par un seed ; les semestres appartiennent aux parcours.
  *
  * Usage : npm run seed   (lit backend/.env - DIRECT_URL, jamais DATABASE_URL, pour les mêmes raisons que les
  * migrations : le pooler en mode transaction ne convient pas à une session de plusieurs requêtes liées).
@@ -68,7 +68,7 @@ const dataSource = new DataSource({
     CycleEntity,
     FiliereEntity,
     ParcoursEntity,
-    ParcoursNiveauEntity,
+    UniteEnseignementSemestreEntity,
     NiveauEntity,
     ClasseEntity,
     UeEntity,
@@ -102,7 +102,7 @@ async function main() {
   await dataSource.initialize();
   const motDePasseHash = await hacherMotDePasse(MOT_DE_PASSE_DEMO);
 
-  // ---- Structure minimale : les deux cycles du LMD (niveaux et semestres : catalogue de la migration). ----
+  // ---- Structure minimale : les deux cycles du LMD (niveaux : catalogue de la migration ; semestres : ceux des parcours). ----
   const cycles = dataSource.getRepository(CycleEntity);
   for (const nom of ["Licence", "Master"]) {
     if (await cycles.findOne({ where: { nom } })) {

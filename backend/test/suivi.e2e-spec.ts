@@ -120,7 +120,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     etudiant = { id: etu.id, identifiant: identifiantEtu };
     cookieEtudiant = await connexion(identifiantEtu);
 
-    // Structure LMD (catalogue fixe des niveaux et semestres : niv_L3, sem_S5).
+    // Structure LMD : parcours de L3 (il reçoit ses semestres S5 et S6), salle puis classe de L3.
     const suffixe = Date.now();
     const cycle = await request(app.getHttpServer()).post("/cycles").set("Cookie", cookieDirection).send({ nom: `Licence SV ${suffixe}` }).expect(201);
     const filiere = await request(app.getHttpServer())
@@ -134,14 +134,15 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       .send({ nom: "Génie logiciel", troncCommun: false, filiereId: filiere.body.id, niveauIds: ["niv_L3"] })
       .expect(201);
 
+    const s5 = (parcours.body.semestres as { id: string; numero: number }[]).find((s) => s.numero === 5)!.id;
+
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "A101SV", capacite: 30, batiment: "A" }).expect(201);
     const classe = await request(app.getHttpServer())
       .post("/classes")
       .set("Cookie", await sco())
-      .send({ codeMatricule: "LC", nom: `L3 GL SV ${suffixe}`, parcoursId: parcours.body.id, niveauId: "niv_L3" })
+      .send({ codeMatricule: "LC", nom: `L3 GL SV ${suffixe}`, parcoursId: parcours.body.id, niveauId: "niv_L3", salleId: salle.body.id })
       .expect(201);
     classeId = classe.body.id;
-
-    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "A101SV", capacite: 30, batiment: "A" }).expect(201);
 
     const maintenant = new Date();
     const debut = new Date(maintenant.getTime() - 5 * 60_000);
@@ -152,18 +153,18 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     const annee = await request(app.getHttpServer())
       .post("/annees")
       .set("Cookie", cookieDirection)
-      .send({ libelle: "Test", dateDebut: "2020-01-01", dateFin: "2030-12-31", semestres: [{ semestreId: "sem_S5", dateDebut: aujourdhui, dateFin: aujourdhui }] })
+      .send({ libelle: "Test", dateDebut: "2020-01-01", dateFin: "2030-12-31", semestres: [{ semestreId: s5, dateDebut: aujourdhui, dateFin: aujourdhui }] })
       .expect(201);
     anneeId = annee.body.id;
     const referentiel = await request(app.getHttpServer()).get("/referentiel").set("Cookie", cookieDirection).expect(200);
     const semestreAnnee = referentiel.body.annees
       .find((a: { id: string }) => a.id === anneeId)
-      .semestres.find((s: { semestreId: string }) => s.semestreId === "sem_S5") as { id: string };
+      .semestres.find((s: { semestreId: string }) => s.semestreId === s5) as { id: string };
 
     const unite = await request(app.getHttpServer())
       .post("/unites")
       .set("Cookie", cookieDirection)
-      .send({ parcoursId: parcours.body.id, anneeId, semestreId: "sem_S5", code: `UESV-${suffixe}`, nom: `Réseaux et systèmes ${suffixe}` })
+      .send({ parcoursId: parcours.body.id, anneeId, semestreIds: [s5], code: `UESV-${suffixe}`, nom: `Réseaux et systèmes ${suffixe}` })
       .expect(201);
     const ue = await request(app.getHttpServer())
       .post("/ues")
@@ -182,7 +183,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     const creneau = await request(app.getHttpServer())
       .post("/creneaux")
       .set("Cookie", cookieDirection)
-      .send({ jour: JOURS_FR[maintenant.getDay()], heureDebut: formatHeure(debut), heureFin: formatHeure(fin), ueId, enseignantId, classeId, salleId: salle.body.id })
+      .send({ jour: JOURS_FR[maintenant.getDay()], heureDebut: formatHeure(debut), heureFin: formatHeure(fin), ueId, enseignantId, classeId })
       .expect(201);
     emploiDuTempsId = creneau.body.id;
 
@@ -211,12 +212,12 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     await dataSource.query('DELETE FROM "ues"');
     await dataSource.query('DELETE FROM "unites_enseignement"');
     await dataSource.query('DELETE FROM "classes"');
-    await dataSource.query('DELETE FROM "parcours_niveaux"');
+    await dataSource.query('DELETE FROM "semestres_annees"');
+    await dataSource.query('DELETE FROM "semestres"');
     await dataSource.query('DELETE FROM "parcours"');
     await dataSource.query('DELETE FROM "filieres"');
     await dataSource.query('DELETE FROM "cycles"');
-    // Le catalogue des niveaux et des semestres (niveaux, semestres) n'est jamais supprimé.
-    await dataSource.query('DELETE FROM "semestres_annees"');
+    // Le catalogue des niveaux n'est jamais supprimé ; les semestres partent avec leurs parcours.
     await dataSource.query('DELETE FROM "annees_academiques"');
     await dataSource.query('DELETE FROM "salles"');
     if (idsUtilisateurs.length > 0) await utilisateurs.delete(idsUtilisateurs);

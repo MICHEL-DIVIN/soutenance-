@@ -76,12 +76,13 @@ export function tauxContenus(traites: number, total: number): number {
 }
 
 /**
- * L'enseignant qui signe la fiche est celui qui a fait la séance : le remplaçant s'il y en a un, sinon l'enseignant
- * du créneau. Condition SQL équivalente, pour les requêtes : {@link CONDITION_SIGNATAIRE_SQL}.
+ * L'enseignant qui signe la fiche est celui qui a fait la séance : l'enseignant du créneau (plus de remplaçant sur la
+ * séance ; un changement d'enseignant passe par un nouveau créneau). Condition SQL équivalente, pour les requêtes :
+ * {@link CONDITION_SIGNATAIRE_SQL}.
  */
-export function enseignantSignataire(seance: { remplacantId: string | null; emploiDuTemps: { enseignantId: string } }): string {
-  return seance.remplacantId ?? seance.emploiDuTemps.enseignantId;
+export function enseignantSignataire(seance: { emploiDuTemps: { enseignantId: string } }): string {
+  return seance.emploiDuTemps.enseignantId;
 }
 
 /** À utiliser avec les alias `s` (seances) et `edt` (emplois_du_temps) et le paramètre `:enseignantId`. */
-export const CONDITION_SIGNATAIRE_SQL = `COALESCE(s."remplacantId", edt."enseignantId") = :enseignantId`;
+export const CONDITION_SIGNATAIRE_SQL = `edt."enseignantId" = :enseignantId`;

@@ -94,8 +94,8 @@ export class SuiviService {
 
   /**
    * Le mandat en exercice (délégué ou sous-délégué) de l'étudiant dans cette classe pour cette année, ou `null`.
-   * « En exercice » = l'élection la plus récente pour (classe, année, rôle) ; l'élu est désigné par son inscription
-   * (bureaux_de_classe.inscriptionId → inscriptions : étudiant, classe, année).
+   * « En exercice » = l'élection la plus récente pour (classe, année, rôle) ; l'élu est l'étudiant du mandat
+   * (bureaux_de_classe.etudiantId), sa classe et son année se lisent dans son inscription.
    */
   async mandatActif(etudiantId: string, classeId: string, anneeId: string): Promise<string | null> {
     return (await mandatActifDossier(this.fiches.manager, etudiantId, classeId, anneeId))?.id ?? null;
@@ -120,11 +120,10 @@ export class SuiviService {
     const lignes = await this.fiches.manager
       .createQueryBuilder()
       .from(BureauDeClasseEntity, "b")
-      .innerJoin(InscriptionEntity, "i", `"i"."id" = "b"."inscriptionId"`)
       .where(`"b"."id" IN (:...ids)`, { ids })
       .select(`"b"."id"`, "mandatId")
       .addSelect(`"b"."role"`, "role")
-      .addSelect(`"i"."etudiantId"`, "etudiantId")
+      .addSelect(`"b"."etudiantId"`, "etudiantId")
       .getRawMany<{ mandatId: string; role: string; etudiantId: string }>();
     // Noms chiffrés en base : lus par le dépôt (transformateur), jamais en SQL brut.
     const etudiants = lignes.length ? await this.etudiants.find({ where: { id: In([...new Set(lignes.map((l) => l.etudiantId))]) } }) : [];
@@ -146,16 +145,17 @@ export class SuiviService {
     return parEcue;
   }
 
-  /** Numéro du semestre (1 à 10) de chaque ECUE, lu dans son UE (RG3). */
+  /** Numéro du premier semestre (1 à 10) de chaque ECUE, lu dans les semestres de son UE. */
   private async semestresLmd(ecueIds: string[]): Promise<Map<string, number | null>> {
     const ids = [...new Set(ecueIds)];
     if (ids.length === 0) return new Map();
     const lignes: { ueId: string; numero: number }[] = await this.ues.manager.query(
-      `SELECT ue."id" AS "ueId", s."numero" AS "numero"
+      `SELECT ue."id" AS "ueId", MIN(s."numero") AS "numero"
          FROM "ues" ue
-         JOIN "unites_enseignement" u ON u."id" = ue."uniteId"
-         JOIN "semestres" s ON s."id" = u."semestreId"
-        WHERE ue."id" = ANY($1)`,
+         JOIN "unites_enseignement_semestres" us ON us."uniteId" = ue."uniteId"
+         JOIN "semestres" s ON s."id" = us."semestreId"
+        WHERE ue."id" = ANY($1)
+        GROUP BY ue."id"`,
       [ids],
     );
     return new Map(lignes.map((l) => [l.ueId, l.numero === null || l.numero === undefined ? null : Number(l.numero)]));
@@ -178,7 +178,7 @@ export class SuiviService {
     return fiches.map((fiche) => {
       const duProgramme = contenus.get(fiche.seance.emploiDuTemps.ueId) ?? [];
       const cites = contenusCites(fiche.contenuTraite, duProgramme);
-      const enseignant = fiche.seance.remplacant ?? fiche.seance.emploiDuTemps.enseignant;
+      const enseignant = fiche.seance.emploiDuTemps.enseignant;
       return {
         id: fiche.id,
         seance: seanceVue.get(fiche.seance.id)!,
@@ -344,13 +344,13 @@ export class SuiviService {
     return this.versFicheVue(fiche);
   }
 
-  // --- CU21 : ECUE assurés par l'enseignant (titulaire, ou ayant déjà enseigné une séance de cet ECUE) ---
+  // --- CU21 : ECUE assurés par l'enseignant (titulaire, ou enseignant d'un créneau de cet ECUE) ---
   private async uesEnseignees(enseignantId: string): Promise<UeEntity[]> {
     const titulaire = await this.ues.find({ where: { titulaireId: enseignantId } });
     const depuisSeances = await this.seances
       .createQueryBuilder("s")
       .innerJoin("s.emploiDuTemps", "edt")
-      .where("edt.enseignantId = :id OR s.remplacantId = :id", { id: enseignantId })
+      .where("edt.enseignantId = :id", { id: enseignantId })
       .select("DISTINCT edt.ueId", "ueId")
       .getRawMany<{ ueId: string }>();
     const ids = new Set([...titulaire.map((u) => u.id), ...depuisSeances.map((r) => r.ueId)]);

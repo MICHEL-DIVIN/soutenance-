@@ -9,7 +9,7 @@ import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.j
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 import { numeroTest } from "./utils/numeros.js";
-import { creerStructureLmd, supprimerStructureLmd, type StructureLmd } from "./utils/structure-lmd.js";
+import { creerStructureLmd, semestreDuParcours, supprimerStructureLmd, type StructureLmd } from "./utils/structure-lmd.js";
 
 describe("Structure académique (e2e)", () => {
   let app: INestApplication;
@@ -21,6 +21,7 @@ describe("Structure académique (e2e)", () => {
   let utilisateurs: Repository<UtilisateurEntity>;
   const idsUtilisateurs: string[] = [];
   const structures: StructureLmd[] = [];
+  const sallesCreees: string[] = [];
   const http = () => request(app.getHttpServer());
   // Un semestre de Licence 2 (S3), dans une année propre à chaque test (les années ne se chevauchent jamais).
   const premiereAnnee = 2100 + (Date.now() % 40) * 20;
@@ -80,6 +81,7 @@ describe("Structure académique (e2e)", () => {
       await dataSource.query('DELETE FROM "classes" WHERE "parcoursId" = $1', [s.parcoursId]);
       await supprimerStructureLmd(dataSource, s);
     }
+    if (sallesCreees.length > 0) await dataSource.query('DELETE FROM "salles" WHERE "id" = ANY($1)', [sallesCreees]);
     if (idsUtilisateurs.length > 0) await utilisateurs.delete(idsUtilisateurs);
     await app.close();
   });
@@ -96,8 +98,15 @@ describe("Structure académique (e2e)", () => {
     for (const cle of ["cycles", "filieres", "parcours", "niveaux", "semestres", "annees", "unites", "ues", "classes", "salles", "aujourdhui"]) expect(r.body).toHaveProperty(cle);
     expect(r.body).not.toHaveProperty("departements");
     expect(r.body.niveaux.map((n: { id: string }) => n.id)).toEqual(["niv_L1", "niv_L2", "niv_L3", "niv_M1", "niv_M2"]);
-    expect(r.body.semestres).toHaveLength(10);
-    expect(r.body.semestres[4]).toEqual({ id: "sem_S5", numero: 5, type: "impair", niveauId: "niv_L3" });
+    // Les semestres appartiennent aux parcours : un parcours de L2 a S3 et S4, rattachés à la Licence 2.
+    const s = await structureL2(await creerDirection());
+    const ref = (await http().get("/referentiel").set("Cookie", cookie).expect(200)).body;
+    const siens = ref.semestres.filter((x: { parcoursId: string }) => x.parcoursId === s.parcoursId);
+    expect(siens).toEqual([
+      expect.objectContaining({ numero: 3, type: "impair", niveauId: "niv_L2", parcoursId: s.parcoursId }),
+      expect.objectContaining({ numero: 4, type: "pair", niveauId: "niv_L2", parcoursId: s.parcoursId }),
+    ]);
+    expect(ref.parcours.find((p: { id: string }) => p.id === s.parcoursId).niveauIds).toEqual(["niv_L2"]);
   });
 
   it("refuse la création d'un cycle à un rôle qui n'est pas direction", async () => {
@@ -120,6 +129,7 @@ describe("Structure académique (e2e)", () => {
     // Le parcours couvre L2 ; il peut aussi couvrir L1, mais pas cesser de couvrir L2 tant qu'une UE de S3 y est.
     const elargi = await http().patch(`/parcours/${s.parcoursId}`).set("Cookie", direction).send({ niveauIds: ["niv_L1", "niv_L2"] }).expect(200);
     expect(elargi.body.niveauIds.sort()).toEqual(["niv_L1", "niv_L2"]);
+    expect(elargi.body.semestres.map((x: { numero: number }) => x.numero)).toEqual([1, 2, 3, 4]);
     const refus = await http().patch(`/parcours/${s.parcoursId}`).set("Cookie", direction).send({ niveauIds: ["niv_L1"] }).expect(409);
     expect(refus.body.erreur).toContain("S3");
     const ref = await http().get("/referentiel").set("Cookie", direction).expect(200);
@@ -131,13 +141,17 @@ describe("Structure académique (e2e)", () => {
     const scolarite = await sco();
     const s = await structureL2(direction);
     const nomClasse = `L2 RG14 ${Date.now()}`;
-    const classe = { codeMatricule: "LC", nom: nomClasse, parcoursId: s.parcoursId, niveauId: "niv_L2" };
-    await http().post("/classes").set("Cookie", direction).send(classe).expect(403);
     await http().post("/salles").set("Cookie", direction).send({ nom: `S RG14 ${Date.now()}`, capacite: 30, batiment: "A" }).expect(403);
+    const salleId = (await http().post("/salles").set("Cookie", scolarite).send({ nom: `S RG14 ${Date.now()}`, capacite: 30, batiment: "A" }).expect(201)).body.id as string;
+    sallesCreees.push(salleId);
+    const classe = { codeMatricule: "LC", nom: nomClasse, parcoursId: s.parcoursId, niveauId: "niv_L2", salleId };
+    await http().post("/classes").set("Cookie", direction).send(classe).expect(403);
+    // La salle de la classe est obligatoire.
+    await http().post("/classes").set("Cookie", scolarite).send({ ...classe, salleId: undefined }).expect(400);
     const horsParcours = await http().post("/classes").set("Cookie", scolarite).send({ ...classe, niveauId: "niv_M1" }).expect(400);
     expect(horsParcours.body.erreur).toContain("ne couvre pas");
     const c = await http().post("/classes").set("Cookie", scolarite).send(classe).expect(201);
-    expect(c.body).toMatchObject({ parcoursId: s.parcoursId, niveauId: "niv_L2" });
+    expect(c.body).toMatchObject({ parcoursId: s.parcoursId, niveauId: "niv_L2", salleId });
     await http().patch(`/classes/${c.body.id}`).set("Cookie", direction).send({ codeMatricule: "RT" }).expect(403);
     await http().patch(`/classes/${c.body.id}`).set("Cookie", scolarite).send({ codeMatricule: "RT" }).expect(200);
     await http().patch(`/classes/${c.body.id}`).set("Cookie", scolarite).send({ niveauId: "niv_L3" }).expect(400);
@@ -155,14 +169,16 @@ describe("Structure académique (e2e)", () => {
     const direction = await creerDirection();
     const s = await structureL2(direction);
     const nomUe = `Programmation ${Date.now()}`;
-    const corps = { nom: nomUe, code: `PRG${Date.now()}`, parcoursId: s.parcoursId, anneeId: s.anneeId, semestreId: "sem_S3" };
+    const corps = { nom: nomUe, code: `PRG${Date.now()}`, parcoursId: s.parcoursId, anneeId: s.anneeId, semestreIds: [s.semestreId] };
     await http().post("/unites").set("Cookie", await sco()).send(corps).expect(403);
-    await http().post("/unites").set("Cookie", direction).send({ ...corps, semestreId: undefined }).expect(400);
-    // S5 est en Licence 3, que le parcours ne couvre pas ; S4 est en Licence 2 mais pas encore ouvert dans l'année.
-    expect((await http().post("/unites").set("Cookie", direction).send({ ...corps, semestreId: "sem_S5" }).expect(400)).body.erreur).toContain("ne couvre pas");
-    expect((await http().post("/unites").set("Cookie", direction).send({ ...corps, semestreId: "sem_S4" }).expect(400)).body.erreur).toContain("pas encore ouvert");
+    await http().post("/unites").set("Cookie", direction).send({ ...corps, semestreIds: undefined }).expect(400);
+    // Le semestre d'un autre parcours est refusé ; S4 est bien du parcours mais pas encore ouvert dans l'année.
+    const autre = await structureL2(direction);
+    expect((await http().post("/unites").set("Cookie", direction).send({ ...corps, semestreIds: [autre.semestreId] }).expect(400)).body.erreur).toContain("n'est pas un semestre du parcours");
+    const s4 = await semestreDuParcours(app, direction, s.parcoursId, 4);
+    expect((await http().post("/unites").set("Cookie", direction).send({ ...corps, semestreIds: [s4] }).expect(400)).body.erreur).toContain("pas encore ouvert");
     const ue = await http().post("/unites").set("Cookie", direction).send(corps).expect(201);
-    expect(ue.body).toMatchObject({ parcoursId: s.parcoursId, anneeId: s.anneeId, semestreId: "sem_S3" });
+    expect(ue.body).toMatchObject({ parcoursId: s.parcoursId, anneeId: s.anneeId, semestreIds: [s.semestreId] });
     // Code et nom uniques dans l'année.
     await http().post("/unites").set("Cookie", direction).send({ ...corps, nom: `Autre ${Date.now()}` }).expect(409);
     await http().post("/unites").set("Cookie", direction).send({ ...corps, code: `AUT${Date.now()}`, nom: ` ${nomUe.toUpperCase()} ` }).expect(409);
@@ -192,15 +208,19 @@ describe("Structure académique (e2e)", () => {
     const s = await structureL2(direction);
     const ref = (await http().get("/referentiel").set("Cookie", direction).expect(200)).body;
     const annee = ref.annees.find((a: { id: string }) => a.id === s.anneeId);
-    expect(annee.semestres).toEqual([expect.objectContaining({ id: s.semestreAnneeId, semestreId: "sem_S3", numero: 3 })]);
+    expect(annee.semestres).toEqual([expect.objectContaining({ id: s.semestreAnneeId, semestreId: s.semestreId, numero: 3, parcoursId: s.parcoursId })]);
+    // Le parcours s'ouvre aussi au Master 1 : il reçoit S7 et S8.
+    await http().patch(`/parcours/${s.parcoursId}`).set("Cookie", direction).send({ niveauIds: ["niv_L2", "niv_M1"] }).expect(200);
+    const sem4 = await semestreDuParcours(app, direction, s.parcoursId, 4);
+    const sem7 = await semestreDuParcours(app, direction, s.parcoursId, 7);
     const s3 = annee.semestres[0] as { dateDebut: string; dateFin: string };
     // S4 commence avant la fin de S3 : refusé ; S3 une seconde fois : refusé ; hors de l'année : refusé.
-    await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: "sem_S4", dateDebut: s3.dateFin, dateFin: annee.dateFin }).expect(400);
-    await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: "sem_S3", dateDebut: s3.dateDebut, dateFin: s3.dateFin }).expect(409);
-    await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: "sem_S7", dateDebut: s3.dateDebut, dateFin: `${Number(annee.dateFin.slice(0, 4)) + 1}-01-01` }).expect(400);
+    await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: sem4, dateDebut: s3.dateFin, dateFin: annee.dateFin }).expect(400);
+    await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: s.semestreId, dateDebut: s3.dateDebut, dateFin: s3.dateFin }).expect(409);
+    await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: sem7, dateDebut: s3.dateDebut, dateFin: `${Number(annee.dateFin.slice(0, 4)) + 1}-01-01` }).expect(400);
     // Le master (S7) se déroule en même temps que la licence : accepté.
-    const s7 = await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: "sem_S7", dateDebut: s3.dateDebut, dateFin: s3.dateFin }).expect(201);
-    expect(s7.body).toMatchObject({ anneeId: s.anneeId, semestreId: "sem_S7", numero: 7 });
+    const s7 = await http().post(`/annees/${s.anneeId}/semestres`).set("Cookie", direction).send({ semestreId: sem7, dateDebut: s3.dateDebut, dateFin: s3.dateFin }).expect(201);
+    expect(s7.body).toMatchObject({ anneeId: s.anneeId, semestreId: sem7, numero: 7, parcoursId: s.parcoursId });
     await http().patch(`/semestres-annees/${s7.body.id}`).set("Cookie", direction).send({ dateFin: annee.dateFin }).expect(200);
     // L'année ne peut plus se raccourcir sous ses semestres.
     // (S3 couvre ici toute l'année : on la fait finir le jour où S3 commence.)

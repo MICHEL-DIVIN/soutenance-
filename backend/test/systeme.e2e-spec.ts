@@ -198,7 +198,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     expect(r.headers["content-disposition"]).toMatch(/attachment; filename="eduka-sauvegarde-.*\.json"/);
     const sauvegarde = JSON.parse(r.body as string) as { application: string; schema: string; tables: Record<string, unknown[]> };
     expect(sauvegarde.application).toBe("eduKa");
-    expect(sauvegarde.schema).toMatch(/^RefonteModeleLmd/);
+    expect(sauvegarde.schema).toMatch(/^AlignementStructureMemoire/);
     expect(Object.keys(sauvegarde.tables)).toEqual(expect.arrayContaining(["utilisateurs", "presences", "journal_actions"]));
     for (const exclue of ["sessions", "codes_verification", "jetons_push", "migrations"]) expect(sauvegarde.tables).not.toHaveProperty(exclue);
   });

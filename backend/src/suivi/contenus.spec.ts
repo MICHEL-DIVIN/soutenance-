@@ -47,8 +47,7 @@ describe("avancement d'un ECUE", () => {
 });
 
 describe("enseignant qui signe la fiche", () => {
-  it("est le remplaçant s'il y en a un, sinon l'enseignant du créneau", () => {
-    expect(enseignantSignataire({ remplacantId: "usr_r", emploiDuTemps: { enseignantId: "usr_t" } })).toBe("usr_r");
-    expect(enseignantSignataire({ remplacantId: null, emploiDuTemps: { enseignantId: "usr_t" } })).toBe("usr_t");
+  it("est l'enseignant du créneau", () => {
+    expect(enseignantSignataire({ emploiDuTemps: { enseignantId: "usr_t" } })).toBe("usr_t");
   });
 });

@@ -36,7 +36,7 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
   let utilisateurs: Repository<UtilisateurEntity>;
   let etudiants: Repository<EtudiantEntity>;
   const idsUtilisateurs: string[] = [];
-  const structure: { cycleId?: string; filiereId?: string; parcoursId?: string } = {};
+  const structure: { cycleId?: string; filiereId?: string; parcoursId?: string; salleId?: string } = {};
   const idsClasses: string[] = [];
   const idsAnnees: string[] = [];
   let classeNom: string;
@@ -94,7 +94,8 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
     structure.parcoursId = (await request(app.getHttpServer()).post("/parcours").set("Cookie", cookieDirection)
       .send({ nom: "Tronc commun", troncCommun: true, filiereId: structure.filiereId, niveauIds: ["niv_L1"] }).expect(201)).body.id;
     classeNom = `L1 Import ${SUFFIXE}`;
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: classeNom, parcoursId: structure.parcoursId, niveauId: "niv_L1" }).expect(201);
+    structure.salleId = (await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `E2E-IMP salle ${SUFFIXE}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: classeNom, parcoursId: structure.parcoursId, niveauId: "niv_L1", salleId: structure.salleId }).expect(201);
     idsClasses.push(classe.body.id);
     const annee = await request(app.getHttpServer())
       .post("/annees")
@@ -126,6 +127,8 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
     }
     if (idsAnnees.length) await dataSource.query('DELETE FROM "annees_academiques" WHERE "id" = ANY($1)', [idsAnnees]);
     if (idsClasses.length) await dataSource.query('DELETE FROM "classes" WHERE "id" = ANY($1)', [idsClasses]);
+    if (structure.salleId) await dataSource.query('DELETE FROM "salles" WHERE "id" = $1', [structure.salleId]);
+    if (structure.parcoursId) await dataSource.query('DELETE FROM "semestres" WHERE "parcoursId" = $1', [structure.parcoursId]);
     if (structure.parcoursId) await dataSource.query('DELETE FROM "parcours" WHERE "id" = $1', [structure.parcoursId]);
     if (structure.filiereId) await dataSource.query('DELETE FROM "filieres" WHERE "id" = $1', [structure.filiereId]);
     if (structure.cycleId) await dataSource.query('DELETE FROM "cycles" WHERE "id" = $1', [structure.cycleId]);

@@ -1,13 +1,13 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
 import { UeEntity } from "./ue.entity.js";
 import { ClasseEntity } from "./classe.entity.js";
-import { SalleEntity } from "./salle.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { JOURS, STATUT_EMPLOI_DU_TEMPS, type Jour, type StatutEmploiDuTemps } from "./enums.js";
 
 /** Créneau hebdomadaire récurrent - le « gabarit » à partir duquel `Seance` matérialise une occurrence
- * par semaine une fois le semestre publié (voir `PublicationService`). Le créneau ne porte pas de semestre : il
- * se lit dans l'UE de son ECUE (`ue.unite.anneeId`, `ue.unite.semestreId`), datée dans `semestres_annees`. */
+ * par semaine une fois le semestre publié (voir `PublicationService`). Le créneau ne porte ni semestre ni salle :
+ * ses semestres se lisent dans l'UE de son ECUE (ceux du niveau de la classe), datés dans `semestres_annees`, et sa
+ * salle est celle de la classe. */
 @Entity({ name: "emplois_du_temps" })
 @Index(["jour"])
 @Check("CHK_creneaux_heures", `"heureFin" > "heureDebut"`)
@@ -48,13 +48,6 @@ export class EmploiDuTempsEntity {
   @ManyToOne(() => ClasseEntity, { onDelete: "RESTRICT", nullable: false })
   @JoinColumn({ name: "classeId" })
   classe!: ClasseEntity;
-
-  @Index()
-  @Column("text")
-  salleId!: string;
-  @ManyToOne(() => SalleEntity, { onDelete: "RESTRICT", nullable: false })
-  @JoinColumn({ name: "salleId" })
-  salle!: SalleEntity;
 
   /** Bornes facultatives dans le semestre : posées quand un enseignant en remplace un autre (voir
    * `AffectationsService.transferer`). Sans elles, le créneau couvre tout le semestre. */

@@ -3,7 +3,7 @@ import { Transform } from "class-transformer";
 import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 
-/** ECUE (table technique `ues`) : appartient toujours à une UE et se déroule dans le semestre de cette UE (RG3). */
+/** ECUE (table technique `ues`) : appartient toujours à une UE et se déroule dans les semestres de cette UE. */
 export class CreerUeDto {
   @TexteNettoye()
   @IsString()

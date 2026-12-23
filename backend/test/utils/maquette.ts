@@ -3,10 +3,9 @@ import request from "supertest";
 
 /**
  * Prépare, par l'API, la maquette LMD minimale dont un test de séances a besoin (modèle du mémoire) :
- * cycle → filière → parcours (qui couvre le niveau) → classe ; année académique avec un semestre du catalogue et
- * ses dates (`semestres_annees`) ; UE de ce parcours, de cette année et de ce semestre ; ECUE de cette UE (RG3 : un
- * ECUE se déroule dans le semestre de son UE). Niveaux (`niv_L1`…`niv_M2`) et semestres (`sem_S1`…`sem_S10`) sont
- * un catalogue fixe rempli par la migration.
+ * cycle → filière → parcours (avec les semestres de ses niveaux) → salle → classe (dans cette salle) ; année
+ * académique avec un semestre du parcours et ses dates (`semestres_annees`) ; UE de ce parcours, de cette année et de
+ * ce semestre ; ECUE de cette UE. Les niveaux (`niv_L1`…`niv_M2`) sont un catalogue fixe rempli par la migration.
  *
  * `semestreAnneeId` est l'identifiant à publier (POST /semestres-annees/:id/publication) et à passer en filtre
  * `semestreId` de GET /seances.
@@ -16,6 +15,10 @@ export type Maquette = {
   filiereId: string;
   parcoursId: string;
   classeId: string;
+  /** Salle attitrée de la classe (créée par la maquette). */
+  salleId: string;
+  /** Semestre du parcours (`semestres.id`) rattaché à l'UE. */
+  semestreId: string;
   anneeId: string;
   semestreAnneeId: string;
   uniteId: string;
@@ -29,7 +32,7 @@ export type Maquette = {
 export type OptionsMaquette = {
   /** Cookie de la division des affaires pédagogiques (rôle direction). */
   direction: string;
-  /** Cookie de la division de la scolarité (rôle scolarite) : elle crée les classes. */
+  /** Cookie de la division de la scolarité (rôle scolarite) : elle crée les salles et les classes. */
   scolarite: string;
   /** Suffixe qui rend les noms et codes uniques dans la base de test. */
   suffixe: string;
@@ -55,18 +58,21 @@ export async function creerMaquette(app: INestApplication, o: OptionsMaquette): 
   const http = () => request(app.getHttpServer());
   const x = o.suffixe;
   const niveauId = `niv_${o.niveau}`;
-  const semestreId = `sem_S${o.numeroSemestre}`;
   const cycle = o.niveau.startsWith("M") ? "Master" : "Licence";
 
   const cycleId = (await http().post("/cycles").set("Cookie", o.direction).send({ nom: `${cycle} ${x}` }).expect(201)).body.id as string;
   const filiereId = (await http().post("/filieres").set("Cookie", o.direction).send({ nom: `Informatique ${x}`, code: `INFO-${x}`, cycleId }).expect(201)).body.id as string;
-  const parcoursId = (await http().post("/parcours").set("Cookie", o.direction).send({ nom: `Génie logiciel ${x}`, troncCommun: false, filiereId, niveauIds: [niveauId, ...(o.autresNiveaux ?? []).map((n) => `niv_${n}`)] }).expect(201))
-    .body.id as string;
+  const parcours = (await http().post("/parcours").set("Cookie", o.direction).send({ nom: `Génie logiciel ${x}`, troncCommun: false, filiereId, niveauIds: [niveauId, ...(o.autresNiveaux ?? []).map((n) => `niv_${n}`)] }).expect(201))
+    .body as { id: string; semestres: { id: string; numero: number }[] };
+  const parcoursId = parcours.id;
+  const semestreId = parcours.semestres.find((s) => s.numero === o.numeroSemestre)?.id;
+  if (!semestreId) throw new Error(`Le parcours n'a pas de semestre S${o.numeroSemestre}.`);
+  const salleId = (await http().post("/salles").set("Cookie", o.scolarite).send({ nom: `Salle maquette ${x}`, capacite: 40, batiment: "M" }).expect(201)).body.id as string;
   const classeId = (
     await http()
       .post("/classes")
       .set("Cookie", o.scolarite)
-      .send({ nom: o.nomClasse ?? `${o.niveau} GL ${x}`, codeMatricule: "LC", parcoursId, niveauId })
+      .send({ nom: o.nomClasse ?? `${o.niveau} GL ${x}`, codeMatricule: "LC", parcoursId, niveauId, salleId })
       .expect(201)
   ).body.id as string;
 
@@ -94,7 +100,7 @@ export async function creerMaquette(app: INestApplication, o: OptionsMaquette): 
   const semestreAnneeId = referentiel.annees.find((a) => a.id === anneeId)?.semestres.find((s) => s.semestreId === semestreId)?.id;
   if (!semestreAnneeId) throw new Error(`Semestre ${semestreId} introuvable dans l'année ${anneeId}.`);
 
-  const uniteId = (await http().post("/unites").set("Cookie", o.direction).send({ parcoursId, anneeId, semestreId, code: `UE-${x}`, nom: `UE ${x}` }).expect(201)).body.id as string;
+  const uniteId = (await http().post("/unites").set("Cookie", o.direction).send({ parcoursId, anneeId, semestreIds: [semestreId], code: `UE-${x}`, nom: `UE ${x}` }).expect(201)).body.id as string;
   const ueId = (
     await http()
       .post("/ues")
@@ -103,7 +109,7 @@ export async function creerMaquette(app: INestApplication, o: OptionsMaquette): 
       .expect(201)
   ).body.id as string;
 
-  return { cycleId, filiereId, parcoursId, classeId, anneeId, semestreAnneeId, uniteId, ueId, anneeCreee, semestreAnneeCree };
+  return { cycleId, filiereId, parcoursId, classeId, salleId, semestreId, anneeId, semestreAnneeId, uniteId, ueId, anneeCreee, semestreAnneeCree };
 }
 
 /** Requête SQL brute (DataSource.query) : nettoyage direct en base, les suppressions par l'API étant bloquées par
@@ -124,15 +130,18 @@ export async function supprimerMaquettes(q: Requete, maquettes: Maquette[]): Pro
   await q(`DELETE FROM "fiches_de_cours" WHERE "seanceId" IN (${seances})`, [classes, ues]);
   await q(`DELETE FROM "seances" WHERE "emploiDuTempsId" IN (${creneaux})`, [classes, ues]);
   await q(`DELETE FROM "emplois_du_temps" WHERE "classeId" = ANY($1) OR "ueId" = ANY($2)`, [classes, ues]);
-  await q(`DELETE FROM "bureaux_de_classe" WHERE "inscriptionId" IN (SELECT "id" FROM "inscriptions" WHERE "classeId" = ANY($1))`, [classes]);
+  await q(`DELETE FROM "bureaux_de_classe" WHERE "etudiantId" IN (SELECT "etudiantId" FROM "inscriptions" WHERE "classeId" = ANY($1))`, [classes]);
   await q(`DELETE FROM "inscriptions" WHERE "classeId" = ANY($1)`, [classes]);
   await q(`DELETE FROM "contenus_notionnels" WHERE "ecueId" = ANY($1)`, [ues]);
   await q(`DELETE FROM "ues" WHERE "id" = ANY($1)`, [ues]);
   await q(`DELETE FROM "unites_enseignement" WHERE "id" = ANY($1)`, [maquettes.map((m) => m.uniteId)]);
   await q(`DELETE FROM "classes" WHERE "id" = ANY($1)`, [classes]);
-  await q(`DELETE FROM "semestres_annees" WHERE "anneeId" = ANY($1) OR "id" = ANY($2)`, [annees, maquettes.filter((m) => m.semestreAnneeCree).map((m) => m.semestreAnneeId)]);
+  await q(`DELETE FROM "salles" WHERE "id" = ANY($1)`, [maquettes.map((m) => m.salleId)]);
+  // Les semestres appartiennent au parcours de la maquette : toutes leurs dates partent avec eux, même celles
+  // qu'un test a ajoutées dans une année qu'il n'a pas créée.
+  await q(`DELETE FROM "semestres_annees" WHERE "anneeId" = ANY($1) OR "semestreId" IN (SELECT "id" FROM "semestres" WHERE "parcoursId" = ANY($2))`, [annees, maquettes.map((m) => m.parcoursId)]);
   await q(`DELETE FROM "annees_academiques" WHERE "id" = ANY($1)`, [annees]);
-  await q(`DELETE FROM "parcours_niveaux" WHERE "parcoursId" = ANY($1)`, [maquettes.map((m) => m.parcoursId)]);
+  await q(`DELETE FROM "semestres" WHERE "parcoursId" = ANY($1)`, [maquettes.map((m) => m.parcoursId)]);
   await q(`DELETE FROM "parcours" WHERE "id" = ANY($1)`, [maquettes.map((m) => m.parcoursId)]);
   await q(`DELETE FROM "filieres" WHERE "id" = ANY($1)`, [maquettes.map((m) => m.filiereId)]);
   await q(`DELETE FROM "cycles" WHERE "id" = ANY($1)`, [maquettes.map((m) => m.cycleId)]);

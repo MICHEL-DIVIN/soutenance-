@@ -3,16 +3,16 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { PushService, type MessagePush } from "./push.service.js";
 import { SeanceEntity } from "../planification/entities/seance.entity.js";
-import { SalleEntity } from "../planification/entities/salle.entity.js";
 import { InscriptionEntity } from "../dossier/entities/inscription.entity.js";
 import { PresenceEntity } from "../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
 import { BureauDeClasseEntity } from "../dossier/entities/bureau-de-classe.entity.js";
+import { bureauEnExercice } from "../dossier/mandat.js";
 import { aujourdhui } from "../common/util/dates.js";
 import { anneeDeLaSeance } from "../pointage/regles.js";
 
 /** L'UE de l'ECUE porte l'année et le semestre de la séance (RG3). */
-const RELATIONS = { emploiDuTemps: { ue: { unite: true }, classe: true } } as const;
+const RELATIONS = { emploiDuTemps: { ue: { unite: true }, classe: { salle: true } } } as const;
 
 /** « lundi 20 octobre » - la date d'une séance telle qu'un étudiant la dit. */
 function jour(dateIso: string): string {
@@ -43,7 +43,6 @@ export class AvisPushService {
   constructor(
     private readonly push: PushService,
     @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
-    @InjectRepository(SalleEntity) private readonly salles: Repository<SalleEntity>,
     @InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>,
     @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
     @InjectRepository(FicheDeCoursEntity) private readonly fiches: Repository<FicheDeCoursEntity>,
@@ -88,8 +87,8 @@ export class AvisPushService {
       const f = await this.fiches.findOne({ where: { id: ficheId }, relations: { seance: RELATIONS } });
       if (!f) return;
       const edt = f.seance.emploiDuTemps;
-      // Signe la fiche l'enseignant qui a fait la séance : le remplaçant s'il y en a un, sinon le titulaire du créneau.
-      await this.envoyer([f.seance.remplacantId ?? edt.enseignantId], {
+      // Signe la fiche l'enseignant du créneau, qui a fait la séance.
+      await this.envoyer([edt.enseignantId], {
         titre: "Fiche de cours à signer",
         corps: `Le délégué de ${edt.classe.nom} a rédigé la fiche de ${edt.ue.nom} du ${jour(f.seance.date)}.`,
         lien: "/enseignant/fiches",
@@ -104,10 +103,10 @@ export class AvisPushService {
       const f = await this.fiches.findOne({ where: { id: ficheId }, relations: { seance: RELATIONS } });
       if (!f) return;
       const motif = f.motifContestation ? ` : « ${tronquer(f.motifContestation)} »` : ".";
-      // Le rédacteur est un mandat du bureau de classe : son inscription donne l'étudiant à prévenir.
-      const mandat = await this.bureaux.findOne({ where: { id: f.redacteurId }, relations: { inscription: true } });
+      // Le rédacteur est un mandat du bureau de classe, rattaché à l'étudiant à prévenir.
+      const mandat = await this.bureaux.findOne({ where: { id: f.redacteurId } });
       if (!mandat) return;
-      await this.envoyer([mandat.inscription.etudiantId], {
+      await this.envoyer([mandat.etudiantId], {
         titre: "Fiche de cours contestée",
         corps: `La fiche de ${f.seance.emploiDuTemps.ue.nom} du ${jour(f.seance.date)} est à corriger${motif}`,
         lien: "/etudiant/fiches-de-cours",
@@ -121,7 +120,7 @@ export class AvisPushService {
     return this.sansErreur("clôture automatique", async () => {
       const s = await this.charger(seanceId);
       if (!s) return;
-      await this.envoyer([s.remplacantId ?? s.emploiDuTemps.enseignantId], {
+      await this.envoyer([s.emploiDuTemps.enseignantId], {
         titre: "Séance clôturée automatiquement",
         corps: `${s.emploiDuTemps.ue.nom}, ${s.emploiDuTemps.classe.nom}, ${jour(s.date)} : vérifiez les absences.`,
         lien: `/enseignant/seances/${s.id}`,
@@ -135,7 +134,7 @@ export class AvisPushService {
     return this.sansErreur("rappel de séance", async () => {
       const s = await this.charger(seanceId);
       if (!s || s.statut !== "prevue") return;
-      const salle = s.salleId ? await this.salles.findOne({ where: { id: s.salleId } }) : null;
+      const salle = s.emploiDuTemps.classe.salle;
       const message = {
         titre: `Prochain cours dans ${minutes} min`,
         corps: `${s.emploiDuTemps.ue.nom}, ${s.emploiDuTemps.classe.nom} à ${s.heureDebut}${salle ? `, salle ${salle.nom}` : ""}.`,
@@ -155,31 +154,6 @@ export class AvisPushService {
       const s = await this.charger(seanceId);
       if (!s) return;
       await this.prevenirSeance(s, "SEANCE_ANNULEE", "Séance annulée", `${s.emploiDuTemps.ue.nom} du ${jour(s.date)} (${s.heureDebut}-${s.heureFin}) n'aura pas lieu.`);
-    });
-  }
-
-  /** La séance change de salle. */
-  salleChangee(seanceId: string): Promise<void> {
-    return this.sansErreur("salle changée", async () => {
-      const s = await this.charger(seanceId);
-      if (!s?.salleId || s.date < aujourdhui()) return;
-      const salle = await this.salles.findOne({ where: { id: s.salleId } });
-      if (!salle) return;
-      await this.prevenirSeance(s, "SALLE_CHANGEE", "Changement de salle", `${s.emploiDuTemps.ue.nom} du ${jour(s.date)} (${s.heureDebut}) aura lieu en salle ${salle.nom}.`);
-    });
-  }
-
-  /** Un enseignant est désigné remplaçant d'une séance. */
-  remplacantDesigne(seanceId: string): Promise<void> {
-    return this.sansErreur("remplaçant désigné", async () => {
-      const s = await this.charger(seanceId);
-      if (!s?.remplacantId) return;
-      await this.envoyer([s.remplacantId], {
-        titre: "Séance à assurer",
-        corps: `Vous assurez ${s.emploiDuTemps.ue.nom} pour ${s.emploiDuTemps.classe.nom}, le ${jour(s.date)} (${s.heureDebut}-${s.heureFin}).`,
-        lien: `/enseignant/seances/${s.id}`,
-        type: "REMPLACEMENT",
-      });
     });
   }
 
@@ -246,14 +220,7 @@ export class AvisPushService {
   /** Délégué et sous-délégué en exercice : pour chaque rôle, l'élection la plus récente de la classe et de l'année.
    * La classe et l'année d'un mandat se lisent dans l'inscription de l'élu. */
   private async deleguesEnExercice(classeId: string, anneeId: string): Promise<string[]> {
-    const mandats = await this.bureaux.find({
-      where: { role: In(["delegue", "sous_delegue"] as const), inscription: { classeId, anneeId } },
-      relations: { inscription: true },
-      order: { dateElection: "DESC" },
-    });
-    const parRole = new Map<string, string>();
-    for (const m of mandats) if (!parRole.has(m.role)) parRole.set(m.role, m.inscription.etudiantId);
-    return [...parRole.values()];
+    return (await bureauEnExercice(this.bureaux.manager, classeId, anneeId)).map((m) => m.etudiantId);
   }
 
   // --- outils ---
@@ -271,9 +238,9 @@ export class AvisPushService {
     return lignes.map((l) => l.etudiantId);
   }
 
-  /** Le titulaire du créneau et, le cas échéant, le remplaçant désigné. */
+  /** L'enseignant du créneau. */
   private enseignantsDe(s: SeanceEntity): string[] {
-    return [s.emploiDuTemps.enseignantId, s.remplacantId].filter((id): id is string => Boolean(id));
+    return [s.emploiDuTemps.enseignantId];
   }
 
   /** Même nouvelle pour toute la classe (vers son emploi du temps) et pour le ou les enseignants (vers la séance). */

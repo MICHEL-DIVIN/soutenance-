@@ -82,7 +82,7 @@ export class PointageService {
   }
 
   private verifierResponsable(seance: SeanceEntity, utilisateurId: string): void {
-    if (seance.emploiDuTemps.enseignantId !== utilisateurId && seance.remplacantId !== utilisateurId) throw new InterditException();
+    if (seance.emploiDuTemps.enseignantId !== utilisateurId) throw new InterditException();
   }
 
   // --- CU8 : démarrage ---

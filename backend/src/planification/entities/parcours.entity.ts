@@ -1,8 +1,8 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, type Relation } from "typeorm";
 import { FiliereEntity } from "./filiere.entity.js";
-import { ParcoursNiveauEntity } from "./parcours-niveau.entity.js";
+import { SemestreEntity } from "./semestre.entity.js";
 
-/** Parcours d'une filière (tronc commun ou spécialité) ; il couvre un ou plusieurs niveaux (`parcours_niveaux`).
+/** Parcours d'une filière (tronc commun ou spécialité) ; il s'organise en semestres (`semestres.parcoursId`).
  * Deux parcours d'une même filière ne portent jamais le même nom. */
 @Entity({ name: "parcours" })
 @Index("UQ_parcours_filiere_nom", ["filiereId", "nom"], { unique: true })
@@ -25,7 +25,7 @@ export class ParcoursEntity {
   @JoinColumn({ name: "filiereId" })
   filiere!: FiliereEntity;
 
-  @OneToMany(() => ParcoursNiveauEntity, (pn) => pn.parcours)
-  // `Relation<>` : parcours et parcours_niveaux se référencent (évite l'accès avant initialisation en ESM).
-  niveaux?: Relation<ParcoursNiveauEntity>[];
+  @OneToMany(() => SemestreEntity, (s) => s.parcours)
+  // `Relation<>` : parcours et semestres se référencent (évite l'accès avant initialisation en ESM).
+  semestres?: Relation<SemestreEntity>[];
 }

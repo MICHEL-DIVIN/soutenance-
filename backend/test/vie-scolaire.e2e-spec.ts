@@ -120,26 +120,20 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
     ids.cycles.push(cycleId);
     const filiereId = (await http().post("/filieres").set("Cookie", dir).send({ nom: `VS filière ${x}`, code: `VS-${x}`, cycleId }).expect(201)).body.id;
     ids.filieres.push(filiereId);
-    const parcoursId = (await http().post("/parcours").set("Cookie", dir).send({ nom: "Tronc commun", troncCommun: true, filiereId, niveauIds: ["niv_L1"] }).expect(201)).body.id;
+    const parcours = (await http().post("/parcours").set("Cookie", dir).send({ nom: "Tronc commun", troncCommun: true, filiereId, niveauIds: ["niv_L1"] }).expect(201)).body as { id: string; semestres: { id: string; numero: number }[] };
+    const parcoursId = parcours.id;
     ids.parcours.push(parcoursId);
-    classeId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `VS classe ${x}`, parcoursId, niveauId: "niv_L1" }).expect(201)).body.id;
-    ids.classes.push(classeId);
     const salleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `VS salle ${x}`, capacite: 20, batiment: "V" }).expect(201)).body.id;
     ids.salles.push(salleId);
-    // Semestre de Licence 1 de l'année (S1, sinon S2) : créé ici s'il n'existe pas encore, sinon repris tel quel.
-    const anneeRef = (ref.annees as { id: string; semestres?: { id: string; semestreId: string; dateDebut: string; dateFin: string }[] }[]).find((a) => a.id === anneeId);
-    const existants = anneeRef?.semestres ?? [];
-    const libre = ["sem_S1", "sem_S2"].find((s) => !existants.some((e) => e.semestreId === s));
-    let semestreAnnee: { id: string; semestreId: string; dateDebut: string; dateFin: string };
-    if (libre) {
-      const cree = (await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: libre, dateDebut: decaler(1), dateFin: decaler(40) }).expect(201)).body;
-      semestreAnnee = { id: cree.id, semestreId: libre, dateDebut: decaler(1), dateFin: decaler(40) };
-      ids.semestresAnnees.push(cree.id);
-    } else {
-      semestreAnnee = existants.find((e) => e.semestreId === "sem_S1")!;
-    }
-    // RG3 : l'UE est rattachée à un seul semestre, l'ECUE se déroule dans le semestre de son UE.
-    const uniteId = (await http().post("/unites").set("Cookie", dir).send({ parcoursId, anneeId, semestreId: semestreAnnee.semestreId, code: `VS-UE-${x}`, nom: `VS UE ${x}` }).expect(201)).body.id;
+    classeId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `VS classe ${x}`, parcoursId, niveauId: "niv_L1", salleId }).expect(201)).body.id;
+    ids.classes.push(classeId);
+    // Semestre S1 du parcours (les semestres appartiennent au parcours), daté dans l'année.
+    const s1 = parcours.semestres.find((s) => s.numero === 1)!.id;
+    const cree = (await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: s1, dateDebut: decaler(1), dateFin: decaler(40) }).expect(201)).body;
+    const semestreAnnee = { id: cree.id as string, semestreId: s1, dateDebut: decaler(1), dateFin: decaler(40) };
+    ids.semestresAnnees.push(cree.id);
+    // RG3 : l'UE est rattachée à ses semestres, l'ECUE se déroule dans les semestres de son UE.
+    const uniteId = (await http().post("/unites").set("Cookie", dir).send({ parcoursId, anneeId, semestreIds: [semestreAnnee.semestreId], code: `VS-UE-${x}`, nom: `VS UE ${x}` }).expect(201)).body.id;
     ids.unites.push(uniteId);
     const ueId = (await http().post("/ues").set("Cookie", dir).send({ uniteId, code: `VS-${x}`, nom: `VS ECUE ${x}`, volumeHoraire: 20, titulaireId: enseignant.id }).expect(201)).body.id;
     ids.ues.push(ueId);
@@ -148,10 +142,10 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
       const inscription = await http().post("/inscriptions").set("Cookie", sco).send({ etudiantId: e.id, classeId, anneeId, dateInscription: decaler(0) }).expect(201);
       if (e === delegue) inscriptionDelegueId = inscription.body.id;
     }
-    // Le mandat est rattaché à l'inscription de l'élu (qui donne l'étudiant, la classe et l'année).
+    // Le mandat est rattaché à l'étudiant élu ; son inscription de l'année donne la classe (ancien champ inscriptionId accepté).
     await http().post("/bureaux").set("Cookie", sco).send({ inscriptionId: inscriptionDelegueId, role: "delegue", dateElection: decaler(0) }).expect(201);
     for (const jour of ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]) {
-      await http().post("/creneaux").set("Cookie", dir).send({ jour, heureDebut: "07:00", heureFin: "08:00", ueId, enseignantId: enseignant.id, classeId, salleId }).expect(201);
+      await http().post("/creneaux").set("Cookie", dir).send({ jour, heureDebut: "07:00", heureFin: "08:00", ueId, enseignantId: enseignant.id, classeId }).expect(201);
     }
     await http().post(`/semestres-annees/${semestreAnnee.id}/publication`).set("Cookie", dir).expect(200);
     const seancesPubliees = (await http().get(`/seances?du=${decaler(1)}&au=${decaler(40)}`).set("Cookie", dir).expect(200)).body as { id: string; enseignant: { id: string } }[];
@@ -169,7 +163,7 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
     await q(`DELETE FROM "presences" WHERE "etudiantId" = ANY($1)`, ids.utilisateurs);
     await q(`DELETE FROM "seances" WHERE "emploiDuTempsId" IN (SELECT "id" FROM "emplois_du_temps" WHERE "ueId" = ANY($1))`, ids.ues);
     await q(`DELETE FROM "emplois_du_temps" WHERE "ueId" = ANY($1)`, ids.ues);
-    await q(`DELETE FROM "bureaux_de_classe" WHERE "inscriptionId" IN (SELECT "id" FROM "inscriptions" WHERE "etudiantId" = ANY($1))`, ids.utilisateurs);
+    await q(`DELETE FROM "bureaux_de_classe" WHERE "etudiantId" IN (SELECT "etudiantId" FROM "inscriptions" WHERE "etudiantId" = ANY($1))`, ids.utilisateurs);
     await q(`DELETE FROM "inscriptions" WHERE "etudiantId" = ANY($1)`, ids.utilisateurs);
     await q(`DELETE FROM "ues" WHERE "id" = ANY($1)`, ids.ues);
     await q(`DELETE FROM "unites_enseignement" WHERE "id" = ANY($1)`, ids.unites);
@@ -177,6 +171,7 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
     await q(`DELETE FROM "salles" WHERE "id" = ANY($1)`, ids.salles);
     await q(`DELETE FROM "semestres_annees" WHERE "id" = ANY($1)`, ids.semestresAnnees);
     await q(`DELETE FROM "annees_academiques" WHERE "id" = ANY($1)`, ids.annees);
+    await q(`DELETE FROM "semestres" WHERE "parcoursId" = ANY($1)`, ids.parcours);
     await q(`DELETE FROM "parcours" WHERE "id" = ANY($1)`, ids.parcours);
     await q(`DELETE FROM "filieres" WHERE "id" = ANY($1)`, ids.filieres);
     await q(`DELETE FROM "cycles" WHERE "id" = ANY($1)`, ids.cycles);

@@ -4,7 +4,8 @@ import { DataSource } from "typeorm";
 import { sslPourUrl } from "./ssl.js";
 
 /**
- * Vide toutes les tables de données (la table `migrations` et le schéma restent) avant de recharger un jeu
+ * Vide toutes les tables de données (la table `migrations`, le catalogue fixe des niveaux `niveaux`, rempli par
+ * les migrations et que les seeds ne rechargent pas, et le schéma restent) avant de recharger un jeu
  * propre avec `npm run seed` puis `npm run seed:demo`. Opération irréversible : le script refuse de tourner
  * sans les deux garde-fous ci-dessous.
  *
@@ -32,13 +33,13 @@ async function main() {
   const dataSource = new DataSource({ type: "postgres", url, ssl: sslPourUrl(url), synchronize: false });
   await dataSource.initialize();
   const tables: string[] = (
-    await dataSource.query(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migrations' ORDER BY tablename`)
+    await dataSource.query(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('migrations', 'niveaux') ORDER BY tablename`)
   ).map((r: { tablename: string }) => r.tablename);
   await dataSource.transaction(async (m) => {
     await m.query(`TRUNCATE ${tables.map((t) => `"${t}"`).join(", ")} RESTART IDENTITY CASCADE`);
   });
   await dataSource.destroy();
-  console.log(`${tables.length} tables vidées sur ${hote} (schéma et migrations conservés).`);
+  console.log(`${tables.length} tables vidées sur ${hote} (schéma, migrations et niveaux conservés).`);
 }
 
 await main();

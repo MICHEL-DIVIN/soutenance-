@@ -20,7 +20,7 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
   const idsUtilisateurs: string[] = [];
-  const nettoyage: { inscriptions: string[]; annees: string[]; classes: string[]; parcours: string[]; filieres: string[]; cycles: string[] } = { inscriptions: [], annees: [], classes: [], parcours: [], filieres: [], cycles: [] };
+  const nettoyage: { inscriptions: string[]; annees: string[]; classes: string[]; parcours: string[]; filieres: string[]; cycles: string[]; salles: string[] } = { inscriptions: [], annees: [], classes: [], parcours: [], filieres: [], cycles: [], salles: [] };
 
   let admin: AdministrateurEntity;
   let cookieAdmin: string;
@@ -62,6 +62,9 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
     if (nettoyage.inscriptions.length) await dataSource.query(`DELETE FROM "inscriptions" WHERE "id" = ANY($1)`, [nettoyage.inscriptions]);
     if (idsUtilisateurs.length) await utilisateurs.delete(idsUtilisateurs);
     if (nettoyage.classes.length) await dataSource.query(`DELETE FROM "classes" WHERE "id" = ANY($1)`, [nettoyage.classes]);
+    if (nettoyage.parcours.length) await dataSource.query(`DELETE FROM "semestres_annees" WHERE "semestreId" IN (SELECT "id" FROM "semestres" WHERE "parcoursId" = ANY($1))`, [nettoyage.parcours]);
+    if (nettoyage.parcours.length) await dataSource.query(`DELETE FROM "semestres" WHERE "parcoursId" = ANY($1)`, [nettoyage.parcours]);
+    if (nettoyage.salles.length) await dataSource.query(`DELETE FROM "salles" WHERE "id" = ANY($1)`, [nettoyage.salles]);
     if (nettoyage.parcours.length) await dataSource.query(`DELETE FROM "parcours" WHERE "id" = ANY($1)`, [nettoyage.parcours]);
     if (nettoyage.filieres.length) await dataSource.query(`DELETE FROM "filieres" WHERE "id" = ANY($1)`, [nettoyage.filieres]);
     if (nettoyage.cycles.length) await dataSource.query(`DELETE FROM "cycles" WHERE "id" = ANY($1)`, [nettoyage.cycles]);
@@ -176,10 +179,13 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
       nettoyage.filieres.push(filiereId);
       const parcoursId = genererId("par");
       await dataSource.query(`INSERT INTO "parcours" ("id", "nom", "troncCommun", "filiereId") VALUES ($1, 'Exp', true, $2)`, [parcoursId, filiereId]);
-      await dataSource.query(`INSERT INTO "parcours_niveaux" ("parcoursId", "niveauId") VALUES ($1, 'niv_L1')`, [parcoursId]);
+      await dataSource.query(`INSERT INTO "semestres" ("id", "numero", "type", "parcoursId") VALUES ($1, 1, 'impair', $3), ($2, 2, 'pair', $3)`, [genererId("sem"), genererId("sem"), parcoursId]);
       nettoyage.parcours.push(parcoursId);
+      const salleId = genererId("sal");
+      await dataSource.query(`INSERT INTO "salles" ("id", "nom", "capacite", "batiment") VALUES ($1, $2, 30, 'A')`, [salleId, `Exp ${suffixe()}`]);
+      nettoyage.salles.push(salleId);
       const classeId = genererId("cls");
-      await dataSource.query(`INSERT INTO "classes" ("id", "nom", "parcoursId", "niveauId") VALUES ($1, $2, $3, 'niv_L1')`, [classeId, `L1 Exp ${suffixe()}`, parcoursId]);
+      await dataSource.query(`INSERT INTO "classes" ("id", "nom", "parcoursId", "niveauId", "salleId") VALUES ($1, $2, $3, 'niv_L1', $4)`, [classeId, `L1 Exp ${suffixe()}`, parcoursId, salleId]);
       nettoyage.classes.push(classeId);
       const annee = async (debut: number) => {
         const id = genererId("ann");

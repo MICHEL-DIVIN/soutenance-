@@ -3,7 +3,7 @@ import { sansIndefinis } from "../../common/util/sans-indefinis.js";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { InscriptionEntity } from "../entities/inscription.entity.js";
-import { BureauDeClasseEntity } from "../entities/bureau-de-classe.entity.js";
+import { requeteMandats } from "../mandat.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { ClasseEntity } from "../../planification/entities/classe.entity.js";
 import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
@@ -44,8 +44,9 @@ export class InscriptionsService {
     if (!i) throw new IntrouvableException("Inscription introuvable.");
     await exigerAnneeOuverte(this.inscriptions.manager, i.anneeId);
     if (dto.classeId !== undefined && !(await this.classes.exists({ where: { id: dto.classeId } }))) throw new IntrouvableException("Classe introuvable.");
-    // Le mandat au bureau de classe est rattaché à l'inscription : changer la classe le déplacerait dans l'autre classe.
-    if (dto.classeId !== undefined && dto.classeId !== i.classeId && (await this.inscriptions.manager.getRepository(BureauDeClasseEntity).exists({ where: { inscriptionId: id } }))) {
+    // La classe d'un mandat au bureau se lit dans l'inscription de l'élu pour l'année : changer la classe le déplacerait
+    // dans l'autre classe.
+    if (dto.classeId !== undefined && dto.classeId !== i.classeId && (await requeteMandats(this.inscriptions.manager).where("i.id = :id", { id }).getExists())) {
       throw new ConflitException("Cet étudiant a été élu au bureau de sa classe cette année : son inscription ne peut pas changer de classe.");
     }
     Object.assign(i, sansIndefinis(dto));

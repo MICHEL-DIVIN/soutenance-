@@ -9,7 +9,7 @@ import { SemestreAnneeEntity } from "../entities/semestre-annee.entity.js";
 import { minutes, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { IntrouvableException } from "../../common/exceptions/domain-exception.js";
 import { creneauVue, RELATIONS_CRENEAU_VUE } from "./creneau-vue.js";
-import { cleDuCreneau, cleSemestreAnnee } from "./semestres-annee.js";
+import { cleSemestreAnnee, periodesDuCreneau, semestresDuCreneau } from "./semestres-annee.js";
 
 /** `ordre` : 1 = période des semestres impairs (S1, S3…), 2 = période des semestres pairs. */
 export type FiltresCharge = { anneeId?: string; ordre?: 1 | 2; semestreAnneeId?: string };
@@ -55,14 +55,18 @@ export class ChargeService {
   async obtenir(filtres: FiltresCharge = {}) {
     const catalogue = new Map((await this.semestres.find()).map((s) => [s.id, s]));
     const periode = await this.periode(filtres, catalogue);
-    const dansLaPeriode = (unite: { anneeId: string; semestreId: string }) =>
-      !periode || (unite.anneeId === periode.anneeId && ((catalogue.get(unite.semestreId)?.numero ?? 0) % 2 === 1) === periode.impairs);
+    // Un ECUE est dans la période si l'un des semestres de son UE est de la parité de la période, la même année.
+    const dansLaPeriode = (anneeId: string, semestreIds: string[]) =>
+      !periode || (anneeId === periode.anneeId && semestreIds.some((id) => ((catalogue.get(id)?.numero ?? 0) % 2 === 1) === periode.impairs));
+    const semestresDeLUe = (ue: UeEntity) => (ue.unite.semestres ?? []).map((us) => us.semestreId);
 
     const [enseignants, ues, creneaux] = await Promise.all([
       // Tri en mémoire : `nom` est chiffré au repos sur UtilisateurEntity, pas de ORDER BY SQL possible dessus.
       this.enseignants.find().then((l) => l.sort((a, b) => a.nom.localeCompare(b.nom))),
-      this.ues.find({ relations: { unite: true } }),
-      periode ? this.creneaux.find({ relations: RELATIONS_CRENEAU_VUE }).then((l) => l.filter((c) => dansLaPeriode(c.ue.unite))) : Promise.resolve([]),
+      this.ues.find({ relations: { unite: { semestres: true } } }),
+      periode
+        ? this.creneaux.find({ relations: RELATIONS_CRENEAU_VUE }).then((l) => l.filter((c) => dansLaPeriode(c.ue.unite.anneeId, semestresDuCreneau(c).map((s) => s.id))))
+        : Promise.resolve([]),
     ]);
 
     const duree = (e: EmploiDuTempsEntity) => (minutes(e.heureFin) - minutes(e.heureDebut)) / 60;
@@ -71,14 +75,14 @@ export class ChargeService {
     const jour = dateDuJour();
     const datesParCle = new Map((periode?.semestres ?? []).map((s) => [cleSemestreAnnee(s.anneeId, s.semestreId), s]));
     const repere = (c: EmploiDuTempsEntity) => {
-      const s = datesParCle.get(cleDuCreneau(c));
+      const s = periodesDuCreneau(c, datesParCle)[0];
       return !s ? jour : jour < s.dateDebut ? s.dateDebut : jour > s.dateFin ? s.dateFin : jour;
     };
     const enCours = creneaux.filter((c) => !c.valableAu || c.valableAu >= repere(c));
 
     return enseignants
       .map((e) => {
-        const uesDeLenseignant = ues.filter((ue) => ue.titulaireId === e.id && dansLaPeriode(ue.unite));
+        const uesDeLenseignant = ues.filter((ue) => ue.titulaireId === e.id && dansLaPeriode(ue.unite.anneeId, semestresDeLUe(ue)));
         const creneauxDeLenseignant = enCours.filter((c) => c.enseignantId === e.id);
         return {
           enseignant: { id: e.id, nom: e.nom, prenom: e.prenom, matricule: e.matricule, specialite: e.specialite, statutCompte: e.statutCompte },
@@ -88,8 +92,11 @@ export class ChargeService {
             nom: ue.nom,
             volumeHoraire: ue.volumeHoraire,
             uniteId: ue.uniteId,
-            semestreId: ue.unite.semestreId,
-            numeroSemestre: catalogue.get(ue.unite.semestreId)?.numero ?? null,
+            ...(() => {
+              const ids = semestresDeLUe(ue).sort((a, b) => (catalogue.get(a)?.numero ?? 0) - (catalogue.get(b)?.numero ?? 0));
+              // `semestreId`/`numeroSemestre` : le premier semestre de l'UE (le seul, le plus souvent).
+              return { semestreId: ids[0] ?? null, numeroSemestre: catalogue.get(ids[0])?.numero ?? null, semestreIds: ids };
+            })(),
           })),
           volumePrevu: uesDeLenseignant.reduce((t, ue) => t + ue.volumeHoraire, 0),
           heuresHebdo: creneauxDeLenseignant.filter((c) => c.statut === "publie").reduce((t, c) => t + duree(c), 0),

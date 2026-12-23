@@ -151,21 +151,21 @@ describe("Créneaux & séances (e2e)", () => {
     const creneau1 = await request(app.getHttpServer())
       .post("/creneaux")
       .set("Cookie", cookieDirection)
-      .send({ jour: JOUR_1, heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId, salleId: salleAId })
+      .send({ jour: JOUR_1, heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId })
       .expect(201);
     expect(creneau1.body.statut).toBe("brouillon");
 
     const conflit = await request(app.getHttpServer())
       .post("/creneaux")
       .set("Cookie", cookieDirection)
-      .send({ jour: JOUR_1, heureDebut: "09:00", heureFin: "11:00", ueId, enseignantId, classeId: classeId, salleId: salleBId })
+      .send({ jour: JOUR_1, heureDebut: "09:00", heureFin: "11:00", ueId, enseignantId, classeId: classeId })
       .expect(409);
     expect(conflit.body.code).toBe("CONFLIT");
 
     await request(app.getHttpServer())
       .post("/creneaux")
       .set("Cookie", cookieDirection)
-      .send({ jour: JOUR_2, heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId, salleId: salleAId })
+      .send({ jour: JOUR_2, heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId })
       .expect(201);
   });
 
@@ -174,7 +174,7 @@ describe("Créneaux & séances (e2e)", () => {
     await request(app.getHttpServer())
       .post("/creneaux")
       .set("Cookie", cookie)
-      .send({ jour: JOUR_1, heureDebut: "14:00", heureFin: "16:00", ueId, enseignantId, classeId, salleId: salleAId })
+      .send({ jour: JOUR_1, heureDebut: "14:00", heureFin: "16:00", ueId, enseignantId, classeId })
       .expect(403);
   });
 
@@ -226,24 +226,16 @@ describe("Créneaux & séances (e2e)", () => {
     expect(derniere.auteur).toContain("Direction");
   });
 
-  it("change la salle d'une séance", async () => {
+  it("donne à la séance la salle de sa classe, sans changement de salle ni remplaçant", async () => {
     const liste = await request(app.getHttpServer()).get(`/seances?semestreId=${semestreId}&du=${DATE_DEBUT_SEMESTRE}&au=${DATE_FIN_SEMESTRE}`).set("Cookie", cookieDirection).expect(200);
     const cible = aVenir(liste.body);
+    const relue = await request(app.getHttpServer()).get(`/seances/${cible.id}`).set("Cookie", cookieDirection).expect(200);
+    expect(relue.body.salle).toMatchObject({ id: maquette!.salleId });
+    expect(relue.body).not.toHaveProperty("remplacant");
 
-    const modifiee = await request(app.getHttpServer()).post(`/seances/${cible.id}/salle`).set("Cookie", cookieDirection).send({ salleId: salleBId }).expect(200);
-    expect(modifiee.body.salleId).toBe(salleBId);
-  });
-
-  it("liste les remplaçants possibles (hors titulaire) puis affecte un remplaçant disponible", async () => {
-    const liste = await request(app.getHttpServer()).get(`/seances?semestreId=${semestreId}&du=${DATE_DEBUT_SEMESTRE}&au=${DATE_FIN_SEMESTRE}`).set("Cookie", cookieDirection).expect(200);
-    const cible = aVenir(liste.body);
-
-    const remplacants = await request(app.getHttpServer()).get(`/seances/${cible.id}/remplacants`).set("Cookie", cookieDirection).expect(200);
-    expect(remplacants.body.some((e: { id: string }) => e.id === enseignantId)).toBe(false);
-    expect(remplacants.body.some((e: { id: string }) => e.id === enseignant2Id)).toBe(true);
-
-    const affectation = await request(app.getHttpServer()).post(`/seances/${cible.id}/remplacant`).set("Cookie", cookieDirection).send({ enseignantId: enseignant2Id }).expect(200);
-    expect(affectation.body.remplacantId).toBe(enseignant2Id);
+    await request(app.getHttpServer()).post(`/seances/${cible.id}/salle`).set("Cookie", cookieDirection).send({ salleId: salleBId }).expect(404);
+    await request(app.getHttpServer()).get(`/seances/${cible.id}/remplacants`).set("Cookie", cookieDirection).expect(404);
+    await request(app.getHttpServer()).post(`/seances/${cible.id}/remplacant`).set("Cookie", cookieDirection).send({ enseignantId: enseignant2Id }).expect(404);
   });
 
   it("expose la charge des enseignants (direction uniquement)", async () => {

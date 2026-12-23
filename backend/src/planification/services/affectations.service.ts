@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Brackets, DataSource, EntityManager, In, Repository } from "typeorm";
+import { DataSource, EntityManager, In, Repository } from "typeorm";
 import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
 import { SeanceEntity } from "../entities/seance.entity.js";
 import { SemestreAnneeEntity } from "../entities/semestre-annee.entity.js";
@@ -11,7 +11,7 @@ import { genererId } from "../../common/util/id-generator.js";
 import { ajouterJours, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { chevauche, nomComplet, periodesSeRecouvrent, validitesSeRecouvrent } from "../regles.js";
-import { cleDuCreneau, cleSemestreAnnee, cleVerrouCreneaux, RELATIONS_PERIODE_CRENEAU, semestresAnneeParCle } from "./semestres-annee.js";
+import { clesDuCreneau, cleSemestreAnnee, cleVerrouCreneaux, periodesDuCreneau, RELATIONS_PERIODE_CRENEAU, semestresAnneeParCle } from "./semestres-annee.js";
 
 export type DemandeTransfert = {
   remplacantId: string;
@@ -54,7 +54,7 @@ export class AffectationsService {
     const { remplacantId, aPartirDu } = demande;
     if (remplacantId === enseignantId) throw new InvalideException("Choisissez un autre enseignant que celui qui part.");
     if (!(aPartirDu > dateDuJour())) {
-      throw new InvalideException("Le changement prend effet au plus tôt demain. Pour une séance d'aujourd'hui, désignez un remplaçant sur la séance elle-même.");
+      throw new InvalideException("Le changement prend effet au plus tôt demain.");
     }
     const repoEnseignants = manager.getRepository(EnseignantEntity);
     if (!(await repoEnseignants.exists({ where: { id: enseignantId } }))) throw new IntrouvableException("Enseignant introuvable.");
@@ -72,11 +72,15 @@ export class AffectationsService {
       .createQueryBuilder("c")
       .innerJoinAndSelect("c.ue", "ue")
       .innerJoinAndSelect("ue.unite", "unite")
+      .leftJoinAndSelect("unite.semestres", "uniteSemestre")
+      .leftJoinAndSelect("uniteSemestre.semestre", "semestreUe")
+      .innerJoinAndSelect("c.classe", "classe")
+      .innerJoinAndSelect("classe.niveau", "niveau")
       .where("c.enseignantId = :enseignantId", { enseignantId })
       .andWhere('(c."valableAu" IS NULL OR c."valableAu" >= :aPartirDu)', { aPartirDu });
     if (demande.ueId) qb.andWhere("c.ueId = :ueId", { ueId: demande.ueId });
     if (demande.classeId) qb.andWhere("c.classeId = :classeId", { classeId: demande.classeId });
-    const creneaux = (await qb.getMany()).filter((c) => visees.has(cleDuCreneau(c)));
+    const creneaux = (await qb.getMany()).filter((c) => clesDuCreneau(c).some((k) => visees.has(k)));
     const periodes = await semestresAnneeParCle(manager, semestres.map((s) => s.anneeId));
 
     const repoSeances = manager.getRepository(SeanceEntity);
@@ -112,17 +116,13 @@ export class AffectationsService {
         c.enseignantId = remplacantId;
         await repoCreneaux.save(c);
       } else {
-        const { ue: _ue, ...sansRelation } = c;
+        const { ue: _ue, classe: _classe, ...sansRelation } = c;
         cible = repoCreneaux.create({ ...sansRelation, id: genererId("edt"), enseignantId: remplacantId, valableDu: debut, valableAu: c.valableAu });
         c.valableAu = ajouterJours(debut, -1);
         await repoCreneaux.save(c);
         await repoCreneaux.save(cible);
       }
-      for (const s of aDeplacer) {
-        s.emploiDuTempsId = cible.id;
-        // Le nouvel enseignant était déjà remplaçant de cette séance : il en devient simplement le titulaire.
-        if (s.remplacantId === remplacantId) s.remplacantId = null;
-      }
+      for (const s of aDeplacer) s.emploiDuTempsId = cible.id;
       await repoSeances.save(aDeplacer);
       seancesTransferees += aDeplacer.filter((s) => s.statut === "prevue").length;
     }
@@ -140,7 +140,7 @@ export class AffectationsService {
    * titularisations et son compte est suspendu. Son historique (séances faites, fiches signées) reste intact.
    * Sans successeur, le retrait n'est possible que s'il n'a plus aucune séance à venir.
    */
-  async retirer(enseignantId: string, demande: { remplacantId?: string; aPartirDu: string }): Promise<BilanTransfert & { remplacementsLiberes: number }> {
+  async retirer(enseignantId: string, demande: { remplacantId?: string; aPartirDu: string }): Promise<BilanTransfert> {
     const bilan = await this.dataSource.transaction(async (manager) => {
       const enseignant = await manager.getRepository(EnseignantEntity).findOne({ where: { id: enseignantId } });
       if (!enseignant) throw new IntrouvableException("Enseignant introuvable.");
@@ -159,7 +159,7 @@ export class AffectationsService {
           .getRepository(SeanceEntity)
           .createQueryBuilder("s")
           .innerJoin("s.emploiDuTemps", "edt")
-          .where("edt.enseignantId = :id AND s.remplacantId IS NULL", { id: enseignantId })
+          .where("edt.enseignantId = :id", { id: enseignantId })
           .andWhere("s.date >= :aPartirDu AND s.statut = 'prevue'", { aPartirDu })
           .getCount();
         if (aVenir > 0) {
@@ -169,25 +169,16 @@ export class AffectationsService {
         if (semestres.length > 0) {
           const visees = new Set(semestres.map((s) => cleSemestreAnnee(s.anneeId, s.semestreId)));
           const brouillons = (await manager.getRepository(EmploiDuTempsEntity).find({ where: { enseignantId, statut: "brouillon" }, relations: RELATIONS_PERIODE_CRENEAU }))
-            .filter((c) => visees.has(cleDuCreneau(c)));
+            .filter((c) => clesDuCreneau(c).some((k) => visees.has(k)));
           if (brouillons.length > 0) await manager.getRepository(EmploiDuTempsEntity).delete({ id: In(brouillons.map((c) => c.id)) });
         }
         const res = await manager.getRepository(UeEntity).update({ titulaireId: enseignantId }, { titulaireId: null });
         transfert.uesTitulaire = res.affected ?? 0;
       }
 
-      // Les séances qu'il devait assurer en remplacement reviennent à leur titulaire.
-      const liberes = await manager
-        .getRepository(SeanceEntity)
-        .createQueryBuilder()
-        .update()
-        .set({ remplacantId: null })
-        .where('"remplacantId" = :id AND "date" >= :aPartirDu AND "statut" = \'prevue\'', { id: enseignantId, aPartirDu })
-        .execute();
-
       enseignant.statutCompte = "suspendu";
       await manager.save(enseignant);
-      return { ...transfert, remplacementsLiberes: liberes.affected ?? 0 };
+      return transfert;
     });
     await this.sessions.supprimerToutesDe(enseignantId);
     return bilan;
@@ -195,17 +186,13 @@ export class AffectationsService {
 
   /**
    * Suppression définitive : seulement pour un compte qui n'a laissé aucune trace (créé par erreur, en double). Dès
-   * qu'il a un créneau ou une séance faite en remplacement (donc des fiches qu'il a signées), on le retire (compte suspendu) : le
-   * supprimer effacerait qui a fait cours.
+   * qu'il a un créneau (donc des séances et des fiches qu'il a signées), on le retire (compte suspendu) : le supprimer
+   * effacerait qui a fait cours.
    */
   async supprimer(enseignantId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       if (!(await manager.getRepository(EnseignantEntity).exists({ where: { id: enseignantId } }))) throw new IntrouvableException("Enseignant introuvable.");
-      const traces = await Promise.all([
-        manager.getRepository(EmploiDuTempsEntity).count({ where: { enseignantId } }),
-        manager.getRepository(SeanceEntity).count({ where: { remplacantId: enseignantId } }),
-      ]);
-      if (traces.some((n) => n > 0)) {
+      if ((await manager.getRepository(EmploiDuTempsEntity).count({ where: { enseignantId } })) > 0) {
         throw new ConflitException("Cet enseignant a déjà des cours dans l'emploi du temps ou un historique : retirez-le plutôt (ses cours passent à un autre enseignant et son compte est suspendu).");
       }
       await manager.getRepository(UeEntity).update({ titulaireId: enseignantId }, { titulaireId: null });
@@ -238,12 +225,12 @@ export class AffectationsService {
     periodes: Map<string, SemestreAnneeEntity>,
     validite: { valableDu: string | null; valableAu: string | null },
   ): Promise<void> {
-    const dates = periodes.get(cleDuCreneau(c));
-    const siens = (await manager.getRepository(EmploiDuTempsEntity).find({ where: { enseignantId: remplacantId, jour: c.jour }, relations: { classe: true, ...RELATIONS_PERIODE_CRENEAU } }))
+    const dates = periodesDuCreneau(c, periodes);
+    const siens = (await manager.getRepository(EmploiDuTempsEntity).find({ where: { enseignantId: remplacantId, jour: c.jour }, relations: RELATIONS_PERIODE_CRENEAU }))
       .filter((x) => x.ue.unite.anneeId === c.ue.unite.anneeId);
     const memeMoment = (x: EmploiDuTempsEntity) => {
-      const autres = periodes.get(cleDuCreneau(x));
-      return !dates || !autres || periodesSeRecouvrent(dates, autres);
+      const autres = periodesDuCreneau(x, periodes);
+      return dates.length === 0 || autres.length === 0 || autres.some((a) => dates.some((d) => periodesSeRecouvrent(d, a)));
     };
     const conflit = siens.find((x) => memeMoment(x) && chevauche(c, x) && validitesSeRecouvrent(validite, x));
     if (conflit) {
@@ -251,7 +238,7 @@ export class AffectationsService {
     }
   }
 
-  /** Aucune des séances transférées ne tombe sur une séance que le nouvel enseignant assure déjà (remplacement compris). */
+  /** Aucune des séances transférées ne tombe sur une séance que le nouvel enseignant assure déjà. */
   private async verifierSeancesLibres(manager: EntityManager, remplacantId: string, seances: SeanceEntity[]): Promise<void> {
     const aFaire = seances.filter((s) => s.statut === "prevue");
     if (aFaire.length === 0) return;
@@ -262,7 +249,7 @@ export class AffectationsService {
       .where("s.date IN (:...dates)", { dates: [...new Set(aFaire.map((s) => s.date))] })
       .andWhere("s.statut IN ('prevue', 'en_cours')")
       .andWhere("s.id NOT IN (:...ids)", { ids: aFaire.map((s) => s.id) })
-      .andWhere(new Brackets((w) => w.where("s.remplacantId = :r", { r: remplacantId }).orWhere("(edt.enseignantId = :r AND s.remplacantId IS NULL)", { r: remplacantId })))
+      .andWhere("edt.enseignantId = :r", { r: remplacantId })
       .getMany();
     const conflit = aFaire.find((s) => occupees.some((o) => o.date === s.date && chevauche(s, o)));
     if (conflit) throw new ConflitException(`Le nouvel enseignant a déjà une séance le ${conflit.date} à ${conflit.heureDebut} : réglez d'abord ce conflit.`);

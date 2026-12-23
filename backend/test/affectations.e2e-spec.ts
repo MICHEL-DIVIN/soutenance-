@@ -107,11 +107,11 @@ describe("Affectation des enseignants : changement, retrait, suppression (e2e)",
 
     structure = await creerStructureLmd(app, cookie, { niveauId: "niv_L2", semestreId: "sem_S3", dateDebut: DEBUT, dateFin: FIN, libelleAnnee: `Aff-${Date.now()}` });
     ({ anneeId, semestreAnneeId } = structure);
-    const classeId = (await http().post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: `L2 AFF ${Date.now()}`, parcoursId: structure.parcoursId, niveauId: "niv_L2" }).expect(201)).body.id;
-    ueId = (await http().post("/ues").set("Cookie", cookie).send({ nom: "Algorithmique", code: `ALG-${Date.now()}`, volumeHoraire: 40, uniteId: structure.uniteId, titulaireId: ancien }).expect(201)).body.id;
     const salleId = (await http().post("/salles").set("Cookie", await sco()).send({ nom: `S-${Date.now()}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
+    const classeId = (await http().post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: `L2 AFF ${Date.now()}`, parcoursId: structure.parcoursId, niveauId: "niv_L2", salleId }).expect(201)).body.id;
+    ueId = (await http().post("/ues").set("Cookie", cookie).send({ nom: "Algorithmique", code: `ALG-${Date.now()}`, volumeHoraire: 40, uniteId: structure.uniteId, titulaireId: ancien }).expect(201)).body.id;
 
-    await http().post("/creneaux").set("Cookie", cookie).send({ jour: JOUR, heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId: ancien, classeId, salleId }).expect(201);
+    await http().post("/creneaux").set("Cookie", cookie).send({ jour: JOUR, heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId: ancien, classeId }).expect(201);
     await http().post(`/semestres-annees/${semestreAnneeId}/publication`).set("Cookie", cookie).expect(200);
   });
 

@@ -99,7 +99,7 @@ export class NotificationsService {
       }
       for (const s of prevues) {
         if (estNonAssuree(s, maintenant) || maintenant.getTime() < combinerDateHeure(s.date, s.heureDebut).getTime() + RETARD_DEMARRAGE_SIGNALE_MS) continue;
-        const enseignant = s.remplacant ?? s.emploiDuTemps.enseignant;
+        const enseignant = s.emploiDuTemps.enseignant;
         liste.push({
           ton: "warning",
           texte: `${s.emploiDuTemps.ue.nom} (${s.emploiDuTemps.classe.nom}) de ${s.heureDebut} pas encore démarrée par ${enseignant.prenom} ${enseignant.nom}.`,
@@ -110,7 +110,7 @@ export class NotificationsService {
 
     if (roles.includes("enseignant")) {
       const enCours = await this.seances.find({ where: { statut: "en_cours" }, relations: RELATIONS_SEANCE_VUE });
-      for (const s of enCours.filter((s) => (s.remplacantId ?? s.emploiDuTemps.enseignantId) === utilisateurId)) {
+      for (const s of enCours.filter((s) => s.emploiDuTemps.enseignantId === utilisateurId)) {
         const vue = await this.seanceVues.une(s);
         liste.push({ ton: "accent", texte: `Séance en cours : ${vue.ue.nom}, ${s.heureDebut}-${s.heureFin}.`, lien: `/enseignant/seances/${s.id}` });
       }
@@ -127,7 +127,7 @@ export class NotificationsService {
       const depuis = ajouterJours(aujourdhui(), -7);
       const recentes = await this.seances.find({ where: { statut: "effectuee" }, relations: RELATIONS_SEANCE_VUE });
       for (const s of recentes) {
-        if (s.date < depuis || (s.remplacantId ?? s.emploiDuTemps.enseignantId) !== utilisateurId) continue;
+        if (s.date < depuis || s.emploiDuTemps.enseignantId !== utilisateurId) continue;
         const vue = await this.seanceVues.une(s);
         if (vue.clotureAutomatique) {
           liste.push({ ton: "danger", texte: `Séance ${vue.ue.nom} du ${s.date} clôturée automatiquement à ${s.heureFin} : vérifiez les absences.`, lien: `/enseignant/seances/${s.id}` });
@@ -136,7 +136,7 @@ export class NotificationsService {
     }
 
     if (roles.includes("etudiant")) {
-      const estDelegue = (await this.bureaux.count({ where: { inscription: { etudiantId: utilisateurId } } })) > 0;
+      const estDelegue = (await this.bureaux.count({ where: { etudiantId: utilisateurId } })) > 0;
       if (estDelegue) {
         const contestees = await this.fiches
           .createQueryBuilder("f")

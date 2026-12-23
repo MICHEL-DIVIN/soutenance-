@@ -171,7 +171,6 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
         ueId: maquette.ueId,
         enseignantId: enseignant.id,
         classeId,
-        salleId,
       })
       .expect(201);
     emploiDuTempsId = creneau.body.id;

@@ -13,10 +13,15 @@ export class CreerClasseDto {
   @IsNotEmpty({ message: "Choisissez le parcours de la classe." })
   parcoursId!: string;
 
-  /** Niveau (« niv_L1 »…) : l'un de ceux que le parcours couvre. */
+  /** Niveau (« niv_L1 »…) : l'un de ceux dont le parcours a les semestres. */
   @IsString()
   @IsNotEmpty({ message: "Choisissez le niveau de la classe." })
   niveauId!: string;
+
+  /** Salle attitrée de la classe : toutes ses séances y ont lieu. */
+  @IsString()
+  @IsNotEmpty({ message: "Choisissez la salle de la classe." })
+  salleId!: string;
 
   /** Code de la filière dans le matricule (LA, LC, AP, RT…), en majuscules ; vide → aucun. */
   @IsOptional()

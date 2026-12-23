@@ -17,6 +17,8 @@ import { STATUT_COMPTE, type StatutCompte } from "./enums.js";
 /** Index partiel anti-fraude « un téléphone, un étudiant » (migration ModeHorsLigne) : déclaré pour que
  * `migration:generate` ne propose jamais de le supprimer. */
 @Index("IDX_appareil_unique_etudiant", { synchronize: false })
+/** Matricule unique (étudiants et enseignants partagent la colonne ; migration AlignementStructureMemoire). */
+@Index("UQ_utilisateurs_matricule", { synchronize: false })
 @TableInheritance({ column: { type: "varchar", name: "type" } })
 export abstract class UtilisateurEntity {
   @PrimaryColumn("text")

@@ -10,11 +10,10 @@ import { estNonAssuree, finDeSeance, nomComplet } from "../regles.js";
 
 /** Relations qu'un `SeanceEntity` doit porter avant d'être passé à `construire`/`une` - sans elles, la vue
  * serait incomplète silencieusement plutôt que de planter, d'où cette constante partagée par les appelants.
- * L'année de la séance se lit dans l'UE de son ECUE (`emploiDuTemps.ue.unite.anneeId`). */
+ * L'année de la séance se lit dans l'UE de son ECUE (`emploiDuTemps.ue.unite.anneeId`), sa salle dans la classe
+ * (`emploiDuTemps.classe.salle`), son enseignant dans le créneau. */
 export const RELATIONS_SEANCE_VUE = {
-  emploiDuTemps: { ue: { unite: true }, classe: true, salle: true, enseignant: true },
-  remplacant: true,
-  salle: true,
+  emploiDuTemps: { ue: { unite: true }, classe: { salle: true }, enseignant: true },
 } as const;
 
 /**
@@ -59,8 +58,8 @@ export class SeanceVueService {
 
     return seances.map((seance) => {
       const edt = seance.emploiDuTemps;
-      const enseignant = seance.remplacant ?? edt.enseignant;
-      const salle = seance.salle ?? edt.salle;
+      const enseignant = edt.enseignant;
+      const salle = edt.classe.salle;
       const fiche = ficheParSeanceId.get(seance.id) ?? null;
       const compte = comptesParSeance.get(seance.id) ?? { presents: 0, absents: 0 };
 
@@ -74,10 +73,9 @@ export class SeanceVueService {
         nonAssuree: estNonAssuree(seance),
         ue: { id: edt.ue.id, code: edt.ue.code, nom: edt.ue.nom },
         classe: { id: edt.classe.id, nom: edt.classe.nom },
-        salle: { id: salle.id, nom: salle.nom, exceptionnelle: seance.salleId !== null },
+        salle: salle ? { id: salle.id, nom: salle.nom } : null,
         enseignant: { id: enseignant.id, nom: nomComplet(enseignant) },
         titulaire: { id: edt.enseignant.id, nom: nomComplet(edt.enseignant) },
-        remplacant: seance.remplacant ? { id: seance.remplacant.id, nom: nomComplet(seance.remplacant) } : null,
         horodatageDemarrage: seance.horodatageDemarrage ? seance.horodatageDemarrage.toISOString() : null,
         horodatageCloture: seance.horodatageCloture ? seance.horodatageCloture.toISOString() : null,
         clotureAutomatique: seance.horodatageCloture !== null && seance.horodatageCloture.getTime() === finDeSeance(seance).getTime(),

@@ -47,7 +47,8 @@ export class CreerParcoursDto {
   @IsNotEmpty({ message: "Choisissez la filière du parcours." })
   filiereId!: string;
 
-  /** Niveaux couverts par le parcours (« niv_L1 »…) : au moins un. */
+  /** Niveaux du parcours (« niv_L1 »…) : au moins un. Chacun lui donne ses deux semestres (S2n-1 et S2n pour le
+   * niveau d'ordre n), créés ou retirés avec lui. */
   @IsArray()
   @ArrayMinSize(1, { message: "Un parcours couvre au moins un niveau." })
   @ArrayUnique({ message: "Un niveau ne figure qu'une fois dans le parcours." })
