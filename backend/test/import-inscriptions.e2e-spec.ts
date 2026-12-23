@@ -36,7 +36,7 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
   let utilisateurs: Repository<UtilisateurEntity>;
   let etudiants: Repository<EtudiantEntity>;
   const idsUtilisateurs: string[] = [];
-  const idsDepartements: string[] = [];
+  const structure: { cycleId?: string; filiereId?: string; parcoursId?: string } = {};
   const idsClasses: string[] = [];
   const idsAnnees: string[] = [];
   let classeNom: string;
@@ -87,10 +87,14 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
     etudiants = dataSource.getRepository(EtudiantEntity);
 
     const cookieDirection = await creerCompte("Direction");
-    const departement = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Import", code: `E2E-IMP-${SUFFIXE}` }).expect(201);
-    idsDepartements.push(departement.body.id);
+    // Structure LMD : cycle, filière, parcours qui couvre la Licence 1 ; la classe se rattache au parcours et au niveau.
+    structure.cycleId = (await request(app.getHttpServer()).post("/cycles").set("Cookie", cookieDirection).send({ nom: `E2E-IMP cycle ${SUFFIXE}` }).expect(201)).body.id;
+    structure.filiereId = (await request(app.getHttpServer()).post("/filieres").set("Cookie", cookieDirection)
+      .send({ nom: `E2E-IMP filière ${SUFFIXE}`, code: `E2E-IMP-${SUFFIXE}`, cycleId: structure.cycleId }).expect(201)).body.id;
+    structure.parcoursId = (await request(app.getHttpServer()).post("/parcours").set("Cookie", cookieDirection)
+      .send({ nom: "Tronc commun", troncCommun: true, filiereId: structure.filiereId, niveauIds: ["niv_L1"] }).expect(201)).body.id;
     classeNom = `L1 Import ${SUFFIXE}`;
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: classeNom, filiere: "GL", niveau: "L1", departementId: departement.body.id }).expect(201);
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: classeNom, parcoursId: structure.parcoursId, niveauId: "niv_L1" }).expect(201);
     idsClasses.push(classe.body.id);
     const annee = await request(app.getHttpServer())
       .post("/annees")
@@ -122,7 +126,9 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
     }
     if (idsAnnees.length) await dataSource.query('DELETE FROM "annees_academiques" WHERE "id" = ANY($1)', [idsAnnees]);
     if (idsClasses.length) await dataSource.query('DELETE FROM "classes" WHERE "id" = ANY($1)', [idsClasses]);
-    if (idsDepartements.length) await dataSource.query('DELETE FROM "departements" WHERE "id" = ANY($1)', [idsDepartements]);
+    if (structure.parcoursId) await dataSource.query('DELETE FROM "parcours" WHERE "id" = $1', [structure.parcoursId]);
+    if (structure.filiereId) await dataSource.query('DELETE FROM "filieres" WHERE "id" = $1', [structure.filiereId]);
+    if (structure.cycleId) await dataSource.query('DELETE FROM "cycles" WHERE "id" = $1', [structure.cycleId]);
     if (idsUtilisateurs.length) await utilisateurs.delete(idsUtilisateurs);
     await app.close();
   });

@@ -15,7 +15,7 @@ import { compteEtudiantExpire } from "../expiration-compte.js";
 import { profilDe, type ProfilSession, type SituationEtudiant } from "../../identity/profil.js";
 import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
-import { BureauDeClasseEntity } from "../../dossier/entities/bureau-de-classe.entity.js";
+import { mandatActif } from "../../dossier/mandat.js";
 import { lireMatricule, normaliserIdentifiant } from "../../dossier/matricule.js";
 import { periodeCourante } from "../../planification/regles.js";
 import { aujourdhui } from "../../common/util/dates.js";
@@ -115,7 +115,7 @@ export class AuthService {
    * Mêmes règles que celles qui autorisent la rédaction des fiches (`SuiviService.delegueSeances` :
    * `InscriptionsService.classeActuelle` + `BureauService.detientUnMandat`) : classe = inscription active ou
    * redoublant de l'année en cours ; délégué = titulaire en exercice (élection la plus récente) du mandat de
-   * délégué ou de sous-délégué de cette classe. Lu directement ici, le module Auth n'important pas Dossier.
+   * délégué ou de sous-délégué de cette classe. Lu par la fonction `mandatActif`, le module Auth n'important pas Dossier.
    */
   private async situationEtudiant(etudiantId: string): Promise<SituationEtudiant> {
     const annees = await this.dataSource.getRepository(AnneeAcademiqueEntity).find();
@@ -125,13 +125,7 @@ export class AuthService {
       .getRepository(InscriptionEntity)
       .findOne({ where: { etudiantId, anneeId, statut: In(["actif", "redoublant"]) } });
     if (!inscription) return { estDelegue: false, classeId: null };
-    const bureaux = this.dataSource.getRepository(BureauDeClasseEntity);
-    const titulaires = await Promise.all(
-      (["delegue", "sous_delegue"] as const).map((role) =>
-        bureaux.findOne({ where: { classeId: inscription.classeId, anneeId, role }, order: { dateElection: "DESC" } }),
-      ),
-    );
-    return { estDelegue: titulaires.some((b) => b?.etudiantId === etudiantId), classeId: inscription.classeId };
+    return { estDelegue: (await mandatActif(this.dataSource.manager, etudiantId, inscription.classeId, anneeId)) !== null, classeId: inscription.classeId };
   }
 
   /**

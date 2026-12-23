@@ -7,10 +7,10 @@ import { CurrentUser } from "./decorators/current-user.decorator.js";
 import type { UtilisateurEntity } from "../identity/entities/utilisateur.entity.js";
 import { JournalService, libelleRoleAdministratif } from "../systeme/journal.service.js";
 
-/** Création et gestion du compte enseignant (lecture, correction, suspension) - direction uniquement : la gestion
- * du personnel enseignant est une prérogative de la direction, à la différence des comptes étudiants
- * (`ComptesEtudiantsController`, scolarité). */
-@Roles("direction")
+/** Comptes enseignants. La CRÉATION est réservée à l'administrateur, qui crée tous les comptes du personnel ;
+ * la division des affaires pédagogiques (direction) garde la lecture, la correction et la suspension, et
+ * l'administrateur y a aussi accès. Les comptes étudiants relèvent de la scolarité (`ComptesEtudiantsController`). */
+@Roles("direction", "administrateur")
 @Controller("enseignants")
 export class EnseignantsController {
   constructor(
@@ -24,6 +24,7 @@ export class EnseignantsController {
   }
 
   @Post()
+  @Roles("administrateur")
   @HttpCode(HttpStatus.CREATED)
   async creer(@Body() corps: CreerEnseignantDto, @CurrentUser() auteur: UtilisateurEntity) {
     const resultat = await this.comptes.creerEnseignant(corps);

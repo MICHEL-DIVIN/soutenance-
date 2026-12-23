@@ -4,6 +4,7 @@ import request from "supertest";
 import { creerAppDeTest } from "./utils/creer-app.js";
 import { EtudiantEntity } from "../src/identity/entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
+import { AdministrateurEntity } from "../src/identity/entities/administrateur.entity.js";
 import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
 import { EnvoiSmsEntity } from "../src/auth/entities/envoi-sms.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
@@ -34,6 +35,21 @@ describe("Comptes (e2e)", () => {
     await utilisateurs.manager.save(p);
     idsCrees.push(p.id);
     return p;
+  }
+
+  async function creerAdministrateur(): Promise<AdministrateurEntity> {
+    const a = utilisateurs.manager.create(AdministrateurEntity, {
+      id: genererId("usr"),
+      identifiant: `e2e_admin_${Date.now()}`,
+      nom: "Test",
+      prenom: "Administrateur",
+      contact: numeroTest(),
+      statutCompte: "actif",
+      motDePasseHash: await hacherMotDePasse("Azerty12"),
+    });
+    await utilisateurs.manager.save(a);
+    idsCrees.push(a.id);
+    return a;
   }
 
   async function creerScolarite(): Promise<PersonnelAdministratifEntity> {
@@ -213,31 +229,27 @@ describe("Comptes (e2e)", () => {
   });
 
   describe("enseignants", () => {
-    it("refuse la création à un rôle qui n'est pas direction", async () => {
+    it("refuse la création à un rôle qui n'est pas administrateur, direction comprise", async () => {
       const scolarite = await creerScolarite();
       const cookie = await connexionCookie(scolarite.identifiant, "Azerty12");
       await request(app.getHttpServer()).post("/enseignants").set("Cookie", cookie).send({ nom: "N", prenom: "P", contact: numeroTest(), specialite: "Info" }).expect(403);
+      const direction = await creerDirection();
+      const cookieDirection = await connexionCookie(direction.identifiant, "Azerty12");
+      await request(app.getHttpServer()).post("/enseignants").set("Cookie", cookieDirection).send({ nom: "N", prenom: "P", contact: numeroTest(), specialite: "Info" }).expect(403);
     });
 
     it("crée un enseignant, envoie le mot de passe temporaire par SMS, puis force le changement de mot de passe", async () => {
-      const direction = await creerDirection();
-      const cookie = await connexionCookie(direction.identifiant, "Azerty12");
-
-      // Un enseignant appartient toujours à un département : sans lui, la création est refusée.
-      await request(app.getHttpServer()).post("/enseignants").set("Cookie", cookie)
-        .send({ nom: "Nzila", prenom: "Test", contact: numeroTest(), specialite: "Réseaux" }).expect(400);
-      const departementId = (await request(app.getHttpServer()).post("/departements").set("Cookie", cookie)
-        .send({ nom: `Comptes ${Date.now()}` }).expect(201)).body.id as string;
+      // L'administrateur crée tous les comptes du personnel, enseignants compris.
+      const administrateur = await creerAdministrateur();
+      const cookie = await connexionCookie(administrateur.identifiant, "Azerty12");
       const creation = await request(app.getHttpServer())
         .post("/enseignants")
         .set("Cookie", cookie)
-        .send({ nom: "Nzila", prenom: "Test", contact: numeroTest(), specialite: "Réseaux", departementId })
+        .send({ nom: "Nzila", prenom: "Test", contact: numeroTest(), specialite: "Réseaux" })
         .expect(201);
       const matricule = creation.body.matricule as string;
       const cree = await utilisateurs.findOneOrFail({ where: { identifiant: matricule } });
       idsCrees.push(cree.id);
-      const [{ departementId: rattache }] = await dataSource.query('SELECT "departementId" FROM "utilisateurs" WHERE "id" = $1', [cree.id]);
-      expect(rattache).toBe(departementId);
 
       const envoi = await envoisSms.findOne({ where: { objet: "mot_de_passe_temporaire" }, order: { date: "DESC" } });
       const motDePasseTemporaire = envoi?.message.match(/mot de passe temporaire ([A-Za-z0-9]+)/)?.[1];

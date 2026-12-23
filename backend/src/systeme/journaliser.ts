@@ -80,8 +80,23 @@ export class Descripteur {
     return `${await this.utilisateur(l.etudiantId)}, ${await this.seance(l.seanceId)}`;
   }
 
-  async nom(table: "classes" | "salles" | "ues" | "unites_enseignement" | "semestres", id: string | null | undefined): Promise<string | null> {
-    const colonne = table === "semestres" ? "libelle" : "nom";
+  async nom(
+    table: "classes" | "salles" | "ues" | "unites_enseignement" | "semestres" | "semestres_annees" | "cycles" | "filieres" | "parcours" | "contenus_notionnels",
+    id: string | null | undefined,
+  ): Promise<string | null> {
+    // Catalogue des semestres : « S5 » ; semestre d'une année : « S5 2026-2027 ».
+    if (table === "semestres") {
+      const l = await this.une(`SELECT 'S' || "numero" AS nom FROM "semestres" WHERE "id" = $1`, id);
+      return l ? l.nom : (id ?? null);
+    }
+    if (table === "semestres_annees") {
+      const l = await this.une(
+        `SELECT 'S' || s."numero" || ' ' || a."libelle" AS nom FROM "semestres_annees" sa JOIN "semestres" s ON s."id" = sa."semestreId" JOIN "annees_academiques" a ON a."id" = sa."anneeId" WHERE sa."id" = $1`,
+        id,
+      );
+      return l ? l.nom : (id ?? null);
+    }
+    const colonne = table === "contenus_notionnels" ? "titre" : "nom";
     const l = await this.une(`SELECT "${colonne}" AS nom FROM "${table}" WHERE "id" = $1`, id);
     return l ? l.nom : (id ?? null);
   }
