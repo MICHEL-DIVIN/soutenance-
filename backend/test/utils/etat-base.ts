@@ -11,10 +11,10 @@ export type EtatBase = Record<string, string>;
 const q = (nom: string) => `"${nom.replace(/"/g, '""')}"`;
 
 /** Connexion directe, sans entités : elle ne dépend pas de l'application, qui n'est pas encore démarrée. */
-export async function ouvrirBase(): Promise<DataSource> {
+export async function ouvrirBase(connexions = 1): Promise<DataSource> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL manquant : la suite e2e doit tourner sur une base de test.");
-  return new DataSource({ type: "postgres", url, poolSize: 1 }).initialize();
+  return new DataSource({ type: "postgres", url, poolSize: connexions }).initialize();
 }
 
 async function tables(ds: DataSource): Promise<string[]> {
