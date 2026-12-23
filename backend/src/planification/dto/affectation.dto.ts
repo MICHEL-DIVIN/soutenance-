@@ -29,6 +29,10 @@ export class TransfertEnseignantDto {
   classeId?: string;
 
   @IsOptional()
+  @IsString()
+  classeAnneeId?: string;
+
+  @IsOptional()
   @IsBoolean()
   devenirTitulaire?: boolean;
 }

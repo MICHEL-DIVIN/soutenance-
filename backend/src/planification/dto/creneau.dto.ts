@@ -1,9 +1,11 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsIn, IsNotEmpty, IsString, Matches } from "class-validator";
+import { IsIn, IsNotEmpty, IsString, Matches, ValidateIf } from "class-validator";
 import { JOURS, type Jour } from "../entities/enums.js";
 
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** Créneau d'un ECUE pour une classe d'une année : `classeAnneeId`, ou le couple `classeId` + `anneeId` (la classe
+ * doit être ouverte pour cette année). La salle est celle de la classe pour l'année. */
 export class CreerCreneauDto {
   @IsIn(JOURS)
   jour!: Jour;
@@ -22,10 +24,24 @@ export class CreerCreneauDto {
   @IsNotEmpty()
   enseignantId!: string;
 
-  /** La salle est celle de la classe (plus de salle propre au créneau). */
+  @ValidateIf((o: CreerCreneauDto) => o.classeId === undefined)
   @IsString()
-  @IsNotEmpty()
-  classeId!: string;
+  @IsNotEmpty({ message: "Choisissez la classe de l'année (classeAnneeId), ou la classe et l'année." })
+  classeAnneeId?: string;
+
+  @ValidateIf((o: CreerCreneauDto) => o.classeAnneeId === undefined)
+  @IsString()
+  @IsNotEmpty({ message: "Choisissez la classe." })
+  classeId?: string;
+
+  @ValidateIf((o: CreerCreneauDto) => o.classeAnneeId === undefined)
+  @IsString()
+  @IsNotEmpty({ message: "Choisissez l'année académique de la classe." })
+  anneeId?: string;
 }
 
 export class ModifierCreneauDto extends PartialType(CreerCreneauDto) {}
+
+/** Désignation d'une classe d'une année, telle qu'acceptée par l'API. */
+export type ReferenceClasseAnnee = { classeAnneeId?: string; classeId?: string; anneeId?: string };
+

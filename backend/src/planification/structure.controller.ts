@@ -1,16 +1,16 @@
 import { Body, Controller, Delete, HttpCode, HttpStatus, Param, Patch, Post } from "@nestjs/common";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { StructureService } from "./services/structure.service.js";
-import { CreerCycleDto, CreerFiliereDto, CreerParcoursDto, ModifierCycleDto, ModifierFiliereDto, ModifierParcoursDto } from "./dto/structure-lmd.dto.js";
+import { CreerCycleDto, CreerFiliereDto, CreerParcoursDto, CreerSemestreDto, ModifierCycleDto, ModifierFiliereDto, ModifierParcoursDto, ModifierSemestreDto } from "./dto/structure-lmd.dto.js";
 import { CreerUeDto, ModifierUeDto } from "./dto/ue.dto.js";
-import { CreerUniteDto, ModifierUniteDto } from "./dto/unite.dto.js";
+import { CreerUeAnneeDto, CreerUniteDto, ModifierUeAnneeDto, ModifierUniteDto } from "./dto/unite.dto.js";
 import { Journaliser } from "../systeme/journaliser.js";
 import { CreerAnneeDto, ModifierAnneeDto, SemestreAnneeDto } from "./dto/annee-semestre.dto.js";
 
 /** Consulter la structure académique ; y ajouter, modifier ou supprimer un élément. Réservé à la division des
- * affaires pédagogiques (cycles, filières, parcours, UE, ECUE, années et leurs semestres) ; les classes et les salles
- * relèvent de la division de la scolarité (`ClassesSallesController`, RG14). Les niveaux et les semestres du
- * catalogue sont en lecture seule (GET /referentiel). Les semestres d'une année : `SemestresController`. */
+ * affaires pédagogiques (cycles, filières, parcours, semestres du catalogue, UE, ECUE, années, UE d'une année) ; les
+ * classes, les classes d'une année et les salles relèvent de la division de la scolarité (`ClassesSallesController`,
+ * RG14). Les niveaux sont en lecture seule (GET /referentiel). Les semestres d'une année : `SemestresController`. */
 @Roles("direction")
 @Controller()
 export class StructureController {
@@ -46,7 +46,7 @@ export class StructureController {
     return this.structure.supprimerFiliere(id);
   }
 
-  // Parcours d'une filière, avec les niveaux qu'il couvre (`niveauIds`).
+  // Parcours d'une filière (cycle facultatif).
   @Post("parcours")
   creerParcours(@Body() dto: CreerParcoursDto) {
     return this.structure.creerParcours(dto);
@@ -61,7 +61,37 @@ export class StructureController {
     return this.structure.supprimerParcours(id);
   }
 
-  // Ajouter une UE d'un parcours pour une année, rattachée à un seul semestre (RG3).
+  // Semestres du catalogue (filière, cycle, niveau ; parcours facultatif).
+  @Post("semestres")
+  creerSemestre(@Body() dto: CreerSemestreDto) {
+    return this.structure.creerSemestre(dto);
+  }
+  @Patch("semestres/:id")
+  modifierSemestre(@Param("id") id: string, @Body() dto: ModifierSemestreDto) {
+    return this.structure.modifierSemestre(id, dto);
+  }
+  @Delete("semestres/:id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  supprimerSemestre(@Param("id") id: string) {
+    return this.structure.supprimerSemestre(id);
+  }
+
+  // UE d'une année (`ues_annees`) : ouvrir une UE du catalogue pour une année, ses crédits de l'année.
+  @Post("unites-annees")
+  creerUeAnnee(@Body() dto: CreerUeAnneeDto) {
+    return this.structure.creerUeAnnee(dto);
+  }
+  @Patch("unites-annees/:id")
+  modifierUeAnnee(@Param("id") id: string, @Body() dto: ModifierUeAnneeDto) {
+    return this.structure.modifierUeAnnee(id, dto);
+  }
+  @Delete("unites-annees/:id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  supprimerUeAnnee(@Param("id") id: string) {
+    return this.structure.supprimerUeAnnee(id);
+  }
+
+  // Ajouter une UE du catalogue, rattachée à un seul semestre (RG3).
   @Post("unites")
   @Journaliser({ action: "ue_ajoutee", cible: (c) => c.decrire.nom("unites_enseignement", c.decrire.idDe(c.resultat)) })
   creerUnite(@Body() dto: CreerUniteDto) {

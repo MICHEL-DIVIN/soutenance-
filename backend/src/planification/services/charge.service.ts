@@ -6,10 +6,11 @@ import { UeEntity } from "../entities/ue.entity.js";
 import { EmploiDuTempsEntity } from "../entities/emploi-du-temps.entity.js";
 import { SemestreEntity } from "../entities/semestre.entity.js";
 import { SemestreAnneeEntity } from "../entities/semestre-annee.entity.js";
+import { UeAnneeEntity } from "../entities/ue-annee.entity.js";
 import { minutes, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { IntrouvableException } from "../../common/exceptions/domain-exception.js";
 import { creneauVue, RELATIONS_CRENEAU_VUE } from "./creneau-vue.js";
-import { cleSemestreAnnee, periodesDuCreneau, semestresDuCreneau } from "./semestres-annee.js";
+import { anneeDuCreneau, cleSemestreAnnee, periodesDuCreneau } from "./semestres-annee.js";
 
 /** `ordre` : 1 = période des semestres impairs (S1, S3…), 2 = période des semestres pairs. */
 export type FiltresCharge = { anneeId?: string; ordre?: 1 | 2; semestreAnneeId?: string };
@@ -20,7 +21,7 @@ export type FiltresCharge = { anneeId?: string; ordre?: 1 | 2; semestreAnneeId?:
  * La période consultée est une année + une parité (semestres impairs ou pairs) : elle réunit les semestres de licence
  * ET de master qui se déroulent ensemble, car un enseignant peut faire cours en L3 et en M1 la même semaine. Sans
  * filtre, c'est la période en cours (ou, à défaut, la prochaine). Le semestre d'un ECUE et d'un créneau se lit dans
- * l'UE de l'ECUE. */
+ * l'UE de l'ECUE ; l'année d'un créneau dans sa classe de l'année. */
 @Injectable()
 export class ChargeService {
   constructor(
@@ -29,6 +30,7 @@ export class ChargeService {
     @InjectRepository(EmploiDuTempsEntity) private readonly creneaux: Repository<EmploiDuTempsEntity>,
     @InjectRepository(SemestreEntity) private readonly semestres: Repository<SemestreEntity>,
     @InjectRepository(SemestreAnneeEntity) private readonly semestresAnnees: Repository<SemestreAnneeEntity>,
+    @InjectRepository(UeAnneeEntity) private readonly uesAnnees: Repository<UeAnneeEntity>,
   ) {}
 
   /** Année et parité de la période demandée, et les semestres datés qu'elle réunit. */
@@ -55,17 +57,21 @@ export class ChargeService {
   async obtenir(filtres: FiltresCharge = {}) {
     const catalogue = new Map((await this.semestres.find()).map((s) => [s.id, s]));
     const periode = await this.periode(filtres, catalogue);
-    // Un ECUE est dans la période si l'un des semestres de son UE est de la parité de la période, la même année.
-    const dansLaPeriode = (anneeId: string, semestreIds: string[]) =>
-      !periode || (anneeId === periode.anneeId && semestreIds.some((id) => ((catalogue.get(id)?.numero ?? 0) % 2 === 1) === periode.impairs));
-    const semestresDeLUe = (ue: UeEntity) => (ue.unite.semestres ?? []).map((us) => us.semestreId);
+    // Un ECUE est dans la période si le semestre de son UE est de la parité de la période et que l'UE est ouverte
+    // cette année-là ; un créneau, si le semestre de son UE est de cette parité et sa classe de cette année.
+    const impairs = (semestreId: string) => (catalogue.get(semestreId)?.numero ?? 0) % 2 === 1;
+    const ouvertures = periode ? await this.uesAnnees.find({ where: { anneeId: periode.anneeId } }) : [];
+    const ouverteDansLaPeriode = new Set(ouvertures.map((o) => o.uniteId));
+    const ecueDansLaPeriode = (ue: UeEntity) => !periode || (ouverteDansLaPeriode.has(ue.uniteId) && impairs(ue.unite.semestreId) === periode.impairs);
 
     const [enseignants, ues, creneaux] = await Promise.all([
       // Tri en mémoire : `nom` est chiffré au repos sur UtilisateurEntity, pas de ORDER BY SQL possible dessus.
       this.enseignants.find().then((l) => l.sort((a, b) => a.nom.localeCompare(b.nom))),
-      this.ues.find({ relations: { unite: { semestres: true } } }),
+      this.ues.find({ relations: { unite: true } }),
       periode
-        ? this.creneaux.find({ relations: RELATIONS_CRENEAU_VUE }).then((l) => l.filter((c) => dansLaPeriode(c.ue.unite.anneeId, semestresDuCreneau(c).map((s) => s.id))))
+        ? this.creneaux
+            .find({ where: { classeAnnee: { anneeId: periode.anneeId } }, relations: RELATIONS_CRENEAU_VUE })
+            .then((l) => l.filter((c) => anneeDuCreneau(c) === periode.anneeId && impairs(c.ue.unite.semestreId) === periode.impairs))
         : Promise.resolve([]),
     ]);
 
@@ -82,7 +88,7 @@ export class ChargeService {
 
     return enseignants
       .map((e) => {
-        const uesDeLenseignant = ues.filter((ue) => ue.titulaireId === e.id && dansLaPeriode(ue.unite.anneeId, semestresDeLUe(ue)));
+        const uesDeLenseignant = ues.filter((ue) => ue.titulaireId === e.id && ecueDansLaPeriode(ue));
         const creneauxDeLenseignant = enCours.filter((c) => c.enseignantId === e.id);
         return {
           enseignant: { id: e.id, nom: e.nom, prenom: e.prenom, matricule: e.matricule, specialite: e.specialite, statutCompte: e.statutCompte },
@@ -92,11 +98,10 @@ export class ChargeService {
             nom: ue.nom,
             volumeHoraire: ue.volumeHoraire,
             uniteId: ue.uniteId,
-            ...(() => {
-              const ids = semestresDeLUe(ue).sort((a, b) => (catalogue.get(a)?.numero ?? 0) - (catalogue.get(b)?.numero ?? 0));
-              // `semestreId`/`numeroSemestre` : le premier semestre de l'UE (le seul, le plus souvent).
-              return { semestreId: ids[0] ?? null, numeroSemestre: catalogue.get(ids[0])?.numero ?? null, semestreIds: ids };
-            })(),
+            // `semestreIds` : le semestre de l'UE, en liste (forme d'avant, une UE n'a plus qu'un semestre).
+            semestreId: ue.unite.semestreId,
+            numeroSemestre: catalogue.get(ue.unite.semestreId)?.numero ?? null,
+            semestreIds: [ue.unite.semestreId],
           })),
           volumePrevu: uesDeLenseignant.reduce((t, ue) => t + ue.volumeHoraire, 0),
           heuresHebdo: creneauxDeLenseignant.filter((c) => c.statut === "publie").reduce((t, c) => t + duree(c), 0),

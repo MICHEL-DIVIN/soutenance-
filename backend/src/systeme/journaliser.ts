@@ -50,9 +50,9 @@ export class Descripteur {
 
   async seance(id: string | null | undefined): Promise<string | null> {
     const l = await this.une(
-      `SELECT u."nom" AS ecue, c."nom" AS classe, s."date"::text AS date, s."heureDebut" AS heure
+      `SELECT u."nom" AS ecue, c."libelle" AS classe, s."date"::text AS date, s."heureDebut" AS heure
        FROM "seances" s JOIN "emplois_du_temps" e ON e."id" = s."emploiDuTempsId"
-       JOIN "ues" u ON u."id" = e."ueId" JOIN "classes" c ON c."id" = e."classeId" WHERE s."id" = $1`,
+       JOIN "ues" u ON u."id" = e."ueId" JOIN "classes_annees" c ON c."id" = e."classeAnneeId" WHERE s."id" = $1`,
       id,
     );
     return l ? `${l.ecue}, ${l.classe}, ${l.date} ${String(l.heure).slice(0, 5)}` : (id ?? null);
@@ -60,8 +60,8 @@ export class Descripteur {
 
   async creneau(id: string | null | undefined): Promise<string | null> {
     const l = await this.une(
-      `SELECT u."nom" AS ecue, c."nom" AS classe, e."jour"::text AS jour, e."heureDebut" AS heure
-       FROM "emplois_du_temps" e JOIN "ues" u ON u."id" = e."ueId" JOIN "classes" c ON c."id" = e."classeId" WHERE e."id" = $1`,
+      `SELECT u."nom" AS ecue, c."libelle" AS classe, e."jour"::text AS jour, e."heureDebut" AS heure
+       FROM "emplois_du_temps" e JOIN "ues" u ON u."id" = e."ueId" JOIN "classes_annees" c ON c."id" = e."classeAnneeId" WHERE e."id" = $1`,
       id,
     );
     return l ? `${l.ecue}, ${l.classe}, ${l.jour} ${String(l.heure).slice(0, 5)}` : (id ?? null);
@@ -81,19 +81,24 @@ export class Descripteur {
   }
 
   async nom(
-    table: "classes" | "salles" | "ues" | "unites_enseignement" | "semestres" | "semestres_annees" | "cycles" | "filieres" | "parcours" | "contenus_notionnels",
+    table: "classes" | "classes_annees" | "salles" | "ues" | "unites_enseignement" | "semestres" | "semestres_annees" | "cycles" | "filieres" | "parcours" | "contenus_notionnels",
     id: string | null | undefined,
   ): Promise<string | null> {
-    // Semestre d'un parcours : « S5 Génie logiciel » ; semestre d'une année : « S5 Génie logiciel 2026-2027 ».
+    // Semestre du catalogue : « S5 (INFO-GL-S5) » ; semestre d'une année : « S5 (INFO-GL-S5) 2026-2027 » ; classe d'une
+    // année : « L3 GL 2026-2027 ».
     if (table === "semestres") {
-      const l = await this.une(`SELECT 'S' || s."numero" || ' ' || p."nom" AS nom FROM "semestres" s JOIN "parcours" p ON p."id" = s."parcoursId" WHERE s."id" = $1`, id);
+      const l = await this.une(`SELECT 'S' || s."numero" || ' (' || s."code" || ')' AS nom FROM "semestres" s WHERE s."id" = $1`, id);
       return l ? l.nom : (id ?? null);
     }
     if (table === "semestres_annees") {
       const l = await this.une(
-        `SELECT 'S' || s."numero" || ' ' || p."nom" || ' ' || a."libelle" AS nom FROM "semestres_annees" sa JOIN "semestres" s ON s."id" = sa."semestreId" JOIN "parcours" p ON p."id" = s."parcoursId" JOIN "annees_academiques" a ON a."id" = sa."anneeId" WHERE sa."id" = $1`,
+        `SELECT 'S' || s."numero" || ' (' || s."code" || ') ' || a."libelle" AS nom FROM "semestres_annees" sa JOIN "semestres" s ON s."id" = sa."semestreId" JOIN "annees_academiques" a ON a."id" = sa."anneeId" WHERE sa."id" = $1`,
         id,
       );
+      return l ? l.nom : (id ?? null);
+    }
+    if (table === "classes_annees") {
+      const l = await this.une(`SELECT ca."libelle" || ' ' || a."libelle" AS nom FROM "classes_annees" ca JOIN "annees_academiques" a ON a."id" = ca."anneeId" WHERE ca."id" = $1`, id);
       return l ? l.nom : (id ?? null);
     }
     const colonne = table === "contenus_notionnels" ? "titre" : "nom";

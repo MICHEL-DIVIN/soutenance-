@@ -76,9 +76,9 @@ export class SuiviController {
 
   @Roles("enseignant", "direction")
   @Get("progression")
-  progression(@CurrentUser() utilisateur: UtilisateurEntity, @Req() requete: RequeteAuthentifiee, @Query("ueId") ueId?: string, @Query("classeId") classeId?: string) {
+  progression(@CurrentUser() utilisateur: UtilisateurEntity, @Req() requete: RequeteAuthentifiee, @Query("ueId") ueId?: string, @Query("classeId") classeId?: string, @Query("classeAnneeId") classeAnneeId?: string) {
     if (!ueId) throw new InvalideException("Le paramètre ueId est requis.");
-    return this.suivi.progression(ueId, { enseignantId: utilisateur.id, estDirection: (requete.roles ?? []).includes("direction") }, classeId);
+    return this.suivi.progression(ueId, { enseignantId: utilisateur.id, estDirection: (requete.roles ?? []).includes("direction") }, classeId, classeAnneeId);
   }
 
   @Roles("etudiant")
@@ -90,17 +90,30 @@ export class SuiviController {
 
   @Roles("direction")
   @Get("avancement")
-  avancement(@Query("classeId") classeId?: string, @Query("ueId") ueId?: string, @Query("du") du?: string, @Query("au") au?: string) {
+  avancement(
+    @Query("classeId") classeId?: string,
+    @Query("ueId") ueId?: string,
+    @Query("du") du?: string,
+    @Query("au") au?: string,
+    @Query("classeAnneeId") classeAnneeId?: string,
+    @Query("anneeId") anneeId?: string,
+  ) {
     ({ du, au } = periodeFiltre(du, au));
-    return this.suivi.avancement({ classeId, ueId, du, au });
+    return this.suivi.avancement({ classeId, classeAnneeId, anneeId, ueId, du, au });
   }
 
   @Roles("direction")
   @Get("avancement/detail")
-  detailAvancement(@Query("ueId") ueId?: string, @Query("classeId") classeId?: string, @Query("du") du?: string, @Query("au") au?: string) {
+  detailAvancement(
+    @Query("ueId") ueId?: string,
+    @Query("classeId") classeId?: string,
+    @Query("du") du?: string,
+    @Query("au") au?: string,
+    @Query("classeAnneeId") classeAnneeId?: string,
+  ) {
     ({ du, au } = periodeFiltre(du, au));
-    if (!ueId || !classeId) throw new InvalideException("Précisez l'ECUE et la classe.");
-    return this.suivi.detailAvancement(ueId, classeId, { du, au });
+    if (!ueId || (!classeId && !classeAnneeId)) throw new InvalideException("Précisez l'ECUE et la classe.");
+    return this.suivi.detailAvancement(ueId, classeId ?? "", { du, au, classeAnneeId });
   }
 
   /** CU25 : l'enseignant interroge l'assistant sur ses cours, la division des affaires pédagogiques sur tous. */

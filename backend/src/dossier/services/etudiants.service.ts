@@ -17,7 +17,8 @@ import { vuePieces } from "../../pointage/pieces-vue.js";
 import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { EnvoiSmsEntity } from "../../auth/entities/envoi-sms.entity.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
-import { periodeCourante } from "../../planification/regles.js";
+import { anneeCourante } from "../../planification/regles.js";
+import { resoudreClasseAnnee } from "../../planification/services/classes-annees.js";
 import { SmsGatewayService } from "../../auth/services/sms/sms-gateway.service.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { erreurFormatTelephone, MESSAGE_FORMAT_TELEPHONE, normaliserTelephone } from "../../auth/securite.js";
@@ -55,15 +56,15 @@ export class EtudiantsService {
   ) {}
 
   private async anneeCouranteId(): Promise<string | null> {
-    return periodeCourante(await this.annees.find(), dateDuJour())?.id ?? null;
+    return anneeCourante(await this.annees.find(), dateDuJour())?.id ?? null;
   }
 
   private async versVue(etudiant: EtudiantEntity) {
     const [inscriptions, anneeId] = await Promise.all([
-      this.inscriptions.find({ where: { etudiantId: etudiant.id }, relations: { classe: true }, order: { dateInscription: "DESC" } }),
+      this.inscriptions.find({ where: { etudiantId: etudiant.id }, relations: { classeAnnee: true }, order: { dateInscription: "DESC" } }),
       this.anneeCouranteId(),
     ]);
-    const inscription = inscriptions.find((i) => i.anneeId === anneeId) ?? inscriptions[0] ?? null;
+    const inscription = inscriptions.find((i) => i.classeAnnee.anneeId === anneeId) ?? inscriptions[0] ?? null;
     return {
       id: etudiant.id,
       matricule: etudiant.matricule,
@@ -76,7 +77,7 @@ export class EtudiantsService {
       appareilAssocie: etudiant.identifiantAppareil !== null,
       aPhoto: etudiant.photoChemin !== null,
       inscription: inscription
-        ? { id: inscription.id, classeId: inscription.classeId, classe: inscription.classe.nom, statut: inscription.statut, dateInscription: inscription.dateInscription }
+        ? { id: inscription.id, classeAnneeId: inscription.classeAnneeId, classeId: inscription.classeAnnee.classeId, anneeId: inscription.classeAnnee.anneeId, classe: inscription.classeAnnee.libelle, statut: inscription.statut, dateInscription: inscription.dateInscription }
         : null,
       parents: (etudiant.parents ?? []).map((p) => ({ id: p.id, nom: p.nom, prenom: p.prenom, contact: p.contact, lienFiliation: p.lienFiliation })),
     };
@@ -145,9 +146,8 @@ export class EtudiantsService {
       // prénom chiffrés, donc sans index unique possible) ; sans verrou, deux saisies simultanées du même étudiant
       // passeraient toutes les deux, comme deux imports simultanés.
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext('ciras_import_inscriptions'))`);
-      const classe = await manager.getRepository(ClasseEntity).findOne({ where: { id: dto.classeId } });
-      if (!classe) throw new IntrouvableException("Classe introuvable.");
-      const annee = periodeCourante(await manager.getRepository(AnneeAcademiqueEntity).find(), dateDuJour());
+      if (!(await manager.getRepository(ClasseEntity).exists({ where: { id: dto.classeId } }))) throw new IntrouvableException("Classe introuvable.");
+      const annee = anneeCourante(await manager.getRepository(AnneeAcademiqueEntity).find(), dateDuJour());
       if (!annee) throw new ConflitException("Aucune année académique n'est configurée.");
       if (contact && (await manager.getRepository(UtilisateurEntity).findOne({ where: { contact } }))) {
         throw new ConflitException("Ce numéro de téléphone est déjà associé à un compte.");
@@ -224,8 +224,8 @@ export class EtudiantsService {
     // Matricule : celui de la liste de la Scolarité (« LIC-INFO1A-AP-01-26 ») ou d'une ancienne carte (« 24LC05 »),
     // repris tel quel. L'application n'en attribue JAMAIS : c'est l'identifiant officiel de l'établissement.
     // Fixé ici, à la première inscription seulement : il ne change plus ensuite.
-    const classe = await manager.getRepository(ClasseEntity).findOne({ where: { id: saisie.classeId } });
-    if (!classe) throw new IntrouvableException("Classe introuvable.");
+    // La classe choisie doit être ouverte pour l'année (classe de l'année) : c'est elle que porte l'inscription.
+    const classeAnnee = await resoudreClasseAnnee(manager, { classeId: saisie.classeId, anneeId: annee.id });
     if (!saisie.matricule?.trim()) throw new InvalideException(MESSAGE_MATRICULE_OBLIGATOIRE);
     const matricule = lireMatricule(saisie.matricule);
     if (!matricule) throw new InvalideException(MESSAGE_MATRICULE_ILLISIBLE(saisie.matricule));
@@ -249,7 +249,7 @@ export class EtudiantsService {
 
     const repoInscriptions = manager.getRepository(InscriptionEntity);
     await repoInscriptions.save(
-      repoInscriptions.create({ id: genererId("ins"), etudiantId: etudiant.id, classeId: saisie.classeId, anneeId: annee.id, dateInscription: saisie.dateInscription, statut: "actif" }),
+      repoInscriptions.create({ id: genererId("ins"), etudiantId: etudiant.id, classeAnneeId: classeAnnee.id, dateInscription: saisie.dateInscription, statut: "actif" }),
     );
     for (const p of saisie.parents) await this.lierParent(manager, etudiant.id, p);
     return etudiant;
@@ -355,10 +355,8 @@ export class EtudiantsService {
     const etudiant = await this.chargerEtudiant(id);
     const [vue, inscriptions, mandats, notifications] = await Promise.all([
       this.versVue(etudiant),
-      this.inscriptions.find({ where: { etudiantId: id }, relations: { classe: true, annee: true }, order: { dateInscription: "DESC" } }),
+      this.inscriptions.find({ where: { etudiantId: id }, relations: { classeAnnee: { annee: true } }, order: { dateInscription: "DESC" } }),
       requeteMandats(this.bureaux.manager)
-        .leftJoinAndMapOne("i.classe", ClasseEntity, "cl", `cl."id" = i."classeId"`)
-        .leftJoinAndMapOne("i.annee", AnneeAcademiqueEntity, "an", `an."id" = i."anneeId"`)
         .where("b.etudiantId = :id", { id })
         .orderBy('b."dateElection"', "DESC")
         .getMany(),
@@ -366,8 +364,8 @@ export class EtudiantsService {
     ]);
     return {
       ...vue,
-      inscriptions: inscriptions.map((i) => ({ id: i.id, anneeId: i.anneeId, annee: i.annee.libelle, classeId: i.classeId, classe: i.classe.nom, statut: i.statut, dateInscription: i.dateInscription })),
-      mandats: mandats.map((m) => ({ annee: m.inscription!.annee.libelle, classe: m.inscription!.classe.nom, role: m.role, dateElection: m.dateElection })),
+      inscriptions: inscriptions.map((i) => ({ id: i.id, classeAnneeId: i.classeAnneeId, anneeId: i.classeAnnee.anneeId, annee: i.classeAnnee.annee.libelle, classeId: i.classeAnnee.classeId, classe: i.classeAnnee.libelle, statut: i.statut, dateInscription: i.dateInscription })),
+      mandats: mandats.map((m) => ({ annee: m.classeAnnee.annee.libelle, classe: m.classeAnnee.libelle, role: m.role, dateElection: m.dateElection })),
       notifications: notifications.map((n) => ({ id: n.id, date: n.date.toISOString(), destinataire: n.destinataire, message: n.message, statut: n.statut, objet: n.objet })),
     };
   }
@@ -487,10 +485,9 @@ export class EtudiantsService {
       .leftJoinAndSelect("p.pieces", "pieces")
       .innerJoin("p.seance", "seance")
       .innerJoin("seance.emploiDuTemps", "edt")
-      .innerJoin("edt.ue", "ecue")
-      .innerJoin("ecue.unite", "unite")
+      .innerJoin("edt.classeAnnee", "ca")
       .where("p.etudiantId = :id", { id });
-    if (anneeId) qb.andWhere("unite.anneeId = :anneeId", { anneeId });
+    if (anneeId) qb.andWhere('ca."anneeId" = :anneeId', { anneeId });
     if (filtres.du) qb.andWhere("seance.date >= :du", { du: filtres.du });
     if (filtres.au) qb.andWhere("seance.date <= :au", { au: filtres.au });
     const lignes = await qb.getMany();

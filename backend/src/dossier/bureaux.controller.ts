@@ -10,8 +10,8 @@ export class BureauxController {
   constructor(private readonly bureau: BureauService) {}
 
   @Get()
-  lister(@Query("classeId") classeId?: string, @Query("anneeId") anneeId?: string) {
-    return this.bureau.lister(classeId, anneeId);
+  lister(@Query("classeId") classeId?: string, @Query("anneeId") anneeId?: string, @Query("classeAnneeId") classeAnneeId?: string) {
+    return this.bureau.lister(classeId, anneeId, classeAnneeId);
   }
 
   @Post()

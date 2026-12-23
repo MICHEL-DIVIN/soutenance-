@@ -11,7 +11,8 @@ import { ParentEntity } from "../../identity/entities/parent.entity.js";
 import { CycleEntity } from "../entities/cycle.entity.js";
 import { FiliereEntity } from "../entities/filiere.entity.js";
 import { ParcoursEntity } from "../entities/parcours.entity.js";
-import { UniteEnseignementSemestreEntity } from "../entities/unite-enseignement-semestre.entity.js";
+import { ClasseAnneeEntity } from "../entities/classe-annee.entity.js";
+import { UeAnneeEntity } from "../entities/ue-annee.entity.js";
 import { NiveauEntity } from "../entities/niveau.entity.js";
 import { SemestreEntity } from "../entities/semestre.entity.js";
 import { SemestreAnneeEntity } from "../entities/semestre-annee.entity.js";
@@ -38,6 +39,7 @@ describe("CreneauxService - concurrence réelle", () => {
   let filiereId: string;
   let parcoursId: string;
   let classeId: string;
+  let classeAnneeId: string;
   let uniteId: string;
   let ueId: string;
   let anneeId: string;
@@ -62,7 +64,8 @@ describe("CreneauxService - concurrence réelle", () => {
         CycleEntity,
         FiliereEntity,
         ParcoursEntity,
-        UniteEnseignementSemestreEntity,
+        ClasseAnneeEntity,
+        UeAnneeEntity,
         NiveauEntity,
         SemestreEntity,
         SemestreAnneeEntity,
@@ -79,38 +82,83 @@ describe("CreneauxService - concurrence réelle", () => {
     await dataSource.initialize();
     service = new CreneauxService(
       dataSource.getRepository(EmploiDuTempsEntity),
-      dataSource.getRepository(AnneeAcademiqueEntity),
       dataSource.getRepository(SemestreAnneeEntity),
-      dataSource.getRepository(InscriptionEntity),
       dataSource,
     );
     const suffixe = Date.now();
 
-    const cycle = await dataSource.getRepository(CycleEntity).save({ id: genererId("cyc"), nom: `Cycle INT ${suffixe}` });
+    const code = String(suffixe).slice(-6);
+    const cycle = await dataSource.getRepository(CycleEntity).save({ id: genererId("cyc"), nom: `Cycle INT ${suffixe}`, code: `C${code}`, nbAnnees: 3, commentaire: null, actif: true });
     cycleId = cycle.id;
-    const filiere = await dataSource.getRepository(FiliereEntity).save({ id: genererId("fil"), nom: `Filière INT ${suffixe}`, code: `INT${suffixe}`, cycleId });
+    const filiere = await dataSource.getRepository(FiliereEntity).save({ id: genererId("fil"), nom: `Filière INT ${suffixe}`, code: `INT${suffixe}`, commentaire: null, actif: true });
     filiereId = filiere.id;
-    const parcours = await dataSource.getRepository(ParcoursEntity).save({ id: genererId("par"), nom: "Génie logiciel", troncCommun: false, filiereId });
+    const parcours = await dataSource
+      .getRepository(ParcoursEntity)
+      .save({ id: genererId("par"), nom: "Génie logiciel", code: `P${code}`, troncCommun: false, commentaire: null, actif: true, filiereId, cycleId });
     parcoursId = parcours.id;
-    const semestre = await dataSource.getRepository(SemestreEntity).save({ id: genererId("sem"), numero: 5, type: "impair" as const, parcoursId });
+    const semestre = await dataSource.getRepository(SemestreEntity).save({
+      id: genererId("sem"),
+      code: `P${code}-S5`,
+      libelle: "Semestre 5",
+      numero: 5,
+      type: "impair" as const,
+      actif: true,
+      filiereId,
+      cycleId,
+      niveauId: "niv_L3",
+      parcoursId,
+    });
     semestreId = semestre.id;
 
     const annees = dataSource.getRepository(AnneeAcademiqueEntity);
-    const annee = await annees.save(annees.create({ id: genererId("ann"), libelle: `Test ${suffixe}`, dateDebut: "2025-09-01", dateFin: "2026-07-31" }));
+    const annee = await annees.save(annees.create({ id: genererId("ann"), libelle: `Test ${suffixe}`, dateDebut: "2025-09-01", dateFin: "2026-07-31", enCours: false, reconductible: false }));
     anneeId = annee.id;
-    await dataSource.getRepository(SemestreAnneeEntity).save({ id: genererId("sma"), anneeId, semestreId, dateDebut: "2025-09-01", dateFin: "2025-12-31" });
+    await dataSource.getRepository(SemestreAnneeEntity).save({ id: genererId("sma"), anneeId, semestreId, dateDebut: "2025-09-01", dateFin: "2025-12-31", ouvert: true });
 
     const salles = dataSource.getRepository(SalleEntity);
-    const salle = await salles.save(salles.create({ id: genererId("sal"), nom: `Salle INT ${suffixe}`, capacite: 30, batiment: "A" }));
+    const salle = await salles.save(salles.create({ id: genererId("sal"), code: `S${code}`, nom: `Salle INT ${suffixe}`, capacite: 30, commentaire: null, actif: true }));
     idsSalles.push(salle.id);
 
-    const classe = await dataSource.getRepository(ClasseEntity).save({ id: genererId("cls"), nom: `L3 INT ${suffixe}`, codeMatricule: null, parcoursId, niveauId: "niv_L3", salleId: salle.id });
+    const classe = await dataSource.getRepository(ClasseEntity).save({
+      id: genererId("cls"),
+      nom: `L3 INT ${suffixe}`,
+      commentaire: null,
+      actif: true,
+      libelleNiveau: "Licence 3",
+      libelleFiliere: filiere.nom,
+      libelleCycle: cycle.nom,
+      libelleParcours: parcours.nom,
+      codeMatricule: null,
+      filiereId,
+      cycleId,
+      parcoursId,
+      niveauId: "niv_L3",
+    });
     classeId = classe.id;
+    const classeAnnee = await dataSource
+      .getRepository(ClasseAnneeEntity)
+      .save({ id: genererId("cla"), libelle: classe.nom, effectifMax: 30, actif: true, itinerante: false, classeId, anneeId, salleId: salle.id });
+    classeAnneeId = classeAnnee.id;
 
-    const unite = await dataSource.getRepository(UniteEnseignementEntity).save({ id: genererId("uni"), nom: "Test", code: `INT-${suffixe}`, parcoursId, anneeId });
+    const unite = await dataSource.getRepository(UniteEnseignementEntity).save({
+      id: genererId("uni"),
+      nom: "Test",
+      code: `INT-${suffixe}`,
+      nbCredits: 4,
+      creditsDisponibles: 4,
+      commentaire: null,
+      actif: true,
+      filiereId,
+      cycleId,
+      niveauId: "niv_L3",
+      semestreId,
+      parcoursId,
+    });
     uniteId = unite.id;
-    await dataSource.getRepository(UniteEnseignementSemestreEntity).save({ uniteId, semestreId });
-    const ue = await dataSource.getRepository(UeEntity).save({ id: genererId("ue"), nom: "Test", code: `INT-${suffixe}`, volumeHoraire: 20, uniteId, titulaireId: null });
+    await dataSource.getRepository(UeAnneeEntity).save({ id: genererId("uea"), uniteId, anneeId, nbCredits: 4, creditsDisponibles: 4, reconduite: false, ajustements: null });
+    const ue = await dataSource
+      .getRepository(UeEntity)
+      .save({ id: genererId("ue"), nom: "Test", code: `INT-${suffixe}`, volumeHoraire: 20, nbCredits: 0, commentaire: null, actif: true, coef: 1, notePlancher: null, uniteId, titulaireId: null });
     ueId = ue.id;
 
     const utilisateurs = dataSource.getRepository(UtilisateurEntity);
@@ -134,7 +182,9 @@ describe("CreneauxService - concurrence réelle", () => {
     // `.delete({ id: undefined })` lève "Empty criteria(s)" chez TypeORM, ce qui masquerait l'erreur d'origine.
     await dataSource.query('DELETE FROM "emplois_du_temps"');
     if (ueId) await dataSource.getRepository(UeEntity).delete({ id: ueId });
+    if (uniteId) await dataSource.getRepository(UeAnneeEntity).delete({ uniteId });
     if (uniteId) await dataSource.getRepository(UniteEnseignementEntity).delete({ id: uniteId });
+    if (classeAnneeId) await dataSource.getRepository(ClasseAnneeEntity).delete({ id: classeAnneeId });
     if (classeId) await dataSource.getRepository(ClasseEntity).delete({ id: classeId });
     if (idsSalles.length > 0) await dataSource.getRepository(SalleEntity).delete(idsSalles);
     if (anneeId) await dataSource.getRepository(AnneeAcademiqueEntity).delete({ id: anneeId });
@@ -156,7 +206,7 @@ describe("CreneauxService - concurrence réelle", () => {
           heureFin: "10:00",
           ueId,
           enseignantId,
-          classeId,
+          classeAnneeId,
         }),
       ),
     );

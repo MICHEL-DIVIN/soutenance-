@@ -28,7 +28,7 @@ function scenario() {
     statut: "en_cours",
     remplacantId: null,
     horodatageCloture: null,
-    emploiDuTemps: { classeId: CLASSE, enseignantId: "ens_1", ue: { unite: { anneeId: "ann_1" } } },
+    emploiDuTemps: { classeAnneeId: CLASSE, enseignantId: "ens_1", classeAnnee: { id: CLASSE, anneeId: "ann_1" } },
   };
   const enAttente = { id: "pre_2", etudiantId: "etu_1", statut: "absent", parentNotifie: false, seance: { date: AUJOURDHUI, heureDebut: "10:00", heureFin: "12:00" } };
 

@@ -17,7 +17,8 @@ export async function compteEtudiantExpire(manager: EntityManager, etudiantId: s
     `SELECT count(*)::int AS "inscriptions",
             count(*) FILTER (WHERE i."statut" IN ('actif', 'redoublant') AND a."dateFin" >= $2::date)::int AS "valides"
        FROM "inscriptions" i
-       JOIN "annees_academiques" a ON a."id" = i."anneeId"
+       JOIN "classes_annees" ca ON ca."id" = i."classeAnneeId"
+       JOIN "annees_academiques" a ON a."id" = ca."anneeId"
       WHERE i."etudiantId" = $1`,
     [etudiantId, aujourdhui],
   );
@@ -34,7 +35,8 @@ export async function etudiantsExpires(manager: EntityManager, aujourdhui: strin
   const lignes = await manager.query<{ etudiantId: string }[]>(
     `SELECT i."etudiantId"
        FROM "inscriptions" i
-       JOIN "annees_academiques" a ON a."id" = i."anneeId"
+       JOIN "classes_annees" ca ON ca."id" = i."classeAnneeId"
+       JOIN "annees_academiques" a ON a."id" = ca."anneeId"
       GROUP BY i."etudiantId"
      HAVING count(*) FILTER (WHERE i."statut" IN ('actif', 'redoublant') AND a."dateFin" >= $1::date) = 0`,
     [aujourdhui],

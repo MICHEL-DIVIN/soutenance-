@@ -24,12 +24,14 @@ export type ProfilSession = {
   motDePasseAChanger: boolean;
   estDelegue: boolean;
   classeId: string | null;
+  /** Classe de l'année en cours (modèle du CFI) : celle que portent l'inscription, l'emploi du temps et le bureau. */
+  classeAnneeId: string | null;
   fonction: string | null;
 };
 
-export type SituationEtudiant = { estDelegue: boolean; classeId: string | null };
+export type SituationEtudiant = { estDelegue: boolean; classeId: string | null; classeAnneeId: string | null };
 
-export function profilDe(utilisateur: UtilisateurEntity, situation: SituationEtudiant = { estDelegue: false, classeId: null }): ProfilSession {
+export function profilDe(utilisateur: UtilisateurEntity, situation: SituationEtudiant = { estDelegue: false, classeId: null, classeAnneeId: null }): ProfilSession {
   const roles = deriverRoles(utilisateur);
   return {
     id: utilisateur.id,
@@ -43,6 +45,7 @@ export function profilDe(utilisateur: UtilisateurEntity, situation: SituationEtu
     motDePasseAChanger: utilisateur.motDePasseAChanger,
     estDelegue: situation.estDelegue,
     classeId: situation.classeId,
+    classeAnneeId: situation.classeAnneeId,
     fonction: utilisateur instanceof PersonnelAdministratifEntity ? utilisateur.fonction : null,
   };
 }

@@ -20,8 +20,9 @@ export class CreneauxController {
     @Query("semestreId") semestreId?: string,
     @Query("classeId") classeId?: string,
     @Query("perimetre") perimetre?: string,
+    @Query("classeAnneeId") classeAnneeId?: string,
   ) {
-    return this.creneaux.lister({ semestreAnneeId, anneeId, semestreId, classeId }, { roles: requete.roles ?? [], utilisateurId: requete.utilisateur?.id, perimetre: lirePerimetre(perimetre) });
+    return this.creneaux.lister({ semestreAnneeId, anneeId, semestreId, classeId, classeAnneeId }, { roles: requete.roles ?? [], utilisateurId: requete.utilisateur?.id, perimetre: lirePerimetre(perimetre) });
   }
 
   @Roles("direction")

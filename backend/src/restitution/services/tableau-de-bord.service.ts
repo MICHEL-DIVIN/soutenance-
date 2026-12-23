@@ -41,9 +41,10 @@ export class TableauDeBordService {
     const qb = this.seances
       .createQueryBuilder("s")
       .leftJoinAndSelect("s.emploiDuTemps", "edt")
+      .leftJoinAndSelect("edt.classeAnnee", "ca")
       .where("s.statut = :statut", { statut: "effectuee" })
       .andWhere("s.date >= :du AND s.date <= :au", { du, au });
-    if (classeId) qb.andWhere("edt.classeId = :classeId", { classeId });
+    if (classeId) qb.andWhere('ca."classeId" = :classeId', { classeId });
     if (ueId) qb.andWhere("edt.ueId = :ueId", { ueId });
     if (filtres.enseignantId) qb.andWhere("edt.enseignantId = :ens", { ens: filtres.enseignantId });
     const seances = await qb.getMany();
@@ -77,7 +78,7 @@ export class TableauDeBordService {
       }
       return m;
     };
-    const parClasseMap = groupe((id) => seanceParId.get(id)!.emploiDuTemps.classeId);
+    const parClasseMap = groupe((id) => seanceParId.get(id)!.emploiDuTemps.classeAnnee.classeId);
     const parUeMap = groupe((id) => seanceParId.get(id)!.emploiDuTemps.ueId);
 
     const absencesParEtudiant = new Map<string, number>();
@@ -88,7 +89,7 @@ export class TableauDeBordService {
     const topAbsenceIds = [...absencesParEtudiant.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
     const etudiantIds = topAbsenceIds.map(([id]) => id);
     const [etudiantsRef, inscriptionsRef] = etudiantIds.length
-      ? await Promise.all([this.etudiants.find({ where: { id: In(etudiantIds) } }), this.inscriptions.find({ where: { etudiantId: In(etudiantIds) } })])
+      ? await Promise.all([this.etudiants.find({ where: { id: In(etudiantIds) } }), this.inscriptions.find({ where: { etudiantId: In(etudiantIds) }, relations: { classeAnnee: true }, order: { dateInscription: "DESC" } })])
       : [[], []];
 
     return {
@@ -115,7 +116,7 @@ export class TableauDeBordService {
         return {
           etudiantId,
           nom: u ? `${u.prenom} ${u.nom}` : "",
-          classe: classesRef.find((c) => c.id === inscription?.classeId)?.nom ?? "",
+          classe: inscription?.classeAnnee.libelle ?? "",
           absencesNonJustifiees: n,
         };
       }),

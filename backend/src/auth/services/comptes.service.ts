@@ -12,7 +12,7 @@ import { SessionService } from "./session.service.js";
 import { erreurFormatTelephone, hacherMotDePasse, normaliserTelephone } from "../securite.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
-import { periodeCourante } from "../../planification/regles.js";
+import { anneeCourante } from "../../planification/regles.js";
 import { aujourdhui } from "../../common/util/dates.js";
 import { etudiantsExpires } from "../expiration-compte.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
@@ -111,21 +111,21 @@ export class ComptesService {
    */
   async adoption(): Promise<{ classeId: string; classe: string; inscrits: number; actives: number; telephones: number; notifications: number }[]> {
     const annees = await this.dataSource.getRepository(AnneeAcademiqueEntity).find();
-    const anneeId = periodeCourante(annees, aujourdhui())?.id;
+    const anneeId = anneeCourante(annees, aujourdhui())?.id;
     if (!anneeId) return [];
     const lignes = await this.dataSource.query(
-      `SELECT c."id" AS "classeId", c."nom" AS "classe",
+      `SELECT ca."classeId" AS "classeId", ca."libelle" AS "classe",
               count(DISTINCT u."id")::int AS "inscrits",
               count(DISTINCT u."id") FILTER (WHERE u."statutCompte" = 'actif')::int AS "actives",
               count(DISTINCT u."id") FILTER (WHERE u."identifiantAppareil" IS NOT NULL)::int AS "telephones",
               count(DISTINCT j."utilisateurId")::int AS "notifications"
          FROM "inscriptions" i
          JOIN "utilisateurs" u ON u."id" = i."etudiantId"
-         JOIN "classes" c ON c."id" = i."classeId"
+         JOIN "classes_annees" ca ON ca."id" = i."classeAnneeId"
          LEFT JOIN "jetons_push" j ON j."utilisateurId" = u."id"
-        WHERE i."anneeId" = $1 AND i."statut" IN ('actif', 'redoublant')
-        GROUP BY c."id", c."nom"
-        ORDER BY c."nom"`,
+        WHERE ca."anneeId" = $1 AND i."statut" IN ('actif', 'redoublant')
+        GROUP BY ca."classeId", ca."libelle"
+        ORDER BY ca."libelle"`,
       [anneeId],
     );
     return lignes as { classeId: string; classe: string; inscrits: number; actives: number; telephones: number; notifications: number }[];

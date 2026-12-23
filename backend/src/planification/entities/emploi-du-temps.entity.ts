@@ -1,13 +1,13 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
 import { UeEntity } from "./ue.entity.js";
-import { ClasseEntity } from "./classe.entity.js";
+import { ClasseAnneeEntity } from "./classe-annee.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { JOURS, STATUT_EMPLOI_DU_TEMPS, type Jour, type StatutEmploiDuTemps } from "./enums.js";
 
-/** Créneau hebdomadaire récurrent - le « gabarit » à partir duquel `Seance` matérialise une occurrence
- * par semaine une fois le semestre publié (voir `PublicationService`). Le créneau ne porte ni semestre ni salle :
- * ses semestres se lisent dans l'UE de son ECUE (ceux du niveau de la classe), datés dans `semestres_annees`, et sa
- * salle est celle de la classe. */
+/** Créneau hebdomadaire récurrent (table `emploi_du_temps` du modèle) - le « gabarit » à partir duquel `Seance`
+ * matérialise une occurrence par semaine une fois le semestre publié (voir `PublicationService`). Il désigne un ECUE
+ * (`ueId`, `ecue_id` du modèle), un enseignant et une classe d'une année (`classeAnneeId`) : son semestre est celui de
+ * l'UE de l'ECUE, daté pour l'année de la classe dans `semestres_annees`, et sa salle celle de la classe pour l'année. */
 @Entity({ name: "emplois_du_temps" })
 @Index(["jour"])
 @Check("CHK_creneaux_heures", `"heureFin" > "heureDebut"`)
@@ -42,12 +42,13 @@ export class EmploiDuTempsEntity {
   @JoinColumn({ name: "enseignantId" })
   enseignant!: EnseignantEntity;
 
+  /** Classe d'une année (`classe_annee_id` du modèle) : elle donne l'année du créneau et sa salle. */
   @Index()
   @Column("text")
-  classeId!: string;
-  @ManyToOne(() => ClasseEntity, { onDelete: "RESTRICT", nullable: false })
-  @JoinColumn({ name: "classeId" })
-  classe!: ClasseEntity;
+  classeAnneeId!: string;
+  @ManyToOne(() => ClasseAnneeEntity, { onDelete: "RESTRICT", nullable: false })
+  @JoinColumn({ name: "classeAnneeId" })
+  classeAnnee!: ClasseAnneeEntity;
 
   /** Bornes facultatives dans le semestre : posées quand un enseignant en remplace un autre (voir
    * `AffectationsService.transferer`). Sans elles, le créneau couvre tout le semestre. */

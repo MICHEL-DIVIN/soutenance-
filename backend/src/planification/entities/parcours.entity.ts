@@ -1,21 +1,32 @@
-import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryColumn, type Relation } from "typeorm";
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
 import { FiliereEntity } from "./filiere.entity.js";
-import { SemestreEntity } from "./semestre.entity.js";
+import { CycleEntity } from "./cycle.entity.js";
 
-/** Parcours d'une filière (tronc commun ou spécialité) ; il s'organise en semestres (`semestres.parcoursId`).
- * Deux parcours d'une même filière ne portent jamais le même nom. */
+/** Parcours (table `parcours` du modèle) : il relève d'une filière (obligatoire) et, facultativement, d'un cycle.
+ * Code unique. Il ne « possède » plus de semestres : un semestre peut le désigner (facultatif). */
 @Entity({ name: "parcours" })
-@Index("UQ_parcours_filiere_nom", ["filiereId", "nom"], { unique: true })
+@Index("UQ_parcours_code", ["code"], { unique: true })
 @Check("CHK_parcours_nom", `btrim("nom") <> ''`)
 export class ParcoursEntity {
   @PrimaryColumn("text")
   id!: string;
 
   @Column("text")
+  code!: string;
+
+  /** `libelle` du modèle. */
+  @Column("text")
   nom!: string;
 
+  /** Ajout d'eduKa (hors modèle) : parcours de tronc commun. */
   @Column("boolean", { default: false })
   troncCommun!: boolean;
+
+  @Column("text", { nullable: true })
+  commentaire!: string | null;
+
+  @Column("boolean", { default: true })
+  actif!: boolean;
 
   @Index()
   @Column("text")
@@ -25,7 +36,11 @@ export class ParcoursEntity {
   @JoinColumn({ name: "filiereId" })
   filiere!: FiliereEntity;
 
-  @OneToMany(() => SemestreEntity, (s) => s.parcours)
-  // `Relation<>` : parcours et semestres se référencent (évite l'accès avant initialisation en ESM).
-  semestres?: Relation<SemestreEntity>[];
+  @Index()
+  @Column("text", { nullable: true })
+  cycleId!: string | null;
+
+  @ManyToOne(() => CycleEntity, { onDelete: "SET NULL", nullable: true })
+  @JoinColumn({ name: "cycleId" })
+  cycle!: CycleEntity | null;
 }

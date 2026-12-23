@@ -2,7 +2,6 @@ import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { SeanceEntity } from "../entities/seance.entity.js";
-import { UeEntity } from "../entities/ue.entity.js";
 import { PresenceEntity } from "../../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../../suivi/entities/fiche-de-cours.entity.js";
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
@@ -10,10 +9,10 @@ import { estNonAssuree, finDeSeance, nomComplet } from "../regles.js";
 
 /** Relations qu'un `SeanceEntity` doit porter avant d'être passé à `construire`/`une` - sans elles, la vue
  * serait incomplète silencieusement plutôt que de planter, d'où cette constante partagée par les appelants.
- * L'année de la séance se lit dans l'UE de son ECUE (`emploiDuTemps.ue.unite.anneeId`), sa salle dans la classe
- * (`emploiDuTemps.classe.salle`), son enseignant dans le créneau. */
+ * L'année, la classe et la salle de la séance se lisent dans la classe de l'année du créneau
+ * (`emploiDuTemps.classeAnnee`), son enseignant dans le créneau. */
 export const RELATIONS_SEANCE_VUE = {
-  emploiDuTemps: { ue: { unite: true }, classe: { salle: true }, enseignant: true },
+  emploiDuTemps: { ue: { unite: true }, classeAnnee: { salle: true }, enseignant: true },
 } as const;
 
 /**
@@ -25,7 +24,6 @@ export const RELATIONS_SEANCE_VUE = {
 @Injectable()
 export class SeanceVueService {
   constructor(
-    @InjectRepository(UeEntity) private readonly ues: Repository<UeEntity>,
     @InjectRepository(PresenceEntity) private readonly presences: Repository<PresenceEntity>,
     @InjectRepository(FicheDeCoursEntity) private readonly fiches: Repository<FicheDeCoursEntity>,
     @InjectRepository(InscriptionEntity) private readonly inscriptions: Repository<InscriptionEntity>,
@@ -38,9 +36,7 @@ export class SeanceVueService {
   async construire(seances: SeanceEntity[]) {
     if (seances.length === 0) return [];
     const ids = seances.map((s) => s.id);
-    const anneeParUe = await this.anneesDesUes(seances);
-
-    const [comptes, fichesDesSeances, inscritsParPaire] = await Promise.all([
+    const [comptes, fichesDesSeances, inscritsParClasse] = await Promise.all([
       this.presences
         .createQueryBuilder("p")
         .select("p.seanceId", "seanceId")
@@ -50,7 +46,7 @@ export class SeanceVueService {
         .groupBy("p.seanceId")
         .getRawMany<{ seanceId: string; presents: string; absents: string }>(),
       this.fiches.find({ where: { seanceId: In(ids) } }),
-      this.inscritsParPaireDe(seances, anneeParUe),
+      this.inscritsParClasseDe(seances),
     ]);
 
     const comptesParSeance = new Map(comptes.map((c) => [c.seanceId, { presents: Number(c.presents), absents: Number(c.absents) }]));
@@ -59,7 +55,7 @@ export class SeanceVueService {
     return seances.map((seance) => {
       const edt = seance.emploiDuTemps;
       const enseignant = edt.enseignant;
-      const salle = edt.classe.salle;
+      const salle = edt.classeAnnee.salle;
       const fiche = ficheParSeanceId.get(seance.id) ?? null;
       const compte = comptesParSeance.get(seance.id) ?? { presents: 0, absents: 0 };
 
@@ -72,7 +68,8 @@ export class SeanceVueService {
         statut: seance.statut,
         nonAssuree: estNonAssuree(seance),
         ue: { id: edt.ue.id, code: edt.ue.code, nom: edt.ue.nom },
-        classe: { id: edt.classe.id, nom: edt.classe.nom },
+        classe: { id: edt.classeAnnee.classeId, nom: edt.classeAnnee.libelle, classeAnneeId: edt.classeAnneeId },
+        anneeId: edt.classeAnnee.anneeId,
         salle: salle ? { id: salle.id, nom: salle.nom } : null,
         enseignant: { id: enseignant.id, nom: nomComplet(enseignant) },
         titulaire: { id: edt.enseignant.id, nom: nomComplet(edt.enseignant) },
@@ -80,39 +77,24 @@ export class SeanceVueService {
         horodatageCloture: seance.horodatageCloture ? seance.horodatageCloture.toISOString() : null,
         clotureAutomatique: seance.horodatageCloture !== null && seance.horodatageCloture.getTime() === finDeSeance(seance).getTime(),
         fiche: fiche ? { id: fiche.id, statut: fiche.statutSignature } : null,
-        nbInscrits: inscritsParPaire.get(`${edt.classeId}:${anneeParUe.get(edt.ueId) ?? ""}`) ?? 0,
+        nbInscrits: inscritsParClasse.get(edt.classeAnneeId) ?? 0,
         nbPresents: compte.presents,
         nbAbsents: compte.absents,
       };
     });
   }
 
-  /** Année de chaque ECUE (celle de son UE). Lue sur les relations déjà chargées ; à défaut, en une seule requête. */
-  private async anneesDesUes(seances: SeanceEntity[]): Promise<Map<string, string>> {
-    const resultat = new Map<string, string>();
-    const manquantes = new Set<string>();
-    for (const s of seances) {
-      const ue = s.emploiDuTemps.ue;
-      if (ue?.unite) resultat.set(ue.id, ue.unite.anneeId);
-      else manquantes.add(s.emploiDuTemps.ueId);
-    }
-    if (manquantes.size > 0) {
-      for (const ue of await this.ues.find({ where: { id: In([...manquantes]) }, relations: { unite: true } })) resultat.set(ue.id, ue.unite.anneeId);
-    }
-    return resultat;
-  }
-
-  private async inscritsParPaireDe(seances: SeanceEntity[], anneeParUe: Map<string, string>): Promise<Map<string, number>> {
-    const paires = new Map<string, { classeId: string; anneeId: string }>();
-    for (const s of seances) {
-      const anneeId = anneeParUe.get(s.emploiDuTemps.ueId);
-      if (anneeId) paires.set(`${s.emploiDuTemps.classeId}:${anneeId}`, { classeId: s.emploiDuTemps.classeId, anneeId });
-    }
-    const resultat = new Map<string, number>();
-    for (const [cle, { classeId, anneeId }] of paires) {
-      const lignes = await this.inscriptions.find({ where: { classeId, anneeId }, select: { statut: true } });
-      resultat.set(cle, lignes.filter((l) => l.statut === "actif" || l.statut === "redoublant").length);
-    }
-    return resultat;
+  /** Inscrits actifs (actif ou redoublant) de chaque classe de l'année des séances, en une requête. */
+  private async inscritsParClasseDe(seances: SeanceEntity[]): Promise<Map<string, number>> {
+    const ids = [...new Set(seances.map((s) => s.emploiDuTemps.classeAnneeId))];
+    const lignes = await this.inscriptions
+      .createQueryBuilder("i")
+      .select("i.classeAnneeId", "classeAnneeId")
+      .addSelect("COUNT(*)", "n")
+      .where("i.classeAnneeId IN (:...ids)", { ids })
+      .andWhere("i.statut IN ('actif', 'redoublant')")
+      .groupBy("i.classeAnneeId")
+      .getRawMany<{ classeAnneeId: string; n: string }>();
+    return new Map(lignes.map((l) => [l.classeAnneeId, Number(l.n)]));
   }
 }

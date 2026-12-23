@@ -8,11 +8,9 @@ import { PresenceEntity } from "../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
 import { BureauDeClasseEntity } from "../dossier/entities/bureau-de-classe.entity.js";
 import { bureauEnExercice } from "../dossier/mandat.js";
-import { aujourdhui } from "../common/util/dates.js";
-import { anneeDeLaSeance } from "../pointage/regles.js";
 
 /** L'UE de l'ECUE porte l'année et le semestre de la séance (RG3). */
-const RELATIONS = { emploiDuTemps: { ue: { unite: true }, classe: { salle: true } } } as const;
+const RELATIONS = { emploiDuTemps: { ue: { unite: true }, classeAnnee: { salle: true } } } as const;
 
 /** « lundi 20 octobre » - la date d'une séance telle qu'un étudiant la dit. */
 function jour(dateIso: string): string {
@@ -90,7 +88,7 @@ export class AvisPushService {
       // Signe la fiche l'enseignant du créneau, qui a fait la séance.
       await this.envoyer([edt.enseignantId], {
         titre: "Fiche de cours à signer",
-        corps: `Le délégué de ${edt.classe.nom} a rédigé la fiche de ${edt.ue.nom} du ${jour(f.seance.date)}.`,
+        corps: `Le délégué de ${edt.classeAnnee.libelle} a rédigé la fiche de ${edt.ue.nom} du ${jour(f.seance.date)}.`,
         lien: "/enseignant/fiches",
         type: "FICHE_A_SIGNER",
       });
@@ -122,7 +120,7 @@ export class AvisPushService {
       if (!s) return;
       await this.envoyer([s.emploiDuTemps.enseignantId], {
         titre: "Séance clôturée automatiquement",
-        corps: `${s.emploiDuTemps.ue.nom}, ${s.emploiDuTemps.classe.nom}, ${jour(s.date)} : vérifiez les absences.`,
+        corps: `${s.emploiDuTemps.ue.nom}, ${s.emploiDuTemps.classeAnnee.libelle}, ${jour(s.date)} : vérifiez les absences.`,
         lien: `/enseignant/seances/${s.id}`,
         type: "CLOTURE_AUTOMATIQUE",
       });
@@ -134,10 +132,10 @@ export class AvisPushService {
     return this.sansErreur("rappel de séance", async () => {
       const s = await this.charger(seanceId);
       if (!s || s.statut !== "prevue") return;
-      const salle = s.emploiDuTemps.classe.salle;
+      const salle = s.emploiDuTemps.classeAnnee.salle;
       const message = {
         titre: `Prochain cours dans ${minutes} min`,
-        corps: `${s.emploiDuTemps.ue.nom}, ${s.emploiDuTemps.classe.nom} à ${s.heureDebut}${salle ? `, salle ${salle.nom}` : ""}.`,
+        corps: `${s.emploiDuTemps.ue.nom}, ${s.emploiDuTemps.classeAnnee.libelle} à ${s.heureDebut}${salle ? `, salle ${salle.nom}` : ""}.`,
         type: "RAPPEL_SEANCE",
         cle: `rappel:${s.id}`,
       };
@@ -167,16 +165,14 @@ export class AvisPushService {
       const seances = await this.seances.find({ where: { date: jour, statut: "effectuee" }, relations: RELATIONS });
       if (seances.length === 0) return;
       const avecFiche = new Set((await this.fiches.find({ where: { seanceId: In(seances.map((s) => s.id)) }, select: { seanceId: true } })).map((f) => f.seanceId));
-      const parClasse = new Map<string, { anneeId: string; ues: string[] }>();
+      const parClasse = new Map<string, string[]>();
       for (const s of seances) {
         if (avecFiche.has(s.id)) continue;
-        const cle = s.emploiDuTemps.classeId;
-        const entree = parClasse.get(cle) ?? { anneeId: anneeDeLaSeance(s), ues: [] };
-        entree.ues.push(s.emploiDuTemps.ue.nom);
-        parClasse.set(cle, entree);
+        const cle = s.emploiDuTemps.classeAnneeId;
+        parClasse.set(cle, [...(parClasse.get(cle) ?? []), s.emploiDuTemps.ue.nom]);
       }
-      for (const [classeId, { anneeId, ues }] of parClasse) {
-        const delegues = await this.deleguesEnExercice(classeId, anneeId);
+      for (const [classeAnneeId, ues] of parClasse) {
+        const delegues = await this.deleguesEnExercice(classeAnneeId);
         const n = ues.length;
         await this.envoyer(delegues, {
           titre: "Fiches de cours à rédiger",
@@ -217,10 +213,9 @@ export class AvisPushService {
     });
   }
 
-  /** Délégué et sous-délégué en exercice : pour chaque rôle, l'élection la plus récente de la classe et de l'année.
-   * La classe et l'année d'un mandat se lisent dans l'inscription de l'élu. */
-  private async deleguesEnExercice(classeId: string, anneeId: string): Promise<string[]> {
-    return (await bureauEnExercice(this.bureaux.manager, classeId, anneeId)).map((m) => m.etudiantId);
+  /** Délégué et sous-délégué en exercice : pour chaque rôle, l'élection la plus récente de la classe de l'année. */
+  private async deleguesEnExercice(classeAnneeId: string): Promise<string[]> {
+    return (await bureauEnExercice(this.bureaux.manager, classeAnneeId)).map((m) => m.etudiantId);
   }
 
   // --- outils ---
@@ -229,10 +224,10 @@ export class AvisPushService {
     return this.seances.findOne({ where: { id: seanceId }, relations: RELATIONS });
   }
 
-  /** Étudiants inscrits (actifs ou redoublants) dans la classe de la séance, pour l'année de son UE. */
+  /** Étudiants inscrits (actifs ou redoublants) dans la classe de l'année de la séance. */
   private async etudiantsDe(s: SeanceEntity): Promise<string[]> {
     const lignes = await this.inscriptions.find({
-      where: { classeId: s.emploiDuTemps.classeId, anneeId: anneeDeLaSeance(s), statut: In(["actif", "redoublant"]) },
+      where: { classeAnneeId: s.emploiDuTemps.classeAnneeId, statut: In(["actif", "redoublant"]) },
       select: { etudiantId: true },
     });
     return lignes.map((l) => l.etudiantId);

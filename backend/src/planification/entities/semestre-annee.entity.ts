@@ -3,9 +3,9 @@ import { AnneeAcademiqueEntity } from "./annee-academique.entity.js";
 import { SemestreEntity } from "./semestre.entity.js";
 
 /**
- * Un semestre du catalogue tenu au cours d'une année académique, avec ses dates : c'est l'unité de publication de
- * l'emploi du temps (`POST /semestres-annees/:id/publication`). Un même semestre n'apparaît qu'une fois par année ;
- * ses dates tiennent dans l'année (contrôlé par `StructureService`).
+ * Un semestre du catalogue tenu au cours d'une année académique (table `semestre_annee` du modèle), avec ses dates et
+ * son état (`ouvert`) : c'est l'unité de publication de l'emploi du temps (`POST /semestres-annees/:id/publication`).
+ * Un même semestre n'apparaît qu'une fois par année ; ses dates tiennent dans l'année (contrôlé par `StructureService`).
  */
 @Entity({ name: "semestres_annees" })
 @Index("UQ_semestres_annees_annee_semestre", ["anneeId", "semestreId"], { unique: true })
@@ -30,9 +30,14 @@ export class SemestreAnneeEntity {
   @JoinColumn({ name: "semestreId" })
   semestre!: SemestreEntity;
 
+  /** `date_ouverture` du modèle. */
   @Column("date")
   dateDebut!: string;
 
+  /** `date_cloture` du modèle. */
   @Column("date")
   dateFin!: string;
+
+  @Column("boolean", { default: true })
+  ouvert!: boolean;
 }

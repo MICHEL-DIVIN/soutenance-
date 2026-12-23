@@ -1,6 +1,6 @@
 import { PartialType, PickType } from "@nestjs/mapped-types";
 import { Type } from "class-transformer";
-import { IsArray, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, ValidateIf, ValidateNested } from "class-validator";
+import { IsArray, IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, ValidateIf, ValidateNested } from "class-validator";
 import { EstDate, TexteNettoye } from "../../common/validation/decorateurs.js";
 
 /** Un semestre d'un parcours tenu dans une année, avec ses dates : soit un semestre précis (`semestreId`), soit un
@@ -36,6 +36,17 @@ export class CreerAnneeDto {
   @EstDate()
   dateFin!: string;
 
+  /** Année en cours (une seule à la fois : marquer une année retire la marque de l'autre). Par défaut, à la création :
+   * en cours si ses dates contiennent aujourd'hui et qu'aucune autre ne l'est. */
+  @IsOptional()
+  @IsBoolean()
+  enCours?: boolean;
+
+  /** Ses UE peuvent être reconduites l'année suivante. */
+  @IsOptional()
+  @IsBoolean()
+  reconductible?: boolean;
+
   /** Semestres tenus dans l'année, avec leurs dates (facultatif : ils s'ajoutent aussi un par un). */
   @IsOptional()
   @IsArray()
@@ -45,7 +56,12 @@ export class CreerAnneeDto {
 }
 
 /** Libellé et dates de l'année ; ses semestres se gèrent par `POST /annees/:id/semestres` et `/semestres-annees/:id`. */
-export class ModifierAnneeDto extends PartialType(PickType(CreerAnneeDto, ["libelle", "dateDebut", "dateFin"] as const)) {}
+export class ModifierAnneeDto extends PartialType(PickType(CreerAnneeDto, ["libelle", "dateDebut", "dateFin", "enCours", "reconductible"] as const)) {}
 
-/** Seules les dates d'un semestre d'année changent : pour un autre semestre, supprimez-le et ajoutez l'autre. */
-export class ModifierSemestreAnneeDto extends PartialType(PickType(SemestreAnneeDto, ["dateDebut", "dateFin"] as const)) {}
+/** Seuls les dates et l'état (`ouvert`) d'un semestre d'année changent : pour un autre semestre, supprimez-le et
+ * ajoutez l'autre. */
+export class ModifierSemestreAnneeDto extends PartialType(PickType(SemestreAnneeDto, ["dateDebut", "dateFin"] as const)) {
+  @IsOptional()
+  @IsBoolean()
+  ouvert?: boolean;
+}

@@ -1,16 +1,16 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { Transform } from "class-transformer";
-import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, ValidateIf } from "class-validator";
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, Max, Min, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
+import { ChampsCatalogueDto, enMajuscules } from "./structure-lmd.dto.js";
 
-/** ECUE (table technique `ues`) : appartient toujours à une UE et se déroule dans les semestres de cette UE. */
-export class CreerUeDto {
+/** ECUE (table technique `ues`) : appartient toujours à une UE et se déroule dans le semestre de cette UE. */
+export class CreerUeDto extends ChampsCatalogueDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty({ message: "Donnez le nom de l'ECUE." })
   nom!: string;
 
-  @Transform(({ value }) => (typeof value === "string" ? value.trim().toUpperCase() : value))
+  @enMajuscules()
   @IsString()
   @IsNotEmpty({ message: "Donnez le code de l'ECUE." })
   code!: string;
@@ -28,6 +28,25 @@ export class CreerUeDto {
   @ValidateIf((_, v) => v !== null)
   @IsString()
   titulaireId?: string | null;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: "Les crédits sont un nombre (deux décimales au plus)." })
+  @Min(0)
+  @Max(999)
+  nbCredits?: number;
+
+  @IsOptional()
+  @IsInt({ message: "Le coefficient est un entier." })
+  @IsPositive({ message: "Le coefficient est supérieur à zéro." })
+  coef?: number;
+
+  /** Note éliminatoire sur 20 ; `null` pour la retirer. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(20)
+  notePlancher?: number | null;
 }
 
 export class ModifierUeDto extends PartialType(CreerUeDto) {}

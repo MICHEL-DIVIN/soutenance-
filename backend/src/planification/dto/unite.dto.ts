@@ -1,42 +1,88 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { Transform } from "class-transformer";
-import { ArrayMinSize, ArrayUnique, IsArray, IsNotEmpty, IsOptional, IsString } from "class-validator";
+import { IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, Max, Min, ValidateIf, IsBoolean } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
+import { ChampsCatalogueDto, enMajuscules } from "./structure-lmd.dto.js";
 
-/** UE d'un parcours pour une année : regroupe des ECUE et se déroule au cours d'un ou de plusieurs semestres de son
- * parcours. Code et nom uniques dans l'année. */
-export class CreerUniteDto {
+const CREDITS = { maxDecimalPlaces: 2 } as const;
+
+/** UE du catalogue : UN semestre (qui donne sa filière, son cycle et son niveau), parcours facultatif. Code unique.
+ * `anneeId` (facultatif) l'ouvre aussitôt pour cette année (`ues_annees`). */
+export class CreerUniteDto extends ChampsCatalogueDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty({ message: "Donnez le nom de l'UE." })
   nom!: string;
 
-  @Transform(({ value }) => (typeof value === "string" ? value.trim().toUpperCase() : value))
+  @enMajuscules()
   @IsString()
   @IsNotEmpty({ message: "Donnez le code de l'UE." })
   code!: string;
 
   @IsString()
-  @IsNotEmpty({ message: "Choisissez le parcours de l'UE." })
-  parcoursId!: string;
+  @IsNotEmpty({ message: "Choisissez le semestre de l'UE." })
+  semestreId!: string;
 
-  @IsString()
-  @IsNotEmpty({ message: "Choisissez l'année académique de l'UE." })
-  anneeId!: string;
-
-  /** Semestres du parcours où se déroule l'UE (identifiants de `semestres`, au moins un). */
+  /** Par défaut, le parcours du semestre ; `null` : UE commune à la filière. */
   @IsOptional()
-  @IsArray()
-  @ArrayMinSize(1, { message: "Choisissez au moins un semestre pour l'UE." })
-  @ArrayUnique({ message: "Un semestre ne figure qu'une fois dans l'UE." })
-  @IsString({ each: true })
-  semestreIds?: string[];
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  parcoursId?: string | null;
 
-  /** Ancienne forme (un seul semestre), encore acceptée : équivaut à `semestreIds: [semestreId]`. */
+  @IsOptional()
+  @IsNumber(CREDITS, { message: "Les crédits sont un nombre (deux décimales au plus)." })
+  @Min(0, { message: "Les crédits ne peuvent pas être négatifs." })
+  @Max(999, { message: "Les crédits ne dépassent pas 999." })
+  nbCredits?: number;
+
+  /** Ouvre l'UE pour cette année à la création. */
   @IsOptional()
   @IsString()
   @IsNotEmpty()
-  semestreId?: string;
+  anneeId?: string;
 }
 
 export class ModifierUniteDto extends PartialType(CreerUniteDto) {}
+
+/** UE ouverte pour une année (`ues_annees`). */
+export class CreerUeAnneeDto {
+  @IsString()
+  @IsNotEmpty({ message: "Choisissez l'UE." })
+  uniteId!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: "Choisissez l'année académique." })
+  anneeId!: string;
+
+  /** Par défaut, les crédits de l'UE du catalogue. */
+  @IsOptional()
+  @IsNumber(CREDITS)
+  @Min(0)
+  @Max(999)
+  nbCredits?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  reconduite?: boolean;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsObject()
+  ajustements?: Record<string, unknown> | null;
+}
+
+export class ModifierUeAnneeDto {
+  @IsOptional()
+  @IsNumber(CREDITS)
+  @Min(0)
+  @Max(999)
+  nbCredits?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  reconduite?: boolean;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsObject()
+  ajustements?: Record<string, unknown> | null;
+}

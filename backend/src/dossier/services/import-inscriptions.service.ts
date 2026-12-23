@@ -5,6 +5,7 @@ import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { UtilisateurEntity } from "../../identity/entities/utilisateur.entity.js";
 import { InscriptionEntity } from "../entities/inscription.entity.js";
 import { ClasseEntity } from "../../planification/entities/classe.entity.js";
+import { ClasseAnneeEntity } from "../../planification/entities/classe-annee.entity.js";
 import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
 import { periodeCouranteOuProchaine } from "../../planification/regles.js";
 import { SmsGatewayService } from "../../auth/services/sms/sms-gateway.service.js";
@@ -40,7 +41,7 @@ export type RapportImport = {
   totaux: Record<Verdict, number> & { sansTelephone: number };
 };
 
-type Plan = LigneRapport & { saisie: SaisieInscription | null; classeId: string | null; existant: EtudiantEntity | null };
+type Plan = LigneRapport & { saisie: SaisieInscription | null; classeId: string | null; classeAnneeId: string | null; existant: EtudiantEntity | null };
 
 /**
  * Import de la liste des inscriptions tenue par la secrétaire. Deux temps : `apercu` n'écrit rien et
@@ -81,10 +82,11 @@ export class ImportInscriptionsService {
     const { erreurFichier, lignes, formatDates, ligneEntete } = analyserListe(decoderFichier(contenu), dateDuJour());
     if (erreurFichier) throw new InvalideException(erreurFichier);
 
-    const [classes, etudiants, inscriptions, comptes] = await Promise.all([
+    const [classes, classesAnnee, etudiants, inscriptions, comptes] = await Promise.all([
       manager.getRepository(ClasseEntity).find(),
+      manager.getRepository(ClasseAnneeEntity).find({ where: { anneeId: annee.id } }),
       manager.getRepository(EtudiantEntity).find(),
-      manager.getRepository(InscriptionEntity).find({ where: { anneeId: annee.id }, relations: { classe: true } }),
+      manager.getRepository(InscriptionEntity).find({ where: { classeAnnee: { anneeId: annee.id } }, relations: { classeAnnee: true } }),
       manager.getRepository(UtilisateurEntity).find({ select: { id: true, contact: true, identifiant: true } }),
     ]);
     // Rien n'oblige deux départements à nommer leurs classes différemment : un nom porté deux fois est ambigu.
@@ -92,6 +94,11 @@ export class ImportInscriptionsService {
     for (const c of classes) classesParNom.set(normaliserLibelle(c.nom), [...(classesParNom.get(normaliserLibelle(c.nom)) ?? []), c]);
     const classeChoisie = classeId ? (classes.find((c) => c.id === classeId) ?? null) : null;
     if (classeId && !classeChoisie) throw new IntrouvableException("Classe choisie pour la liste introuvable.");
+    // L'inscription porte la classe de l'année : une classe non ouverte pour l'année ne reçoit personne.
+    const classeAnneeParClasse = new Map(classesAnnee.map((ca) => [ca.classeId, ca]));
+    if (classeChoisie && !classeAnneeParClasse.has(classeChoisie.id)) {
+      throw new InvalideException(`La classe « ${classeChoisie.nom} » n'est pas ouverte pour l'année « ${annee.libelle} » : ouvrez-la d'abord (classes de l'année).`);
+    }
     // Nom et prénom sont chiffrés de façon non déterministe : la recherche d'un étudiant connu se fait en mémoire.
     // Un étudiant est reconnu par son matricule, ou à défaut par nom + prénom + naissance (si le fichier la donne).
     const etudiantParMatricule = new Map(etudiants.map((e) => [e.matricule.toUpperCase(), e]));
@@ -120,6 +127,7 @@ export class ImportInscriptionsService {
         matricule: null,
         saisie: l.saisie,
         classeId: null,
+        classeAnneeId: null,
         existant: null,
       };
       const s = l.saisie;
@@ -136,6 +144,9 @@ export class ImportInscriptionsService {
         plan.classe = classeChoisie.nom;
       } else {
         plan.motifs.push("Classe absente : choisissez la classe de la liste avant l'import (ou ajoutez une colonne « classe »).");
+      }
+      if (classe && !classeAnneeParClasse.has(classe.id)) {
+        plan.motifs.push(`Classe « ${classe.nom} » non ouverte pour l'année « ${annee.libelle} » : ouvrez-la d'abord (classes de l'année).`);
       }
       const cle = cleIdentite(s.nom, s.prenom, s.dateNaissance);
       const nomCle = `${normaliserLibelle(s.nom)}|${normaliserLibelle(s.prenom)}`;
@@ -170,6 +181,7 @@ export class ImportInscriptionsService {
       ligneParMatricule.set(s.matricule, { ligne: l.ligne, nom: nomCle });
       if (s.telephone) ligneParNumero.set(s.telephone, l.ligne);
       plan.classeId = classe!.id;
+      plan.classeAnneeId = classeAnneeParClasse.get(classe!.id)!.id;
       plan.existant = existant;
 
       if (existant) {
@@ -180,7 +192,7 @@ export class ImportInscriptionsService {
         const deja = inscriptionParEtudiant.get(existant.id);
         if (deja) {
           plan.verdict = "deja_inscrit";
-          if (deja.classeId !== classe!.id) plan.avertissements.push(`Déjà inscrit cette année en ${deja.classe.nom} : un changement de classe se fait dans son dossier.`);
+          if (deja.classeAnnee.classeId !== classe!.id) plan.avertissements.push(`Déjà inscrit cette année en ${deja.classeAnnee.libelle} : un changement de classe se fait dans son dossier.`);
           return plan;
         }
         plan.verdict = "reinscription";
@@ -212,7 +224,7 @@ export class ImportInscriptionsService {
       totaux[p.verdict]++;
       if ((p.verdict === "creation" || p.verdict === "reinscription") && !p.telephone && !p.existant?.contact) totaux.sansTelephone++;
     }
-    const lignes = plans.map(({ saisie: _s, classeId: _c, existant: _e, ...ligne }) => ligne);
+    const lignes = plans.map(({ saisie: _s, classeId: _c, classeAnneeId: _ca, existant: _e, ...ligne }) => ligne);
     return { annee: { id: annee.id, libelle: annee.libelle }, ...lecture, lignes, totaux };
   }
 
@@ -248,7 +260,7 @@ export class ImportInscriptionsService {
           if (s.telephone) aPrevenir.push({ etudiant, contact: s.telephone });
         } else if (p.verdict === "reinscription") {
           const repo = manager.getRepository(InscriptionEntity);
-          await repo.save(repo.create({ id: genererId("ins"), etudiantId: p.existant!.id, classeId: p.classeId!, anneeId: annee.id, dateInscription, statut: "actif" }));
+          await repo.save(repo.create({ id: genererId("ins"), etudiantId: p.existant!.id, classeAnneeId: p.classeAnneeId!, dateInscription, statut: "actif" }));
           if (s.telephone && !p.existant!.contact) {
             await manager.getRepository(EtudiantEntity).update({ id: p.existant!.id }, { contact: s.telephone });
           }

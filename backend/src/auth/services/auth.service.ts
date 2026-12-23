@@ -17,7 +17,7 @@ import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academ
 import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { mandatActif } from "../../dossier/mandat.js";
 import { lireMatricule, normaliserIdentifiant } from "../../dossier/matricule.js";
-import { periodeCourante } from "../../planification/regles.js";
+import { anneeCourante } from "../../planification/regles.js";
 import { aujourdhui } from "../../common/util/dates.js";
 import { deriverRoles, type Role } from "../roles.js";
 import { SessionService } from "./session.service.js";
@@ -118,14 +118,19 @@ export class AuthService {
    * délégué ou de sous-délégué de cette classe. Lu par la fonction `mandatActif`, le module Auth n'important pas Dossier.
    */
   private async situationEtudiant(etudiantId: string): Promise<SituationEtudiant> {
+    const aucune = { estDelegue: false, classeId: null, classeAnneeId: null };
     const annees = await this.dataSource.getRepository(AnneeAcademiqueEntity).find();
-    const anneeId = periodeCourante(annees, aujourdhui())?.id;
-    if (!anneeId) return { estDelegue: false, classeId: null };
+    const anneeId = anneeCourante(annees, aujourdhui())?.id;
+    if (!anneeId) return aucune;
     const inscription = await this.dataSource
       .getRepository(InscriptionEntity)
-      .findOne({ where: { etudiantId, anneeId, statut: In(["actif", "redoublant"]) } });
-    if (!inscription) return { estDelegue: false, classeId: null };
-    return { estDelegue: (await mandatActif(this.dataSource.manager, etudiantId, inscription.classeId, anneeId)) !== null, classeId: inscription.classeId };
+      .findOne({ where: { etudiantId, classeAnnee: { anneeId }, statut: In(["actif", "redoublant"]) }, relations: { classeAnnee: true } });
+    if (!inscription) return aucune;
+    return {
+      estDelegue: (await mandatActif(this.dataSource.manager, etudiantId, inscription.classeAnneeId)) !== null,
+      classeId: inscription.classeAnnee.classeId,
+      classeAnneeId: inscription.classeAnneeId,
+    };
   }
 
   /**

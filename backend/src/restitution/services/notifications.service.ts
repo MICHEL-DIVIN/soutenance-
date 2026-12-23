@@ -102,7 +102,7 @@ export class NotificationsService {
         const enseignant = s.emploiDuTemps.enseignant;
         liste.push({
           ton: "warning",
-          texte: `${s.emploiDuTemps.ue.nom} (${s.emploiDuTemps.classe.nom}) de ${s.heureDebut} pas encore démarrée par ${enseignant.prenom} ${enseignant.nom}.`,
+          texte: `${s.emploiDuTemps.ue.nom} (${s.emploiDuTemps.classeAnnee.libelle}) de ${s.heureDebut} pas encore démarrée par ${enseignant.prenom} ${enseignant.nom}.`,
           lien: "/direction/seances",
         });
       }

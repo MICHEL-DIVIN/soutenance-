@@ -43,12 +43,12 @@ export function seanceEncoreAVenir(seance: { statut: string; date: string; heure
   return seance.statut === "prevue" && combinerDateHeure(seance.date, seance.heureFin).getTime() > maintenant.getTime();
 }
 
-/** Année académique d'une séance : celle de l'UE de son ECUE (RG3), qui porte aussi son semestre. La séance doit
- * être chargée avec `emploiDuTemps.ue.unite`. */
-export function anneeDeLaSeance(seance: { emploiDuTemps: { ue: { unite?: { anneeId: string } | null } } }): string {
-  const unite = seance.emploiDuTemps.ue.unite;
-  if (!unite) throw new Error("Séance chargée sans l'UE de son ECUE (relation emploiDuTemps.ue.unite).");
-  return unite.anneeId;
+/** Année académique d'une séance : celle de la classe de l'année de son créneau (modèle du CFI). La séance doit
+ * être chargée avec `emploiDuTemps.classeAnnee`. */
+export function anneeDeLaSeance(seance: { emploiDuTemps: { classeAnnee?: { anneeId: string } | null } }): string {
+  const classeAnnee = seance.emploiDuTemps.classeAnnee;
+  if (!classeAnnee) throw new Error("Séance chargée sans la classe de l'année de son créneau (relation emploiDuTemps.classeAnnee).");
+  return classeAnnee.anneeId;
 }
 
 /** Saisie manuelle (CU11) autorisée pendant la séance, ou jusqu'à 24h après sa clôture - jamais après. */

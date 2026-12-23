@@ -1,33 +1,81 @@
 import { PartialType } from "@nestjs/mapped-types";
 import { Transform } from "class-transformer";
-import { IsNotEmpty, IsOptional, IsString, Matches } from "class-validator";
+import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Min, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
+import { ChampsCatalogueDto } from "./structure-lmd.dto.js";
 
-export class CreerClasseDto {
+/** Référence facultative : chaîne, ou `null` pour la retirer. */
+const refFacultative = () => [IsOptional(), ValidateIf((_: unknown, v: unknown) => v !== null), IsString()];
+function RefFacultative(): PropertyDecorator {
+  return (cible, cle) => refFacultative().forEach((d) => d(cible, cle));
+}
+
+/** Classe du catalogue : filière, cycle, niveau et parcours facultatifs. Avec un parcours seul, la filière (et le
+ * cycle s'il en a un) sont ceux du parcours. */
+export class CreerClasseDto extends ChampsCatalogueDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty({ message: "Donnez le nom de la classe." })
   nom!: string;
 
-  @IsString()
-  @IsNotEmpty({ message: "Choisissez le parcours de la classe." })
-  parcoursId!: string;
+  @RefFacultative()
+  filiereId?: string | null;
 
-  /** Niveau (« niv_L1 »…) : l'un de ceux dont le parcours a les semestres. */
-  @IsString()
-  @IsNotEmpty({ message: "Choisissez le niveau de la classe." })
-  niveauId!: string;
+  @RefFacultative()
+  cycleId?: string | null;
 
-  /** Salle attitrée de la classe : toutes ses séances y ont lieu. */
-  @IsString()
-  @IsNotEmpty({ message: "Choisissez la salle de la classe." })
-  salleId!: string;
+  /** Niveau (« niv_L1 »…). */
+  @RefFacultative()
+  niveauId?: string | null;
+
+  @RefFacultative()
+  parcoursId?: string | null;
 
   /** Code de la filière dans le matricule (LA, LC, AP, RT…), en majuscules ; vide → aucun. */
   @IsOptional()
   @Transform(({ value }) => (typeof value === "string" ? value.trim().toUpperCase() || null : value))
+  @ValidateIf((_, v) => v !== null)
   @Matches(/^[A-Z]{2}$/, { message: "Le code de matricule compte deux lettres (LA, LC, AP, RT…)." })
   codeMatricule?: string | null;
 }
 
 export class ModifierClasseDto extends PartialType(CreerClasseDto) {}
+
+/** Ouverture d'une classe pour une année (`classes_annees`) : salle facultative (classe itinérante sinon). */
+export class CreerClasseAnneeDto {
+  @IsString()
+  @IsNotEmpty({ message: "Choisissez la classe." })
+  classeId!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: "Choisissez l'année académique." })
+  anneeId!: string;
+
+  @RefFacultative()
+  salleId?: string | null;
+
+  /** Par défaut, le nom de la classe. */
+  @IsOptional()
+  @TexteNettoye()
+  @IsString()
+  @IsNotEmpty()
+  libelle?: string;
+
+  /** Par défaut, la capacité de la salle (0 sans salle). */
+  @IsOptional()
+  @IsInt({ message: "L'effectif maximal est un nombre entier." })
+  @Min(0, { message: "L'effectif maximal ne peut pas être négatif." })
+  effectifMax?: number;
+
+  /** Par défaut : itinérante si aucune salle n'est donnée. */
+  @IsOptional()
+  @IsBoolean()
+  itinerante?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  actif?: boolean;
+}
+
+/** La classe et l'année d'une classe de l'année ne changent pas. */
+export class ModifierClasseAnneeDto extends PartialType(CreerClasseAnneeDto) {}

@@ -37,15 +37,15 @@ export class AssiduiteService {
       .leftJoinAndSelect("s.emploiDuTemps", "edt")
       .leftJoinAndSelect("edt.ue", "ue")
       .leftJoinAndSelect("ue.unite", "unite")
-      .leftJoinAndSelect("edt.classe", "classe")
-      .leftJoinAndSelect("classe.salle", "salle")
+      .leftJoinAndSelect("edt.classeAnnee", "classeAnnee")
+      .leftJoinAndSelect("classeAnnee.salle", "salle")
       .leftJoinAndSelect("edt.enseignant", "titulaire")
       .where("s.statut = 'effectuee'")
       .andWhere("s.date >= :du AND s.date <= :au", { du, au })
       .andWhere("edt.enseignantId = :moi", { moi: enseignantId })
       .orderBy("s.date", "ASC")
       .addOrderBy("s.heureDebut", "ASC");
-    if (filtres.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: filtres.classeId });
+    if (filtres.classeId) qb.andWhere('classeAnnee."classeId" = :classeId', { classeId: filtres.classeId });
     if (filtres.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: filtres.ueId });
 
     const seances = await qb.getMany();

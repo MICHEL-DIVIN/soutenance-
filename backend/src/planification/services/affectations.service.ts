@@ -11,7 +11,7 @@ import { genererId } from "../../common/util/id-generator.js";
 import { ajouterJours, aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { chevauche, nomComplet, periodesSeRecouvrent, validitesSeRecouvrent } from "../regles.js";
-import { clesDuCreneau, cleSemestreAnnee, cleVerrouCreneaux, periodesDuCreneau, RELATIONS_PERIODE_CRENEAU, semestresAnneeParCle } from "./semestres-annee.js";
+import { anneeDuCreneau, clesDuCreneau, cleSemestreAnnee, cleVerrouCreneaux, periodesDuCreneau, RELATIONS_PERIODE_CRENEAU, semestresAnneeParCle } from "./semestres-annee.js";
 
 export type DemandeTransfert = {
   remplacantId: string;
@@ -23,6 +23,7 @@ export type DemandeTransfert = {
   /** Restreint le transfert à une UE et/ou une classe. */
   ueId?: string;
   classeId?: string;
+  classeAnneeId?: string;
   /** Le nouvel enseignant devient aussi titulaire des UE concernées. */
   devenirTitulaire?: boolean;
 };
@@ -66,20 +67,18 @@ export class AffectationsService {
     if (semestres.length === 0) return { creneaux: 0, seances: 0, uesTitulaire: 0 };
     const visees = new Set(semestres.map((s) => cleSemestreAnnee(s.anneeId, s.semestreId)));
 
-    // Le semestre d'un créneau se lit dans l'UE de son ECUE.
+    // Le semestre d'un créneau se lit dans l'UE de son ECUE, son année dans sa classe de l'année.
     const repoCreneaux = manager.getRepository(EmploiDuTempsEntity);
     const qb = repoCreneaux
       .createQueryBuilder("c")
       .innerJoinAndSelect("c.ue", "ue")
       .innerJoinAndSelect("ue.unite", "unite")
-      .leftJoinAndSelect("unite.semestres", "uniteSemestre")
-      .leftJoinAndSelect("uniteSemestre.semestre", "semestreUe")
-      .innerJoinAndSelect("c.classe", "classe")
-      .innerJoinAndSelect("classe.niveau", "niveau")
+      .innerJoinAndSelect("c.classeAnnee", "classeAnnee")
       .where("c.enseignantId = :enseignantId", { enseignantId })
       .andWhere('(c."valableAu" IS NULL OR c."valableAu" >= :aPartirDu)', { aPartirDu });
     if (demande.ueId) qb.andWhere("c.ueId = :ueId", { ueId: demande.ueId });
-    if (demande.classeId) qb.andWhere("c.classeId = :classeId", { classeId: demande.classeId });
+    if (demande.classeId) qb.andWhere("classeAnnee.classeId = :classeId", { classeId: demande.classeId });
+    if (demande.classeAnneeId) qb.andWhere("c.classeAnneeId = :classeAnneeId", { classeAnneeId: demande.classeAnneeId });
     const creneaux = (await qb.getMany()).filter((c) => clesDuCreneau(c).some((k) => visees.has(k)));
     const periodes = await semestresAnneeParCle(manager, semestres.map((s) => s.anneeId));
 
@@ -90,7 +89,7 @@ export class AffectationsService {
     for (const c of creneaux) {
       uesConcernees.add(c.ueId);
       // Même verrou que la création d'un créneau : deux écritures sur la même année et le même jour sont sérialisées.
-      await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [cleVerrouCreneaux(c.ue.unite.anneeId, c.jour)]);
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [cleVerrouCreneaux(anneeDuCreneau(c), c.jour)]);
       const debut = c.valableDu && c.valableDu > aPartirDu ? c.valableDu : aPartirDu;
       await this.verifierDisponibilite(manager, remplacantId, c, periodes, { valableDu: debut, valableAu: c.valableAu });
 
@@ -116,7 +115,7 @@ export class AffectationsService {
         c.enseignantId = remplacantId;
         await repoCreneaux.save(c);
       } else {
-        const { ue: _ue, classe: _classe, ...sansRelation } = c;
+        const { ue: _ue, classeAnnee: _classeAnnee, ...sansRelation } = c;
         cible = repoCreneaux.create({ ...sansRelation, id: genererId("edt"), enseignantId: remplacantId, valableDu: debut, valableAu: c.valableAu });
         c.valableAu = ajouterJours(debut, -1);
         await repoCreneaux.save(c);
@@ -227,14 +226,14 @@ export class AffectationsService {
   ): Promise<void> {
     const dates = periodesDuCreneau(c, periodes);
     const siens = (await manager.getRepository(EmploiDuTempsEntity).find({ where: { enseignantId: remplacantId, jour: c.jour }, relations: RELATIONS_PERIODE_CRENEAU }))
-      .filter((x) => x.ue.unite.anneeId === c.ue.unite.anneeId);
+      .filter((x) => anneeDuCreneau(x) === anneeDuCreneau(c));
     const memeMoment = (x: EmploiDuTempsEntity) => {
       const autres = periodesDuCreneau(x, periodes);
       return dates.length === 0 || autres.length === 0 || autres.some((a) => dates.some((d) => periodesSeRecouvrent(d, a)));
     };
     const conflit = siens.find((x) => memeMoment(x) && chevauche(c, x) && validitesSeRecouvrent(validite, x));
     if (conflit) {
-      throw new ConflitException(`Le nouvel enseignant a déjà cours le ${c.jour} de ${conflit.heureDebut} à ${conflit.heureFin} (${conflit.classe.nom}) : changez d'abord ce créneau.`);
+      throw new ConflitException(`Le nouvel enseignant a déjà cours le ${c.jour} de ${conflit.heureDebut} à ${conflit.heureFin} (${conflit.classeAnnee.libelle}) : changez d'abord ce créneau.`);
     }
   }
 

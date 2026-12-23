@@ -24,10 +24,11 @@ export class SeancesController {
     @Query("du") du?: string,
     @Query("au") au?: string,
     @Query("perimetre") perimetre?: string,
+    @Query("classeAnneeId") classeAnneeId?: string,
   ) {
     ({ du, au } = periodeFiltre(du, au));
     return this.seances.lister(
-      { semestreId, enseignantId, classeId, ueId, statut, du, au },
+      { semestreId, enseignantId, classeId, classeAnneeId, ueId, statut, du, au },
       { roles: requete.roles ?? [], utilisateurId: requete.utilisateur?.id, perimetre: lirePerimetre(perimetre) },
     );
   }

@@ -171,14 +171,15 @@ export class ExportService {
       .innerJoinAndSelect("p.seance", "s")
       .innerJoinAndSelect("s.emploiDuTemps", "edt")
       .innerJoinAndSelect("edt.ue", "ue")
-      .innerJoinAndSelect("edt.classe", "classe")
+      .innerJoinAndSelect("edt.classeAnnee", "ca")
+      .innerJoinAndSelect("ca.classe", "classe")
       .innerJoinAndSelect("edt.enseignant", "titulaire")
       .innerJoinAndSelect("p.etudiant", "etudiant")
       .where("s.statut IN ('effectuee', 'en_cours')");
     if (f.seanceId) qb.andWhere("s.id = :seanceId", { seanceId: f.seanceId });
     if (f.du) qb.andWhere("s.date >= :du", { du: f.du });
     if (f.au) qb.andWhere("s.date <= :au", { au: f.au });
-    if (f.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: f.classeId });
+    if (f.classeId) qb.andWhere('ca."classeId" = :classeId', { classeId: f.classeId });
     if (f.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: f.ueId });
     if (f.parcoursId) qb.andWhere("classe.parcoursId = :parcoursId", { parcoursId: f.parcoursId });
     if (f.etudiantId) qb.andWhere("p.etudiantId = :etudiantId", { etudiantId: f.etudiantId });
@@ -195,7 +196,7 @@ export class ExportService {
           Date: p.seance.date,
           Horaire: `${p.seance.heureDebut}-${p.seance.heureFin}`,
           UE: p.seance.emploiDuTemps.ue.nom,
-          Classe: p.seance.emploiDuTemps.classe.nom,
+          Classe: p.seance.emploiDuTemps.classeAnnee.libelle,
           Enseignant: `${enseignant.prenom} ${enseignant.nom}`,
           Matricule: p.etudiant.matricule,
           Nom: p.etudiant.nom,

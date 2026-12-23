@@ -6,7 +6,8 @@ import { AuthModule } from "../auth/auth.module.js";
 import { CycleEntity } from "./entities/cycle.entity.js";
 import { FiliereEntity } from "./entities/filiere.entity.js";
 import { ParcoursEntity } from "./entities/parcours.entity.js";
-import { UniteEnseignementSemestreEntity } from "./entities/unite-enseignement-semestre.entity.js";
+import { ClasseAnneeEntity } from "./entities/classe-annee.entity.js";
+import { UeAnneeEntity } from "./entities/ue-annee.entity.js";
 import { NiveauEntity } from "./entities/niveau.entity.js";
 import { SemestreEntity } from "./entities/semestre.entity.js";
 import { SemestreAnneeEntity } from "./entities/semestre-annee.entity.js";
@@ -54,7 +55,8 @@ import { AffectationsService } from "./services/affectations.service.js";
       CycleEntity,
       FiliereEntity,
       ParcoursEntity,
-      UniteEnseignementSemestreEntity,
+      ClasseAnneeEntity,
+      UeAnneeEntity,
       NiveauEntity,
       SemestreEntity,
       SemestreAnneeEntity,

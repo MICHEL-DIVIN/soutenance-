@@ -8,6 +8,11 @@ function dansIntervalle<T extends Periode>(periodes: T[], maintenant: string): T
   return periodes.find((p) => p.dateDebut <= maintenant && maintenant <= p.dateFin);
 }
 
+/** Année courante : celle marquée « en cours » ; à défaut, d'après les dates (voir `periodeCourante`). */
+export function anneeCourante<T extends Periode & { enCours?: boolean }>(annees: T[], maintenant: string): T | null {
+  return annees.find((a) => a.enCours) ?? periodeCourante(annees, maintenant);
+}
+
 /** En cours en priorité ; sinon la période passée la plus récente (année déjà terminée) ; sinon `null`. */
 export function periodeCourante<T extends Periode>(periodes: T[], maintenant: string): T | null {
   const enCours = dansIntervalle(periodes, maintenant);
@@ -113,25 +118,31 @@ export function typeDuSemestre(numero: number): TypeSemestre {
   return numero % 2 === 1 ? "impair" : "pair";
 }
 
-/** Classe, UE et semestre réduits à ce que les règles de cohérence lisent. Le niveau d'un semestre se déduit de son
- * numéro (`ordreNiveauDuSemestre`) : il n'y a plus de lien Niveau-Semestre. */
-type ClasseLmd = { nom: string; parcoursId: string; ordreNiveau: number };
-type UniteLmd = { code: string; parcoursId: string };
-type SemestreLmd = { numero: number };
+/** Classe et UE réduites à ce que les règles de cohérence lisent : filière, cycle, niveau, parcours (ceux de la
+ * classe sont facultatifs). */
+type ClasseLmd = { nom: string; filiereId: string | null; cycleId: string | null; niveauId: string | null; parcoursId: string | null };
+type UniteLmd = { code: string; filiereId: string; cycleId: string; niveauId: string; parcoursId: string | null };
 
 /**
- * Un ECUE ne se programme que pour une classe qui suit le parcours de son UE, à un niveau où se déroule l'un des
- * semestres de cette UE (une UE de S5 se suit en Licence 3). Renvoie la raison du refus, ou `null` si la classe peut
- * suivre l'ECUE.
+ * Un ECUE ne se programme que pour une classe compatible avec son UE : même filière, même cycle et même niveau quand la
+ * classe les précise, et, si l'UE est propre à un parcours, une classe de ce parcours (une UE de S5 se suit en
+ * Licence 3). Renvoie la raison du refus, ou `null` si la classe peut suivre l'ECUE.
  */
-export function incoherenceClasseUe(classe: ClasseLmd, unite: UniteLmd, semestres: SemestreLmd[], nomEcue: string, libelles: { niveauClasse?: string; parcoursUe?: string } = {}): string | null {
-  if (classe.parcoursId !== unite.parcoursId) {
+export function incoherenceClasseUe(
+  classe: ClasseLmd,
+  unite: UniteLmd,
+  nomEcue: string,
+  libelles: { niveauClasse?: string | null; niveauUe?: string | null; parcoursUe?: string | null } = {},
+): string | null {
+  if (unite.parcoursId && classe.parcoursId !== unite.parcoursId) {
     return `« ${nomEcue} » appartient à l'UE ${unite.code}${libelles.parcoursUe ? ` du parcours « ${libelles.parcoursUe} »` : ""} : la classe ${classe.nom} suit un autre parcours.`;
   }
-  if (!semestres.some((s) => ordreNiveauDuSemestre(s.numero) === classe.ordreNiveau)) {
-    const liste = [...semestres].sort((x, y) => x.numero - y.numero).map((s) => `S${s.numero}`).join(", ");
-    const niveauClasse = libelles.niveauClasse ? ` est en ${libelles.niveauClasse}` : " n'est pas à ce niveau";
-    return `« ${nomEcue} » se déroule en ${liste || "aucun semestre"} : la classe ${classe.nom}${niveauClasse}.`;
+  if (classe.filiereId && classe.filiereId !== unite.filiereId) return `« ${nomEcue} » appartient à l'UE ${unite.code} d'une autre filière que la classe ${classe.nom}.`;
+  if (classe.cycleId && classe.cycleId !== unite.cycleId) return `« ${nomEcue} » appartient à l'UE ${unite.code} d'un autre cycle que la classe ${classe.nom}.`;
+  if (classe.niveauId && classe.niveauId !== unite.niveauId) {
+    const ue = libelles.niveauUe ? ` se suit en ${libelles.niveauUe}` : " est d'un autre niveau";
+    const cl = libelles.niveauClasse ? ` est en ${libelles.niveauClasse}` : " n'est pas à ce niveau";
+    return `« ${nomEcue} »${ue} : la classe ${classe.nom}${cl}.`;
   }
   return null;
 }
@@ -142,13 +153,14 @@ export function periodesSeRecouvrent(a: { dateDebut: string; dateFin: string }, 
 }
 
 /**
- * Semestres d'une même année : chacun tient dans l'année, un semestre n'y figure qu'une fois et, dans un même parcours
- * et pour un même niveau, le semestre impair se termine avant le début du pair (S1 avant S2). Les semestres de
- * parcours ou de niveaux différents peuvent se chevaucher. Renvoie la première incohérence, ou `null`.
+ * Semestres d'une même année : chacun tient dans l'année, un semestre n'y figure qu'une fois et, dans un même groupe
+ * (même filière, même cycle, même parcours) et pour un même niveau, le semestre impair se termine avant le début du
+ * pair (S1 avant S2). Les semestres de groupes ou de niveaux différents peuvent se chevaucher. Renvoie la première
+ * incohérence, ou `null`.
  */
 export function incoherenceSemestresAnnee(
   annee: { libelle: string; dateDebut: string; dateFin: string },
-  semestres: { semestreId: string; numero: number; parcoursId?: string; dateDebut: string; dateFin: string }[],
+  semestres: { semestreId: string; numero: number; groupe?: string; dateDebut: string; dateFin: string }[],
 ): string | null {
   const vus = new Set<string>();
   for (const s of semestres) {
@@ -160,7 +172,7 @@ export function incoherenceSemestresAnnee(
     vus.add(s.semestreId);
   }
   for (const impair of semestres.filter((s) => s.numero % 2 === 1)) {
-    const pair = semestres.find((s) => s.numero === impair.numero + 1 && s.parcoursId === impair.parcoursId);
+    const pair = semestres.find((s) => s.numero === impair.numero + 1 && s.groupe === impair.groupe);
     if (pair && impair.dateFin >= pair.dateDebut) {
       return `Le semestre S${impair.numero} doit se terminer avant le début du S${pair.numero} (${pair.dateDebut}).`;
     }

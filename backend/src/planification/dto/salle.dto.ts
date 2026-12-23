@@ -1,8 +1,16 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsInt, IsNotEmpty, IsPositive, IsString } from "class-validator";
+import { IsInt, IsNotEmpty, IsOptional, IsPositive, IsString } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
+import { ChampsCatalogueDto, enMajuscules } from "./structure-lmd.dto.js";
 
-export class CreerSalleDto {
+export class CreerSalleDto extends ChampsCatalogueDto {
+  /** Facultatif : par défaut, le nom de la salle. */
+  @IsOptional()
+  @enMajuscules()
+  @IsString()
+  @IsNotEmpty()
+  code?: string;
+
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
@@ -11,11 +19,6 @@ export class CreerSalleDto {
   @IsInt()
   @IsPositive()
   capacite!: number;
-
-  @TexteNettoye()
-  @IsString()
-  @IsNotEmpty()
-  batiment!: string;
 }
 
 export class ModifierSalleDto extends PartialType(CreerSalleDto) {}

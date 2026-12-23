@@ -13,13 +13,12 @@ import { EmploiDuTempsEntity } from "../../planification/entities/emploi-du-temp
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
 import { BureauDeClasseEntity } from "../../dossier/entities/bureau-de-classe.entity.js";
-import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { InscriptionsService } from "../../dossier/services/inscriptions.service.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { empreinteSignature, erreurSignature, referenceSignature, signatureNettoyee, type SignatureManuscrite } from "../signature.js";
-import { nomComplet, periodeCourante } from "../../planification/regles.js";
+import { anneeCourante, nomComplet } from "../../planification/regles.js";
 import { NB_MAX_SOUMISSIONS_FICHE } from "../../pointage/regles.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
 import type { SoumettreFicheDto } from "../dto/fiche.dto.js";
@@ -83,7 +82,7 @@ export class SuiviService {
 
   private async anneeCouranteId(): Promise<string | null> {
     const annees = await this.annees.find();
-    return periodeCourante(annees, dateDuJour())?.id ?? null;
+    return anneeCourante(annees, dateDuJour())?.id ?? null;
   }
 
   private async chargerSeance(id: string): Promise<SeanceEntity> {
@@ -93,12 +92,12 @@ export class SuiviService {
   }
 
   /**
-   * Le mandat en exercice (délégué ou sous-délégué) de l'étudiant dans cette classe pour cette année, ou `null`.
-   * « En exercice » = l'élection la plus récente pour (classe, année, rôle) ; l'élu est l'étudiant du mandat
-   * (bureaux_de_classe.etudiantId), sa classe et son année se lisent dans son inscription.
+   * Le mandat en exercice (délégué ou sous-délégué) de l'étudiant dans cette classe de l'année, ou `null`.
+   * « En exercice » = l'élection la plus récente pour (classe de l'année, rôle) ; l'élu est l'étudiant du mandat
+   * (bureaux_de_classe.etudiantId).
    */
-  async mandatActif(etudiantId: string, classeId: string, anneeId: string): Promise<string | null> {
-    return (await mandatActifDossier(this.fiches.manager, etudiantId, classeId, anneeId))?.id ?? null;
+  async mandatActif(etudiantId: string, classeAnneeId: string): Promise<string | null> {
+    return (await mandatActifDossier(this.fiches.manager, etudiantId, classeAnneeId))?.id ?? null;
   }
 
   /** Le mandat au titre duquel l'étudiant rédige la fiche de cette séance (année courante, classe de la séance) ;
@@ -107,8 +106,8 @@ export class SuiviService {
     const anneeId = await this.anneeCouranteId();
     if (!anneeId) throw new InterditException("Aucune année académique en cours.");
     const classeActuelle = await this.inscriptions.classeActuelle(etudiantId, anneeId);
-    if (classeActuelle !== seance.emploiDuTemps.classeId) throw new InterditException();
-    const mandatId = await this.mandatActif(etudiantId, seance.emploiDuTemps.classeId, anneeId);
+    if (classeActuelle !== seance.emploiDuTemps.classeAnneeId) throw new InterditException();
+    const mandatId = await this.mandatActif(etudiantId, seance.emploiDuTemps.classeAnneeId);
     if (!mandatId) throw new InterditException();
     return mandatId;
   }
@@ -145,17 +144,16 @@ export class SuiviService {
     return parEcue;
   }
 
-  /** Numéro du premier semestre (1 à 10) de chaque ECUE, lu dans les semestres de son UE. */
+  /** Numéro du semestre (1 à 10) de chaque ECUE, lu dans le semestre de son UE. */
   private async semestresLmd(ecueIds: string[]): Promise<Map<string, number | null>> {
     const ids = [...new Set(ecueIds)];
     if (ids.length === 0) return new Map();
     const lignes: { ueId: string; numero: number }[] = await this.ues.manager.query(
-      `SELECT ue."id" AS "ueId", MIN(s."numero") AS "numero"
+      `SELECT ue."id" AS "ueId", s."numero" AS "numero"
          FROM "ues" ue
-         JOIN "unites_enseignement_semestres" us ON us."uniteId" = ue."uniteId"
-         JOIN "semestres" s ON s."id" = us."semestreId"
-        WHERE ue."id" = ANY($1)
-        GROUP BY ue."id"`,
+         JOIN "unites_enseignement" u ON u."id" = ue."uniteId"
+         JOIN "semestres" s ON s."id" = u."semestreId"
+        WHERE ue."id" = ANY($1)`,
       [ids],
     );
     return new Map(lignes.map((l) => [l.ueId, l.numero === null || l.numero === undefined ? null : Number(l.numero)]));
@@ -214,13 +212,13 @@ export class SuiviService {
   async delegueSeances(etudiantId: string) {
     const anneeId = await this.anneeCouranteId();
     if (!anneeId) return [];
-    const classeId = await this.inscriptions.classeActuelle(etudiantId, anneeId);
-    if (!classeId || !(await this.mandatActif(etudiantId, classeId, anneeId))) return [];
+    const classeAnneeId = await this.inscriptions.classeActuelle(etudiantId, anneeId);
+    if (!classeAnneeId || !(await this.mandatActif(etudiantId, classeAnneeId))) return [];
 
     const ids = await this.seances
       .createQueryBuilder("s")
       .innerJoin("s.emploiDuTemps", "edt")
-      .where("edt.classeId = :classeId", { classeId })
+      .where("edt.classeAnneeId = :classeAnneeId", { classeAnneeId })
       .andWhere("s.statut IN (:...statuts)", { statuts: ["effectuee", "en_cours"] })
       .select("s.id", "id")
       .getRawMany<{ id: string }>();
@@ -362,13 +360,13 @@ export class SuiviService {
     const ues = await this.uesEnseignees(enseignantId);
     if (ues.length === 0) return [];
     const [creneaux, semestres] = await Promise.all([
-      this.creneaux.find({ where: { ueId: In(ues.map((u) => u.id)), statut: "publie" }, relations: { classe: true } }),
+      this.creneaux.find({ where: { ueId: In(ues.map((u) => u.id)), statut: "publie" }, relations: { classeAnnee: true } }),
       this.semestresLmd(ues.map((u) => u.id)),
     ]);
     const classesParUe = new Map<string, Map<string, string>>();
     for (const c of creneaux) {
       if (!classesParUe.has(c.ueId)) classesParUe.set(c.ueId, new Map());
-      classesParUe.get(c.ueId)!.set(c.classeId, c.classe.nom);
+      classesParUe.get(c.ueId)!.set(c.classeAnnee.classeId, c.classeAnnee.libelle);
     }
     return ues.map((ue) => ({
       ue: { id: ue.id, code: ue.code, nom: ue.nom, volumeHoraire: ue.volumeHoraire, semestreLmd: semestres.get(ue.id) ?? null },
@@ -382,17 +380,18 @@ export class SuiviService {
    * Avancement horaire (`taux`) = heures des séances dont la fiche est signée / volume horaire (plafonné à 100 %).
    * Un contenu notionnel est traité si une fiche signée de l'ECUE (dans le périmètre) contient sa ligne « • titre ».
    */
-  private async calculerProgression(ueId: string, perimetre: { classeIds?: string[]; du?: string; au?: string }) {
+  private async calculerProgression(ueId: string, perimetre: { classeIds?: string[]; classeAnneeIds?: string[]; du?: string; au?: string }) {
     const ue = await this.ues.findOne({ where: { id: ueId } });
     if (!ue) throw new IntrouvableException("ECUE introuvable.");
 
     const qb = this.seances
       .createQueryBuilder("s")
       .leftJoinAndSelect("s.emploiDuTemps", "edt")
-      .leftJoinAndSelect("edt.classe", "classe")
+      .leftJoinAndSelect("edt.classeAnnee", "ca")
       .where("edt.ueId = :ueId", { ueId })
       .andWhere("edt.statut = 'publie'");
-    if (perimetre.classeIds?.length) qb.andWhere("edt.classeId IN (:...classeIds)", { classeIds: perimetre.classeIds });
+    if (perimetre.classeIds?.length) qb.andWhere('ca."classeId" IN (:...classeIds)', { classeIds: perimetre.classeIds });
+    if (perimetre.classeAnneeIds?.length) qb.andWhere("edt.classeAnneeId IN (:...classeAnneeIds)", { classeAnneeIds: perimetre.classeAnneeIds });
     if (perimetre.du) qb.andWhere("s.date >= :du", { du: perimetre.du });
     if (perimetre.au) qb.andWhere("s.date <= :au", { au: perimetre.au });
     const seancesDuPerimetre = await qb.getMany();
@@ -420,12 +419,12 @@ export class SuiviService {
         traite,
         fiches: (citations.get(c.id) ?? []).map((f) => {
           const s = seanceParId.get(f.seanceId);
-          return { id: f.id, date: s?.date ?? "", classe: s?.emploiDuTemps.classe.nom ?? "" };
+          return { id: f.id, date: s?.date ?? "", classe: s?.emploiDuTemps.classeAnnee.libelle ?? "" };
         }),
       };
     });
     const contenusTraites = contenus.filter((c) => c.traite).length;
-    const classesPresentes = new Map(seancesDuPerimetre.map((s) => [s.emploiDuTemps.classeId, s.emploiDuTemps.classe.nom]));
+    const classesPresentes = new Map(seancesDuPerimetre.map((s) => [s.emploiDuTemps.classeAnnee.classeId, s.emploiDuTemps.classeAnnee.libelle]));
 
     return {
       ue: await this.vueEcue(ue),
@@ -447,27 +446,27 @@ export class SuiviService {
     };
   }
 
-  async progression(ueId: string, appelant: { enseignantId: string; estDirection: boolean }, classeId?: string) {
+  async progression(ueId: string, appelant: { enseignantId: string; estDirection: boolean }, classeId?: string, classeAnneeId?: string) {
     const ue = await this.ues.findOne({ where: { id: ueId } });
     if (!ue) throw new IntrouvableException("ECUE introuvable.");
     if (!appelant.estDirection && !(await this.uesEnseignees(appelant.enseignantId)).some((u) => u.id === ueId)) {
       throw new InterditException("Vous n'assurez pas cet ECUE.");
     }
-    return this.calculerProgression(ueId, { classeIds: classeId ? [classeId] : undefined });
+    return this.calculerProgression(ueId, { classeIds: classeId ? [classeId] : undefined, classeAnneeIds: classeAnneeId ? [classeAnneeId] : undefined });
   }
 
   // --- CU6 : cahier de texte de la classe ---
   async cahierDeTexte(etudiantId: string, filtres: { ueId?: string; du?: string; au?: string }) {
     const anneeId = await this.anneeCouranteId();
     if (!anneeId) return [];
-    const classeId = await this.inscriptions.classeActuelle(etudiantId, anneeId);
-    if (!classeId) return [];
+    const classeAnneeId = await this.inscriptions.classeActuelle(etudiantId, anneeId);
+    if (!classeAnneeId) return [];
     const annee = await this.annees.findOne({ where: { id: anneeId } });
 
     const qb = this.seances
       .createQueryBuilder("s")
       .leftJoinAndSelect("s.emploiDuTemps", "edt")
-      .where("edt.classeId = :classeId", { classeId })
+      .where("edt.classeAnneeId = :classeAnneeId", { classeAnneeId })
       .andWhere("s.statut = 'effectuee'");
     if (annee) qb.andWhere("s.date >= :debut", { debut: annee.dateDebut });
     if (filtres.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: filtres.ueId });
@@ -511,26 +510,34 @@ export class SuiviService {
   }
 
   // --- CU23 : avancement des programmes (direction) ---
-  async avancement(filtres: { classeId?: string; ueId?: string; enseignantId?: string; du?: string; au?: string }) {
-    const qb = this.creneaux.createQueryBuilder("edt").leftJoinAndSelect("edt.classe", "classe").where("edt.statut = 'publie'");
-    if (filtres.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: filtres.classeId });
+  async avancement(filtres: { classeId?: string; classeAnneeId?: string; anneeId?: string; ueId?: string; enseignantId?: string; du?: string; au?: string }) {
+    const qb = this.creneaux
+      .createQueryBuilder("edt")
+      .innerJoinAndSelect("edt.classeAnnee", "ca")
+      .innerJoinAndSelect("ca.classe", "classe")
+      .where("edt.statut = 'publie'");
+    if (filtres.classeId) qb.andWhere('ca."classeId" = :classeId', { classeId: filtres.classeId });
+    if (filtres.classeAnneeId) qb.andWhere("edt.classeAnneeId = :classeAnneeId", { classeAnneeId: filtres.classeAnneeId });
+    if (filtres.anneeId) qb.andWhere('ca."anneeId" = :anneeId', { anneeId: filtres.anneeId });
     if (filtres.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: filtres.ueId });
     if (filtres.enseignantId) qb.andWhere("edt.enseignantId = :ens", { ens: filtres.enseignantId }); // titulaire de l'ECUE dans la classe
     const creneaux = await qb.getMany();
 
-    const paires = new Map<string, { classeId: string; ueId: string; enseignantId: string; classeNom: string; classeNiveau: string }>();
+    // Une ligne par (classe de l'année, ECUE) : l'ECUE appartient au catalogue, une même classe le suit chaque année.
+    const paires = new Map<string, { classeAnneeId: string; classeId: string; anneeId: string; ueId: string; enseignantId: string; classeNom: string; classeNiveau: string }>();
     for (const edt of creneaux) {
+      const ca = edt.classeAnnee;
       // Niveau court (« L1 », « M2 ») tiré de l'identifiant du catalogue (« niv_L1 ») : l'assistant le reconnaît.
-      const niveau = (edt.classe.niveauId ?? "").replace(/^niv_/, "");
-      paires.set(`${edt.classeId}:${edt.ueId}`, { classeId: edt.classeId, ueId: edt.ueId, enseignantId: edt.enseignantId, classeNom: edt.classe.nom, classeNiveau: niveau });
+      const niveau = (ca.classe.niveauId ?? "").replace(/^niv_/, "");
+      paires.set(`${ca.id}:${edt.ueId}`, { classeAnneeId: ca.id, classeId: ca.classeId, anneeId: ca.anneeId, ueId: edt.ueId, enseignantId: edt.enseignantId, classeNom: ca.libelle, classeNiveau: niveau });
     }
 
     const lignes = await Promise.all(
-      [...paires.values()].map(async ({ classeId, ueId, enseignantId, classeNom, classeNiveau }) => {
-        const p = await this.calculerProgression(ueId, { classeIds: [classeId], du: filtres.du, au: filtres.au });
+      [...paires.values()].map(async ({ classeAnneeId, classeId, anneeId, ueId, enseignantId, classeNom, classeNiveau }) => {
+        const p = await this.calculerProgression(ueId, { classeAnneeIds: [classeAnneeId], du: filtres.du, au: filtres.au });
         const enseignant = await this.enseignants.findOne({ where: { id: enseignantId } });
         return {
-          classe: { id: classeId, nom: classeNom, niveau: classeNiveau },
+          classe: { id: classeId, nom: classeNom, niveau: classeNiveau, classeAnneeId, anneeId },
           ue: p.ue,
           enseignant: enseignant ? nomComplet(enseignant) : "-",
           taux: p.taux,
@@ -550,14 +557,18 @@ export class SuiviService {
     return lignes.sort((a, b) => a.classe.nom.localeCompare(b.classe.nom) || a.ue.code.localeCompare(b.ue.code));
   }
 
-  /** CU23, détail : l'avancement d'un ECUE pour une classe, avec les séances effectuées et leur fiche (si rédigée). */
-  async detailAvancement(ueId: string, classeId: string, filtres: { du?: string; au?: string }) {
-    const progression = await this.calculerProgression(ueId, { classeIds: [classeId], du: filtres.du, au: filtres.au });
+  /** CU23, détail : l'avancement d'un ECUE pour une classe (du catalogue, ou de l'année avec `classeAnneeId`), avec
+   * les séances effectuées et leur fiche (si rédigée). */
+  async detailAvancement(ueId: string, classeId: string, filtres: { du?: string; au?: string; classeAnneeId?: string }) {
+    const perimetre = filtres.classeAnneeId ? { classeAnneeIds: [filtres.classeAnneeId] } : { classeIds: [classeId] };
+    const progression = await this.calculerProgression(ueId, { ...perimetre, du: filtres.du, au: filtres.au });
 
     const qb = this.seances
       .createQueryBuilder("s")
       .leftJoinAndSelect("s.emploiDuTemps", "edt")
-      .where("edt.ueId = :ueId AND edt.classeId = :classeId AND edt.statut = 'publie'", { ueId, classeId })
+      .innerJoin("edt.classeAnnee", "ca")
+      .where("edt.ueId = :ueId AND edt.statut = 'publie'", { ueId })
+      .andWhere(filtres.classeAnneeId ? "edt.classeAnneeId = :classeAnneeId" : 'ca."classeId" = :classeId', { classeAnneeId: filtres.classeAnneeId, classeId })
       .andWhere("s.statut = 'effectuee'");
     if (filtres.du) qb.andWhere("s.date >= :du", { du: filtres.du });
     if (filtres.au) qb.andWhere("s.date <= :au", { au: filtres.au });
@@ -595,24 +606,24 @@ export class SuiviService {
       .where("s.statut = 'prevue'")
       .andWhere("edt.statut = 'publie'")
       .andWhere("s.date >= :jour", { jour: dateDuJour() })
-      .select("edt.classeId", "classeId")
+      .select('edt."classeAnneeId"', "classeAnneeId")
       .addSelect("edt.ueId", "ueId")
       .addSelect("s.heureDebut", "heureDebut")
       .addSelect("s.heureFin", "heureFin");
     if (annee) qb.andWhere("s.date <= :fin", { fin: annee.dateFin });
-    const prevues = await qb.getRawMany<{ classeId: string; ueId: string; heureDebut: string; heureFin: string }>();
+    const prevues = await qb.getRawMany<{ classeAnneeId: string; ueId: string; heureDebut: string; heureFin: string }>();
     const restantes = new Map<string, number>();
     for (const r of prevues) {
-      const cle = `${r.classeId}:${r.ueId}`;
+      const cle = `${r.classeAnneeId}:${r.ueId}`;
       restantes.set(cle, (restantes.get(cle) ?? 0) + dureeHeures(r));
     }
 
-    const completes: LigneAssistant[] = lignes.map((l) => ({ ...l, heuresRestantesPrevues: arrondi1(restantes.get(`${l.classe.id}:${l.ue.id}`) ?? 0) }));
+    const completes: LigneAssistant[] = lignes.map((l) => ({ ...l, heuresRestantesPrevues: arrondi1(restantes.get(`${l.classe.classeAnneeId}:${l.ue.id}`) ?? 0) }));
     const calcul = repondre(question, completes, appelant.estDirection);
     if (!this.modele.disponible || completes.length === 0) return { ...calcul, source: "calcul" };
 
     const cible = cibleUnique(question, completes);
-    const detail = cible ? await this.detailPourModele(cible.ue.id, cible.classe.id, annee ? { du: annee.dateDebut, au: annee.dateFin } : {}) : null;
+    const detail = cible ? await this.detailPourModele(cible.ue.id, cible.classe.classeAnneeId ?? cible.classe.id, annee ? { du: annee.dateDebut, au: annee.dateFin } : {}) : null;
     const donnees = donneesPourModele(question, completes, cible, detail);
     const paragraphes = validerReponseModele(await this.modele.generer(CONSIGNE_MODELE, donnees), donnees);
     return paragraphes ? { paragraphes, suggestions: calcul.suggestions, source: "modele" } : { ...calcul, source: "calcul" };
@@ -620,14 +631,14 @@ export class SuiviService {
 
   /** Programme (contenus notionnels et statut) et fiches signées d'un cours dans une classe, pour le modèle : ni nom,
    * ni remarque. */
-  private async detailPourModele(ueId: string, classeId: string, periode: { du?: string; au?: string }): Promise<DetailModele> {
-    const progression = await this.calculerProgression(ueId, { classeIds: [classeId], ...periode });
+  private async detailPourModele(ueId: string, classeAnneeId: string, periode: { du?: string; au?: string }): Promise<DetailModele> {
+    const progression = await this.calculerProgression(ueId, { classeAnneeIds: [classeAnneeId], ...periode });
     const programme = progression.contenus.map((c) => ({ titre: c.titre }));
 
     const qb = this.seances
       .createQueryBuilder("s")
       .innerJoin("s.emploiDuTemps", "edt")
-      .where("edt.ueId = :ueId AND edt.classeId = :classeId", { ueId, classeId })
+      .where("edt.ueId = :ueId AND edt.classeAnneeId = :classeAnneeId", { ueId, classeAnneeId })
       .select(["s.id", "s.date"]);
     if (periode.du) qb.andWhere("s.date >= :du", { du: periode.du });
     if (periode.au) qb.andWhere("s.date <= :au", { au: periode.au });

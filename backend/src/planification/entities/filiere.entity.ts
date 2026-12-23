@@ -1,10 +1,8 @@
-import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from "typeorm";
-import { CycleEntity } from "./cycle.entity.js";
+import { Check, Column, Entity, Index, PrimaryColumn } from "typeorm";
 
-/** Filière d'un cycle (Informatique, Réseaux et télécoms…). Nom et code uniques dans tout l'établissement ; un cycle
- * qui a encore des filières ne se supprime pas. */
+/** Filière (Informatique, Réseaux et télécoms…) : table `filiere` du modèle. Code unique. Elle ne dépend plus d'un
+ * cycle : le cycle se porte sur le parcours, la classe, le semestre et l'UE. */
 @Entity({ name: "filieres" })
-@Index("UQ_filieres_nom", ["nom"], { unique: true })
 @Index("UQ_filieres_code", ["code"], { unique: true })
 @Check("CHK_filieres_nom", `btrim("nom") <> ''`)
 export class FiliereEntity {
@@ -12,16 +10,15 @@ export class FiliereEntity {
   id!: string;
 
   @Column("text")
-  nom!: string;
-
-  @Column("text")
   code!: string;
 
-  @Index()
+  /** `libelle` du modèle. */
   @Column("text")
-  cycleId!: string;
+  nom!: string;
 
-  @ManyToOne(() => CycleEntity, { onDelete: "RESTRICT", nullable: false })
-  @JoinColumn({ name: "cycleId" })
-  cycle!: CycleEntity;
+  @Column("text", { nullable: true })
+  commentaire!: string | null;
+
+  @Column("boolean", { default: true })
+  actif!: boolean;
 }

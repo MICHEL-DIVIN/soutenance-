@@ -129,14 +129,14 @@ export class JustificatifsService {
   async lister(statut: "en_attente" | "valide" | "refuse" | "tous" = "en_attente") {
     const presences = await this.presences.find({
       where: statut === "tous" ? undefined : { statutValidationJustificatif: statut },
-      relations: { etudiant: true, pieces: true, seance: { emploiDuTemps: { ue: true, classe: true } } },
+      relations: { etudiant: true, pieces: true, seance: { emploiDuTemps: { ue: true, classeAnnee: true } } },
     });
     return presences
       .filter((p) => p.statutValidationJustificatif !== null && p.pieces.length > 0)
       .map((p) => ({
         presenceId: p.id,
         etudiant: { id: p.etudiant.id, nom: p.etudiant.nom, prenom: p.etudiant.prenom, matricule: p.etudiant.matricule },
-        classe: p.seance.emploiDuTemps.classe.nom,
+        classe: p.seance.emploiDuTemps.classeAnnee.libelle,
         seance: { id: p.seance.id, date: p.seance.date, heureDebut: p.seance.heureDebut, heureFin: p.seance.heureFin, ue: `${p.seance.emploiDuTemps.ue.code} ${p.seance.emploiDuTemps.ue.nom}`.trim() },
         motif: p.motifJustificatif ?? "",
         motifRefus: p.motifRefusJustificatif,

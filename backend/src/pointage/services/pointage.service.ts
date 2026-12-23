@@ -27,7 +27,6 @@ import {
 } from "../exceptions.js";
 import {
   analyserQRSigne,
-  anneeDeLaSeance,
   combinerDateHeure,
   construireQRSigne,
   DUREE_VALIDITE_QR_MS,
@@ -119,7 +118,7 @@ export class PointageService {
 
     const [nbPresents, nbInscrits] = await Promise.all([
       this.presences.count({ where: { seanceId: seance.id, statut: "present" } }),
-      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, anneeDeLaSeance(seance)).then((l) => l.length),
+      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeAnneeId).then((l) => l.length),
     ]);
 
     return {
@@ -144,7 +143,7 @@ export class PointageService {
     const seance = await this.seances.findOne({ where: { id: analyse.seanceId }, relations: RELATIONS_SEANCE_VUE });
     if (!seance || seance.statut !== "en_cours") throw new SeanceNonEnCoursException();
 
-    const inscrit = await this.inscriptions.estInscrit(etudiant.id, seance.emploiDuTemps.classeId, anneeDeLaSeance(seance));
+    const inscrit = await this.inscriptions.estInscrit(etudiant.id, seance.emploiDuTemps.classeAnneeId);
     if (!inscrit) throw new EtudiantNonInscritException();
 
     this.verifierQrSigne(seance, analyse);
@@ -200,7 +199,7 @@ export class PointageService {
       throw new SeanceNonEnCoursException();
     }
 
-    const inscrit = await this.inscriptions.estInscrit(etudiant.id, seance.emploiDuTemps.classeId, anneeDeLaSeance(seance));
+    const inscrit = await this.inscriptions.estInscrit(etudiant.id, seance.emploiDuTemps.classeAnneeId);
     if (!inscrit) throw new EtudiantNonInscritException();
 
     this.verifierQrSigne(seance, analyse);
@@ -313,7 +312,7 @@ export class PointageService {
     this.verifierResponsable(seance, utilisateurId);
 
     const [inscritsIds, lignesPresence, seanceAvecRelations] = await Promise.all([
-      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, anneeDeLaSeance(seance)),
+      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeAnneeId),
       this.presences.find({ where: { seanceId } }),
       this.seances.findOneOrFail({ where: { id: seanceId }, relations: RELATIONS_SEANCE_VUE }),
     ]);
@@ -352,7 +351,7 @@ export class PointageService {
       throw new InvalideException("« Sans téléphone » ne s'applique qu'à un étudiant présent.");
     }
 
-    const inscrit = await this.inscriptions.estInscrit(ligne.etudiantId, seance.emploiDuTemps.classeId, anneeDeLaSeance(seance));
+    const inscrit = await this.inscriptions.estInscrit(ligne.etudiantId, seance.emploiDuTemps.classeAnneeId);
     if (!inscrit) throw new InvalideException("Cet étudiant n'est pas inscrit dans la classe de la séance.");
 
     const existante = await this.presences.findOne({ where: { seanceId, etudiantId: ligne.etudiantId } });
@@ -411,7 +410,7 @@ export class PointageService {
     const cloturee = await this.seances.save(seance);
     // Dernière séance du jour : les récapitulatifs restés en attente partent maintenant, y compris pour les
     // étudiants PRÉSENTS à cette séance-ci (aucune nouvelle absence ne les aurait déclenchés).
-    await this.envoyerRecapitulatifsEnAttente(seance.emploiDuTemps.classeId, seance.date).catch(() => 0);
+    await this.envoyerRecapitulatifsEnAttente(seance.emploiDuTemps.classeAnneeId, seance.date).catch(() => 0);
     if (!utilisateurId) void this.avis.clotureAutomatique(seance.id);
     // Cours terminé : la session web de la tablette s'éteint 15 min plus tard, libérant la place au prof suivant.
     await this.calerSessionSurCours(session, new Date());
@@ -421,7 +420,7 @@ export class PointageService {
   /** CU13, CU19 : matérialise un `absent` pour chaque inscrit non encore pointé, puis notifie ses parents. */
   private async materialiserAbsences(seance: SeanceEntity): Promise<number> {
     const [inscritsIds, dejaPointes] = await Promise.all([
-      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, anneeDeLaSeance(seance)),
+      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeAnneeId),
       this.presences.find({ where: { seanceId: seance.id }, select: { etudiantId: true } }),
     ]);
     const pointesIds = new Set(dejaPointes.map((p) => p.etudiantId));
@@ -479,18 +478,18 @@ export class PointageService {
     }
 
     // Encore des cours à venir aujourd'hui pour la classe : on attend la fin de journée.
-    if (await this.resteDesSeancesAujourdhui(seance.emploiDuTemps.classeId, seance.date, seance.id)) return 0;
+    if (await this.resteDesSeancesAujourdhui(seance.emploiDuTemps.classeAnneeId, seance.date, seance.id)) return 0;
     return this.envoyerRecapitulatif(etudiant, seance.date);
   }
 
   /** Reste-t-il à la classe, ce jour-là, une séance qui peut encore produire une absence (`seanceEncoreAVenir`) ?
    * Une séance prévue mais jamais démarrée et dont l'heure est passée ne compte pas : sinon elle retiendrait le
    * récapitulatif indéfiniment. */
-  private async resteDesSeancesAujourdhui(classeId: string, date: string, saufSeanceId?: string): Promise<boolean> {
+  private async resteDesSeancesAujourdhui(classeAnneeId: string, date: string, saufSeanceId?: string): Promise<boolean> {
     const seances = await this.seances
       .createQueryBuilder("s")
       .innerJoin("s.emploiDuTemps", "edt")
-      .where("edt.classeId = :classeId", { classeId })
+      .where("edt.classeAnneeId = :classeAnneeId", { classeAnneeId })
       .andWhere("s.date = :date", { date })
       .andWhere("s.statut IN ('prevue', 'en_cours')")
       .getMany();
@@ -524,18 +523,18 @@ export class PointageService {
    * présent à la dernière séance du jour, la dernière séance est annulée, ou elle n'est jamais démarrée.
    * Appelé à chaque clôture et par l'ordonnanceur. Retourne le nombre de SMS envoyés.
    */
-  async envoyerRecapitulatifsEnAttente(classeId: string, date: string): Promise<number> {
+  async envoyerRecapitulatifsEnAttente(classeAnneeId: string, date: string): Promise<number> {
     const enAttente = await this.presences
       .createQueryBuilder("p")
       .innerJoin("p.seance", "s")
       .innerJoin("s.emploiDuTemps", "edt")
-      .where("edt.classeId = :classeId", { classeId })
+      .where("edt.classeAnneeId = :classeAnneeId", { classeAnneeId })
       .andWhere("s.date = :date", { date })
       .andWhere("p.statut = 'absent'")
       .andWhere("p.parentNotifie = false")
       .getMany();
     if (enAttente.length === 0) return 0;
-    if (await this.resteDesSeancesAujourdhui(classeId, date)) return 0;
+    if (await this.resteDesSeancesAujourdhui(classeAnneeId, date)) return 0;
 
     const ids = [...new Set(enAttente.map((p) => p.etudiantId))];
     const etudiants = await this.etudiants.find({ where: { id: In(ids) }, relations: { parents: true } });
@@ -555,14 +554,14 @@ export class PointageService {
       .where("s.date >= :depuis", { depuis: ajouterJours(aujourdhui(), -1) })
       .andWhere("p.statut = 'absent'")
       .andWhere("p.parentNotifie = false")
-      .select("edt.classeId", "classeId")
+      .select('edt."classeAnneeId"', "classeAnneeId")
       .addSelect("s.date", "date")
       .distinct(true)
-      .getRawMany<{ classeId: string; date: string | Date }>();
+      .getRawMany<{ classeAnneeId: string; date: string | Date }>();
     let envoyes = 0;
-    for (const { classeId, date } of lignes) {
+    for (const { classeAnneeId, date } of lignes) {
       const jour = typeof date === "string" ? date.slice(0, 10) : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-      envoyes += await this.envoyerRecapitulatifsEnAttente(classeId, jour);
+      envoyes += await this.envoyerRecapitulatifsEnAttente(classeAnneeId, jour);
     }
     return envoyes;
   }

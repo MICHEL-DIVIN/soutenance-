@@ -15,10 +15,10 @@ export type BilanPublication = { creneauxPublies: number; seancesCreees: number;
 
 /**
  * Semestre.publier() : publication de l'emploi du temps d'un semestre d'une année (`semestres_annees`). Les créneaux
- * concernés sont ceux dont l'ECUE appartient à une UE de cette année qui se déroule dans ce semestre, pour une classe
- * du niveau de ce semestre (le créneau ne porte pas de semestre, il se lit dans l'UE). Une UE sur deux semestres voit
- * ses créneaux produire des séances dans chacun, jusqu'au volume horaire de l'ECUE. Publie les créneaux au brouillon puis matérialise les séances manquantes de TOUS
- * ces créneaux entre les dates du semestre - idempotent, ne régénère jamais une date existante.
+ * concernés sont ceux dont l'ECUE appartient à une UE de ce semestre, pour une classe de cette année (le créneau ne
+ * porte pas de semestre, il se lit dans l'UE ; son année est celle de sa classe de l'année). Publie les créneaux au
+ * brouillon puis matérialise les séances manquantes de TOUS ces créneaux entre les dates du semestre - idempotent, ne
+ * régénère jamais une date existante.
  *
  * Plafonnée au volume horaire : pour un ECUE et une classe, la génération s'arrête dès que les séances prévues ou
  * faites de cette année académique couvrent le volume de l'ECUE ; les dates restantes sont comptées dans `horsVolume`.
@@ -53,11 +53,11 @@ export class PublicationService {
       let seancesCreees = 0;
       let horsVolume = 0;
 
-      // Le volume horaire se consomme par ECUE et par classe, tous créneaux confondus (deux cours par semaine,
+      // Le volume horaire se consomme par ECUE et par classe de l'année, tous créneaux confondus (deux cours par semaine,
       // changement d'enseignant) : on regroupe les créneaux avant de plafonner.
       const groupes = new Map<string, EmploiDuTempsEntity[]>();
       for (const creneau of tousLesCreneaux) {
-        const cle = `${creneau.ueId}|${creneau.classeId}`;
+        const cle = `${creneau.ueId}|${creneau.classeAnneeId}`;
         groupes.set(cle, [...(groupes.get(cle) ?? []), creneau]);
       }
 
