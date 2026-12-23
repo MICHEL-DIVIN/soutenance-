@@ -60,7 +60,9 @@ export class PresencesController {
   @Journaliser({
     action: (c) => (c.body.decision === "valide" ? "justificatif_accepte" : "justificatif_refuse"),
     cible: (c) => c.decrire.presence(c.params.id),
-    details: (c) => (typeof c.body.motif === "string" && c.body.motif.trim() ? `motif : ${c.body.motif.trim()}` : null),
+    // Le motif d'un refus peut évoquer la santé : il reste chiffré dans la présence (et purgé après un an), jamais
+    // recopié en clair dans le journal, qui ne s'efface pas.
+    details: (c) => (typeof c.body.motif === "string" && c.body.motif.trim() ? "motif communiqué à l'étudiant" : null),
   })
   decider(@Param("id") id: string, @Body() dto: DecisionJustificatifDto) {
     return this.justificatifs.decider(id, dto.decision, dto.motif);

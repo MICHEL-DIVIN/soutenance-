@@ -178,7 +178,7 @@ describe("Administrateur : gestion du système (e2e)", () => {
     const r = await http().get("/administration/surveillance").set("Cookie", cookieAdmin).expect(200);
     expect(r.body.base.ok).toBe(true);
     expect(r.body.serveur.versionNode).toMatch(/^v\d+/);
-    expect((r.body.traitements as { cle: string }[]).map((t) => t.cle)).toEqual(["cloture_seances", "file_sms", "rappels", "purge", "sauvegarde"]);
+    expect((r.body.traitements as { cle: string }[]).map((t) => t.cle)).toEqual(["cloture_seances", "file_sms", "rappels", "purge", "conservation", "sauvegarde"]);
     expect(typeof r.body.sms.enAttente).toBe("number");
     for (const e of r.body.sms.derniersEchecs as Record<string, unknown>[]) {
       expect(e).not.toHaveProperty("message");

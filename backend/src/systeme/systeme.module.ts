@@ -10,6 +10,7 @@ import { JournalService } from "./journal.service.js";
 import { ParametresService } from "./parametres.service.js";
 import { EtatTraitementsService } from "./etat-traitements.service.js";
 import { SystemeService } from "./systeme.service.js";
+import { ConservationService } from "./conservation.service.js";
 import { SystemeController } from "./systeme.controller.js";
 import { StorageModule } from "../storage/storage.module.js";
 
@@ -20,8 +21,8 @@ import { StorageModule } from "../storage/storage.module.js";
 @Global()
 @Module({
   imports: [ConfigModule, StorageModule, TypeOrmModule.forFeature([JournalActionEntity, ParametreEntity, UtilisateurEntity])],
-  providers: [JournalService, ParametresService, EtatTraitementsService, SystemeService, { provide: APP_INTERCEPTOR, useClass: JournaliserInterceptor }],
+  providers: [JournalService, ParametresService, EtatTraitementsService, SystemeService, ConservationService, { provide: APP_INTERCEPTOR, useClass: JournaliserInterceptor }],
   controllers: [SystemeController],
-  exports: [JournalService, ParametresService, EtatTraitementsService, SystemeService],
+  exports: [JournalService, ParametresService, EtatTraitementsService, SystemeService, ConservationService],
 })
 export class SystemeModule {}

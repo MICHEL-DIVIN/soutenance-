@@ -8,6 +8,7 @@ import { SmsGatewayService } from "../auth/services/sms/sms-gateway.service.js";
 import { combinerDateHeure } from "../pointage/regles.js";
 import { EtatTraitementsService } from "../systeme/etat-traitements.service.js";
 import { SystemeService } from "../systeme/systeme.service.js";
+import { ConservationService } from "../systeme/conservation.service.js";
 
 /**
  * Porte `lib/server/planificateur.ts` : l'acteur « Système » du modèle de cas d'utilisation. Contrairement à
@@ -36,6 +37,7 @@ export class SchedulerService {
     private readonly dataSource: DataSource,
     private readonly etats: EtatTraitementsService,
     private readonly systeme: SystemeService,
+    private readonly conservation: ConservationService,
   ) {}
 
   /** RG45 : toutes les 15 minutes, fait la sauvegarde du jour si elle manque (à partir de 2 h). Le passage
@@ -63,6 +65,22 @@ export class SchedulerService {
     } catch (erreur) {
       this.etats.echec("purge", erreur);
       this.logger.error("Échec de la purge des sessions et codes expirés.", erreur instanceof Error ? erreur.stack : erreur);
+    }
+  }
+
+  /** Loi n° 29-2019 : chaque heure, purge une fois par jour (à partir de 3 h) les données personnelles de plus d'un an.
+   * Le passage horaire rattrape une nuit où le serveur était arrêté ; une purge en échec est retentée l'heure suivante. */
+  @Interval(60 * 60_000)
+  async purgerDonneesAnciennes(): Promise<void> {
+    try {
+      const bilan = await this.conservation.purgerSiNecessaire();
+      if (!bilan) return;
+      const echecs = Object.entries(bilan.echecs);
+      if (echecs.length === 0) this.etats.succes("conservation");
+      else this.etats.echec("conservation", new Error(echecs.map(([purge, message]) => `${purge} : ${message}`).join(" ; ")));
+    } catch (erreur) {
+      this.etats.echec("conservation", erreur);
+      this.logger.error("Échec de la purge des données de plus d'un an.", erreur instanceof Error ? erreur.stack : erreur);
     }
   }
 
