@@ -158,7 +158,7 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     });
     classeId = maquette.classeId;
     anneeId = maquette.anneeId;
-    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `A101PT ${Date.now()}`, capacite: 30, batiment: "A" }).expect(201);
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `A101PT ${Date.now()}`, capacite: 30 }).expect(201);
     salleId = salle.body.id as string;
 
     const creneau = await request(app.getHttpServer())

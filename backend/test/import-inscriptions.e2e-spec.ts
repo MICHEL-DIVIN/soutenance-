@@ -88,14 +88,14 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
 
     const cookieDirection = await creerCompte("Direction");
     // Structure LMD : cycle, filière, parcours qui couvre la Licence 1 ; la classe se rattache au parcours et au niveau.
-    structure.cycleId = (await request(app.getHttpServer()).post("/cycles").set("Cookie", cookieDirection).send({ nom: `E2E-IMP cycle ${SUFFIXE}` }).expect(201)).body.id;
+    structure.cycleId = (await request(app.getHttpServer()).post("/cycles").set("Cookie", cookieDirection).send({ nom: `E2E-IMP cycle ${SUFFIXE}`, code: `E2E-IMP-C-${SUFFIXE}`, nbAnnees: 3 }).expect(201)).body.id;
     structure.filiereId = (await request(app.getHttpServer()).post("/filieres").set("Cookie", cookieDirection)
-      .send({ nom: `E2E-IMP filière ${SUFFIXE}`, code: `E2E-IMP-${SUFFIXE}`, cycleId: structure.cycleId }).expect(201)).body.id;
+      .send({ nom: `E2E-IMP filière ${SUFFIXE}`, code: `E2E-IMP-${SUFFIXE}` }).expect(201)).body.id;
     structure.parcoursId = (await request(app.getHttpServer()).post("/parcours").set("Cookie", cookieDirection)
-      .send({ nom: "Tronc commun", troncCommun: true, filiereId: structure.filiereId, niveauIds: ["niv_L1"] }).expect(201)).body.id;
+      .send({ nom: "Tronc commun", code: `E2E-IMP-P-${SUFFIXE}`, troncCommun: true, filiereId: structure.filiereId, cycleId: structure.cycleId }).expect(201)).body.id;
     classeNom = `L1 Import ${SUFFIXE}`;
-    structure.salleId = (await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `E2E-IMP salle ${SUFFIXE}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: classeNom, parcoursId: structure.parcoursId, niveauId: "niv_L1", salleId: structure.salleId }).expect(201);
+    structure.salleId = (await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `E2E-IMP salle ${SUFFIXE}`, capacite: 30 }).expect(201)).body.id;
+    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: classeNom, filiereId: structure.filiereId, cycleId: structure.cycleId, parcoursId: structure.parcoursId, niveauId: "niv_L1" }).expect(201);
     idsClasses.push(classe.body.id);
     const annee = await request(app.getHttpServer())
       .post("/annees")
@@ -110,6 +110,10 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
       .expect(201);
     anneeSuivanteId = suivante.body.id;
     idsAnnees.push(anneeId, anneeSuivanteId);
+    // La classe de la liste est ouverte pour les deux années : l'inscription porte la classe de l'année.
+    for (const a of [anneeId, anneeSuivanteId]) {
+      await request(app.getHttpServer()).post("/classes-annees").set("Cookie", await sco()).send({ classeId: classe.body.id, anneeId: a, salleId: structure.salleId }).expect(201);
+    }
 
     cookieScolarite = await creerCompte("Gestionnaire de scolarité");
   });
@@ -125,6 +129,7 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
       await dataSource.query('DELETE FROM "sessions" WHERE "utilisateurId" = ANY($1)', [ids]);
       await etudiants.delete(ids);
     }
+    if (idsClasses.length) await dataSource.query('DELETE FROM "classes_annees" WHERE "classeId" = ANY($1)', [idsClasses]);
     if (idsAnnees.length) await dataSource.query('DELETE FROM "annees_academiques" WHERE "id" = ANY($1)', [idsAnnees]);
     if (idsClasses.length) await dataSource.query('DELETE FROM "classes" WHERE "id" = ANY($1)', [idsClasses]);
     if (structure.salleId) await dataSource.query('DELETE FROM "salles" WHERE "id" = $1', [structure.salleId]);
@@ -211,7 +216,7 @@ describe("Import des inscriptions et activation validée (e2e)", () => {
     const r = await envoyer("", csv(`IMP${SUFFIXE}B;Paul;01/01/2004;${classeNom};${tel(2)};;;;`), anneeSuivanteId).expect(200);
     expect(r.body.lignes[0]).toMatchObject({ verdict: "reinscription", matricule: sans!.matricule });
     expect((await etudiantNomme(`IMP${SUFFIXE}B`))!.contact).toBe(tel(2));
-    const inscriptions = await dataSource.query('SELECT "anneeId" FROM "inscriptions" WHERE "etudiantId" = $1', [sans!.id]);
+    const inscriptions = await dataSource.query('SELECT ca."anneeId" FROM "inscriptions" i JOIN "classes_annees" ca ON ca."id" = i."classeAnneeId" WHERE i."etudiantId" = $1', [sans!.id]);
     expect(inscriptions.map((i: { anneeId: string }) => i.anneeId).sort()).toEqual([anneeId, anneeSuivanteId].sort());
   });
 

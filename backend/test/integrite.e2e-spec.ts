@@ -148,10 +148,11 @@ describe("Intégrité des données (e2e)", () => {
       titulaireId: enseignantId,
     });
     ({ classeId, ueId, anneeId, semestreAnneeId } = maquette);
-    salleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `Salle ${x}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
+    salleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `Salle ${x}`, capacite: 30 }).expect(201)).body.id;
     ids.salles.push(salleId);
-    autreClasseId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Autre classe ${x}`, parcoursId: maquette.parcoursId, niveauId: "niv_L2", salleId }).expect(201)).body.id;
+    autreClasseId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Autre classe ${x}`, filiereId: maquette.filiereId, cycleId: maquette.cycleId, parcoursId: maquette.parcoursId, niveauId: "niv_L2" }).expect(201)).body.id;
     ids.classes.push(autreClasseId);
+    await http().post("/classes-annees").set("Cookie", sco).send({ classeId: autreClasseId, anneeId, salleId }).expect(201);
 
     for (const n of [1, 2, 3]) etudiants.push(await creerEtudiant(n));
     for (const e of etudiants.slice(0, 2)) {
@@ -168,8 +169,10 @@ describe("Intégrité des données (e2e)", () => {
     await q(`DELETE FROM "emplois_du_temps" WHERE "ueId" = ANY($1)`, ids.ues);
     await q(`DELETE FROM "contenus_notionnels" WHERE "ecueId" = ANY($1)`, ids.ues);
     await q(`DELETE FROM "ues" WHERE "id" = ANY($1)`, ids.ues);
+    await q(`DELETE FROM "ues_annees" WHERE "uniteId" = ANY($1)`, ids.unites);
     await q(`DELETE FROM "unites_enseignement" WHERE "id" = ANY($1)`, ids.unites);
-    await q(`DELETE FROM "inscriptions" WHERE "classeId" = ANY($1)`, ids.classes);
+    await q(`DELETE FROM "inscriptions" WHERE "classeAnneeId" IN (SELECT "id" FROM "classes_annees" WHERE "classeId" = ANY($1))`, ids.classes);
+    await q(`DELETE FROM "classes_annees" WHERE "classeId" = ANY($1)`, ids.classes);
     await q(`DELETE FROM "classes" WHERE "id" = ANY($1)`, ids.classes);
     if (maquette) await supprimerMaquettes((sql, p) => dataSource.query(sql, p), [maquette]);
     await q(`DELETE FROM "salles" WHERE "id" = ANY($1)`, ids.salles);
@@ -179,25 +182,26 @@ describe("Intégrité des données (e2e)", () => {
   });
 
   describe("aucun libellé en double", () => {
-    it("refuse un cycle de même nom", async () => {
+    it("refuse un cycle de même nom ou de même code", async () => {
       const nom = `Doctorat ${x}`;
-      ids.cycles.push((await http().post("/cycles").set("Cookie", dir).send({ nom }).expect(201)).body.id);
-      const r = await http().post("/cycles").set("Cookie", dir).send({ nom }).expect(409);
+      ids.cycles.push((await http().post("/cycles").set("Cookie", dir).send({ nom, code: `DOC${x}`, nbAnnees: 3 }).expect(201)).body.id);
+      await http().post("/cycles").set("Cookie", dir).send({ nom: `Autre ${x}`, code: `doc${x}`, nbAnnees: 3 }).expect(409);
+      const r = await http().post("/cycles").set("Cookie", dir).send({ nom, code: `DOC2${x}`, nbAnnees: 3 }).expect(409);
       expect(r.body.code).toBe("CONFLIT");
     });
     it("refuse classe et salle en double (casse, accents, espaces et ponctuation ignorés), ECUE en double dans son UE", async () => {
-      await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `classe  ${x}`, parcoursId: maquette!.parcoursId, niveauId: "niv_L1", salleId }).expect(409);
-      await http().post("/salles").set("Cookie", sco).send({ nom: `SALLE ${x}`, capacite: 10, batiment: "B" }).expect(409);
+      await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `classe  ${x}`, parcoursId: maquette!.parcoursId, niveauId: "niv_L1" }).expect(409);
+      await http().post("/salles").set("Cookie", sco).send({ nom: `SALLE ${x}`, capacite: 10 }).expect(409);
       await http().post("/ues").set("Cookie", dir).send({ uniteId: maquette!.uniteId, code: `AUTRE-${x}`, nom: `UE ${x}`, volumeHoraire: 10 }).expect(409);
       await http().post("/ues").set("Cookie", dir).send({ uniteId: maquette!.uniteId, code: `EC-INT${x}`, nom: `Autre ECUE ${x}`, volumeHoraire: 10 }).expect(409);
     });
     it("refuse un libellé vide ou sans lettre ni chiffre", async () => {
-      await http().post("/cycles").set("Cookie", dir).send({ nom: "    " }).expect(400);
-      await http().post("/salles").set("Cookie", sco).send({ nom: "---", capacite: 10, batiment: "B" }).expect(400);
+      await http().post("/cycles").set("Cookie", dir).send({ nom: "    ", code: `VIDE${x}`, nbAnnees: 3 }).expect(400);
+      await http().post("/salles").set("Cookie", sco).send({ nom: "---", capacite: 10 }).expect(400);
     });
     it("ne laisse passer qu'une création sur dix requêtes simultanées identiques", async () => {
       const nom = `Simultané ${x}`;
-      const r = await Promise.all(Array.from({ length: 10 }, () => http().post("/cycles").set("Cookie", dir).send({ nom })));
+      const r = await Promise.all(Array.from({ length: 10 }, () => http().post("/cycles").set("Cookie", dir).send({ nom, code: `SIM${x}`, nbAnnees: 3 })));
       const crees = r.filter((x) => x.status === 201);
       expect(crees).toHaveLength(1);
       expect(r.filter((x) => x.status === 409)).toHaveLength(9);
@@ -207,7 +211,8 @@ describe("Intégrité des données (e2e)", () => {
 
   describe("références vérifiées avant l'écriture", () => {
     it("répond 404 pour une référence inconnue, jamais 500", async () => {
-      await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Orpheline ${x}`, parcoursId: "par_inconnu", niveauId: "niv_L1", salleId }).expect(404);
+      await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Orpheline ${x}`, parcoursId: "par_inconnu", niveauId: "niv_L1" }).expect(404);
+      await http().post("/classes-annees").set("Cookie", sco).send({ classeId: "cls_inconnue", anneeId }).expect(404);
       await http().post("/contenus").set("Cookie", dir).send({ ecueId: "ue_inconnue", titre: "T", objectifPedagogique: "O", ordre: 0 }).expect(404);
       await http().post("/annees/ann_inconnue/semestres").set("Cookie", dir).send({ semestreId: maquette!.semestreId, dateDebut: "2091-01-01", dateFin: "2091-06-01" }).expect(404);
       await http().post("/ues").set("Cookie", dir).send({ uniteId: "uni_inconnue", code: `X-${x}`, nom: `Sans UE ${x}`, volumeHoraire: 10 }).expect(404);
@@ -264,7 +269,7 @@ describe("Intégrité des données (e2e)", () => {
       const s1 = ref.annees.find((a) => a.id === anneeId)!.semestres.find((s) => s.id === semestreAnneeId)!;
       const s3 = await semestreDuParcours(app, dir, maquette!.parcoursId, 3);
       await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: s3, dateDebut: s1.dateDebut, dateFin: s1.dateFin }).expect(201);
-      const uniteS3 = (await http().post("/unites").set("Cookie", dir).send({ parcoursId: maquette!.parcoursId, anneeId, semestreIds: [s3], code: `UE3-${x}`, nom: `UE S3 ${x}` }).expect(201)).body.id;
+      const uniteS3 = (await http().post("/unites").set("Cookie", dir).send({ parcoursId: maquette!.parcoursId, anneeId, semestreId: s3, code: `UE3-${x}`, nom: `UE S3 ${x}` }).expect(201)).body.id;
       ids.unites.push(uniteS3);
       const ecueS3 = (await http().post("/ues").set("Cookie", dir).send({ uniteId: uniteS3, code: `EC3-${x}`, nom: `ECUE S3 ${x}`, volumeHoraire: 10 }).expect(201)).body.id;
       ids.ues.push(ecueS3);

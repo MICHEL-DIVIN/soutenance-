@@ -122,7 +122,7 @@ describe("Restitution (e2e)", () => {
       .send({ ecueId: ueId, titre: "Introduction", objectifPedagogique: "Bases", ordre: 0 })
       .expect(201);
     contenuId = contenu.body.id;
-    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `A101RS ${Date.now()}`, capacite: 30, batiment: "A" }).expect(201);
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `A101RS ${Date.now()}`, capacite: 30 }).expect(201);
     salleId = salle.body.id as string;
     const creneau = await request(app.getHttpServer())
       .post("/creneaux")

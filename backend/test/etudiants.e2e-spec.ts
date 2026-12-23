@@ -78,16 +78,16 @@ describe("Étudiants - dossier (e2e)", () => {
     const cookieDirection = await creerCompte("Direction");
     // Structure LMD (division des affaires pédagogiques) : cycle, filière, parcours qui couvre la Licence 1.
     const marque = Date.now();
-    structure.cycleId = (await request(app.getHttpServer()).post("/cycles").set("Cookie", cookieDirection).send({ nom: `E2E-ETU cycle ${marque}` }).expect(201)).body.id;
+    structure.cycleId = (await request(app.getHttpServer()).post("/cycles").set("Cookie", cookieDirection).send({ nom: `E2E-ETU cycle ${marque}`, code: `E2E-ETU-C-${marque}`, nbAnnees: 3 }).expect(201)).body.id;
     structure.filiereId = (await request(app.getHttpServer()).post("/filieres").set("Cookie", cookieDirection)
-      .send({ nom: `E2E-ETU filière ${marque}`, code: `E2E-ETU-${marque}`, cycleId: structure.cycleId }).expect(201)).body.id;
+      .send({ nom: `E2E-ETU filière ${marque}`, code: `E2E-ETU-${marque}` }).expect(201)).body.id;
     structure.parcoursId = (await request(app.getHttpServer()).post("/parcours").set("Cookie", cookieDirection)
-      .send({ nom: "Tronc commun", troncCommun: true, filiereId: structure.filiereId, niveauIds: ["niv_L1"] }).expect(201)).body.id;
-    structure.salleId = (await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `E2E-ETU salle ${marque}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
+      .send({ nom: "Tronc commun", code: `E2E-ETU-P-${marque}`, troncCommun: true, filiereId: structure.filiereId, cycleId: structure.cycleId }).expect(201)).body.id;
+    structure.salleId = (await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `E2E-ETU salle ${marque}`, capacite: 30 }).expect(201)).body.id;
     const classe = await request(app.getHttpServer())
       .post("/classes")
       .set("Cookie", await sco())
-      .send({ codeMatricule: "LC", nom: "L1 Test", parcoursId: structure.parcoursId, niveauId: "niv_L1", salleId: structure.salleId })
+      .send({ codeMatricule: "LC", nom: "L1 Test", filiereId: structure.filiereId, cycleId: structure.cycleId, parcoursId: structure.parcoursId, niveauId: "niv_L1" })
       .expect(201);
     classeId = classe.body.id;
     const annee = await request(app.getHttpServer())
@@ -96,6 +96,8 @@ describe("Étudiants - dossier (e2e)", () => {
       .send({ libelle: `E2E-${Date.now()}`, dateDebut: DEBUT_ANNEE, dateFin: FIN_ANNEE })
       .expect(201);
     anneeId = annee.body.id;
+    // La classe est ouverte pour l'année (classe de l'année, dans sa salle) : c'est elle que porte l'inscription.
+    await request(app.getHttpServer()).post("/classes-annees").set("Cookie", await sco()).send({ classeId, anneeId, salleId: structure.salleId }).expect(201);
 
     cookieScolarite = await creerCompte("Gestionnaire de scolarité");
   });
@@ -107,6 +109,7 @@ describe("Étudiants - dossier (e2e)", () => {
       await etudiants.delete(idsEtudiants);
     }
     if (idsParents.length > 0) await parents.delete(idsParents);
+    if (classeId) await dataSource.query('DELETE FROM "classes_annees" WHERE "classeId" = $1', [classeId]);
     if (anneeId) await annees.delete({ id: anneeId });
     if (classeId) await classes.delete({ id: classeId });
     if (structure.salleId) await dataSource.query('DELETE FROM "salles" WHERE "id" = $1', [structure.salleId]);

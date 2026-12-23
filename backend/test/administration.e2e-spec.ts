@@ -61,6 +61,7 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
   afterAll(async () => {
     if (nettoyage.inscriptions.length) await dataSource.query(`DELETE FROM "inscriptions" WHERE "id" = ANY($1)`, [nettoyage.inscriptions]);
     if (idsUtilisateurs.length) await utilisateurs.delete(idsUtilisateurs);
+    if (nettoyage.classes.length) await dataSource.query(`DELETE FROM "classes_annees" WHERE "classeId" = ANY($1)`, [nettoyage.classes]);
     if (nettoyage.classes.length) await dataSource.query(`DELETE FROM "classes" WHERE "id" = ANY($1)`, [nettoyage.classes]);
     if (nettoyage.parcours.length) await dataSource.query(`DELETE FROM "semestres_annees" WHERE "semestreId" IN (SELECT "id" FROM "semestres" WHERE "parcoursId" = ANY($1))`, [nettoyage.parcours]);
     if (nettoyage.parcours.length) await dataSource.query(`DELETE FROM "semestres" WHERE "parcoursId" = ANY($1)`, [nettoyage.parcours]);
@@ -170,32 +171,27 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
       // Années très loin dans le passé et dans le futur : jamais en chevauchement avec les vraies années de la base.
       const passe = 1900 + randomInt(0, 80);
       const futur = 2100 + randomInt(0, 80);
-      // Structure LMD minimale : cycle, filière, parcours qui couvre la Licence 1 (catalogue fixe « niv_L1 »).
-      const cycleId = genererId("cyc");
-      await dataSource.query(`INSERT INTO "cycles" ("id", "nom") VALUES ($1, $2)`, [cycleId, `Exp ${suffixe()}`]);
-      nettoyage.cycles.push(cycleId);
-      const filiereId = genererId("fil");
-      await dataSource.query(`INSERT INTO "filieres" ("id", "nom", "code", "cycleId") VALUES ($1, $2, $3, $4)`, [filiereId, `Exp ${suffixe()}`, `EXP${randomInt(0, 99999)}`, cycleId]);
-      nettoyage.filieres.push(filiereId);
-      const parcoursId = genererId("par");
-      await dataSource.query(`INSERT INTO "parcours" ("id", "nom", "troncCommun", "filiereId") VALUES ($1, 'Exp', true, $2)`, [parcoursId, filiereId]);
-      await dataSource.query(`INSERT INTO "semestres" ("id", "numero", "type", "parcoursId") VALUES ($1, 1, 'impair', $3), ($2, 2, 'pair', $3)`, [genererId("sem"), genererId("sem"), parcoursId]);
-      nettoyage.parcours.push(parcoursId);
+      // Structure minimale (modèle du CFI) : une classe du catalogue sans références, ouverte pour chaque année.
       const salleId = genererId("sal");
-      await dataSource.query(`INSERT INTO "salles" ("id", "nom", "capacite", "batiment") VALUES ($1, $2, 30, 'A')`, [salleId, `Exp ${suffixe()}`]);
+      await dataSource.query(`INSERT INTO "salles" ("id", "code", "nom", "capacite") VALUES ($1, $2, $2, 30)`, [salleId, `Exp ${suffixe()}`]);
       nettoyage.salles.push(salleId);
       const classeId = genererId("cls");
-      await dataSource.query(`INSERT INTO "classes" ("id", "nom", "parcoursId", "niveauId", "salleId") VALUES ($1, $2, $3, 'niv_L1', $4)`, [classeId, `L1 Exp ${suffixe()}`, parcoursId, salleId]);
+      await dataSource.query(`INSERT INTO "classes" ("id", "nom", "niveauId") VALUES ($1, $2, 'niv_L1')`, [classeId, `L1 Exp ${suffixe()}`]);
       nettoyage.classes.push(classeId);
       const annee = async (debut: number) => {
         const id = genererId("ann");
         await dataSource.query(`INSERT INTO "annees_academiques" ("id", "libelle", "dateDebut", "dateFin") VALUES ($1, $2, $3, $4)`, [id, `E2E-EXP-${debut}-${suffixe()}`, `${debut}-10-01`, `${debut + 1}-07-31`]);
         nettoyage.annees.push(id);
+        await dataSource.query(`INSERT INTO "classes_annees" ("id", "libelle", "effectifMax", "classeId", "anneeId", "salleId") VALUES ($1, 'L1 Exp', 30, $2, $3, $4)`, [genererId("cla"), classeId, id, salleId]);
         return id;
       };
       const inscrire = async (etudiantId: string, anneeId: string, dateInscription: string) => {
         const id = genererId("ins");
-        await dataSource.query(`INSERT INTO "inscriptions" ("id", "etudiantId", "classeId", "anneeId", "dateInscription", "statut") VALUES ($1, $2, $3, $4, $5, 'actif')`, [id, etudiantId, classeId, anneeId, dateInscription]);
+        await dataSource.query(
+          `INSERT INTO "inscriptions" ("id", "etudiantId", "classeAnneeId", "dateInscription", "statut")
+           SELECT $1, $2, ca."id", $5, 'actif' FROM "classes_annees" ca WHERE ca."classeId" = $3 AND ca."anneeId" = $4`,
+          [id, etudiantId, classeId, anneeId, dateInscription],
+        );
         nettoyage.inscriptions.push(id);
       };
 

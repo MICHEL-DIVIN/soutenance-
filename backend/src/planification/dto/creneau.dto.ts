@@ -1,11 +1,12 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsIn, IsNotEmpty, IsString, Matches, ValidateIf } from "class-validator";
+import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, ValidateIf } from "class-validator";
 import { JOURS, type Jour } from "../entities/enums.js";
 
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Créneau d'un ECUE pour une classe d'une année : `classeAnneeId`, ou le couple `classeId` + `anneeId` (la classe
- * doit être ouverte pour cette année). La salle est celle de la classe pour l'année. */
+ * doit être ouverte pour cette année). Sans `anneeId`, l'année est celle où la classe est ouverte et l'UE de l'ECUE
+ * aussi, si elle est unique. La salle est celle de la classe pour l'année. */
 export class CreerCreneauDto {
   @IsIn(JOURS)
   jour!: Jour;
@@ -34,7 +35,7 @@ export class CreerCreneauDto {
   @IsNotEmpty({ message: "Choisissez la classe." })
   classeId?: string;
 
-  @ValidateIf((o: CreerCreneauDto) => o.classeAnneeId === undefined)
+  @IsOptional()
   @IsString()
   @IsNotEmpty({ message: "Choisissez l'année académique de la classe." })
   anneeId?: string;

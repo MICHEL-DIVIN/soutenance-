@@ -7,7 +7,7 @@ import { creerAppDeTest } from "./utils/creer-app.js";
 import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel-administratif.entity.js";
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
 import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
-import { creerStructureLmd, supprimerStructureLmd, type StructureLmd } from "./utils/structure-lmd.js";
+import { creerClasseOuverte, creerStructureLmd, supprimerStructureLmd, type StructureLmd } from "./utils/structure-lmd.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 import { numeroTest } from "./utils/numeros.js";
@@ -107,11 +107,11 @@ describe("Affectation des enseignants : changement, retrait, suppression (e2e)",
 
     structure = await creerStructureLmd(app, cookie, { niveauId: "niv_L2", semestreId: "sem_S3", dateDebut: DEBUT, dateFin: FIN, libelleAnnee: `Aff-${Date.now()}` });
     ({ anneeId, semestreAnneeId } = structure);
-    const salleId = (await http().post("/salles").set("Cookie", await sco()).send({ nom: `S-${Date.now()}`, capacite: 30, batiment: "A" }).expect(201)).body.id;
-    const classeId = (await http().post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: `L2 AFF ${Date.now()}`, parcoursId: structure.parcoursId, niveauId: "niv_L2", salleId }).expect(201)).body.id;
+    const salleId = (await http().post("/salles").set("Cookie", await sco()).send({ nom: `S-${Date.now()}`, capacite: 30 }).expect(201)).body.id;
+    const { classeAnneeId } = await creerClasseOuverte(app, await sco(), structure, { nom: `L2 AFF ${Date.now()}`, salleId });
     ueId = (await http().post("/ues").set("Cookie", cookie).send({ nom: "Algorithmique", code: `ALG-${Date.now()}`, volumeHoraire: 40, uniteId: structure.uniteId, titulaireId: ancien }).expect(201)).body.id;
 
-    await http().post("/creneaux").set("Cookie", cookie).send({ jour: JOUR, heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId: ancien, classeId }).expect(201);
+    await http().post("/creneaux").set("Cookie", cookie).send({ jour: JOUR, heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId: ancien, classeAnneeId }).expect(201);
     await http().post(`/semestres-annees/${semestreAnneeId}/publication`).set("Cookie", cookie).expect(200);
   });
 
@@ -119,6 +119,7 @@ describe("Affectation des enseignants : changement, retrait, suppression (e2e)",
     await dataSource.query('DELETE FROM "seances"');
     await dataSource.query('DELETE FROM "emplois_du_temps"');
     await dataSource.query('DELETE FROM "ues" WHERE "id" = $1', [ueId]);
+    await dataSource.query('DELETE FROM "classes_annees"');
     await dataSource.query('DELETE FROM "classes"');
     await dataSource.query('DELETE FROM "salles"');
     await supprimerStructureLmd(dataSource, structure);

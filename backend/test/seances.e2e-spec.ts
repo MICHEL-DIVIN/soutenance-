@@ -127,9 +127,9 @@ describe("Créneaux & séances (e2e)", () => {
     });
     ({ classeId, ueId, semestreAnneeId: semestreId } = maquette);
 
-    const salleA = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `A101 ${SUFFIXE}`, capacite: 30, batiment: "A" }).expect(201);
+    const salleA = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `A101 ${SUFFIXE}`, capacite: 30 }).expect(201);
     salleAId = salleA.body.id;
-    const salleB = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `B101 ${SUFFIXE}`, capacite: 30, batiment: "B" }).expect(201);
+    const salleB = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `B101 ${SUFFIXE}`, capacite: 30 }).expect(201);
     salleBId = salleB.body.id;
     idsSalles.push(salleAId, salleBId);
 
@@ -192,7 +192,7 @@ describe("Créneaux & séances (e2e)", () => {
   });
 
   it("passage d'année : les séances d'une autre année ne consomment pas le volume de l'année publiée", async () => {
-    const [{ id: creneauId }] = (await dataSource.query(`SELECT "id" FROM "emplois_du_temps" WHERE "ueId" = $1 AND "classeId" = $2 ORDER BY "id" LIMIT 1`, [ueId, classeId])) as { id: string }[];
+    const [{ id: creneauId }] = (await dataSource.query(`SELECT "id" FROM "emplois_du_temps" WHERE "ueId" = $1 AND "classeAnneeId" = $2 ORDER BY "id" LIMIT 1`, [ueId, maquette!.classeAnneeId])) as { id: string }[];
     const [{ debut }] = (await dataSource.query(`SELECT to_char("dateDebut", 'YYYY-MM-DD') AS debut FROM "annees_academiques" WHERE "id" = $1`, [maquette!.anneeId])) as { debut: string }[];
     // 30 séances de 2 h effectuées l'année précédente, sur le même créneau : 60 h, plus que les 40 h de l'ECUE.
     const anciennes = Array.from({ length: 30 }, (_, i) => ({ id: genererId("sea"), date: formatDate(ajouterJours(new Date(`${debut}T12:00:00`), -7 * (i + 1))) }));

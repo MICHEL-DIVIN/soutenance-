@@ -109,9 +109,27 @@ export class CreneauxService {
         const actuelle = await resoudreClasseAnnee(manager, { classeAnneeId: existant.classeAnneeId });
         ref = { classeAnneeId: undefined, classeId: classeId ?? actuelle.classeId, anneeId: anneeId ?? actuelle.anneeId };
       }
+      if (!ref.classeAnneeId && ref.classeId && !ref.anneeId) ref = { ...ref, anneeId: await this.anneeDeLaClassePourEcue(manager, ref.classeId, dto.ueId ?? existant?.ueId) };
       champs.classeAnneeId = (await resoudreClasseAnnee(manager, ref)).id;
     }
     return champs;
+  }
+
+  /** Année d'un créneau désigné par sa seule classe : celle où la classe est ouverte (`classes_annees`) et où l'UE de
+   * l'ECUE l'est aussi (`ues_annees`). Rien n'est deviné : aucune ou plusieurs années possibles → l'année est demandée. */
+  private async anneeDeLaClassePourEcue(manager: EntityManager, classeId: string, ueId: string | undefined): Promise<string> {
+    const lignes: { anneeId: string }[] = ueId
+      ? await manager.query(
+          `SELECT ca."anneeId" FROM "classes_annees" ca
+             JOIN "ues" ec ON ec."id" = $2
+             JOIN "ues_annees" ua ON ua."uniteId" = ec."uniteId" AND ua."anneeId" = ca."anneeId"
+            WHERE ca."classeId" = $1`,
+          [classeId, ueId],
+        )
+      : [];
+    if (lignes.length === 1) return lignes[0].anneeId;
+    if (lignes.length === 0) throw new IntrouvableException("Cette classe n'est ouverte pour aucune année où l'UE de cet ECUE est ouverte : précisez l'année (anneeId) ou ouvrez la classe et l'UE pour l'année.");
+    throw new InvalideException("Cette classe et cet ECUE sont ouverts sur plusieurs années : précisez l'année (anneeId).");
   }
 
   async creer(dto: CreerCreneauDto) {

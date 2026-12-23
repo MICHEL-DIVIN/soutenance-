@@ -52,6 +52,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
   let cookieEtudiant: string;
   let classeId: string;
   let anneeId: string;
+  let classeAnneeId: string;
   let seanceId: string;
   let emploiDuTempsId: string;
   let ficheId: string;
@@ -120,27 +121,33 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     etudiant = { id: etu.id, identifiant: identifiantEtu };
     cookieEtudiant = await connexion(identifiantEtu);
 
-    // Structure LMD : parcours de L3 (il reçoit ses semestres S5 et S6), salle puis classe de L3.
+    // Structure (modèle du CFI) : parcours de licence, semestre S5 de la Licence 3, salle puis classe de L3.
     const suffixe = Date.now();
-    const cycle = await request(app.getHttpServer()).post("/cycles").set("Cookie", cookieDirection).send({ nom: `Licence SV ${suffixe}` }).expect(201);
+    const cycle = await request(app.getHttpServer()).post("/cycles").set("Cookie", cookieDirection).send({ nom: `Licence SV ${suffixe}`, code: `LSV${suffixe}`, nbAnnees: 3 }).expect(201);
     const filiere = await request(app.getHttpServer())
       .post("/filieres")
       .set("Cookie", cookieDirection)
-      .send({ nom: `Informatique SV ${suffixe}`, code: `INFSV${suffixe}`, cycleId: cycle.body.id })
+      .send({ nom: `Informatique SV ${suffixe}`, code: `INFSV${suffixe}` })
       .expect(201);
     const parcours = await request(app.getHttpServer())
       .post("/parcours")
       .set("Cookie", cookieDirection)
-      .send({ nom: "Génie logiciel", troncCommun: false, filiereId: filiere.body.id, niveauIds: ["niv_L3"] })
+      .send({ nom: "Génie logiciel", code: `GLSV${suffixe}`, troncCommun: false, filiereId: filiere.body.id, cycleId: cycle.body.id })
       .expect(201);
 
-    const s5 = (parcours.body.semestres as { id: string; numero: number }[]).find((s) => s.numero === 5)!.id;
+    const s5 = (
+      await request(app.getHttpServer())
+        .post("/semestres")
+        .set("Cookie", cookieDirection)
+        .send({ filiereId: filiere.body.id, cycleId: cycle.body.id, niveauId: "niv_L3", parcoursId: parcours.body.id, numero: 5 })
+        .expect(201)
+    ).body.id as string;
 
-    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "A101SV", capacite: 30, batiment: "A" }).expect(201);
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "A101SV", capacite: 30 }).expect(201);
     const classe = await request(app.getHttpServer())
       .post("/classes")
       .set("Cookie", await sco())
-      .send({ codeMatricule: "LC", nom: `L3 GL SV ${suffixe}`, parcoursId: parcours.body.id, niveauId: "niv_L3", salleId: salle.body.id })
+      .send({ codeMatricule: "LC", nom: `L3 GL SV ${suffixe}`, filiereId: filiere.body.id, cycleId: cycle.body.id, parcoursId: parcours.body.id, niveauId: "niv_L3" })
       .expect(201);
     classeId = classe.body.id;
 
@@ -156,6 +163,8 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       .send({ libelle: "Test", dateDebut: "2020-01-01", dateFin: "2030-12-31", semestres: [{ semestreId: s5, dateDebut: aujourdhui, dateFin: aujourdhui }] })
       .expect(201);
     anneeId = annee.body.id;
+    // La classe est ouverte pour l'année, dans sa salle.
+    classeAnneeId = (await request(app.getHttpServer()).post("/classes-annees").set("Cookie", await sco()).send({ classeId, anneeId, salleId: salle.body.id }).expect(201)).body.id;
     const referentiel = await request(app.getHttpServer()).get("/referentiel").set("Cookie", cookieDirection).expect(200);
     const semestreAnnee = referentiel.body.annees
       .find((a: { id: string }) => a.id === anneeId)
@@ -164,7 +173,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     const unite = await request(app.getHttpServer())
       .post("/unites")
       .set("Cookie", cookieDirection)
-      .send({ parcoursId: parcours.body.id, anneeId, semestreIds: [s5], code: `UESV-${suffixe}`, nom: `Réseaux et systèmes ${suffixe}` })
+      .send({ parcoursId: parcours.body.id, anneeId, semestreId: s5, code: `UESV-${suffixe}`, nom: `Réseaux et systèmes ${suffixe}` })
       .expect(201);
     const ue = await request(app.getHttpServer())
       .post("/ues")
@@ -210,7 +219,9 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     await dataSource.query('DELETE FROM "emplois_du_temps"');
     await dataSource.query('DELETE FROM "contenus_notionnels"');
     await dataSource.query('DELETE FROM "ues"');
+    await dataSource.query('DELETE FROM "ues_annees"');
     await dataSource.query('DELETE FROM "unites_enseignement"');
+    await dataSource.query('DELETE FROM "classes_annees"');
     await dataSource.query('DELETE FROM "classes"');
     await dataSource.query('DELETE FROM "semestres_annees"');
     await dataSource.query('DELETE FROM "semestres"');
@@ -236,7 +247,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
   it("CU2, CU3 : le délégué élu soumet la fiche, l'enseignant la signe après un premier tracé rejeté", async () => {
     // Le profil porte la classe et le mandat : c'est lui qui affiche l'espace Délégué (web et mobile).
     const avant = await request(app.getHttpServer()).get("/auth/moi").set("Cookie", cookieEtudiant).expect(200);
-    expect(avant.body.profil).toMatchObject({ estDelegue: false, classeId });
+    expect(avant.body.profil).toMatchObject({ estDelegue: false, classeId, classeAnneeId });
 
     await request(app.getHttpServer())
       .post("/bureaux")
@@ -245,7 +256,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       .expect(201);
 
     const apres = await request(app.getHttpServer()).get("/auth/moi").set("Cookie", cookieEtudiant).expect(200);
-    expect(apres.body.profil).toMatchObject({ estDelegue: true, classeId });
+    expect(apres.body.profil).toMatchObject({ estDelegue: true, classeId, classeAnneeId });
 
     const soumission = await request(app.getHttpServer())
       .post(`/seances/${seanceId}/fiche`)

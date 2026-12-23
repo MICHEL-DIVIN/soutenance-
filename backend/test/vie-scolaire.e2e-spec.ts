@@ -115,25 +115,25 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
       anneeId = (await http().post("/annees").set("Cookie", dir).send({ libelle: `VS ${x}`, dateDebut: decaler(-30), dateFin: decaler(120) }).expect(201)).body.id as string;
       ids.annees.push(anneeId);
     }
-    // Structure LMD : cycle, filière, parcours qui couvre la Licence 1 ; la classe est rattachée au parcours et au niveau.
-    const cycleId = (await http().post("/cycles").set("Cookie", dir).send({ nom: `VS cycle ${x}` }).expect(201)).body.id;
+    // Structure (modèle du CFI) : cycle, filière, parcours du cycle, semestre S1 de la Licence 1, classe ouverte pour l'année.
+    const cycleId = (await http().post("/cycles").set("Cookie", dir).send({ nom: `VS cycle ${x}`, code: `VSC${x}`, nbAnnees: 3 }).expect(201)).body.id;
     ids.cycles.push(cycleId);
-    const filiereId = (await http().post("/filieres").set("Cookie", dir).send({ nom: `VS filière ${x}`, code: `VS-${x}`, cycleId }).expect(201)).body.id;
+    const filiereId = (await http().post("/filieres").set("Cookie", dir).send({ nom: `VS filière ${x}`, code: `VS-${x}` }).expect(201)).body.id;
     ids.filieres.push(filiereId);
-    const parcours = (await http().post("/parcours").set("Cookie", dir).send({ nom: "Tronc commun", troncCommun: true, filiereId, niveauIds: ["niv_L1"] }).expect(201)).body as { id: string; semestres: { id: string; numero: number }[] };
-    const parcoursId = parcours.id;
+    const parcoursId = (await http().post("/parcours").set("Cookie", dir).send({ nom: "Tronc commun", code: `VSP${x}`, troncCommun: true, filiereId, cycleId }).expect(201)).body.id as string;
     ids.parcours.push(parcoursId);
-    const salleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `VS salle ${x}`, capacite: 20, batiment: "V" }).expect(201)).body.id;
+    const s1 = (await http().post("/semestres").set("Cookie", dir).send({ filiereId, cycleId, niveauId: "niv_L1", parcoursId, numero: 1 }).expect(201)).body.id as string;
+    const salleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `VS salle ${x}`, capacite: 20 }).expect(201)).body.id;
     ids.salles.push(salleId);
-    classeId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `VS classe ${x}`, parcoursId, niveauId: "niv_L1", salleId }).expect(201)).body.id;
+    classeId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `VS classe ${x}`, filiereId, cycleId, parcoursId, niveauId: "niv_L1" }).expect(201)).body.id;
     ids.classes.push(classeId);
-    // Semestre S1 du parcours (les semestres appartiennent au parcours), daté dans l'année.
-    const s1 = parcours.semestres.find((s) => s.numero === 1)!.id;
+    await http().post("/classes-annees").set("Cookie", sco).send({ classeId, anneeId, salleId }).expect(201);
+    // Semestre S1 daté dans l'année.
     const cree = (await http().post(`/annees/${anneeId}/semestres`).set("Cookie", dir).send({ semestreId: s1, dateDebut: decaler(1), dateFin: decaler(40) }).expect(201)).body;
     const semestreAnnee = { id: cree.id as string, semestreId: s1, dateDebut: decaler(1), dateFin: decaler(40) };
     ids.semestresAnnees.push(cree.id);
-    // RG3 : l'UE est rattachée à ses semestres, l'ECUE se déroule dans les semestres de son UE.
-    const uniteId = (await http().post("/unites").set("Cookie", dir).send({ parcoursId, anneeId, semestreIds: [semestreAnnee.semestreId], code: `VS-UE-${x}`, nom: `VS UE ${x}` }).expect(201)).body.id;
+    // RG3 : l'UE est rattachée à son semestre et ouverte pour l'année ; l'ECUE se déroule dans le semestre de son UE.
+    const uniteId = (await http().post("/unites").set("Cookie", dir).send({ parcoursId, anneeId, semestreId: semestreAnnee.semestreId, code: `VS-UE-${x}`, nom: `VS UE ${x}` }).expect(201)).body.id;
     ids.unites.push(uniteId);
     const ueId = (await http().post("/ues").set("Cookie", dir).send({ uniteId, code: `VS-${x}`, nom: `VS ECUE ${x}`, volumeHoraire: 20, titulaireId: enseignant.id }).expect(201)).body.id;
     ids.ues.push(ueId);
@@ -166,7 +166,9 @@ describe("Vie scolaire : photo, nouvel appareil, rappels du soir, adoption (e2e)
     await q(`DELETE FROM "bureaux_de_classe" WHERE "etudiantId" IN (SELECT "etudiantId" FROM "inscriptions" WHERE "etudiantId" = ANY($1))`, ids.utilisateurs);
     await q(`DELETE FROM "inscriptions" WHERE "etudiantId" = ANY($1)`, ids.utilisateurs);
     await q(`DELETE FROM "ues" WHERE "id" = ANY($1)`, ids.ues);
+    await q(`DELETE FROM "ues_annees" WHERE "uniteId" = ANY($1)`, ids.unites);
     await q(`DELETE FROM "unites_enseignement" WHERE "id" = ANY($1)`, ids.unites);
+    await q(`DELETE FROM "classes_annees" WHERE "classeId" = ANY($1)`, ids.classes);
     await q(`DELETE FROM "classes" WHERE "id" = ANY($1)`, ids.classes);
     await q(`DELETE FROM "salles" WHERE "id" = ANY($1)`, ids.salles);
     await q(`DELETE FROM "semestres_annees" WHERE "id" = ANY($1)`, ids.semestresAnnees);
