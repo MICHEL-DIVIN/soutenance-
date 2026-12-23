@@ -16,18 +16,23 @@ import type { AnneeAcademique } from "@/lib/domain";
 type ValeursAnnee = { libelle: string; dateDebut: string; dateFin: string; impairsDu: string; impairsAu: string; pairsDu: string; pairsAu: string };
 type EditionPeriode =
   | { type: "annee"; id?: string; valeurs: ValeursAnnee }
-  | { type: "semestre"; id?: string; anneeId: string; valeurs: { semestreId: string; dateDebut: string; dateFin: string } };
+  /** `choix` : « n:3 » pour dater S3 dans tous les parcours qui l'ont et ne l'ont pas encore dans l'année, ou
+   * l'identifiant d'un semestre d'un parcours. */
+  | { type: "semestre"; id?: string; anneeId: string; libelle?: string; valeurs: { choix: string; dateDebut: string; dateFin: string } };
+
+const PREFIXE_NUMERO = "n:";
 
 const ANNEE_VIDE: ValeursAnnee = { libelle: "", dateDebut: "", dateFin: "", impairsDu: "", impairsAu: "", pairsDu: "", pairsAu: "" };
 
 const MS_JOUR = 86_400_000;
 const jours = (du: string, au: string) => Math.round((parseDate(au).getTime() - parseDate(du).getTime()) / MS_JOUR);
 
-/** Semestres d'un même type qui partagent leurs dates : un seul bloc « S1 · S3 · S5 » sur la frise. */
+/** Semestres d'un même type qui partagent leurs dates : un seul bloc « S1 · S3 · S5 » sur la frise (un numéro n'y
+ * figure qu'une fois, même si plusieurs parcours l'ont). */
 function blocsDeType(semestres: SemestreDate[], type: "impair" | "pair") {
   const groupes = new Map<string, SemestreDate[]>();
   for (const s of semestres.filter((x) => x.type === type)) groupes.set(`${s.dateDebut}|${s.dateFin}`, [...(groupes.get(`${s.dateDebut}|${s.dateFin}`) ?? []), s]);
-  return [...groupes.values()].map((liste) => ({ id: liste[0].id, libelle: liste.map((s) => s.libelle).join(" · "), dateDebut: liste[0].dateDebut, dateFin: liste[0].dateFin }));
+  return [...groupes.values()].map((liste) => ({ id: liste[0].id, libelle: [...new Set(liste.map((s) => s.libelle))].join(" · "), dateDebut: liste[0].dateDebut, dateFin: liste[0].dateFin }));
 }
 
 /** Frise de l'année : une ligne pour les semestres impairs, une pour les pairs, et le repère d'aujourd'hui. */
@@ -94,8 +99,8 @@ function FriseAnnee({ annee, semestres, aujourdhui }: { annee: AnneeAcademique; 
   );
 }
 
-/** Calendrier académique : l'année et les dates de ses semestres S1 à S10, qui bornent la génération des séances à la
- * publication de l'emploi du temps. */
+/** Calendrier académique : l'année et les dates des semestres de chaque parcours (S1 à S10), qui bornent la génération
+ * des séances à la publication de l'emploi du temps. Une année porte un semestre daté par parcours. */
 export default function PageCalendrierAcademique() {
   const notifier = useToast();
   const confirmer = useConfirmation();
@@ -108,8 +113,12 @@ export default function PageCalendrierAcademique() {
 
   const annees = [...referentiel.annees].sort((a, b) => b.dateDebut.localeCompare(a.dateDebut));
   const annee = annees.find((a) => a.id === anneeChoisie) ?? annees.find((a) => a.id === referentiel.anneeCouranteId) ?? annees[0];
-  const semestres = annee ? semestresDates(referentiel, annee.id).sort((a, b) => a.numero - b.numero) : [];
-  const catalogue = [...referentiel.semestres].sort((a, b) => a.numero - b.numero);
+  const nomParcours = (id: string | null | undefined) => referentiel.parcours.find((p) => p.id === id)?.nom ?? "";
+  const semestres = annee
+    ? semestresDates(referentiel, annee.id).sort((a, b) => a.numero - b.numero || nomParcours(a.parcoursId).localeCompare(nomParcours(b.parcoursId), "fr"))
+    : [];
+  // Semestres de tous les parcours (les identifiants viennent du référentiel).
+  const catalogue = [...referentiel.semestres].sort((a, b) => a.numero - b.numero || nomParcours(a.parcoursId).localeCompare(nomParcours(b.parcoursId), "fr"));
   const enregistrerPeriode = async () => {
     if (!editionPeriode) return;
     setEnCours(true);
@@ -120,21 +129,27 @@ export default function PageCalendrierAcademique() {
           await api(`annees/${editionPeriode.id}`, { methode: "PATCH", corps: { libelle, dateDebut, dateFin } });
           notifier("Année académique modifiée.");
         } else {
-          // Les semestres impairs (S1, S3…) tournent ensemble, les pairs aussi : deux plages de dates suffisent.
-          const semestresAnnee = catalogue.flatMap((s) => {
-            const [du, au] = s.type === "impair" ? [impairsDu, impairsAu] : [pairsDu, pairsAu];
-            return du && au ? [{ semestreId: s.id, dateDebut: du, dateFin: au }] : [];
+          // Les semestres impairs (S1, S3…) tournent ensemble, les pairs aussi : deux plages de dates suffisent. Chaque
+          // numéro est daté pour tous les parcours qui ont ce semestre.
+          const numeros = [...new Set(catalogue.map((s) => s.numero))];
+          const semestresAnnee = numeros.flatMap((numero) => {
+            const [du, au] = numero % 2 === 1 ? [impairsDu, impairsAu] : [pairsDu, pairsAu];
+            return du && au ? [{ numero, dateDebut: du, dateFin: au }] : [];
           });
           const r = await api<{ id: string }>("annees", { methode: "POST", corps: { libelle, dateDebut, dateFin, semestres: semestresAnnee } });
-          notifier(`Année académique créée${semestresAnnee.length ? ` avec ${semestresAnnee.length} semestre(s)` : ""}.`);
+          notifier(`Année académique créée${semestresAnnee.length ? " avec les dates de ses semestres" : ""}.`);
           if (r?.id) setAnneeChoisie(r.id);
         }
       } else if (editionPeriode.id) {
         await api(`semestres-annees/${editionPeriode.id}`, { methode: "PATCH", corps: { dateDebut: editionPeriode.valeurs.dateDebut, dateFin: editionPeriode.valeurs.dateFin } });
         notifier("Dates du semestre modifiées.");
       } else {
-        await api(`annees/${editionPeriode.anneeId}/semestres`, { methode: "POST", corps: editionPeriode.valeurs });
-        notifier("Semestre ouvert pour l'année.");
+        const { choix, dateDebut, dateFin } = editionPeriode.valeurs;
+        const parNumero = choix.startsWith(PREFIXE_NUMERO);
+        const corps = parNumero ? { numero: Number(choix.slice(PREFIXE_NUMERO.length)), dateDebut, dateFin } : { semestreId: choix, dateDebut, dateFin };
+        const r = await api<unknown>(`annees/${editionPeriode.anneeId}/semestres`, { methode: "POST", corps });
+        const n = Array.isArray(r) ? r.length : 1;
+        notifier(n > 1 ? `${n} semestres ouverts pour l'année.` : "Semestre ouvert pour l'année.");
       }
       setEditionPeriode(null);
       rafraichir();
@@ -145,9 +160,11 @@ export default function PageCalendrierAcademique() {
     }
   };
 
+  /** « S5 · Génie logiciel » : un semestre daté et son parcours. */
+  const libelleDate = (s: SemestreDate) => (s.parcoursId ? `${s.libelle} · ${nomParcours(s.parcoursId)}` : s.libelle);
   const retirerSemestre = async (s: SemestreDate) => {
     const ok = await confirmer({
-      titre: `Retirer ${s.libelle} de l'année ?`,
+      titre: `Retirer ${libelleDate(s)} de l'année ?`,
       texte: <>Ses dates sont effacées. Le retrait est refusé si des séances ont déjà été générées pour ce semestre.</>,
       bouton: "Retirer",
       danger: true,
@@ -155,13 +172,21 @@ export default function PageCalendrierAcademique() {
     if (!ok) return;
     try {
       await api(`semestres-annees/${s.id}`, { methode: "DELETE" });
-      notifier(`${s.libelle} retiré de l'année.`);
+      notifier(`${libelleDate(s)} retiré de l'année.`);
       rafraichir();
     } catch (e) {
       notifier(messageErreur(e), "danger");
     }
   };
   const nonOuverts = catalogue.filter((c) => !semestres.some((s) => s.semestreId === c.id));
+  const numerosNonOuverts = [...new Set(nonOuverts.map((c) => c.numero))];
+  const optionsAjout = [
+    ...numerosNonOuverts.map((n) => {
+      const nb = nonOuverts.filter((c) => c.numero === n).length;
+      return { value: `${PREFIXE_NUMERO}${n}`, label: `${libelleNumero(n)} (${n % 2 === 0 ? "pair" : "impair"}) · ${nb > 1 ? `les ${nb} parcours qui ne l'ont pas encore` : "le parcours qui ne l'a pas encore"}` };
+    }),
+    ...nonOuverts.map((c) => ({ value: c.id, label: `${libelleNumero(c.numero)} · ${nomParcours(c.parcoursId)} seulement` })),
+  ];
 
   return (
     <div>
@@ -207,7 +232,7 @@ export default function PageCalendrierAcademique() {
                     taille="sm"
                     variante="secondaire"
                     icone={<Plus size={13} />}
-                    onClick={() => setEditionPeriode({ type: "semestre", anneeId: annee.id, valeurs: { semestreId: nonOuverts[0].id, dateDebut: "", dateFin: "" } })}
+                    onClick={() => setEditionPeriode({ type: "semestre", anneeId: annee.id, valeurs: { choix: optionsAjout[0]?.value ?? "", dateDebut: "", dateFin: "" } })}
                   >
                     Ajouter un semestre
                   </Bouton>
@@ -225,6 +250,7 @@ export default function PageCalendrierAcademique() {
                       <p className="truncate text-sm font-semibold text-ink">
                         {sem.libelle} <span className="font-normal text-ink-muted">· {sem.type === "pair" ? "pair" : "impair"}</span>
                       </p>
+                      {sem.parcoursId && <p className="truncate text-xs text-ink-muted">{nomParcours(sem.parcoursId)}</p>}
                       <p className="text-xs text-ink-muted">
                         {formatDateCourte(sem.dateDebut)} → {formatDateCourte(sem.dateFin)}
                       </p>
@@ -234,10 +260,10 @@ export default function PageCalendrierAcademique() {
                         taille="sm"
                         variante="fantome"
                         icone={<Pencil size={13} />}
-                        aria-label={`Modifier les dates de ${sem.libelle}`}
-                        onClick={() => setEditionPeriode({ type: "semestre", id: sem.id, anneeId: sem.anneeId, valeurs: { semestreId: sem.semestreId, dateDebut: sem.dateDebut, dateFin: sem.dateFin } })}
+                        aria-label={`Modifier les dates de ${libelleDate(sem)}`}
+                        onClick={() => setEditionPeriode({ type: "semestre", id: sem.id, anneeId: sem.anneeId, libelle: libelleDate(sem), valeurs: { choix: sem.semestreId, dateDebut: sem.dateDebut, dateFin: sem.dateFin } })}
                       />
-                      <Bouton taille="sm" variante="fantome" icone={<Trash2 size={13} />} aria-label={`Retirer ${sem.libelle}`} onClick={() => retirerSemestre(sem)} />
+                      <Bouton taille="sm" variante="fantome" icone={<Trash2 size={13} />} aria-label={`Retirer ${libelleDate(sem)}`} onClick={() => retirerSemestre(sem)} />
                     </div>
                   </li>
                 ))}
@@ -253,7 +279,7 @@ export default function PageCalendrierAcademique() {
         open={editionPeriode !== null}
         onClose={() => setEditionPeriode(null)}
         title={editionPeriode?.type === "annee" ? (editionPeriode.id ? "Modifier l'année académique" : "Nouvelle année académique") : editionPeriode?.id ? "Modifier les dates du semestre" : "Ajouter un semestre à l'année"}
-        description={editionPeriode?.type === "semestre" ? "Chaque semestre du catalogue (S1 à S10) a ses propres dates dans l'année." : undefined}
+        description={editionPeriode?.type === "semestre" ? "Chaque parcours a ses propres semestres (S1 à S10), chacun avec ses dates dans l'année. Un numéro choisi seul vaut pour tous les parcours qui ont ce semestre." : undefined}
       >
         {editionPeriode?.type === "annee" && (
           <div className="grid gap-4 sm:grid-cols-3">
@@ -269,7 +295,7 @@ export default function PageCalendrierAcademique() {
             {!editionPeriode.id && (
               <>
                 <p className="text-xs text-ink-muted sm:col-span-3">
-                  Facultatif : les dates des semestres impairs (S1, S3, S5, S7, S9) et pairs (S2, S4, S6, S8, S10). Chaque semestre reste modifiable ensuite.
+                  Facultatif : les dates des semestres impairs (S1, S3, S5, S7, S9) et pairs (S2, S4, S6, S8, S10), pour tous les parcours. Chaque semestre reste modifiable ensuite.
                 </p>
                 <FormField label="Impairs, du">
                   <input type="date" className={inputClasses} value={editionPeriode.valeurs.impairsDu} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, impairsDu: e.target.value } })} />
@@ -293,12 +319,12 @@ export default function PageCalendrierAcademique() {
             <div className="sm:col-span-2">
               <FormField label="Semestre">
                 {editionPeriode.id ? (
-                  <p className="text-sm font-semibold text-ink">{libelleNumero(catalogue.find((c) => c.id === editionPeriode.valeurs.semestreId)?.numero ?? 0)}</p>
+                  <p className="text-sm font-semibold text-ink">{editionPeriode.libelle ?? ""}</p>
                 ) : (
                   <Select
-                    value={editionPeriode.valeurs.semestreId}
-                    onChange={(v) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, semestreId: v } })}
-                    options={nonOuverts.map((c) => ({ value: c.id, label: `${libelleNumero(c.numero)} (${c.type === "pair" ? "pair" : "impair"})` }))}
+                    value={editionPeriode.valeurs.choix}
+                    onChange={(v) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, choix: v } })}
+                    options={optionsAjout}
                   />
                 )}
               </FormField>

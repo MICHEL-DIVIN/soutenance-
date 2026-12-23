@@ -31,7 +31,8 @@ function ajouterHeures(heure: string, h: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
-type Formulaire = { id?: string; statut?: string; ueId: string; salleId: string; jour: Jour; heureDebut: string; heureFin: string };
+/** Pas de salle : toutes les séances d'une classe ont lieu dans la salle de la classe. */
+type Formulaire = { id?: string; statut?: string; ueId: string; jour: Jour; heureDebut: string; heureFin: string };
 
 /** Planifier puis publier l'emploi du temps. Le semestre d'un créneau se lit dans l'UE de son ECUE ; publier un
  * semestre de l'année génère les séances de tous ses créneaux, entre les dates de ce semestre. */
@@ -60,8 +61,10 @@ export default function PageEmploiDuTempsDirection() {
   const classeId = classeChoisie || referentiel?.classes[0]?.id || "";
   const classeActuelle = referentiel?.classes.find((c) => c.id === classeId);
   const anneeId = anneeChoisie || referentiel?.anneeCouranteId || referentiel?.annees[0]?.id || "";
-  // Les deux semestres du niveau de la classe (S5 et S6 pour une Licence 3). Par défaut, celui qui est en cours.
-  const semestresClasse = referentiel && classeActuelle ? semestresDuNiveau(referentiel, classeActuelle.niveauId) : [];
+  // Les deux semestres du parcours de la classe à son niveau (S5 et S6 pour une Licence 3). Par défaut, celui qui
+  // est en cours.
+  const semestresClasse = referentiel && classeActuelle ? semestresDuNiveau(referentiel, classeActuelle.niveauId, classeActuelle.parcoursId) : [];
+  const salleClasse = referentiel?.salles.find((s) => s.id === classeActuelle?.salleId);
   const aujourdhui = referentiel?.aujourdhui ?? "";
   const enCoursId = referentiel
     ? semestresClasse.find((s) => {
@@ -84,15 +87,21 @@ export default function PageEmploiDuTempsDirection() {
       (c) => !c.valableAu || !liste.some((x) => x.id !== c.id && x.classeId === c.classeId && x.jour === c.jour && x.heureDebut === c.heureDebut && x.ueId === c.ueId && !!x.valableDu && x.valableDu > c.valableAu!)
     );
   }, [creneaux, referentiel, anneeId]);
-  const semestreDuCreneau = (c: CreneauVue) => c.semestreId ?? (referentiel ? semestreDeEcue(referentiel, referentiel.ues.find((u) => u.id === c.ueId))?.id : undefined);
-  const duSemestre = deLAnnee.filter((c) => semestreDuCreneau(c) === semestreId);
+  // Semestres d'un créneau : ceux de l'UE de son ECUE au niveau de sa classe (une UE peut en couvrir plusieurs).
+  const semestresDuCreneau = (c: CreneauVue): string[] => {
+    if (c.semestreIds?.length) return c.semestreIds;
+    if (c.semestreId) return [c.semestreId];
+    const premier = referentiel ? semestreDeEcue(referentiel, referentiel.ues.find((u) => u.id === c.ueId))?.id : undefined;
+    return premier ? [premier] : [];
+  };
+  const duSemestre = deLAnnee.filter((c) => semestresDuCreneau(c).includes(semestreId));
   // Chevauchements possibles avec tous les semestres de l'année dont les dates recoupent celles du semestre affiché
   // (S1, S3 et S5 tournent en même temps) : un enseignant ou une salle ne se dédouble pas.
   const simultanes =
     referentiel && semestreAnnee
       ? new Set(semestresDates(referentiel, anneeId).filter((s) => s.dateDebut <= semestreAnnee.dateFin && semestreAnnee.dateDebut <= s.dateFin).map((s) => s.semestreId))
       : new Set<string>([semestreId]);
-  const enMemeTemps = deLAnnee.filter((c) => simultanes.has(semestreDuCreneau(c) ?? ""));
+  const enMemeTemps = deLAnnee.filter((c) => semestresDuCreneau(c).some((id) => simultanes.has(id)));
   const deLaClasse = duSemestre.filter((c) => c.classeId === classeId);
   const teintesParUe = attribuerTeintes(deLaClasse.map((c) => c.ue.code));
   const brouillons = duSemestre.filter((c) => c.statut === "brouillon");
@@ -106,7 +115,7 @@ export default function PageEmploiDuTempsDirection() {
     .filter((u) => {
       if (u.id === formulaire?.ueId) return true;
       const unite = uniteDe(referentiel, u);
-      return unite?.anneeId === anneeId && unite.semestreId === semestreId && unite.parcoursId === classeActuelle?.parcoursId;
+      return unite?.anneeId === anneeId && unite.semestreIds.includes(semestreId) && unite.parcoursId === classeActuelle?.parcoursId;
     })
     .sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   const titulaire = referentiel.enseignants.find((e) => e.id === ue?.titulaireId);
@@ -120,7 +129,7 @@ export default function PageEmploiDuTempsDirection() {
         c.id !== formulaire.id &&
         c.jour === formulaire.jour &&
         chevauche(c.heureDebut, c.heureFin, formulaire.heureDebut, formulaire.heureFin) &&
-        (c.enseignantId === titulaire?.id || c.salleId === formulaire.salleId || c.classeId === classeId)
+        (c.enseignantId === titulaire?.id || (!!classeActuelle?.salleId && c.salleId === classeActuelle.salleId) || c.classeId === classeId)
     );
 
   const enregistrer = async () => {
@@ -188,7 +197,7 @@ export default function PageEmploiDuTempsDirection() {
         description="Les créneaux sont saisis au brouillon, invisibles des étudiants et des enseignants, puis publiés en une fois : la publication génère les séances de chaque semaine du semestre."
         actions={
           <>
-            <Bouton variante="secondaire" icone={<CalendarPlus size={15} />} onClick={() => setFormulaire({ ueId: "", salleId: referentiel.salles[0]?.id ?? "", jour: "lundi", heureDebut: "08:00", heureFin: "10:00" })}>
+            <Bouton variante="secondaire" icone={<CalendarPlus size={15} />} onClick={() => setFormulaire({ ueId: "", jour: "lundi", heureDebut: "08:00", heureFin: "10:00" })}>
               Nouveau créneau
             </Bouton>
             <Bouton icone={<Send size={15} />} disabled={brouillons.length === 0 || !semestreAnnee} onClick={() => setPublication(true)}>
@@ -253,7 +262,7 @@ export default function PageEmploiDuTempsDirection() {
               style,
               onClick: () => {
                 setErreurFormulaire(null);
-                setFormulaire({ id: c.id, statut: c.statut, ueId: c.ueId, salleId: c.salleId, jour: c.jour, heureDebut: c.heureDebut, heureFin: c.heureFin });
+                setFormulaire({ id: c.id, statut: c.statut, ueId: c.ueId, jour: c.jour, heureDebut: c.heureDebut, heureFin: c.heureFin });
               },
               contenu: (
                 <>
@@ -276,7 +285,7 @@ export default function PageEmploiDuTempsDirection() {
           })}
           onCliquerVide={(jour, heure) => {
             setErreurFormulaire(null);
-            setFormulaire({ ueId: "", salleId: referentiel.salles[0]?.id ?? "", jour: jour as Jour, heureDebut: heure, heureFin: ajouterHeures(heure, 2) });
+            setFormulaire({ ueId: "", jour: jour as Jour, heureDebut: heure, heureFin: ajouterHeures(heure, 2) });
           }}
         />
       )}
@@ -324,9 +333,9 @@ export default function PageEmploiDuTempsDirection() {
                 <input type="time" className={inputClasses} value={formulaire.heureFin} onChange={(e) => setFormulaire({ ...formulaire, heureFin: e.target.value })} />
               </FormField>
             </div>
-            <FormField label="Salle">
-              <Select value={formulaire.salleId} onChange={(v) => setFormulaire({ ...formulaire, salleId: v })} options={referentiel.salles.map((s) => ({ value: s.id, label: `${s.nom} (${s.capacite} places, ${s.batiment})` }))} />
-            </FormField>
+            <p className="-mt-1 text-xs text-ink-muted">
+              Salle de la classe : <span className="font-medium text-ink">{salleClasse ? `${salleClasse.nom} (${salleClasse.capacite} places, ${salleClasse.batiment})` : "non attribuée"}</span>
+            </p>
             {conflitLocal && <Alerte ton="warning">Chevauchement probable avec {conflitLocal.ue.nom} ({conflitLocal.classe.nom}) le {conflitLocal.jour} {conflitLocal.heureDebut}-{conflitLocal.heureFin}.</Alerte>}
             <div className="flex items-center justify-between">
               {formulaire.statut && <Badge tone={formulaire.statut === "publie" ? "success" : "warning"}>{formulaire.statut === "publie" ? "Publié" : "Brouillon"}</Badge>}
@@ -350,7 +359,7 @@ export default function PageEmploiDuTempsDirection() {
 
       <Modal open={publication} onClose={() => setPublication(false)} title={`Publier ${libelleSemestre} ?`}>
         <p className="text-sm text-ink">
-          {brouillons.length} créneau(x) au brouillon de {libelleSemestre}, toutes classes confondues, deviendront visibles des étudiants et des enseignants. Les séances seront générées pour
+          {brouillons.length} créneau(x) au brouillon de {libelleSemestre} de ce parcours, toutes classes confondues, deviendront visibles des étudiants et des enseignants. Les séances seront générées pour
           chaque semaine{semestreAnnee ? `, du ${formatDateCourte(semestreAnnee.dateDebut)} au ${formatDateCourte(semestreAnnee.dateFin)}` : ""}.
         </p>
         <ModalFooter>

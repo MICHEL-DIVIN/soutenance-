@@ -17,7 +17,7 @@ import { fontFamily } from "@/theme/typography";
  * CU2 - Rédiger (ou corriger après contestation) la fiche de cours d'une séance effectuée. Le délégué coche les
  * contenus notionnels de l'ECUE traités pendant la séance et complète par un texte libre ; le serveur enregistre une
  * ligne « • <titre> » par contenu coché, suivie du texte. La fiche part à la signature de l'enseignant qui a fait la
- * séance (le remplaçant s'il y en a un).
+ * séance, celui du créneau.
  */
 export default function FicheScreen() {
   const { seanceId } = useLocalSearchParams<{ seanceId: string }>();
@@ -59,7 +59,7 @@ export default function FicheScreen() {
 
   if (!seance || !referentiel) return <Ecran><Chargement /></Ecran>;
 
-  const signataire = seance.remplacant ?? seance.enseignant;
+  const signataire = seance.enseignant;
 
   return (
     <Ecran bas={40}>

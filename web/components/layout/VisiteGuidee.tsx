@@ -44,7 +44,7 @@ const AIDE_PAGE: Record<string, string> = {
   "/direction/ues": "Les UE d'un parcours et d'un semestre, les ECUE qu'elles regroupent, leurs contenus notionnels et l'enseignant titulaire de chaque ECUE.",
   "/direction/calendrier-academique": "L'année académique et les dates de ses semestres S1 à S10.",
   "/direction/emploi-du-temps": "Construire l'emploi du temps de chaque classe au brouillon, puis le publier en une fois.",
-  "/direction/seances": "Agir sur une séance précise : l'annuler, changer de salle ou désigner un remplaçant.",
+  "/direction/seances": "Agir sur une séance précise : l'annuler si elle ne peut pas avoir lieu.",
   "/direction/enseignants": "Les enseignants : ECUE assurés, charge horaire et disponibilités. Leurs comptes sont créés par l'administrateur.",
 };
 

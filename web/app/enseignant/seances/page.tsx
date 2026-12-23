@@ -107,7 +107,7 @@ function MesClasses({ classes, moi }: { classes: Classe[]; moi?: string }) {
   const { donnees: seances, erreur, nature, recharger } = useDonnees<SeanceVue[]>(`seances?du=${aujourdhui}&au=${ajouterJours(aujourdhui, HORIZON_JOURS)}`, 30_000);
   const { demarrer, enCours } = useDemarrage();
 
-  // Séances que l'enseignant assure lui-même (pas celles confiées à un remplaçant), encore à faire.
+  // Séances que l'enseignant assure (celles de ses créneaux), encore à faire.
   const aFaire = (seances ?? []).filter((s) => (!moi || s.enseignant.id === moi) && (s.statut === "en_cours" || (s.statut === "prevue" && !s.nonAssuree)));
   const maintenant = aFaire.find((s) => s.statut === "en_cours") ?? aFaire.find((s) => peutDemarrer(s));
   const duJour = (seances ?? []).filter((s) => s.date === aujourdhui && s.statut !== "annulee").length;
@@ -281,7 +281,6 @@ function TableauClasse({ classe, moi, ueInitiale }: { classe: Classe; moi?: stri
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink-muted">
                       <span className="inline-flex items-center gap-1">
                         <MapPin size={13} aria-hidden /> {s.salle.nom}
-                        {s.salle.exceptionnelle && " (exceptionnelle)"}
                       </span>
                       {s.statut === "effectuee" && (
                         <span className="tabular">
@@ -289,7 +288,6 @@ function TableauClasse({ classe, moi, ueInitiale }: { classe: Classe; moi?: stri
                         </span>
                       )}
                     </p>
-                    {s.remplacant && <p className="mt-1 text-xs font-medium text-warning">{assureeParAutre ? `Assurée par ${s.remplacant.nom} (remplacement)` : `Vous remplacez ${s.titulaire.nom}`}</p>}
                   </div>
                   {!assureeParAutre && (
                     <div className="flex shrink-0 items-center gap-2">

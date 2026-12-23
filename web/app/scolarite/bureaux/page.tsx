@@ -15,13 +15,14 @@ import { detailClasse } from "@/lib/lmd";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 /** CU7 - Désigner le bureau de classe : enregistrer une élection, en conservant l'historique des mandats. L'élu est
- * choisi parmi les étudiants inscrits : son inscription (année et classe) porte le mandat. */
+ * choisi parmi les étudiants inscrits ; le mandat est rattaché à l'étudiant, et son inscription de l'année de
+ * l'élection en donne la classe. */
 export default function PageBureaux() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
   const { donnees: mandats, erreur, nature, recharger } = useDonnees<MandatVue[]>("bureaux");
   const [classeElection, setClasseElection] = useState<string | null>(null);
-  const [inscriptionId, setInscriptionId] = useState("");
+  const [etudiantId, setEtudiantId] = useState("");
   const [role, setRole] = useState<RoleBureau>("delegue");
   const [dateElection, setDateElection] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -36,10 +37,10 @@ export default function PageBureaux() {
     }
     setEnCours(true);
     try {
-      await api("bureaux", { methode: "POST", corps: { inscriptionId, role, dateElection: dateElection || referentiel.aujourdhui } });
+      await api("bureaux", { methode: "POST", corps: { etudiantId, role, dateElection: dateElection || referentiel.aujourdhui } });
       notifier("Élection enregistrée. Le nouvel élu dispose des droits du délégué ; l'historique est conservé.");
       setClasseElection(null);
-      setInscriptionId("");
+      setEtudiantId("");
       await recharger();
     } catch (e) {
       notifier(messageErreur(e), "danger");
@@ -65,7 +66,7 @@ export default function PageBureaux() {
                   <p className="font-semibold text-ink">{classe.nom}</p>
                   <p className="text-xs text-ink-muted">{referentiel ? detailClasse(referentiel, classe) : ""}</p>
                 </div>
-                <Bouton taille="sm" variante="secondaire" icone={<Vote size={13} />} onClick={() => { setInscriptionId(""); setClasseElection(classe.id); }}>
+                <Bouton taille="sm" variante="secondaire" icone={<Vote size={13} />} onClick={() => { setEtudiantId(""); setClasseElection(classe.id); }}>
                   Élection
                 </Bouton>
               </div>
@@ -107,12 +108,12 @@ export default function PageBureaux() {
           </FormField>
           <FormField label="Étudiant élu (inscription active dans la classe)">
             <Select
-              value={inscriptionId}
-              onChange={setInscriptionId}
+              value={etudiantId}
+              onChange={setEtudiantId}
               placeholder={inscrits ? "Choisir un étudiant" : "Chargement…"}
               options={(inscrits ?? [])
                 .filter((e) => e.inscription && e.inscription.classeId === classeElection && (e.inscription.statut === "actif" || e.inscription.statut === "redoublant"))
-                .map((e) => ({ value: e.inscription!.id, label: `${e.nom} ${e.prenom} (${e.matricule})` }))}
+                .map((e) => ({ value: e.id, label: `${e.nom} ${e.prenom} (${e.matricule})` }))}
             />
           </FormField>
           <FormField label="Date de l'élection">
@@ -123,7 +124,7 @@ export default function PageBureaux() {
           <Bouton variante="secondaire" onClick={() => setClasseElection(null)}>
             Annuler
           </Bouton>
-          <Bouton icone={<Users size={15} />} chargement={enCours} disabled={!inscriptionId} onClick={enregistrer}>
+          <Bouton icone={<Users size={15} />} chargement={enCours} disabled={!etudiantId} onClick={enregistrer}>
             Enregistrer
           </Bouton>
         </ModalFooter>

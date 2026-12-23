@@ -34,7 +34,7 @@ export default function MesClassesScreen() {
 
   if (!profil) return null;
 
-  // Séances que l'enseignant assure lui-même (pas celles confiées à un remplaçant), encore à faire.
+  // Séances que l'enseignant assure (celles de ses créneaux), encore à faire.
   const aFaire = (seances ?? [])
     .filter((s) => s.enseignant.id === profil.id && estAFaire(s))
     .sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut));

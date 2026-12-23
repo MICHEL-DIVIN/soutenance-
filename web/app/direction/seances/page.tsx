@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Ban, CalendarClock, CalendarX2, DoorOpen, FilterX, UserRoundCog } from "lucide-react";
+import { Ban, CalendarClock, CalendarX2, FilterX } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Alerte, BadgeSeance, Bouton, Chargement, EtatVide, PageHeader, useToast } from "@/components/ui/Kit";
-import { FormField, Modal, ModalFooter } from "@/components/ui/Modal";
+import { Modal, ModalFooter } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { NavigationSemaine } from "@/components/seances/GrilleEmploiDuTemps";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
-import type { EnseignantRef, SeanceVue } from "@/lib/api-types";
+import type { SeanceVue } from "@/lib/api-types";
 import { ajouterJours, dateISO, formatDateLongue, lundiDe } from "@/lib/dates";
 import { BarreFiltres, LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { ChampRecherche } from "@/components/ui/ChampRecherche";
@@ -28,13 +28,10 @@ const correspondStatut = (s: SeanceVue, statut: string) =>
 
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
-type Action =
-  | { type: "annulation"; seance: SeanceVue }
-  | { type: "salle"; seance: SeanceVue; salleId: string }
-  | { type: "remplacant"; seance: SeanceVue; enseignantId: string };
+type Action = { type: "annulation"; seance: SeanceVue };
 
-/** Séance exceptionnelle (annulation, salle) ; enseignant remplaçant. Le report n'existe plus : une séance
- * empêchée est annulée, ou assurée par un remplaçant. */
+/** Séance exceptionnelle : annulation. La séance a lieu dans la salle de sa classe et l'assure l'enseignant de son
+ * créneau ; il n'y a ni changement de salle ni remplaçant de séance. Une séance empêchée est annulée. */
 export default function PageSeancesDirection() {
   const notifier = useToast();
   const { referentiel } = useReferentiel();
@@ -55,7 +52,6 @@ export default function PageSeancesDirection() {
   const bornes = periode === "30j" ? { du: ajouterJours(dateISO(), -30), au: dateISO() } : { du: lundi, au: ajouterJours(lundi, 6) };
   const query = new URLSearchParams({ ...bornes, perimetre: "etablissement", ...(classeId && { classeId }), ...(enseignantId && { enseignantId }) });
   const { donnees: seances, erreur: erreurChargement, nature: natureChargement, recharger } = useDonnees<SeanceVue[]>(`seances?${query}`);
-  const { donnees: remplacants } = useDonnees<(EnseignantRef & { disponible: boolean })[]>(action?.type === "remplacant" ? `seances/${action.seance.id}/remplacants` : null);
 
   const ouvrir = (a: Action) => {
     setErreur(null);
@@ -68,10 +64,8 @@ export default function PageSeancesDirection() {
     setEnCours(true);
     try {
       const { seance } = action;
-      if (action.type === "annulation") await api(`seances/${seance.id}/annulation`, { methode: "POST" });
-      if (action.type === "salle") await api(`seances/${seance.id}/salle`, { methode: "POST", corps: { salleId: action.salleId } });
-      if (action.type === "remplacant") await api(`seances/${seance.id}/remplacant`, { methode: "POST", corps: { enseignantId: action.enseignantId || null } });
-      notifier({ annulation: "Séance annulée.", salle: "Salle modifiée pour cette séance.", remplacant: "Remplacement enregistré, créneau d'origine inchangé." }[action.type]);
+      await api(`seances/${seance.id}/annulation`, { methode: "POST" });
+      notifier("Séance annulée.");
       setAction(null);
       await recharger();
     } catch (e) {
@@ -82,11 +76,10 @@ export default function PageSeancesDirection() {
   };
 
   if (!referentiel) return <Chargement />;
-  const salles = referentiel.salles.map((s) => ({ value: s.id, label: `${s.nom} (${s.capacite} places)` }));
   // Classe et enseignant filtrent côté serveur ; parcours/niveau (sans classe choisie), statut et recherche ici.
   const { retientId, actif: filtreDeClasse } = classesFiltrees(referentiel, classe);
   const visibles = (seances ?? []).filter(
-    (s) => retientId(s.classe.id) && correspondStatut(s, statut) && correspond(q, s.ue.nom, s.ue.code, s.salle.nom, s.enseignant.nom, s.titulaire.nom, s.remplacant?.nom)
+    (s) => retientId(s.classe.id) && correspondStatut(s, statut) && correspond(q, s.ue.nom, s.ue.code, s.salle?.nom, s.enseignant.nom)
   );
   const filtresActifs = Boolean(filtreDeClasse || enseignantId || statut || q || periode !== "semaine");
   const reinitialiser = () => {
@@ -102,7 +95,7 @@ export default function PageSeancesDirection() {
     <div>
       <PageHeader
         titre="Séances"
-        description="Traiter une séance précise sans toucher au créneau récurrent : annulation, changement de salle exceptionnel ou désignation d'un remplaçant."
+        description="Traiter une séance précise sans toucher au créneau récurrent : une séance empêchée est annulée. Chaque séance a lieu dans la salle de sa classe, avec l'enseignant du créneau."
         actions={periode === "semaine" ? <NavigationSemaine lundi={lundi} onChange={setLundi} /> : undefined}
       />
       <BarreFiltres>
@@ -168,19 +161,12 @@ export default function PageSeancesDirection() {
                     {s.ue.nom} <span className="font-normal text-ink-muted">- {s.classe.nom}</span>
                   </p>
                   <p className="text-xs text-ink-muted">
-                    {s.salle.nom}
-                    {s.salle.exceptionnelle && " (exceptionnelle)"} · {s.remplacant ? `${s.remplacant.nom}, remplace ${s.titulaire.nom}` : s.enseignant.nom}
+                    {s.salle?.nom ?? "Salle à attribuer"} · {s.enseignant.nom}
                   </p>
                 </div>
                 <BadgeSeance statut={s.statut} nonAssuree={s.nonAssuree} />
                 {s.statut === "prevue" && !s.nonAssuree && (
                   <div className="flex flex-wrap gap-1.5">
-                    <Bouton taille="sm" variante="fantome" icone={<UserRoundCog size={13} />} onClick={() => ouvrir({ type: "remplacant", seance: s, enseignantId: s.remplacant?.id ?? "" })}>
-                      Remplaçant
-                    </Bouton>
-                    <Bouton taille="sm" variante="fantome" icone={<DoorOpen size={13} />} onClick={() => ouvrir({ type: "salle", seance: s, salleId: s.salle.id })}>
-                      Salle
-                    </Bouton>
                     <Bouton taille="sm" variante="fantome" icone={<Ban size={13} />} className="text-danger" onClick={() => ouvrir({ type: "annulation", seance: s })}>
                       Annuler
                     </Bouton>
@@ -195,36 +181,18 @@ export default function PageSeancesDirection() {
       <Modal
         open={action !== null}
         onClose={() => setAction(null)}
-        title={action ? { annulation: "Annuler la séance", salle: "Changer de salle", remplacant: "Affecter un remplaçant" }[action.type] : ""}
+        title={action ? "Annuler la séance" : ""}
         description={action ? `${action.seance.ue.nom} · ${action.seance.classe.nom} · ${formatDateLongue(action.seance.date)}, ${action.seance.heureDebut}–${action.seance.heureFin}` : undefined}
       >
         <div className="flex flex-col gap-4">
           {erreur && <Alerte>{erreur}</Alerte>}
           {action?.type === "annulation" && <p className="text-sm text-ink">La séance passera au statut « annulée » : elle ne produira ni pointage ni absence, et l&apos;emploi du temps consulté sera mis à jour.</p>}
-          {action?.type === "salle" && (
-            <FormField label="Salle exceptionnelle">
-              <Select value={action.salleId} onChange={(v) => setAction({ ...action, salleId: v })} options={salles} />
-            </FormField>
-          )}
-          {action?.type === "remplacant" && (
-            <FormField label={`Remplaçant de ${action.seance.titulaire.nom}`}>
-              <Select
-                value={action.enseignantId}
-                onChange={(v) => setAction({ ...action, enseignantId: v })}
-                placeholder={remplacants ? "Choisir un enseignant" : "Vérification des disponibilités…"}
-                options={[
-                  { value: "", label: "- Aucun (le titulaire assure la séance) -" },
-                  ...(remplacants ?? []).map((r) => ({ value: r.id, label: `${r.prenom} ${r.nom} - ${r.specialite}${r.disponible ? "" : " (indisponible)"}`, disabled: !r.disponible })),
-                ]}
-              />
-            </FormField>
-          )}
         </div>
         <ModalFooter>
           <Bouton variante="secondaire" onClick={() => setAction(null)}>
             Fermer
           </Bouton>
-          <Bouton variante={action?.type === "annulation" ? "danger" : "primaire"} chargement={enCours} onClick={confirmer}>
+          <Bouton variante="danger" chargement={enCours} onClick={confirmer}>
             Confirmer
           </Bouton>
         </ModalFooter>

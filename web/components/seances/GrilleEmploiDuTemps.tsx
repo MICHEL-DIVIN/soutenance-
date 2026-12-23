@@ -74,7 +74,6 @@ export function GrilleEmploiDuTemps({
           </div>
           <p className="tabular truncate text-[10px] leading-tight text-ink-muted">{s.heureDebut}–{s.heureFin}</p>
           <p className="truncate text-[10px] leading-tight text-ink-muted">{perspective === "enseignant" ? s.classe.nom : s.enseignant.nom} · {s.salle.nom}</p>
-          {s.remplacant && <p className="truncate text-[10px] font-medium leading-tight text-warning">Remplacement : {s.remplacant.nom}</p>}
         </>
       ),
     };

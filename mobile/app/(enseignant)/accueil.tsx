@@ -51,7 +51,7 @@ export default function AccueilEnseignant() {
   const debutPeriode = referentiel ? debutPeriodeTousNiveaux(referentiel) : undefined;
   const { donnees: effectuees, recharger: rechargerEffectuees } = useApi<SeanceVue[]>(debutPeriode ? `seances?du=${debutPeriode}&au=${aujourdhui}&statut=effectuee` : null);
 
-  // Séances réellement animées par l'enseignant (un remplaçant peut avoir pris la place du titulaire).
+  // Séances réellement animées par l'enseignant (celles de ses créneaux).
   const miennes = useMemo(
     () => (effectuees ?? []).filter((s) => s.enseignant.id === profil?.id && s.nbInscrits > 0).sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut)),
     [effectuees, profil?.id]

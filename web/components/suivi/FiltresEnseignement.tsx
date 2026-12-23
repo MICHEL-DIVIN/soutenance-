@@ -16,7 +16,7 @@ export function FiltresEnseignement({ filtres: f }: { filtres: Etat }) {
   if (!f.ues || f.ues.length === 0) return null;
   return (
     <>
-      <div className="min-w-[190px] flex-1 sm:flex-none"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="pill" value={f.ueId} onChange={f.setUE} placeholder="Choisir un ECUE" options={[...(f.ueObligatoire ? [] : [{ value: "", label: "Tous les ECUE" }]), ...f.optionsUE.map((m) => ({ value: m.ue.id, label: `${libelleUeParId(referentiel, m.ue.id, m.ue.nom)}${m.titulaire ? "" : " (remplacement)"}` }))]} /></div>
+      <div className="min-w-[190px] flex-1 sm:flex-none"><LibelleFiltre>Unité d’enseignement</LibelleFiltre><Select className="w-full" variant="pill" value={f.ueId} onChange={f.setUE} placeholder="Choisir un ECUE" options={[...(f.ueObligatoire ? [] : [{ value: "", label: "Tous les ECUE" }]), ...f.optionsUE.map((m) => ({ value: m.ue.id, label: `${libelleUeParId(referentiel, m.ue.id, m.ue.nom)}${m.titulaire ? "" : " (non titulaire)"}` }))]} /></div>
       <div className="min-w-[170px] flex-1 sm:flex-none"><LibelleFiltre>Classe</LibelleFiltre><Select className="w-full" variant="pill" value={f.classeId} onChange={f.setClasse} options={[{ value: "", label: "Toutes les classes" }, ...f.optionsClasses.map((c) => ({ value: c.id, label: c.nom }))]} /></div>
     </>
   );

@@ -155,16 +155,12 @@ export default function EmploiDuTempsEtudiant() {
                             ) : null}
                           </View>
                           <Text style={[styles.cardTitle, annulee && styles.titreBarre]}>{seance.ue.nom}</Text>
-                          {(annulee || seance.remplacant) && (
-                            <Text style={styles.warn}>
-                              {annulee ? "Séance annulée : aucun pointage" : `Remplacement : ${seance.remplacant!.nom}`}
-                            </Text>
-                          )}
+                          {annulee && <Text style={styles.warn}>Séance annulée : aucun pointage</Text>}
                           <View style={styles.metaRow}>
                             <Meta icon="time-outline" text={`${seance.heureDebut} - ${seance.heureFin}`} />
                             <Meta icon="location-outline" text={seance.salle.nom} />
                           </View>
-                          <Meta icon="person-outline" text={seance.remplacant?.nom ?? seance.enseignant.nom} />
+                          <Meta icon="person-outline" text={seance.enseignant.nom} />
                           {ongoing && !scanned && (
                             <Pressable onPress={() => router.push("/(etudiant)/scanner")} style={({ pressed }) => [styles.scanBtn, pressed && { opacity: 0.9 }]}>
                               <Ionicons name="qr-code-outline" size={17} color={colors.white} />
@@ -185,7 +181,7 @@ export default function EmploiDuTempsEtudiant() {
           seance={detail?.seance ?? null}
           ancre={detail?.ancre}
           onClose={() => setDetail(null)}
-          qui={(x) => ({ icone: "person-outline", texte: x.remplacant?.nom ?? x.enseignant.nom })}
+          qui={(x) => ({ icone: "person-outline", texte: x.enseignant.nom })}
           action={(x) =>
             x.statut === "en_cours" && !(presences ?? []).some((pr) => pr.seance.id === x.id && pr.statut === "present")
               ? {

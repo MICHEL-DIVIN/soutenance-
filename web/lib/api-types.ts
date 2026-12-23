@@ -39,7 +39,7 @@ export type Referentiel = {
   parcours: Parcours[];
   /** Catalogue fixe : Licence 1 à Master 2. */
   niveaux: Niveau[];
-  /** Catalogue fixe : S1 à S10. Les dates sont dans `annees[].semestres`. */
+  /** Semestres de tous les parcours (filtrer par `parcoursId` et `numero`). Les dates sont dans `annees[].semestres`. */
   semestres: Semestre[];
   annees: AnneeReferentiel[];
   classes: Classe[];
@@ -67,10 +67,10 @@ export type SeanceVue = {
   nonAssuree?: boolean;
   ue: { id: string; code: string; nom: string };
   classe: { id: string; nom: string };
-  salle: { id: string; nom: string; exceptionnelle: boolean };
+  /** Salle de la classe. */
+  salle: { id: string; nom: string };
   enseignant: { id: string; nom: string };
   titulaire: { id: string; nom: string };
-  remplacant: { id: string; nom: string } | null;
   horodatageDemarrage: string | null;
   horodatageCloture: string | null;
   clotureAutomatique: boolean;
@@ -80,10 +80,13 @@ export type SeanceVue = {
   nbAbsents: number;
 };
 
-/** `anneeId` et `semestreId` (catalogue) sont lus dans l'UE de l'ECUE du créneau. */
+/** `anneeId` et `semestreIds` sont lus dans l'UE de l'ECUE du créneau (ses semestres du niveau de la classe ;
+ * `semestreId` : le premier). `salleId` et `salle` sont ceux de la classe. */
 export type CreneauVue = EmploiDuTemps & {
   anneeId?: string;
   semestreId?: string;
+  semestreIds?: string[];
+  salleId: string;
   ue: { id: string; code: string; nom: string; uniteId?: string };
   classe: { id: string; nom: string };
   salle: { id: string; nom: string; capacite: number };
@@ -157,7 +160,7 @@ export type FicheVue = {
   seance: SeanceVue;
   /** Délégué qui a rédigé la fiche, et son mandat de bureau de classe (`mandatId`). */
   redacteur: { id: string; nom: string; role?: string; mandatId?: string };
-  /** Enseignant qui a fait la séance : le remplaçant s’il y en a un, sinon l’enseignant du créneau. */
+  /** Enseignant qui a fait la séance : l’enseignant du créneau. */
   signataire: { id: string; nom: string };
   contenuTraite: string;
   remarques: string;
@@ -235,7 +238,7 @@ export type LigneAvancement = {
 
 export type ChargeEnseignant = {
   enseignant: EnseignantRef;
-  ues: { id: string; code: string; nom: string; volumeHoraire: number; uniteId: string; semestreId: string | null; numeroSemestre: number | null }[];
+  ues: { id: string; code: string; nom: string; volumeHoraire: number; uniteId: string; semestreIds?: string[]; semestreId: string | null; numeroSemestre: number | null }[];
   volumePrevu: number;
   heuresHebdo: number;
   heuresHebdoProvisoires: number;
@@ -275,9 +278,11 @@ export type AssiduiteEtudiant = {
   totaux: { seances: number; presents: number; absents: number; justifiees: number; enAttente: number; taux: number };
 };
 
-/** Mandat d’un élu : son inscription (`inscriptionId`) donne l’étudiant, l’année et la classe. */
+/** Mandat d’un élu, rattaché à l’étudiant (`etudiantId`) ; `inscriptionId`, `classeId` et `anneeId` sont déduits
+ * de son inscription de l’année de l’élection. */
 export type MandatVue = {
   id: string;
+  etudiantId: string;
   inscriptionId: string;
   classeId: string;
   anneeId: string;

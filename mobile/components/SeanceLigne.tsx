@@ -27,7 +27,7 @@ export function SeanceLigne({
   demarrageEnCours = false,
 }: {
   seance: SeanceVue;
-  /** Identifiant de l'enseignant connecté : une séance assurée par un remplaçant n'est plus la sienne. */
+  /** Identifiant de l'enseignant connecté : une séance d'un créneau confié à un autre enseignant n'est plus la sienne. */
   moi: string;
   onOuvrir: (s: SeanceVue) => void;
   onDemarrer?: (s: SeanceVue) => void;
@@ -66,10 +66,8 @@ export function SeanceLigne({
 
           <View style={styles.metas}>
             <Meta icone="people-outline" texte={s.classe.nom} />
-            <Meta icone="location-outline" texte={`${s.salle.nom}${s.salle.exceptionnelle ? " (exceptionnelle)" : ""}`} />
+            <Meta icone="location-outline" texte={s.salle.nom} />
           </View>
-
-          {s.remplacant && <Text style={styles.alerte}>{assureeParAutre ? `Assurée par ${s.remplacant.nom}` : `Vous remplacez ${s.titulaire.nom}`}</Text>}
 
           {effectuee && taux !== null && (
             <View style={styles.presence}>
@@ -124,7 +122,6 @@ const styles = StyleSheet.create({
   metas: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 4 },
   meta: { flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 },
   metaTexte: { flexShrink: 1, fontFamily: fontFamily.body, fontSize: 13, color: colors.inkSecondary },
-  alerte: { fontFamily: fontFamily.bodySemiBold, fontSize: 12.5, color: colors.warningInk },
   presence: { gap: 5, marginTop: 2 },
   presenceTete: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   presenceTexte: { fontFamily: fontFamily.bodyMedium, fontSize: 12.5, color: colors.inkSecondary },

@@ -25,7 +25,7 @@ export function VueEmploiDuTemps({ perspective, onSelection }: { perspective: "e
       <PageHeader
         titre="Emploi du temps"
         cas="CU5"
-        description={perspective === "etudiant" ? "Les cours publiés de votre classe, semaine par semaine." : "Vos créneaux publiés, y compris les séances où vous êtes désigné remplaçant."}
+        description={perspective === "etudiant" ? "Les cours publiés de votre classe, semaine par semaine." : "Vos créneaux publiés, semaine par semaine."}
         actions={<NavigationSemaine lundi={lundi} onChange={setLundi} />}
       />
       {perspective === "enseignant" && (

@@ -11,15 +11,15 @@ import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { useConfirmation } from "@/components/ui/Confirmation";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { ContenuNotionnel, UE, UniteEnseignement } from "@/lib/domain";
-import { libelleNumero, libelleSemestreCatalogue, semestreDuCatalogue } from "@/lib/lmd";
+import { libelleNumero, libelleSemestreCatalogue, libelleSemestresUnite, semestresDeUnite, semestresDuParcours } from "@/lib/lmd";
 
-type EditionUnite = { id?: string; code: string; nom: string; parcoursId: string; anneeId: string; semestreId: string };
+type EditionUnite = { id?: string; code: string; nom: string; parcoursId: string; anneeId: string; semestreIds: string[] };
 type EditionEcue = { id?: string; uniteId: string; code: string; nom: string; volumeHoraire: string; titulaireId: string };
 type EditionContenu = { id?: string; ecueId: string; titre: string; objectifPedagogique: string };
 
 /**
- * UE et ECUE. Une UE appartient à un parcours, une année et un seul semestre (RG3) ; elle regroupe des ECUE, qui se
- * déroulent dans le semestre de leur UE. Chaque ECUE reçoit un enseignant titulaire (condition de sa planification)
+ * UE et ECUE. Une UE appartient à un parcours, une année et un ou plusieurs semestres de ce parcours (RG3) ; elle
+ * regroupe des ECUE, qui se déroulent dans les semestres de leur UE. Chaque ECUE reçoit un enseignant titulaire (condition de sa planification)
  * et son programme, découpé en contenus notionnels ordonnés. Les ECUE gardent le nom technique `ues` (type `UE`).
  */
 export default function PageUEs() {
@@ -28,6 +28,7 @@ export default function PageUEs() {
   const { referentiel, rafraichir } = useReferentiel();
   const [anneeChoisie, setAnneeChoisie] = useState("");
   const [filtreParcours, setFiltreParcours] = useState("");
+  /** Numéro de semestre filtré (« 5 » pour S5), quel que soit le parcours ; vide : tous. */
   const [filtreSemestre, setFiltreSemestre] = useState("");
   const [ecueSelectionne, setEcueSelectionne] = useState<string | null>(null);
   const [editionUnite, setEditionUnite] = useState<EditionUnite | null>(null);
@@ -63,12 +64,9 @@ export default function PageUEs() {
     const p = referentiel.parcours.find((x) => x.id === id);
     return p ? `${nomFiliere(p.filiereId)} · ${p.nom}` : "-";
   };
-  const semestresTries = [...referentiel.semestres].sort((a, b) => a.numero - b.numero);
-  /** Semestres possibles pour une UE : ceux des niveaux couverts par son parcours. */
-  const semestresDuParcours = (parcoursId: string) => {
-    const p = referentiel.parcours.find((x) => x.id === parcoursId);
-    return semestresTries.filter((s) => !p || p.niveauIds.includes(s.niveauId));
-  };
+  /** Numéros de semestre proposés au filtre : ceux du parcours filtré, sinon ceux de tous les parcours. */
+  const numerosFiltre = [...new Set((filtreParcours ? semestresDuParcours(referentiel, filtreParcours) : referentiel.semestres).map((s) => s.numero))].sort((a, b) => a - b);
+  const premierNumero = (u: UniteEnseignement) => semestresDeUnite(referentiel, u)[0]?.numero ?? 99;
   const enseignants = referentiel.enseignants.map((e) => ({ value: e.id, label: `${e.prenom} ${e.nom} · ${e.specialite}` }));
   const nomTitulaire = (id: string | null) => {
     const e = id ? referentiel.enseignants.find((x) => x.id === id) : undefined;
@@ -76,8 +74,8 @@ export default function PageUEs() {
   };
 
   const unites = referentiel.unites
-    .filter((u) => u.anneeId === anneeId && (!filtreParcours || u.parcoursId === filtreParcours) && (!filtreSemestre || u.semestreId === filtreSemestre))
-    .sort((a, b) => (semestreDuCatalogue(referentiel, a.semestreId)?.numero ?? 99) - (semestreDuCatalogue(referentiel, b.semestreId)?.numero ?? 99) || a.code.localeCompare(b.code, "fr"));
+    .filter((u) => u.anneeId === anneeId && (!filtreParcours || u.parcoursId === filtreParcours) && (!filtreSemestre || semestresDeUnite(referentiel, u).some((s) => String(s.numero) === filtreSemestre)))
+    .sort((a, b) => premierNumero(a) - premierNumero(b) || a.code.localeCompare(b.code, "fr"));
   const ecuesDe = (u: UniteEnseignement) => referentiel.ues.filter((e) => e.uniteId === u.id).sort((a, b) => a.code.localeCompare(b.code, "fr"));
   const idsUnitesAnnee = new Set(referentiel.unites.filter((u) => u.anneeId === anneeId).map((u) => u.id));
   const sansTitulaire = referentiel.ues.filter((e) => idsUnitesAnnee.has(e.uniteId) && !e.titulaireId).length;
@@ -107,15 +105,16 @@ export default function PageUEs() {
 
   const nouvelleUnite = () => {
     const parcoursId = filtreParcours || parcoursTries[0]?.id || "";
-    const semestres = semestresDuParcours(parcoursId);
-    setEditionUnite({ code: "", nom: "", parcoursId, anneeId, semestreId: semestres.some((s) => s.id === filtreSemestre) ? filtreSemestre : (semestres[0]?.id ?? "") });
+    const semestres = semestresDuParcours(referentiel, parcoursId);
+    const choisi = semestres.find((s) => String(s.numero) === filtreSemestre) ?? semestres[0];
+    setEditionUnite({ code: "", nom: "", parcoursId, anneeId, semestreIds: choisi ? [choisi.id] : [] });
   };
 
   return (
     <div>
       <PageHeader
         titre="UE et ECUE"
-        description="Une UE appartient à un parcours, une année et un seul semestre ; elle regroupe un ou plusieurs ECUE, qui se déroulent dans le semestre de leur UE. Chaque ECUE reçoit un enseignant titulaire, condition de sa planification, et un programme découpé en contenus notionnels."
+        description="Une UE appartient à un parcours, une année et un ou plusieurs semestres de ce parcours ; elle regroupe un ou plusieurs ECUE, qui se déroulent dans les semestres de leur UE. Chaque ECUE reçoit un enseignant titulaire, condition de sa planification, et un programme découpé en contenus notionnels."
         actions={
           <Bouton icone={<Layers size={15} />} disabled={!anneeId || parcoursTries.length === 0} onClick={nouvelleUnite}>
             Nouvelle UE
@@ -148,21 +147,25 @@ export default function PageUEs() {
             variant="pill"
             value={filtreSemestre}
             onChange={setFiltreSemestre}
-            options={[{ value: "", label: "Tous les semestres" }, ...(filtreParcours ? semestresDuParcours(filtreParcours) : semestresTries).map((s) => ({ value: s.id, label: libelleSemestreCatalogue(referentiel, s) }))]}
+            options={[{ value: "", label: "Tous les semestres" }, ...numerosFiltre.map((n) => ({ value: String(n), label: libelleNumero(n) }))]}
           />
         </div>
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
-          {unites.length === 0 && <EtatVide icone={<Layers size={20} />} titre="Aucune UE pour ces critères" texte="Créez une UE : son parcours, son année et son semestre, puis ajoutez-lui ses ECUE." />}
+          {unites.length === 0 && <EtatVide icone={<Layers size={20} />} titre="Aucune UE pour ces critères" texte="Créez une UE : son parcours, son année et ses semestres, puis ajoutez-lui ses ECUE." />}
           {unites.map((unite) => {
-            const semestre = semestreDuCatalogue(referentiel, unite.semestreId);
+            const semestres = semestresDeUnite(referentiel, unite);
             const ecues = ecuesDe(unite);
             return (
               <Card key={unite.id} className="p-0">
                 <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
-                  {semestre && <span className="tabular rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">{libelleNumero(semestre.numero)}</span>}
+                  {semestres.map((s) => (
+                    <span key={s.id} className="tabular rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+                      {libelleNumero(s.numero)}
+                    </span>
+                  ))}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-ink">
                       {unite.code} · {unite.nom}
@@ -175,7 +178,7 @@ export default function PageUEs() {
                   <button
                     type="button"
                     aria-label={`Modifier l'UE ${unite.nom}`}
-                    onClick={() => setEditionUnite({ id: unite.id, code: unite.code, nom: unite.nom, parcoursId: unite.parcoursId, anneeId: unite.anneeId, semestreId: unite.semestreId })}
+                    onClick={() => setEditionUnite({ id: unite.id, code: unite.code, nom: unite.nom, parcoursId: unite.parcoursId, anneeId: unite.anneeId, semestreIds: [...unite.semestreIds] })}
                     className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink"
                   >
                     <Pencil size={14} />
@@ -278,7 +281,7 @@ export default function PageUEs() {
         </Card>
       </div>
 
-      <Modal open={editionUnite !== null} onClose={() => setEditionUnite(null)} title={editionUnite?.id ? "Modifier l'UE" : "Nouvelle UE"} description="Une UE est rattachée à un seul semestre ; ses ECUE s'y déroulent.">
+      <Modal open={editionUnite !== null} onClose={() => setEditionUnite(null)} title={editionUnite?.id ? "Modifier l'UE" : "Nouvelle UE"} description="Une UE se déroule sur un ou plusieurs semestres de son parcours ; ses ECUE s'y déroulent.">
         {editionUnite && (
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Code">
@@ -292,8 +295,11 @@ export default function PageUEs() {
                 <Select
                   value={editionUnite.parcoursId}
                   onChange={(v) => {
-                    const possibles = semestresDuParcours(v);
-                    setEditionUnite({ ...editionUnite, parcoursId: v, semestreId: possibles.some((s) => s.id === editionUnite.semestreId) ? editionUnite.semestreId : (possibles[0]?.id ?? "") });
+                    // Les semestres sont propres au parcours : on garde les mêmes numéros dans le nouveau parcours.
+                    const possibles = semestresDuParcours(referentiel, v);
+                    const numeros = new Set(editionUnite.semestreIds.map((id) => referentiel.semestres.find((s) => s.id === id)?.numero));
+                    const gardes = possibles.filter((s) => numeros.has(s.numero)).map((s) => s.id);
+                    setEditionUnite({ ...editionUnite, parcoursId: v, semestreIds: gardes.length ? gardes : possibles[0] ? [possibles[0].id] : [] });
                   }}
                   placeholder="Choisir le parcours"
                   options={parcoursTries.map((p) => ({ value: p.id, label: libelleParcours(p.id) }))}
@@ -303,15 +309,31 @@ export default function PageUEs() {
             <FormField label="Année">
               <Select value={editionUnite.anneeId} onChange={(v) => setEditionUnite({ ...editionUnite, anneeId: v })} options={annees.map((a) => ({ value: a.id, label: a.libelle }))} />
             </FormField>
-            <FormField label="Semestre">
-              <Select
-                value={editionUnite.semestreId}
-                onChange={(v) => setEditionUnite({ ...editionUnite, semestreId: v })}
-                placeholder="Choisir le semestre"
-                options={semestresDuParcours(editionUnite.parcoursId).map((s) => ({ value: s.id, label: libelleSemestreCatalogue(referentiel, s) }))}
-              />
-              <span className="mt-1 block text-xs text-ink-muted">Seuls les semestres des niveaux couverts par le parcours sont proposés.</span>
-            </FormField>
+            <div className="sm:col-span-2">
+              <FormField label="Semestres">
+                <div className="flex flex-wrap gap-2">
+                  {semestresDuParcours(referentiel, editionUnite.parcoursId).map((s) => {
+                    const coche = editionUnite.semestreIds.includes(s.id);
+                    return (
+                      <label key={s.id} className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${coche ? "border-accent bg-accent-soft text-accent" : "border-border text-ink"}`}>
+                        <input
+                          type="checkbox"
+                          className="accent-[var(--color-accent)]"
+                          checked={coche}
+                          onChange={() =>
+                            setEditionUnite({ ...editionUnite, semestreIds: coche ? editionUnite.semestreIds.filter((x) => x !== s.id) : [...editionUnite.semestreIds, s.id] })
+                          }
+                        />
+                        {libelleSemestreCatalogue(referentiel, s)}
+                      </label>
+                    );
+                  })}
+                </div>
+                <span className="mt-1 block text-xs text-ink-muted">
+                  Seuls les semestres du parcours sont proposés ; chacun doit être daté dans l&apos;année. Une UE déjà dans l&apos;emploi du temps ne change plus de semestres.
+                </span>
+              </FormField>
+            </div>
           </div>
         )}
         <ModalFooter>
@@ -320,7 +342,7 @@ export default function PageUEs() {
           </Bouton>
           <Bouton
             chargement={enCours}
-            disabled={!editionUnite?.code.trim() || !editionUnite?.nom.trim() || !editionUnite?.parcoursId || !editionUnite?.anneeId || !editionUnite?.semestreId}
+            disabled={!editionUnite?.code.trim() || !editionUnite?.nom.trim() || !editionUnite?.parcoursId || !editionUnite?.anneeId || !editionUnite?.semestreIds.length}
             onClick={async () => {
               if (!editionUnite) return;
               const { id, ...corps } = editionUnite;
@@ -339,8 +361,8 @@ export default function PageUEs() {
         title={editionEcue?.id ? "Modifier l'ECUE" : "Nouvel ECUE"}
         description={editionEcue ? (() => {
           const u = referentiel.unites.find((x) => x.id === editionEcue.uniteId);
-          const s = semestreDuCatalogue(referentiel, u?.semestreId);
-          return u ? `UE ${u.code} · ${u.nom}${s ? ` · se déroule en ${libelleNumero(s.numero)}` : ""}` : undefined;
+          const s = semestresDeUnite(referentiel, u);
+          return u ? `UE ${u.code} · ${u.nom}${s.length ? ` · se déroule en ${libelleSemestresUnite(referentiel, u)}` : ""}` : undefined;
         })() : undefined}
       >
         {editionEcue && (
@@ -359,7 +381,7 @@ export default function PageUEs() {
                     onChange={(v) => setEditionEcue({ ...editionEcue, uniteId: v })}
                     options={referentiel.unites
                       .filter((u) => u.anneeId === (referentiel.unites.find((x) => x.id === editionEcue.uniteId)?.anneeId ?? anneeId))
-                      .map((u) => ({ value: u.id, label: `${libelleNumero(semestreDuCatalogue(referentiel, u.semestreId)?.numero ?? 0)} · ${u.code} · ${u.nom}` }))}
+                      .map((u) => ({ value: u.id, label: `${libelleSemestresUnite(referentiel, u)} · ${u.code} · ${u.nom}` }))}
                   />
                 </FormField>
               </div>

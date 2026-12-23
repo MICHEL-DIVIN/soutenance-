@@ -281,7 +281,7 @@ export default function SeanceScreen() {
                 </View>
               )}
               {texteLibreDeFiche(fiche) ? <Text style={styles.ficheContenu}>{texteLibreDeFiche(fiche)}</Text> : null}
-              {/* Seul l'enseignant qui a fait la séance (le remplaçant s'il y en a un) signe la fiche. */}
+              {/* Seul l'enseignant qui a fait la séance (celui du créneau) signe la fiche. */}
               {fiche.statutSignature === "en_attente" &&
                 (!profil || signataireDe(fiche).id === profil.id ? (
                   <Button label="Lire et signer" icon="pencil" onPress={() => setASigner(fiche)} style={{ marginTop: 14 }} />

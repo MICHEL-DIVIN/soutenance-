@@ -242,7 +242,7 @@ export function DetailSeance({
   const lignes: { icone: IoniconName; texte: string }[] = [
     { icone: "calendar-outline", texte: formatJour(s.date) },
     { icone: "time-outline", texte: `${s.heureDebut} - ${s.heureFin}` },
-    { icone: "location-outline", texte: `${s.salle.nom}${s.salle.exceptionnelle ? " (exceptionnelle)" : ""}` },
+    { icone: "location-outline", texte: s.salle.nom },
     personne,
   ];
   return (
@@ -258,7 +258,6 @@ export function DetailSeance({
             <Text style={styles.detailTexte}>{l.texte}</Text>
           </View>
         ))}
-        {s.remplacant && <Text style={styles.detailAlerte}>Remplacement : {s.remplacant.nom}</Text>}
         {act && <SheetRow icon={act.icone} label={act.libelle} onPress={act.onPress} />}
       </View>
     </PopupSheet>
@@ -306,5 +305,4 @@ const styles = StyleSheet.create({
   detailCode: { fontFamily: fontFamily.bodySemiBold, fontSize: 13, color: colors.primary },
   detailLigne: { flexDirection: "row", alignItems: "center", gap: 10 },
   detailTexte: { flex: 1, fontFamily: fontFamily.bodyMedium, fontSize: 14, color: colors.ink },
-  detailAlerte: { fontFamily: fontFamily.bodyMedium, fontSize: 13, color: colors.warningInk },
 });

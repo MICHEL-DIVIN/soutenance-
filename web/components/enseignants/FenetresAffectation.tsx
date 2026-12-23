@@ -10,7 +10,7 @@ import { api, messageErreur } from "@/lib/client/api";
 import type { ChargeEnseignant, Referentiel } from "@/lib/api-types";
 import { ajouterJours } from "@/lib/dates";
 
-type Bilan = { creneaux: number; seances: number; uesTitulaire: number; remplacementsLiberes?: number };
+type Bilan = { creneaux: number; seances: number; uesTitulaire: number };
 
 const nom = (c: ChargeEnseignant) => `${c.enseignant.prenom} ${c.enseignant.nom}`;
 
@@ -24,7 +24,6 @@ function successeurs(charges: ChargeEnseignant[], partant: ChargeEnseignant) {
 function resume(b: Bilan): string {
   const morceaux = [`${b.seances} séance${b.seances > 1 ? "s" : ""} à venir transférée${b.seances > 1 ? "s" : ""}`];
   if (b.uesTitulaire > 0) morceaux.push(`${b.uesTitulaire} ECUE change${b.uesTitulaire > 1 ? "nt" : ""} de titulaire`);
-  if (b.remplacementsLiberes) morceaux.push(`${b.remplacementsLiberes} remplacement${b.remplacementsLiberes > 1 ? "s" : ""} rendu${b.remplacementsLiberes > 1 ? "s" : ""} au titulaire`);
   return morceaux.join(" · ");
 }
 
@@ -54,8 +53,17 @@ export function FenetreTransfert({
   const [enCours, setEnCours] = useState(false);
 
   if (!partant) return null;
-  // Semestres datés de l'année choisie (S1 à S10) ; la valeur choisie est l'identifiant de semestres_annees.
-  const semestres = semestresDates(referentiel, valeurs.anneeId).sort((a, b) => a.numero - b.numero);
+  const nomParcours = (id: string | null | undefined) => referentiel.parcours.find((p) => p.id === id)?.nom ?? "";
+  // Semestres datés de l'année choisie (un par parcours et par numéro) ; la valeur choisie est l'identifiant de
+  // semestres_annees. On ne propose que ceux des parcours où l'enseignant a des créneaux ou des ECUE (tous à défaut).
+  const siens = new Set<string>([
+    ...partant.creneaux.flatMap((c) => c.semestreIds ?? (c.semestreId ? [c.semestreId] : [])),
+    ...partant.ues.flatMap((u) => u.semestreIds ?? referentiel.unites.find((x) => x.id === u.uniteId)?.semestreIds ?? []),
+  ]);
+  const datesAnnee = semestresDates(referentiel, valeurs.anneeId);
+  const semestres = (datesAnnee.some((s) => siens.has(s.semestreId)) ? datesAnnee.filter((s) => siens.has(s.semestreId)) : datesAnnee).sort(
+    (a, b) => a.numero - b.numero || nomParcours(a.parcoursId).localeCompare(nomParcours(b.parcoursId), "fr")
+  );
   // UE et classes que l'enseignant assure sur le semestre affiché, plus celles dont il est titulaire.
   const ues = new Map<string, string>([...partant.ues.map((u) => [u.id, u.nom] as const), ...partant.creneaux.map((c) => [c.ue.id, c.ue.nom] as const)]);
   const classes = new Map<string, string>(partant.creneaux.map((c) => [c.classe.id, c.classe.nom] as const));
@@ -109,7 +117,7 @@ export function FenetreTransfert({
           <Select
             value={valeurs.semestreId}
             onChange={(v) => setValeurs({ ...valeurs, semestreId: v })}
-            options={[{ value: "", label: "Toute l'année" }, ...semestres.map((s) => ({ value: s.id, label: s.libelle }))]}
+            options={[{ value: "", label: "Toute l'année" }, ...semestres.map((s) => ({ value: s.id, label: s.parcoursId ? `${s.libelle} · ${nomParcours(s.parcoursId)}` : s.libelle }))]}
           />
         </FormField>
         <FormField label="ECUE concerné">
@@ -127,7 +135,7 @@ export function FenetreTransfert({
         </label>
       </div>
       <p className="mt-4 text-xs text-ink-muted">
-        Au plus tôt demain. Pour une séance d&apos;aujourd&apos;hui, désignez plutôt un remplaçant sur la séance (Séances).
+        Au plus tôt demain. Une séance d&apos;aujourd&apos;hui que l&apos;enseignant ne peut pas assurer s&apos;annule dans « Séances ».
       </p>
       <ModalFooter>
         <Bouton variante="secondaire" onClick={onFermer}>
@@ -185,7 +193,6 @@ export function FenetreRetrait({
       )}
       <ul className="mb-5 list-disc space-y-1 pl-5 text-sm text-ink">
         <li>Ses cours à venir passent à l&apos;enseignant choisi, qui devient aussi titulaire de ses ECUE.</li>
-        <li>Les séances qu&apos;il devait faire en remplacement reviennent à leur titulaire.</li>
         <li>Son compte est suspendu ; ses séances passées et ses fiches signées restent à son nom.</li>
       </ul>
       <div className="grid gap-4 sm:grid-cols-2">

@@ -45,8 +45,8 @@ export function selectionDeFiche(fiche: Pick<FicheVue, "contenuTraite" | "conten
 export const contenusDeEcue = (contenus: ContenuNotionnel[] | undefined, ecueId: string | undefined) =>
   (contenus ?? []).filter((c) => c.ecueId === ecueId).sort((a, b) => a.ordre - b.ordre || a.titre.localeCompare(b.titre, "fr"));
 
-/** L'enseignant qui signe : celui qui a fait la séance (le remplaçant s'il existe, sinon l'enseignant du créneau). */
-export const signataireDe = (fiche: Pick<FicheVue, "seance" | "signataire">) => fiche.signataire ?? fiche.seance.remplacant ?? fiche.seance.enseignant;
+/** L'enseignant qui signe : celui qui a fait la séance, l'enseignant du créneau. */
+export const signataireDe = (fiche: Pick<FicheVue, "seance" | "signataire">) => fiche.signataire ?? fiche.seance.enseignant;
 
 type ContenuBrut = Partial<ContenuProgression> & { statut?: string; sousChapitres?: ContenuBrut[] };
 

@@ -49,22 +49,39 @@ export type Parent = {
  * un parcours couvre un ou plusieurs niveaux (Licence 1 à Master 2). */
 export type Cycle = { id: string; nom: string };
 export type Filiere = { id: string; nom: string; code: string; cycleId: string };
-/** `niveauIds` : niveaux couverts par le parcours (table parcours_niveaux). */
-export type Parcours = { id: string; nom: string; troncCommun: boolean; filiereId: string; niveauIds: string[] };
+/** `niveauIds` : niveaux couverts par le parcours, déduits de ses semestres (S1-S2 pour L1, ..., S9-S10 pour M2).
+ * `semestres` : semestres propres au parcours (réponse des routes `/parcours`). */
+export type Parcours = {
+  id: string;
+  nom: string;
+  troncCommun: boolean;
+  filiereId: string;
+  niveauIds: string[];
+  semestres?: { id: string; numero: number; type: TypeSemestre; parcoursId: string }[];
+};
 
 /** Catalogue fixe des niveaux (« niv_L1 » à « niv_M2 », libellés « Licence 1 » à « Master 2 », ordre 1 à 5). */
 export type Niveau = { id: string; libelle: string; ordre: number };
 
-/** Catalogue fixe des semestres S1 à S10 ; `niveauId` : niveau d'ordre ceil(numero / 2). */
+/** Semestre d'un parcours (numéro 1 à 10, unique dans le parcours) ; `niveauId` : niveau d'ordre ceil(numero / 2),
+ * déduit du numéro. Les identifiants se lisent dans le référentiel : ne jamais les écrire en dur. */
 export type TypeSemestre = "impair" | "pair";
-export type Semestre = { id: string; numero: number; type: TypeSemestre; niveauId: string };
+export type Semestre = { id: string; numero: number; type: TypeSemestre; parcoursId: string; niveauId: string };
 
-/** Un semestre du catalogue dans une année académique, avec ses dates (table semestres_annees). */
-export type SemestreAnnee = { id: string; anneeId?: string; semestreId: string; numero: number; dateDebut: string; dateFin: string };
+/** Un semestre d'un parcours dans une année académique, avec ses dates (table semestres_annees). */
+export type SemestreAnnee = {
+  id: string;
+  anneeId?: string;
+  semestreId: string;
+  numero: number;
+  parcoursId?: string | null;
+  dateDebut: string;
+  dateFin: string;
+};
 
 /** Classe = un parcours à un niveau (le niveau doit être couvert par le parcours). `codeMatricule` : code
- * repris dans les matricules des étudiants de la classe. */
-export type Classe = { id: string; nom: string; codeMatricule?: string | null; parcoursId: string; niveauId: string };
+ * repris dans les matricules des étudiants de la classe. `salleId` : salle attitrée, où ont lieu toutes ses séances. */
+export type Classe = { id: string; nom: string; codeMatricule?: string | null; parcoursId: string; niveauId: string; salleId: string };
 
 /** ECUE (élément constitutif d'une UE) : ce qu'on planifie et enseigne. Le type garde son nom technique
  * d'origine, `UE`, comme la table `ues` de la base. Il se déroule dans le semestre de son UE (RG3). */
@@ -78,14 +95,15 @@ export type UE = {
   uniteId: string;
 };
 
-/** Unité d'enseignement : regroupe un ou plusieurs ECUE ; rattachée à un parcours, une année et un seul semestre (RG3). */
+/** Unité d'enseignement : regroupe un ou plusieurs ECUE ; rattachée à un parcours, une année et un ou plusieurs
+ * semestres de ce parcours (RG3). */
 export type UniteEnseignement = {
   id: string;
   nom: string;
   code: string;
   parcoursId: string;
   anneeId: string;
-  semestreId: string;
+  semestreIds: string[];
 };
 
 /** Contenu notionnel d'un ECUE : une notion du programme, à la place que lui donne `ordre`. */
@@ -122,7 +140,6 @@ export type EmploiDuTemps = {
   ueId: string;
   enseignantId: string;
   classeId: string;
-  salleId: string;
   /** Bornes posées lors d'un changement d'enseignant en cours de semestre (sinon tout le semestre). */
   valableDu?: string | null;
   valableAu?: string | null;
@@ -140,8 +157,6 @@ export type Seance = {
   horodatageCloture: string | null;
   codeQRCourant: string | null;
   qrGenereA: string | null;
-  remplacantId: string | null;
-  salleId: string | null;
 };
 
 export type Salle = { id: string; nom: string; capacite: number; batiment: string };
@@ -186,9 +201,10 @@ export type FicheDeCours = {
 };
 
 export type RoleBureau = "delegue" | "sous_delegue";
-/** Mandat d'un élu : son inscription donne l'étudiant, l'année et la classe. */
+/** Mandat d'un élu, rattaché à l'étudiant ; son inscription de l'année de l'élection donne la classe. */
 export type BureauDeClasse = {
   id: string;
+  etudiantId: string;
   inscriptionId: string;
   role: RoleBureau;
   dateElection: string;

@@ -164,12 +164,9 @@ export function EmploiDuTemps() {
                             ) : null}
                           </View>
                           <Text style={[styles.cardTitle, s.statut === "annulee" && { textDecorationLine: "line-through" }]}>{s.ue.nom}</Text>
-                          {s.remplacant && (
-                            <Text style={styles.warn}>{assureeParAutre ? `Assurée par ${s.remplacant.nom}` : `Vous remplacez ${s.titulaire.nom}`}</Text>
-                          )}
                           <View style={styles.metaRow}>
                             <Meta icon="time-outline" text={`${s.heureDebut} - ${s.heureFin}`} />
-                            <Meta icon="location-outline" text={`${s.salle.nom}${s.salle.exceptionnelle ? " (exceptionnelle)" : ""}`} />
+                            <Meta icon="location-outline" text={s.salle.nom} />
                           </View>
                           <Meta icon="people-outline" text={`${s.classe.nom} · ${s.nbInscrits} inscrits`} />
                           {enCours && !assureeParAutre && <Button label="Afficher le QR et l'appel" icon="qr-code-outline" onPress={() => router.push(`/seance/${s.id}`)} style={styles.action} />}
@@ -252,7 +249,6 @@ const styles = StyleSheet.create({
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   liveText: { fontFamily: fontFamily.bodySemiBold, fontSize: 12.5, color: colors.primary },
   cardTitle: { fontFamily: fontFamily.bodySemiBold, fontSize: 16, color: colors.ink },
-  warn: { fontFamily: fontFamily.bodyMedium, fontSize: 12.5, color: colors.warningInk },
   metaRow: { flexDirection: "row", gap: 14, flexWrap: "wrap" },
   meta: { flexDirection: "row", alignItems: "center", gap: 5 },
   metaText: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkSecondary },

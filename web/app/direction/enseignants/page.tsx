@@ -70,7 +70,7 @@ function GrilleDisponibilite({ charge }: { charge: ChargeEnseignant }) {
   );
 }
 
-/** Charge et disponibilité des enseignants, affectations et remplacements. Les comptes des enseignants sont créés
+/** Charge et disponibilité des enseignants, affectations et reprises de cours. Les comptes des enseignants sont créés
  * par l'administrateur (Administration, « Comptes et rôles »). */
 export default function PageEnseignants() {
   const notifier = useToast();
@@ -149,7 +149,7 @@ export default function PageEnseignants() {
     <div>
       <PageHeader
         titre="Enseignants"
-        description="ECUE dont chacun est titulaire, volume horaire et créneaux occupés : l'information de disponibilité qui éclaire l'affectation, la planification et le choix d'un remplaçant. Le compte d'un enseignant recruté est créé par l'administrateur."
+        description="ECUE dont chacun est titulaire, volume horaire et créneaux occupés : l'information de disponibilité qui éclaire l'affectation, la planification et le choix de l'enseignant qui reprend des cours. Le compte d'un enseignant recruté est créé par l'administrateur."
       />
       <BarreFiltres>
         <div className="min-w-[220px]"><LibelleFiltre>Année</LibelleFiltre><Select variant="pill" value={anneeId} onChange={(v) => { setAnneeChoisie(v); setOrdreChoisi(""); }} options={referentiel.annees.map((a) => ({ value: a.id, label: a.libelle + (a.id === referentiel.anneeCouranteId ? " (en cours)" : "") }))} /></div>

@@ -8,13 +8,13 @@ import { FormField, Modal, ModalFooter, inputClasses } from "@/components/ui/Mod
 import { Select } from "@/components/ui/Select";
 import { useConfirmation } from "@/components/ui/Confirmation";
 import { api, messageErreur, useReferentiel } from "@/lib/client/api";
-import { abregeNiveau, detailClasse, niveauxTries } from "@/lib/lmd";
+import { abregeNiveau, detailClasse, libelleNumero, niveauxTries, semestresDuParcours } from "@/lib/lmd";
 
 type Edition =
   | { type: "cycle"; id?: string; valeurs: { nom: string } }
   | { type: "filiere"; id?: string; valeurs: { nom: string; code: string; cycleId: string } }
   | { type: "parcours"; id?: string; valeurs: { nom: string; filiereId: string; troncCommun: boolean; niveauIds: string[] } }
-  | { type: "classe"; id?: string; valeurs: { nom: string; codeMatricule: string; parcoursId: string; niveauId: string } }
+  | { type: "classe"; id?: string; valeurs: { nom: string; codeMatricule: string; parcoursId: string; niveauId: string; salleId: string } }
   | { type: "salle"; id?: string; valeurs: { nom: string; capacite: string; batiment: string } };
 
 const RESSOURCE = { cycle: "cycles", filiere: "filieres", parcours: "parcours", classe: "classes", salle: "salles" } as const;
@@ -67,10 +67,11 @@ function Ligne({ titre, detail, onModifier, onSupprimer }: { titre: string; deta
 /**
  * Structure LMD et locaux, partagée par deux espaces :
  *  - la division des affaires pédagogiques saisit les cycles, les filières et les parcours (avec les niveaux que
- *    chacun couvre) et consulte les classes et les salles ;
- *  - la division de la scolarité et des examens crée les classes (un parcours à un niveau) et les salles.
+ *    chacun couvre : l'API crée les semestres du parcours pour ces niveaux) et consulte les classes et les salles ;
+ *  - la division de la scolarité et des examens crée les classes (un parcours à un niveau, dans sa salle) et les salles.
  * `sections` : ce qui s'affiche ; `modifiables` : ce que cet espace peut ajouter, modifier ou supprimer.
- * Les niveaux (Licence 1 à Master 2) et les semestres (S1 à S10) forment un catalogue fixe : ils ne se saisissent pas.
+ * Les niveaux (Licence 1 à Master 2) forment un catalogue fixe ; les semestres appartiennent chacun à un parcours et
+ * se créent avec lui : ils ne se saisissent pas un par un.
  */
 export function GestionStructure({
   titre,
@@ -141,6 +142,14 @@ export function GestionStructure({
       .filter((n) => ids.includes(n.id))
       .map((n) => abregeNiveau(n))
       .join(", ") || "aucun niveau";
+  /** « S1 à S6 » : les semestres propres au parcours. */
+  const semestresCouverts = (parcoursId: string) => {
+    const liste = semestresDuParcours(referentiel, parcoursId);
+    if (liste.length === 0) return "aucun semestre";
+    return liste.length === 1 ? libelleNumero(liste[0].numero) : `${libelleNumero(liste[0].numero)} à ${libelleNumero(liste[liste.length - 1].numero)}`;
+  };
+  const nomSalle = (id: string | null | undefined) => referentiel.salles.find((s) => s.id === id)?.nom;
+  const classesDeLaSalle = (id: string) => referentiel.classes.filter((c) => c.salleId === id).length;
   const parcoursTries = [...referentiel.parcours].sort((a, b) => nomFiliere(a.filiereId).localeCompare(nomFiliere(b.filiereId), "fr") || a.nom.localeCompare(b.nom, "fr"));
   const optionsParcours = parcoursTries.map((p) => ({ value: p.id, label: `${nomFiliere(p.filiereId)} · ${p.nom}` }));
 
@@ -197,7 +206,7 @@ export function GestionStructure({
               <Ligne
                 key={p.id}
                 titre={p.nom}
-                detail={`${nomFiliere(p.filiereId)}${p.troncCommun ? " · tronc commun" : ""} · ${niveauxCouverts(p.niveauIds)}`}
+                detail={`${nomFiliere(p.filiereId)}${p.troncCommun ? " · tronc commun" : ""} · ${niveauxCouverts(p.niveauIds)} · ${semestresCouverts(p.id)}`}
                 onModifier={peut("parcours") ? () => setEdition({ type: "parcours", id: p.id, valeurs: { nom: p.nom, filiereId: p.filiereId, troncCommun: p.troncCommun, niveauIds: [...p.niveauIds] } }) : undefined}
                 onSupprimer={peut("parcours") ? () => supprimer("parcours", p.id, p.nom) : undefined}
               />
@@ -213,7 +222,7 @@ export function GestionStructure({
               peut("classe")
                 ? () => {
                     const parcoursId = parcoursTries[0]?.id ?? "";
-                    setEdition({ type: "classe", valeurs: { nom: "", codeMatricule: "", parcoursId, niveauId: niveauxDuParcours(parcoursId)[0]?.id ?? "" } });
+                    setEdition({ type: "classe", valeurs: { nom: "", codeMatricule: "", parcoursId, niveauId: niveauxDuParcours(parcoursId)[0]?.id ?? "", salleId: "" } });
                   }
                 : undefined
             }
@@ -224,8 +233,8 @@ export function GestionStructure({
                 <Ligne
                   key={c.id}
                   titre={c.nom}
-                  detail={`${detailClasse(referentiel, c)}${c.codeMatricule ? ` · code ${c.codeMatricule}` : ""}`}
-                  onModifier={peut("classe") ? () => setEdition({ type: "classe", id: c.id, valeurs: { nom: c.nom, codeMatricule: c.codeMatricule ?? "", parcoursId: c.parcoursId, niveauId: c.niveauId } }) : undefined}
+                  detail={`${detailClasse(referentiel, c)} · ${nomSalle(c.salleId) ?? "salle à attribuer"}${c.codeMatricule ? ` · code ${c.codeMatricule}` : ""}`}
+                  onModifier={peut("classe") ? () => setEdition({ type: "classe", id: c.id, valeurs: { nom: c.nom, codeMatricule: c.codeMatricule ?? "", parcoursId: c.parcoursId, niveauId: c.niveauId, salleId: c.salleId ?? "" } }) : undefined}
                   onSupprimer={peut("classe") ? () => supprimer("classe", c.id, c.nom) : undefined}
                 />
               ))}
@@ -237,7 +246,7 @@ export function GestionStructure({
               <Ligne
                 key={s.id}
                 titre={s.nom}
-                detail={`${s.capacite} places · ${s.batiment}`}
+                detail={`${s.capacite} places · ${s.batiment}${classesDeLaSalle(s.id) ? ` · ${classesDeLaSalle(s.id)} classe(s)` : ""}`}
                 onModifier={peut("salle") ? () => setEdition({ type: "salle", id: s.id, valeurs: { nom: s.nom, capacite: String(s.capacite), batiment: s.batiment } }) : undefined}
                 onSupprimer={peut("salle") ? () => supprimer("salle", s.id, s.nom) : undefined}
               />
@@ -295,7 +304,10 @@ export function GestionStructure({
                     );
                   })}
                 </div>
-                <p className="mt-1 text-xs text-ink-muted">Une classe de ce parcours ne peut être ouverte qu&apos;à un niveau coché ici.</p>
+                <p className="mt-1 text-xs text-ink-muted">
+                  Chaque niveau coché donne au parcours ses deux semestres (S1 et S2 pour la Licence 1, ..., S9 et S10 pour le Master 2). Une classe de ce parcours ne peut être
+                  ouverte qu&apos;à un niveau coché ici ; décocher un niveau est refusé tant qu&apos;une classe, une UE ou un semestre daté en dépend.
+                </p>
               </FormField>
             </div>
             <label className="flex items-center gap-2 text-sm text-ink sm:col-span-2">
@@ -334,6 +346,17 @@ export function GestionStructure({
                 <span className="mt-1 block text-xs text-warning">Ce parcours ne couvre encore aucun niveau : la division des affaires pédagogiques doit les indiquer.</span>
               )}
             </FormField>
+            <div className="sm:col-span-2">
+              <FormField label="Salle de la classe">
+                <Select
+                  value={edition.valeurs.salleId}
+                  onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, salleId: v } })}
+                  placeholder="Choisir la salle"
+                  options={referentiel.salles.map((s) => ({ value: s.id, label: `${s.nom} (${s.capacite} places, ${s.batiment})` }))}
+                />
+                <span className="mt-1 block text-xs text-ink-muted">Toutes les séances de la classe ont lieu dans cette salle.</span>
+              </FormField>
+            </div>
           </div>
         )}
         {edition?.type === "salle" && (
@@ -357,7 +380,7 @@ export function GestionStructure({
             chargement={enCours}
             disabled={
               !edition ||
-              (edition.type === "classe" && (!edition.valeurs.nom.trim() || !edition.valeurs.parcoursId || !edition.valeurs.niveauId)) ||
+              (edition.type === "classe" && (!edition.valeurs.nom.trim() || !edition.valeurs.parcoursId || !edition.valeurs.niveauId || !edition.valeurs.salleId)) ||
               (edition.type === "parcours" && (!edition.valeurs.nom.trim() || !edition.valeurs.filiereId || edition.valeurs.niveauIds.length === 0)) ||
               (edition.type === "filiere" && (!edition.valeurs.nom.trim() || !edition.valeurs.code.trim() || !edition.valeurs.cycleId)) ||
               (edition.type === "cycle" && !edition.valeurs.nom.trim())

@@ -4,7 +4,7 @@ import type { SignatureManuscrite } from "./signature";
 // l'application mobile est un projet Expo séparé, qui ne peut pas importer ces fichiers.
 
 export type Role = "etudiant" | "enseignant" | "scolarite" | "direction" | "administrateur";
-/** Plus de report de séance : une séance qui n'a pas lieu est annulée (le remplaçant reste possible). */
+/** Plus de report de séance ni de remplaçant : une séance qui n'a pas lieu est annulée. */
 export type StatutSeance = "prevue" | "en_cours" | "effectuee" | "annulee";
 export type StatutPresence = "present" | "absent" | "absent_justifie";
 export type ModeValidation = "automatique" | "automatique_differe" | "manuel";
@@ -37,10 +37,11 @@ export type SeanceVue = {
   nonAssuree?: boolean;
   ue: { id: string; code: string; nom: string };
   classe: { id: string; nom: string };
-  salle: { id: string; nom: string; exceptionnelle: boolean };
+  /** Salle de la classe : toutes ses séances y ont lieu. */
+  salle: { id: string; nom: string };
+  /** Enseignant du créneau, qui assure la séance. */
   enseignant: { id: string; nom: string };
   titulaire: { id: string; nom: string };
-  remplacant: { id: string; nom: string } | null;
   horodatageDemarrage: string | null;
   horodatageCloture: string | null;
   clotureAutomatique: boolean;
@@ -103,8 +104,8 @@ export type FicheVue = {
   seance: SeanceVue;
   /** Le délégué qui a rédigé la fiche (son mandat au bureau de la classe, côté serveur). */
   redacteur: { id: string; nom: string };
-  /** La fiche est signée par l'enseignant qui a fait la séance (le remplaçant s'il existe, sinon l'enseignant du
-   * créneau), c'est-à-dire `seance.enseignant`. Facultatif : voir `signataireDe` (lib/contenus.ts). */
+  /** La fiche est signée par l'enseignant qui a fait la séance, l'enseignant du créneau, c'est-à-dire
+   * `seance.enseignant`. Facultatif : voir `signataireDe` (lib/contenus.ts). */
   signataire?: { id: string; nom: string } | null;
   /** Une ligne « • <titre> » par contenu notionnel coché, puis le texte libre. */
   contenuTraite: string;
@@ -126,26 +127,31 @@ export type FicheVue = {
 /** Contenu notionnel d'un ECUE (table `contenus_notionnels`) : remplace les chapitres, sans sous-niveau. */
 export type ContenuNotionnel = { id: string; ecueId: string; titre: string; objectifPedagogique: string; ordre: number };
 
-/** Semestre du catalogue fixe (S1 à S10) : ids "sem_S1" à "sem_S10", niveau d'ordre ceil(numero / 2). */
-export type SemestreCatalogue = { id: string; numero: number; type: "impair" | "pair"; niveauId: string };
-/** Semestre d'une année et ses dates (table `semestres_annees`) : `id` est celui de `semestres_annees`. */
-export type SemestreAnnee = { id: string; semestreId: string; numero: number; dateDebut: string; dateFin: string };
+/** Semestre d'un parcours (S1 à S10, numéro unique dans le parcours), niveau d'ordre ceil(numero / 2). Les
+ * identifiants se lisent dans le référentiel : ne jamais les écrire en dur. */
+export type SemestreCatalogue = { id: string; numero: number; type: "impair" | "pair"; parcoursId: string; niveauId: string | null };
+/** Semestre d'un parcours dans une année et ses dates (table `semestres_annees`) : `id` est celui de `semestres_annees`. */
+export type SemestreAnnee = { id: string; semestreId: string; numero: number; parcoursId?: string | null; dateDebut: string; dateFin: string };
 
 /** GET /referentiel. Seules les clés lues par l'application mobile sont typées. */
 export type Referentiel = {
   cycles?: { id: string; nom: string }[];
   filieres?: { id: string; nom: string; code: string; cycleId: string }[];
+  /** `niveauIds` : déduits des semestres du parcours. */
   parcours?: { id: string; nom: string; troncCommun?: boolean; filiereId: string; niveauIds: string[] }[];
   /** Catalogue fixe : ids "niv_L1" à "niv_M2", libellés « Licence 1 » à « Master 2 », ordre 1 à 5. */
   niveaux: { id: string; libelle: string; ordre: number }[];
+  /** Semestres de tous les parcours (filtrer par `parcoursId` et `numero`). */
   semestres: SemestreCatalogue[];
   annees: { id: string; libelle: string; semestres: SemestreAnnee[] }[];
-  /** UE : rattachée à un seul semestre d'une année ; l'ECUE se déroule dans le semestre de son UE (RG3). */
-  unites?: { id: string; nom: string; code: string; parcoursId: string; anneeId: string; semestreId: string }[];
+  /** UE : rattachée à un ou plusieurs semestres de son parcours dans une année ; l'ECUE se déroule dans les semestres
+   * de son UE (RG3). */
+  unites?: { id: string; nom: string; code: string; parcoursId: string; anneeId: string; semestreIds: string[] }[];
   /** ECUE (table `ues`). */
   ues?: { id: string; nom: string; code: string; volumeHoraire: number; uniteId: string; titulaireId: string | null }[];
   contenus: ContenuNotionnel[];
-  classes: { id: string; nom: string; codeMatricule?: string | null; parcoursId: string; niveauId: string }[];
+  /** `salleId` : salle attitrée de la classe. */
+  classes: { id: string; nom: string; codeMatricule?: string | null; parcoursId: string; niveauId: string; salleId?: string }[];
   anneeCouranteId: string | null;
   aujourdhui: string;
 };

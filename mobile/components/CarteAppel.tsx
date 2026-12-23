@@ -44,8 +44,6 @@ export function CarteAppel({ seance: s, onOuvrir, onDemarrer, demarrageEnCours =
         </View>
       </View>
 
-      {s.remplacant && <Text style={styles.alerte}>Vous remplacez {s.titulaire.nom}</Text>}
-
       <View style={styles.etat}>
         {enCours ? (
           <>
@@ -84,7 +82,6 @@ const styles = StyleSheet.create({
   titre: { fontFamily: fontFamily.bodyBold, fontSize: 18, color: colors.ink, lineHeight: 23, marginTop: 3 },
   horaire: { fontFamily: fontFamily.bodySemiBold, fontSize: 14, color: colors.ink, marginTop: 4, fontVariant: ["tabular-nums"] },
   meta: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkSecondary, marginTop: 2 },
-  alerte: { fontFamily: fontFamily.bodySemiBold, fontSize: 12.5, color: colors.warningInk, marginTop: 12 },
   etat: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line, gap: 8 },
   etatLigne: { flexDirection: "row", alignItems: "center", gap: 8 },
   point: { width: 8, height: 8, borderRadius: 4 },

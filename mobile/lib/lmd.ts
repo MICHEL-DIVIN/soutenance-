@@ -3,9 +3,10 @@ import type { Referentiel, SemestreAnnee } from "./types";
 // Structure LMD lue dans GET /referentiel : l'application mobile est un projet Expo séparé, qui ne peut pas
 // importer web/lib (voir la note en tête de lib/types.ts).
 //
-// Catalogue fixe : niveaux « Licence 1 » à « Master 2 » (ids "niv_L1" à "niv_M2"), semestres S1 à S10 (ids "sem_S1" à
-// "sem_S10"), chaque semestre appartenant au niveau d'ordre ceil(numero / 2). Une classe a un parcours (qui donne la
-// filière) et un niveau ; une année porte ses semestres et leurs dates (`annees[].semestres`).
+// Catalogue fixe des niveaux « Licence 1 » à « Master 2 » (ids "niv_L1" à "niv_M2"). Les semestres S1 à S10 sont
+// propres à chaque parcours (identifiants lus dans le référentiel, jamais écrits en dur), chacun au niveau d'ordre
+// ceil(numero / 2). Une classe a un parcours (qui donne la filière), un niveau et une salle ; une année porte un
+// semestre daté par parcours et par numéro (`annees[].semestres`).
 
 type RefLmd = Pick<Referentiel, "niveaux" | "semestres" | "annees" | "anneeCouranteId" | "aujourdhui">;
 type RefClasse = Pick<Referentiel, "classes" | "niveaux"> & Partial<Pick<Referentiel, "parcours" | "filieres">>;
@@ -27,10 +28,13 @@ export function infosClasse(referentiel: RefClasse, classeId: string | null | un
 /** Étiquette prête à afficher : « S5 ». */
 export const libelleSemestre = (s: Pick<SemestreAnnee, "numero">) => `S${s.numero}`;
 
-/** Semestres de l'année courante (avec leurs dates) qui relèvent d'un niveau : deux au plus (impair et pair). */
-export function semestresDuNiveau(referentiel: RefLmd, niveauId: string): SemestreAnnee[] {
+/** Semestres de l'année courante (avec leurs dates) qui relèvent d'un niveau : pour un parcours donné, deux au plus
+ * (impair et pair) ; sans parcours, ceux de tous les parcours à ce niveau. */
+export function semestresDuNiveau(referentiel: RefLmd, niveauId: string, parcoursId?: string | null): SemestreAnnee[] {
   const annee = referentiel.annees.find((a) => a.id === referentiel.anneeCouranteId);
-  const duNiveau = new Set((referentiel.semestres ?? []).filter((s) => s.niveauId === niveauId).map((s) => s.id));
+  const duNiveau = new Set(
+    (referentiel.semestres ?? []).filter((s) => s.niveauId === niveauId && (!parcoursId || s.parcoursId === parcoursId)).map((s) => s.id)
+  );
   return (annee?.semestres ?? []).filter((s) => duNiveau.has(s.semestreId)).sort((a, b) => a.numero - b.numero);
 }
 
@@ -44,29 +48,37 @@ function courant(liste: SemestreAnnee[], aujourdhui: string): SemestreAnnee | nu
   return [...liste].sort((a, b) => (a.dateFin > b.dateFin ? -1 : 1))[0] ?? null;
 }
 
-/** Semestre en cours pour un niveau (S1 ou S2 pour une Licence 1, S9 ou S10 pour un Master 2). Les semestres d'une
- * même année n'ont pas forcément les mêmes dates d'un niveau à l'autre : on regarde toujours le niveau. */
-export function semestreCourantDuNiveau(referentiel: RefLmd, niveauId: string | null | undefined): SemestreAnnee | null {
+/** Semestre en cours pour un niveau (S1 ou S2 pour une Licence 1, S9 ou S10 pour un Master 2), dans un parcours s'il
+ * est donné. Les semestres d'une même année n'ont pas forcément les mêmes dates d'un niveau ou d'un parcours à
+ * l'autre : on regarde toujours le niveau et le parcours. */
+export function semestreCourantDuNiveau(referentiel: RefLmd, niveauId: string | null | undefined, parcoursId?: string | null): SemestreAnnee | null {
   if (!niveauId) return null;
-  return courant(semestresDuNiveau(referentiel, niveauId), referentiel.aujourdhui);
+  return courant(semestresDuNiveau(referentiel, niveauId, parcoursId), referentiel.aujourdhui);
 }
 
-/** Semestre en cours d'une classe du référentiel (par son niveau). */
+/** Semestre en cours d'une classe du référentiel (par son parcours et son niveau). */
 export function semestreCourantDeClasse(referentiel: RefLmd & Pick<Referentiel, "classes">, classeId: string | null | undefined): SemestreAnnee | null {
   const classe = referentiel.classes.find((c) => c.id === classeId);
-  return classe ? semestreCourantDuNiveau(referentiel, classe.niveauId) : null;
+  return classe ? semestreCourantDuNiveau(referentiel, classe.niveauId, classe.parcoursId) : null;
 }
 
-/** Pour un enseignant, dont les classes peuvent relever de plusieurs niveaux : début de la période « ce semestre »
+/** Pour un enseignant, dont les classes peuvent relever de plusieurs niveaux et parcours : début de la période « ce semestre »
  * pour ses propres statistiques, assez tôt pour ne rater les séances d'aucun niveau. */
 export function debutPeriodeTousNiveaux(referentiel: RefLmd): string | undefined {
   const debuts = (referentiel.niveaux ?? []).map((n) => semestreCourantDuNiveau(referentiel, n.id)?.dateDebut).filter((d): d is string => Boolean(d));
   return debuts.length ? debuts.reduce((a, b) => (a < b ? a : b)) : undefined;
 }
 
-/** Semestre (catalogue) d'un ECUE : celui de son UE (RG3, un ECUE se déroule dans le semestre de son UE). */
-export function semestreDeEcue(referentiel: Pick<Referentiel, "semestres"> & Partial<Pick<Referentiel, "ues" | "unites">>, ecueId: string) {
+/** Semestres d'un ECUE : ceux de son UE, du plus petit numéro au plus grand (RG3, un ECUE se déroule dans les
+ * semestres de son UE). */
+export function semestresDeEcue(referentiel: Pick<Referentiel, "semestres"> & Partial<Pick<Referentiel, "ues" | "unites">>, ecueId: string) {
   const ecue = referentiel.ues?.find((e) => e.id === ecueId);
   const unite = ecue ? referentiel.unites?.find((u) => u.id === ecue.uniteId) : undefined;
-  return unite ? (referentiel.semestres.find((s) => s.id === unite.semestreId) ?? null) : null;
+  const ids = new Set(unite?.semestreIds ?? []);
+  return referentiel.semestres.filter((s) => ids.has(s.id)).sort((a, b) => a.numero - b.numero);
+}
+
+/** Premier semestre d'un ECUE (le seul, le plus souvent). */
+export function semestreDeEcue(referentiel: Pick<Referentiel, "semestres"> & Partial<Pick<Referentiel, "ues" | "unites">>, ecueId: string) {
+  return semestresDeEcue(referentiel, ecueId)[0] ?? null;
 }
