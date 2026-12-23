@@ -35,6 +35,22 @@ export function dansFenetreDemarrage(seance: { date: string; heureDebut: string;
   return maintenant.getTime() >= debut.getTime() - TOLERANCE_DEMARRAGE_MS && maintenant.getTime() < fin.getTime();
 }
 
+/** La séance peut-elle encore produire une absence aujourd'hui ? Oui si elle est en cours, ou prévue et pas encore
+ * terminée. Une séance prévue dont l'heure de fin est passée n'a pas été assurée (jamais démarrée) : elle ne
+ * produira aucune absence et ne doit donc pas retenir le récapitulatif envoyé aux parents (CU19). */
+export function seanceEncoreAVenir(seance: { statut: string; date: string; heureFin: string }, maintenant: Date): boolean {
+  if (seance.statut === "en_cours") return true;
+  return seance.statut === "prevue" && combinerDateHeure(seance.date, seance.heureFin).getTime() > maintenant.getTime();
+}
+
+/** Année académique d'une séance : celle de l'UE de son ECUE (RG3), qui porte aussi son semestre. La séance doit
+ * être chargée avec `emploiDuTemps.ue.unite`. */
+export function anneeDeLaSeance(seance: { emploiDuTemps: { ue: { unite?: { anneeId: string } | null } } }): string {
+  const unite = seance.emploiDuTemps.ue.unite;
+  if (!unite) throw new Error("Séance chargée sans l'UE de son ECUE (relation emploiDuTemps.ue.unite).");
+  return unite.anneeId;
+}
+
 /** Saisie manuelle (CU11) autorisée pendant la séance, ou jusqu'à 24h après sa clôture - jamais après. */
 export function dansFenetreSaisieManuelle(statut: string, horodatageCloture: Date | null, maintenant: Date): boolean {
   if (statut === "en_cours") return true;

@@ -8,13 +8,13 @@ import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
 import { EtudiantEntity } from "../src/identity/entities/etudiant.entity.js";
 import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
-import { DepartementEntity } from "../src/planification/entities/departement.entity.js";
 import { SeanceEntity } from "../src/planification/entities/seance.entity.js";
 import { EmploiDuTempsEntity } from "../src/planification/entities/emploi-du-temps.entity.js";
 import { PresenceEntity } from "../src/pointage/entities/presence.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 import { numeroTest } from "./utils/numeros.js";
+import { creerMaquette, supprimerMaquettes, type Maquette } from "./utils/maquette.js";
 
 describe("Restitution (e2e)", () => {
   let app: INestApplication;
@@ -24,12 +24,12 @@ describe("Restitution (e2e)", () => {
   const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
-  let departements: Repository<DepartementEntity>;
+  let maquette: Maquette | undefined;
+  let salleId: string | undefined;
 
   const idsUtilisateurs: string[] = [];
-  let departementId: string;
   let ueId: string;
-  let chapitreId: string;
+  let contenuId: string;
   let cookieDirection: string;
   let cookieScolarite: string;
   let cookieEnseignant: string;
@@ -63,7 +63,6 @@ describe("Restitution (e2e)", () => {
     app = await creerAppDeTest();
     dataSource = app.get<DataSource>(getDataSourceToken());
     utilisateurs = dataSource.getRepository(UtilisateurEntity);
-    departements = dataSource.getRepository(DepartementEntity);
 
     cookieDirection = await connexion(await creerPersonnel("Direction"));
     cookieScolarite = await connexion(await creerPersonnel("Gestionnaire de scolarité"));
@@ -102,28 +101,33 @@ describe("Restitution (e2e)", () => {
     etudiantId = etu.id;
     cookieEtudiant = await connexion(identifiantEtu);
 
-    const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `E2ERS-${Date.now()}` }).expect(201);
-    departementId = dep.body.id;
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
-    const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESRS-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId }).expect(201);
-    ueId = ue.body.id;
-    const chapitre = await request(app.getHttpServer())
-      .post("/chapitres")
+    // Maquette du mémoire : classe de L3, année 2020-2030 avec son semestre S5, UE de S5 et son ECUE « Réseaux ».
+    maquette = await creerMaquette(app, {
+      direction: cookieDirection,
+      scolarite: await sco(),
+      suffixe: `RS${Date.now()}`,
+      niveau: "L3",
+      numeroSemestre: 5,
+      dateDebut: "2020-01-01",
+      dateFin: "2030-12-31",
+      nomEcue: "Réseaux",
+      volumeHoraire: 40,
+    });
+    ueId = maquette.ueId;
+    const classe = { body: { id: maquette.classeId } };
+    const annee = { body: { id: maquette.anneeId } };
+    const contenu = await request(app.getHttpServer())
+      .post("/contenus")
       .set("Cookie", cookieDirection)
-      .send({ ueId, titre: "Introduction", objectifPedagogique: "Bases", ordre: 0 })
+      .send({ ecueId: ueId, titre: "Introduction", objectifPedagogique: "Bases", ordre: 0 })
       .expect(201);
-    chapitreId = chapitre.body.id;
-    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "A101RS", capacite: 30, batiment: "A" }).expect(201);
-    const annee = await request(app.getHttpServer()).post("/annees").set("Cookie", cookieDirection).send({ libelle: "Test", dateDebut: "2020-01-01", dateFin: "2030-12-31" }).expect(201);
-    const semestre = await request(app.getHttpServer())
-      .post("/semestres")
-      .set("Cookie", cookieDirection)
-      .send({ anneeId: annee.body.id, libelle: "S-test", cycle: "licence", ordre: 1, dateDebut: "2020-01-01", dateFin: "2030-12-31" })
-      .expect(201);
+    contenuId = contenu.body.id;
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `A101RS ${Date.now()}`, capacite: 30, batiment: "A" }).expect(201);
+    salleId = salle.body.id as string;
     const creneau = await request(app.getHttpServer())
       .post("/creneaux")
       .set("Cookie", cookieDirection)
-      .send({ jour: "lundi", heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId: classe.body.id, salleId: salle.body.id, semestreId: semestre.body.id })
+      .send({ jour: "lundi", heureDebut: "08:00", heureFin: "10:00", ueId, enseignantId, classeId: classe.body.id, salleId })
       .expect(201);
 
     // `calculerProgression` (CU21, CU23) ne considère que les créneaux publiés - la séance est créée directement
@@ -139,9 +143,9 @@ describe("Restitution (e2e)", () => {
     const presences = dataSource.getRepository(PresenceEntity);
     await presences.save(presences.create({ id: genererId("pre"), seanceId: seance.id, etudiantId, statut: "absent", modeValidation: "automatique", sansTelephone: false, heureValidation: new Date() }));
 
-    // Une fiche signée pour ce chapitre, pour que progression/avancement aient quelque chose à montrer.
-    const bureauEtudiant = etu;
-    await request(app.getHttpServer())
+    // Une fiche signée pour ce contenu notionnel, pour que progression/avancement aient quelque chose à montrer.
+    // Le délégué est élu sur son inscription (bureaux_de_classe.inscriptionId).
+    const inscription = await request(app.getHttpServer())
       .post("/inscriptions")
       .set("Cookie", cookieScolarite)
       .send({ etudiantId, classeId: classe.body.id, anneeId: annee.body.id, dateInscription: "2020-01-01" })
@@ -149,12 +153,12 @@ describe("Restitution (e2e)", () => {
     await request(app.getHttpServer())
       .post("/bureaux")
       .set("Cookie", cookieScolarite)
-      .send({ classeId: classe.body.id, anneeId: annee.body.id, etudiantId: bureauEtudiant.id, role: "delegue", dateElection: "2020-09-01" })
+      .send({ inscriptionId: inscription.body.id, role: "delegue", dateElection: "2020-09-01" })
       .expect(201);
     const soumission = await request(app.getHttpServer())
       .post(`/seances/${seance.id}/fiche`)
       .set("Cookie", cookieEtudiant)
-      .send({ contenuTraite: "Introduction", remarques: "", chapitreIds: [chapitre.body.id] })
+      .send({ contenuTraite: "", remarques: "", contenuIds: [contenuId] })
       .expect(200);
     // Liste PLATE `x1,y1,x2,y2,…`, jamais un tableau de paires `[x,y]` (voir suivi/signature.ts).
     const points: number[] = [];
@@ -163,20 +167,8 @@ describe("Restitution (e2e)", () => {
   });
 
   afterAll(async () => {
-    await dataSource.query('DELETE FROM "fiches_chapitres"');
-    await dataSource.query('DELETE FROM "fiches_de_cours"');
-    await dataSource.query('DELETE FROM "bureaux_de_classe"');
-    await dataSource.query('DELETE FROM "presences"');
-    await dataSource.query('DELETE FROM "inscriptions"');
-    await dataSource.query('DELETE FROM "seances"');
-    await dataSource.query('DELETE FROM "emplois_du_temps"');
-    await dataSource.query('DELETE FROM "chapitres"');
-    await dataSource.query('DELETE FROM "ues"');
-    await dataSource.query('DELETE FROM "classes"');
-    await dataSource.query('DELETE FROM "semestres"');
-    await dataSource.query('DELETE FROM "annees_academiques"');
-    await dataSource.query('DELETE FROM "salles"');
-    if (departementId) await departements.delete({ id: departementId });
+    if (maquette) await supprimerMaquettes((sql, p) => dataSource.query(sql, p), [maquette]);
+    if (salleId) await dataSource.query('DELETE FROM "salles" WHERE "id" = $1', [salleId]);
     if (idsUtilisateurs.length > 0) await utilisateurs.delete(idsUtilisateurs);
     await app.close();
   });
@@ -203,7 +195,7 @@ describe("Restitution (e2e)", () => {
     await request(app.getHttpServer())
       .post(`/seances/${seanceNonSignee.id}/fiche`)
       .set("Cookie", cookieEtudiant)
-      .send({ contenuTraite: "Suite", remarques: "", chapitreIds: [chapitreId] })
+      .send({ contenuTraite: "Suite", remarques: "", contenuIds: [contenuId] })
       .expect(200);
 
     const notifsEns = await request(app.getHttpServer()).get("/notifications").set("Cookie", cookieEnseignant).expect(200);
@@ -261,7 +253,7 @@ describe("Restitution (e2e)", () => {
 
     const csvProgression = await request(app.getHttpServer()).get(`/export?etat=progression&ueId=${ueId}`).set("Cookie", cookieEnseignant).expect(200);
     expect(csvProgression.text).toContain("Introduction");
-    expect(csvProgression.text).toContain("termine"); // le chapitre a été traité (fiche signée)
+    expect(csvProgression.text).toContain("termine"); // le contenu notionnel a été traité (fiche signée)
 
     const csvAvancement = await request(app.getHttpServer()).get("/export?etat=avancement").set("Cookie", cookieDirection).expect(200);
     expect(csvAvancement.text).toContain("Avancement (%)");

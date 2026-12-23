@@ -13,6 +13,7 @@ import { TRANSPORT_PUSH, type TransportPush } from "../src/push/push.service.js"
 import { RappelsService } from "../src/push/rappels.service.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
+import { creerMaquette, supprimerMaquettes, type Maquette } from "./utils/maquette.js";
 
 /** Faux transport : enregistre les messages au lieu de joindre Expo, et répond avec les tickets demandés. */
 class TransportEnregistreur implements TransportPush {
@@ -48,7 +49,8 @@ describe("Notifications push (e2e)", () => {
   let dataSource: DataSource;
   const transport = new TransportEnregistreur();
   const x = Math.random().toString(36).slice(2, 8);
-  const ids: Record<string, string[]> = { utilisateurs: [], departements: [], classes: [], salles: [], ues: [], annees: [], semestres: [] };
+  const ids: Record<string, string[]> = { utilisateurs: [], salles: [] };
+  let maquette: Maquette | undefined;
   let dir: string;
   let enseignant: { id: string; identifiant: string };
   let etudiant: { id: string; identifiant: string };
@@ -97,27 +99,32 @@ describe("Notifications push (e2e)", () => {
     etudiant = await compte(EtudiantEntity, { prefixe: "etu", matricule: `ETU-P${x}`, dateNaissance: "2004-02-02" });
 
     const ref = (await http().get("/referentiel").set("Cookie", dir).expect(200)).body;
-    let anneeId = ref.anneeCouranteId as string | null;
-    if (!anneeId) {
-      anneeId = (await http().post("/annees").set("Cookie", dir).send({ libelle: `Push ${x}`, dateDebut: decaler(-30), dateFin: decaler(120) }).expect(201)).body.id as string;
-      ids.annees.push(anneeId);
-    }
-    const departementId = (await http().post("/departements").set("Cookie", dir).send({ nom: `Push département ${x}` }).expect(201)).body.id;
-    ids.departements.push(departementId);
-    const classeId = (await http().post("/classes").set("Cookie", sco).send({ codeMatricule: "LC", nom: `Push classe ${x}`, filiere: "GL", niveau: "L1", departementId }).expect(201)).body.id;
-    ids.classes.push(classeId);
+    // Deux années ne se chevauchent jamais : on se greffe sur l'année courante si elle existe.
+    maquette = await creerMaquette(app, {
+      direction: dir,
+      scolarite: sco,
+      suffixe: `P${x}`,
+      niveau: "L1",
+      numeroSemestre: 1,
+      dateDebut: decaler(1),
+      dateFin: decaler(40),
+      anneeDebut: decaler(-30),
+      anneeFin: decaler(120),
+      anneeExistanteId: ref.anneeCouranteId as string | null,
+      nomClasse: `Push classe ${x}`,
+      nomEcue: `Push UE ${x}`,
+      volumeHoraire: 20,
+      titulaireId: enseignant.id,
+    });
+    const { classeId, anneeId, ueId, semestreAnneeId: semestreId } = maquette;
     const salleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `Push salle ${x}`, capacite: 20, batiment: "P" }).expect(201)).body.id;
     const autreSalleId = (await http().post("/salles").set("Cookie", sco).send({ nom: `Push salle bis ${x}`, capacite: 20, batiment: "P" }).expect(201)).body.id;
     ids.salles.push(salleId, autreSalleId);
-    const ueId = (await http().post("/ues").set("Cookie", dir).send({ nom: `Push UE ${x}`, volumeHoraire: 20, semestreLmd: 1, departementId, titulaireId: enseignant.id }).expect(201)).body.id;
-    ids.ues.push(ueId);
-    const semestreId = (await http().post("/semestres").set("Cookie", dir).send({ anneeId, libelle: `Push S ${x}`, cycle: "licence", ordre: 1, dateDebut: decaler(1), dateFin: decaler(40) }).expect(201)).body.id;
-    ids.semestres.push(semestreId);
     await http().post("/inscriptions").set("Cookie", sco).send({ etudiantId: etudiant.id, classeId, anneeId, dateInscription: decaler(0) }).expect(201);
     for (const jour of ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]) {
-      await http().post("/creneaux").set("Cookie", dir).send({ jour, heureDebut: "07:00", heureFin: "08:00", ueId, enseignantId: enseignant.id, classeId, salleId, semestreId }).expect(201);
+      await http().post("/creneaux").set("Cookie", dir).send({ jour, heureDebut: "07:00", heureFin: "08:00", ueId, enseignantId: enseignant.id, classeId, salleId }).expect(201);
     }
-    await http().post(`/semestres/${semestreId}/publication`).set("Cookie", dir).expect(200);
+    await http().post(`/semestres-annees/${semestreId}/publication`).set("Cookie", dir).expect(200);
     const seances = (await http().get(`/seances?semestreId=${semestreId}&du=${decaler(1)}&au=${decaler(40)}`).set("Cookie", dir).expect(200)).body as { id: string }[];
     seanceIds = seances.map((s) => s.id);
     expect(seanceIds.length).toBeGreaterThan(4);
@@ -132,15 +139,9 @@ describe("Notifications push (e2e)", () => {
 
   afterAll(async () => {
     const q = (sql: string, liste: string[]) => (liste.length ? dataSource.query(sql, [liste]) : Promise.resolve());
-    await q(`DELETE FROM "seances" WHERE "emploiDuTempsId" IN (SELECT "id" FROM "emplois_du_temps" WHERE "ueId" = ANY($1))`, ids.ues);
-    await q(`DELETE FROM "emplois_du_temps" WHERE "ueId" = ANY($1)`, ids.ues);
+    if (maquette) await supprimerMaquettes((sql, p) => dataSource.query(sql, p), [maquette]);
     await q(`DELETE FROM "inscriptions" WHERE "etudiantId" = ANY($1)`, ids.utilisateurs);
-    await q(`DELETE FROM "ues" WHERE "id" = ANY($1)`, ids.ues);
-    await q(`DELETE FROM "classes" WHERE "id" = ANY($1)`, ids.classes);
     await q(`DELETE FROM "salles" WHERE "id" = ANY($1)`, ids.salles);
-    await q(`DELETE FROM "semestres" WHERE "id" = ANY($1)`, ids.semestres);
-    await q(`DELETE FROM "annees_academiques" WHERE "id" = ANY($1)`, ids.annees);
-    await q(`DELETE FROM "departements" WHERE "id" = ANY($1)`, ids.departements);
     await q(`DELETE FROM "utilisateurs" WHERE "id" = ANY($1)`, ids.utilisateurs);
     await app.close();
   });
@@ -167,16 +168,8 @@ describe("Notifications push (e2e)", () => {
     expect(ens.data).toMatchObject({ lien: `/enseignant/seances/${seanceIds[0]}` });
   });
 
-  it("annonce un report avec la nouvelle date, et un changement de salle", async () => {
-    // Un samedi : la classe n'a cours que du lundi au vendredi, le créneau y est libre.
-    let samedi = 2;
-    while (new Date(`${decaler(samedi)}T12:00:00`).getDay() !== 6) samedi++;
-    const nouvelle = (await http().post(`/seances/${seanceIds[1]}/report`).set("Cookie", dir).send({ date: decaler(samedi) }).expect(201)).body;
-    const typeDe = (m: ExpoPushMessage) => (m.data as { type?: string }).type;
-    await attendre(() => transport.pour(jetonEtudiant).some((m) => typeDe(m) === "SEANCE_REPORTEE") && transport.pour(jetonEnseignant).some((m) => typeDe(m) === "SEANCE_REPORTEE"));
-    const report = transport.pour(jetonEnseignant).find((m) => typeDe(m) === "SEANCE_REPORTEE")!;
-    expect(report.body).toContain("est reportée au samedi");
-    expect(report.data).toMatchObject({ lien: `/enseignant/seances/${nouvelle.id}` });
+  it("annonce un changement de salle (le report de séance n'existe plus)", async () => {
+    await http().post(`/seances/${seanceIds[1]}/report`).set("Cookie", dir).send({ date: decaler(5) }).expect(404);
 
     const avant = transport.envoyes.length;
     const salles = (await http().get("/referentiel").set("Cookie", dir).expect(200)).body.salles as { id: string; nom: string }[];

@@ -66,6 +66,19 @@ export class SchedulerService {
     }
   }
 
+  /** CU19, chaque minute : envoie les récapitulatifs d'absences restés en attente d'une classe dont la journée
+   * est finie sans clôture pour les déclencher (dernière séance annulée ou jamais démarrée). La clôture de la
+   * dernière séance du jour les envoie déjà ; ce passage n'est qu'un filet. */
+  @Interval(60_000)
+  async envoyerRecapitulatifsAbsences(): Promise<void> {
+    try {
+      const envoyes = await this.pointage.envoyerTousLesRecapitulatifsEnAttente();
+      if (envoyes > 0) this.logger.log(`${envoyes} récapitulatif(s) d'absences envoyé(s) aux parents.`);
+    } catch (erreur) {
+      this.logger.error("Échec de l'envoi des récapitulatifs d'absences en attente.", erreur instanceof Error ? erreur.stack : erreur);
+    }
+  }
+
   @Interval(5_000)
   async executer(): Promise<void> {
     await this.cloturerSeancesEchues()

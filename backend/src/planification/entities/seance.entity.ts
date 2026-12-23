@@ -4,9 +4,9 @@ import { SalleEntity } from "./salle.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { STATUT_SEANCE, type StatutSeance } from "./enums.js";
 
-/** Occurrence concrète d'un créneau, une par semaine (CU8, CU13) - matérialisée par
- * `genererSeances` à la publication du semestre. Une seule séance par (créneau, date) - l'index unique est le
- * filet de sécurité qui empêche un report d'atterrir sur une date déjà occupée par ce même créneau. */
+/** Occurrence concrète d'un créneau, une par semaine (CU8, CU13) - matérialisée à la publication du semestre
+ * d'une année (`SeancesService.publierSemestre`). Une seule séance par (créneau, date). Une séance ne se
+ * reporte pas : elle a lieu, est annulée, change de salle ou reçoit un remplaçant. */
 @Entity({ name: "seances" })
 @Index(["emploiDuTempsId", "date"], { unique: true })
 @Check("CHK_seances_heures", `"heureFin" > "heureDebut"`)
@@ -57,12 +57,4 @@ export class SeanceEntity {
   @ManyToOne(() => SalleEntity, { onDelete: "SET NULL", nullable: true })
   @JoinColumn({ name: "salleId" })
   salle!: SalleEntity | null;
-
-  /** Auto-référence : un report ne mute JAMAIS la séance d'origine (marquée `reportee`), il en crée une
-   * nouvelle qui pointe ici - trace d'audit complète, jamais de perte d'historique. */
-  @Column("text", { nullable: true })
-  reportDeId!: string | null;
-  @ManyToOne(() => SeanceEntity, { onDelete: "SET NULL", nullable: true })
-  @JoinColumn({ name: "reportDeId" })
-  reportDe!: SeanceEntity | null;
 }

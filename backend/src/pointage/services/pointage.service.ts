@@ -13,7 +13,7 @@ import { SmsGatewayService } from "../../auth/services/sms/sms-gateway.service.j
 import { SessionService } from "../../auth/services/session.service.js";
 import type { ClientSession } from "../../auth/entities/enums.js";
 import { genererId } from "../../common/util/id-generator.js";
-import { heureHM } from "../../common/util/dates.js";
+import { ajouterJours, aujourdhui, heureHM } from "../../common/util/dates.js";
 import { DomainException, InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import {
   AppareilDejaUtiliseException,
@@ -27,6 +27,7 @@ import {
 } from "../exceptions.js";
 import {
   analyserQRSigne,
+  anneeDeLaSeance,
   combinerDateHeure,
   construireQRSigne,
   DUREE_VALIDITE_QR_MS,
@@ -38,6 +39,7 @@ import {
   qrSigneDansLaFenetre,
   trancheTemporelle,
   etatJustificatif,
+  seanceEncoreAVenir,
 } from "../regles.js";
 import { calculerHmacQR, genererSecretSeance, hmacValide } from "../qr-code.js";
 import { ParametresService } from "../../systeme/parametres.service.js";
@@ -74,7 +76,7 @@ export class PointageService {
   }
 
   private async chargerSeance(id: string): Promise<SeanceEntity> {
-    const seance = await this.seances.findOne({ where: { id }, relations: { emploiDuTemps: { semestre: true } } });
+    const seance = await this.seances.findOne({ where: { id }, relations: { emploiDuTemps: { ue: { unite: true } } } });
     if (!seance) throw new IntrouvableException("Séance introuvable.");
     return seance;
   }
@@ -117,7 +119,7 @@ export class PointageService {
 
     const [nbPresents, nbInscrits] = await Promise.all([
       this.presences.count({ where: { seanceId: seance.id, statut: "present" } }),
-      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId).then((l) => l.length),
+      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, anneeDeLaSeance(seance)).then((l) => l.length),
     ]);
 
     return {
@@ -142,7 +144,7 @@ export class PointageService {
     const seance = await this.seances.findOne({ where: { id: analyse.seanceId }, relations: RELATIONS_SEANCE_VUE });
     if (!seance || seance.statut !== "en_cours") throw new SeanceNonEnCoursException();
 
-    const inscrit = await this.inscriptions.estInscrit(etudiant.id, seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId);
+    const inscrit = await this.inscriptions.estInscrit(etudiant.id, seance.emploiDuTemps.classeId, anneeDeLaSeance(seance));
     if (!inscrit) throw new EtudiantNonInscritException();
 
     this.verifierQrSigne(seance, analyse);
@@ -198,7 +200,7 @@ export class PointageService {
       throw new SeanceNonEnCoursException();
     }
 
-    const inscrit = await this.inscriptions.estInscrit(etudiant.id, seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId);
+    const inscrit = await this.inscriptions.estInscrit(etudiant.id, seance.emploiDuTemps.classeId, anneeDeLaSeance(seance));
     if (!inscrit) throw new EtudiantNonInscritException();
 
     this.verifierQrSigne(seance, analyse);
@@ -311,7 +313,7 @@ export class PointageService {
     this.verifierResponsable(seance, utilisateurId);
 
     const [inscritsIds, lignesPresence, seanceAvecRelations] = await Promise.all([
-      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId),
+      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, anneeDeLaSeance(seance)),
       this.presences.find({ where: { seanceId } }),
       this.seances.findOneOrFail({ where: { id: seanceId }, relations: RELATIONS_SEANCE_VUE }),
     ]);
@@ -350,7 +352,7 @@ export class PointageService {
       throw new InvalideException("« Sans téléphone » ne s'applique qu'à un étudiant présent.");
     }
 
-    const inscrit = await this.inscriptions.estInscrit(ligne.etudiantId, seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId);
+    const inscrit = await this.inscriptions.estInscrit(ligne.etudiantId, seance.emploiDuTemps.classeId, anneeDeLaSeance(seance));
     if (!inscrit) throw new InvalideException("Cet étudiant n'est pas inscrit dans la classe de la séance.");
 
     const existante = await this.presences.findOne({ where: { seanceId, etudiantId: ligne.etudiantId } });
@@ -407,6 +409,9 @@ export class PointageService {
     seance.statut = "effectuee";
     seance.horodatageCloture = new Date();
     const cloturee = await this.seances.save(seance);
+    // Dernière séance du jour : les récapitulatifs restés en attente partent maintenant, y compris pour les
+    // étudiants PRÉSENTS à cette séance-ci (aucune nouvelle absence ne les aurait déclenchés).
+    await this.envoyerRecapitulatifsEnAttente(seance.emploiDuTemps.classeId, seance.date).catch(() => 0);
     if (!utilisateurId) void this.avis.clotureAutomatique(seance.id);
     // Cours terminé : la session web de la tablette s'éteint 15 min plus tard, libérant la place au prof suivant.
     await this.calerSessionSurCours(session, new Date());
@@ -416,7 +421,7 @@ export class PointageService {
   /** CU13, CU19 : matérialise un `absent` pour chaque inscrit non encore pointé, puis notifie ses parents. */
   private async materialiserAbsences(seance: SeanceEntity): Promise<number> {
     const [inscritsIds, dejaPointes] = await Promise.all([
-      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, seance.emploiDuTemps.semestre.anneeId),
+      this.inscriptions.etudiantsInscrits(seance.emploiDuTemps.classeId, anneeDeLaSeance(seance)),
       this.presences.find({ where: { seanceId: seance.id }, select: { etudiantId: true } }),
     ]);
     const pointesIds = new Set(dejaPointes.map((p) => p.etudiantId));
@@ -448,8 +453,9 @@ export class PointageService {
    * CU13, CU19 - jamais un SMS par séance manquée : la 1ʳᵉ absence de l'étudiant dans la journée prévient tout de
    * suite son/ses parent(s) (signal rapide, cas le plus fréquent) ; les suivantes le même jour sont mises en
    * attente (`parentNotifie=false`) et regroupées en un seul récapitulatif, envoyé dès qu'il ne reste plus de
-   * séance à venir aujourd'hui pour la classe - que ce soit à la clôture qui déclenche cette absence-ci ou,
-   * pour une saisie manuelle tardive (jusqu'à 24h après coup), à l'appel qui la constate.
+   * séance à venir aujourd'hui pour la classe - que ce soit à la clôture qui déclenche cette absence-ci, pour une
+   * saisie manuelle tardive (jusqu'à 24h après coup) à l'appel qui la constate, ou sinon à la clôture de la
+   * dernière séance du jour et, en dernier recours, par l'ordonnanceur (voir `envoyerRecapitulatifsEnAttente`).
    * Retourne le nombre de SMS réellement envoyés à l'instant (0 si l'absence vient d'être mise en attente).
    */
   private async notifierAbsenceParent(presence: PresenceEntity, etudiant: EtudiantEntity, seance: SeanceEntity): Promise<number> {
@@ -472,31 +478,93 @@ export class PointageService {
       return n;
     }
 
-    const resteAujourdhui = await this.seances
+    // Encore des cours à venir aujourd'hui pour la classe : on attend la fin de journée.
+    if (await this.resteDesSeancesAujourdhui(seance.emploiDuTemps.classeId, seance.date, seance.id)) return 0;
+    return this.envoyerRecapitulatif(etudiant, seance.date);
+  }
+
+  /** Reste-t-il à la classe, ce jour-là, une séance qui peut encore produire une absence (`seanceEncoreAVenir`) ?
+   * Une séance prévue mais jamais démarrée et dont l'heure est passée ne compte pas : sinon elle retiendrait le
+   * récapitulatif indéfiniment. */
+  private async resteDesSeancesAujourdhui(classeId: string, date: string, saufSeanceId?: string): Promise<boolean> {
+    const seances = await this.seances
       .createQueryBuilder("s")
       .innerJoin("s.emploiDuTemps", "edt")
-      .where("edt.classeId = :classeId", { classeId: seance.emploiDuTemps.classeId })
-      .andWhere("s.date = :date", { date: seance.date })
+      .where("edt.classeId = :classeId", { classeId })
+      .andWhere("s.date = :date", { date })
       .andWhere("s.statut IN ('prevue', 'en_cours')")
-      .andWhere("s.id != :id", { id: seance.id })
-      .getCount();
-    if (resteAujourdhui > 0) return 0; // encore des cours prévus aujourd'hui : on attend la fin de journée
+      .getMany();
+    const maintenant = new Date();
+    return seances.some((s) => s.id !== saufSeanceId && seanceEncoreAVenir(s, maintenant));
+  }
 
-    const enAttente = (await this.presences.find({ where: { etudiantId: etudiant.id, statut: "absent", parentNotifie: false }, relations: { seance: true } })).filter(
-      (p) => p.seance.date === seance.date,
-    );
+  /** Envoie en un seul SMS les absences du jour encore en attente de l'étudiant, puis les marque notifiées. */
+  private async envoyerRecapitulatif(etudiant: EtudiantEntity, date: string): Promise<number> {
+    const enAttente = (await this.presences.find({ where: { etudiantId: etudiant.id, statut: "absent", parentNotifie: false }, relations: { seance: true } }))
+      .filter((p) => p.seance.date === date)
+      .sort((a, b) => a.seance.heureDebut.localeCompare(b.seance.heureDebut));
     if (enAttente.length === 0) return 0;
 
-    const horaires = enAttente.map((p) => `${p.seance.heureDebut}-${p.seance.heureFin}`).join(", ");
-    const n = await this.envoyerAuxParents(
-      etudiant,
-      `Eduka : ${etudiant.prenom} ${etudiant.nom} a été marqué(e) absent(e) à ${enAttente.length} séances le ${seance.date} (${horaires}).`,
-    );
+    const qui = `${etudiant.prenom} ${etudiant.nom}`;
+    const message =
+      enAttente.length === 1
+        ? `Eduka : ${qui} a de nouveau été marqué(e) absent(e) le ${date}, au cours de ${enAttente[0].seance.heureDebut} à ${enAttente[0].seance.heureFin}.`
+        : `Eduka : ${qui} a été marqué(e) absent(e) à ${enAttente.length} autres séances le ${date} (${enAttente.map((p) => `${p.seance.heureDebut}-${p.seance.heureFin}`).join(", ")}).`;
+    const n = await this.envoyerAuxParents(etudiant, message);
     for (const p of enAttente) {
       p.parentNotifie = true;
       await this.presences.save(p);
     }
     return n;
+  }
+
+  /**
+   * CU19 : envoie les récapitulatifs restés en attente pour une classe et un jour, dès qu'il n'y reste plus de
+   * séance à venir. Couvre les cas où aucune nouvelle absence ne vient déclencher l'envoi : l'étudiant est
+   * présent à la dernière séance du jour, la dernière séance est annulée, ou elle n'est jamais démarrée.
+   * Appelé à chaque clôture et par l'ordonnanceur. Retourne le nombre de SMS envoyés.
+   */
+  async envoyerRecapitulatifsEnAttente(classeId: string, date: string): Promise<number> {
+    const enAttente = await this.presences
+      .createQueryBuilder("p")
+      .innerJoin("p.seance", "s")
+      .innerJoin("s.emploiDuTemps", "edt")
+      .where("edt.classeId = :classeId", { classeId })
+      .andWhere("s.date = :date", { date })
+      .andWhere("p.statut = 'absent'")
+      .andWhere("p.parentNotifie = false")
+      .getMany();
+    if (enAttente.length === 0) return 0;
+    if (await this.resteDesSeancesAujourdhui(classeId, date)) return 0;
+
+    const ids = [...new Set(enAttente.map((p) => p.etudiantId))];
+    const etudiants = await this.etudiants.find({ where: { id: In(ids) }, relations: { parents: true } });
+    let envoyes = 0;
+    for (const etudiant of etudiants) envoyes += await this.envoyerRecapitulatif(etudiant, date);
+    return envoyes;
+  }
+
+  /** Ordonnanceur : passe en revue les absences en attente d'hier et d'aujourd'hui, par classe et par jour. Hier
+   * compris pour rattraper une soirée où le serveur était arrêté ; jamais plus loin, pour ne pas prévenir les
+   * parents d'absences anciennes. */
+  async envoyerTousLesRecapitulatifsEnAttente(): Promise<number> {
+    const lignes = await this.presences
+      .createQueryBuilder("p")
+      .innerJoin("p.seance", "s")
+      .innerJoin("s.emploiDuTemps", "edt")
+      .where("s.date >= :depuis", { depuis: ajouterJours(aujourdhui(), -1) })
+      .andWhere("p.statut = 'absent'")
+      .andWhere("p.parentNotifie = false")
+      .select("edt.classeId", "classeId")
+      .addSelect("s.date", "date")
+      .distinct(true)
+      .getRawMany<{ classeId: string; date: string | Date }>();
+    let envoyes = 0;
+    for (const { classeId, date } of lignes) {
+      const jour = typeof date === "string" ? date.slice(0, 10) : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      envoyes += await this.envoyerRecapitulatifsEnAttente(classeId, jour);
+    }
+    return envoyes;
   }
 
   private async envoyerAuxParents(etudiant: EtudiantEntity, message: string): Promise<number> {
