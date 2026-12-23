@@ -160,6 +160,52 @@ const PROGRAMMES: Record<string, DefChapitre[]> = {
     ["Gestion de la mémoire", "Expliquer pagination et segmentation"],
     ["Systèmes de fichiers", "Administrer un système de fichiers"],
   ],
+  // ---- 2e période (S4, S6, S8) ----
+  "GL-330": [
+    ["Architecture d'une application web", "Séparer client, API et données"],
+    ["API REST", "Concevoir et documenter une API"],
+    ["Authentification", "Protéger une API par jetons"],
+  ],
+  "GL-340": [
+    ["Analyse lexicale", "Écrire un analyseur lexical"],
+    ["Analyse syntaxique", "Construire un analyseur descendant"],
+    ["Génération de code", "Produire un code intermédiaire"],
+  ],
+  "GL-350": [
+    ["Modèles des systèmes répartis", "Décrire horloges et états globaux"],
+    ["Communication par messages", "Mettre en œuvre une file de messages"],
+    ["Tolérance aux pannes", "Répliquer un service"],
+  ],
+  "MA-360": [
+    ["Probabilités discrètes", "Calculer une loi et son espérance"],
+    ["Statistique descriptive", "Résumer une série de données"],
+    ["Estimation", "Construire un intervalle de confiance"],
+  ],
+  "GL-440": [
+    ["Méthodes agiles", "Conduire un projet en Scrum"],
+    ["Estimation et planification", "Découper et chiffrer un produit"],
+    ["Suivi d'un projet", "Piloter par les indicateurs"],
+  ],
+  "GL-450": [
+    ["Apprentissage supervisé", "Entraîner et évaluer un modèle"],
+    ["Réseaux de neurones", "Expliquer la rétropropagation"],
+    ["Mise en production", "Déployer un modèle"],
+  ],
+  "RT-230": [
+    ["Signaux et spectres", "Lire le spectre d'un signal"],
+    ["Modulations", "Comparer les modulations numériques"],
+    ["Supports de transmission", "Choisir un support adapté"],
+  ],
+  "RT-240": [
+    ["Sockets", "Écrire un client et un serveur TCP"],
+    ["Protocoles applicatifs", "Implémenter un protocole simple"],
+    ["Supervision", "Surveiller un réseau"],
+  ],
+  "MA-250": [
+    ["Suites et séries", "Étudier la convergence"],
+    ["Analyse numérique", "Approcher une solution d'équation"],
+    ["Algèbre linéaire", "Résoudre un système linéaire"],
+  ],
 };
 
 async function main() {
@@ -230,15 +276,19 @@ async function main() {
   );
 
   // ---- Structure académique ----
+  // Trois départements : le département de mathématiques n'a pas de classe à lui, mais porte les UE de maths
+  // enseignées en GL et en RT (une UE appartient à son département, pas à celui de la classe qui la suit).
   const gl = { id: genererId("dep"), nom: "Génie Logiciel", code: "GL" } as DepartementEntity;
   const rt = { id: genererId("dep"), nom: "Réseaux & Télécoms", code: "RT" } as DepartementEntity;
-  await departementRepo.insert([gl, rt]);
-  // Chaque enseignant appartient à un département ; Sylla dirige le GL, Fall le RT.
-  for (const [dep, membres] of [[gl, [ndiaye, sylla, diop, sow]], [rt, [fall, toure, mabiala]]] as const) {
+  const ma = { id: genererId("dep"), nom: "Mathématiques", code: "MA" } as DepartementEntity;
+  await departementRepo.insert([gl, rt, ma]);
+  // Chaque enseignant appartient à un département ; chaque département a un chef qui en est membre.
+  for (const [dep, membres] of [[gl, [ndiaye, sylla, diop, mabiala]], [rt, [fall, toure]], [ma, [sow]]] as const) {
     for (const m of membres) await enseignantRepo.update({ id: m.id }, { departementId: dep.id });
   }
   await departementRepo.update({ id: gl.id }, { chefId: sylla.id });
   await departementRepo.update({ id: rt.id }, { chefId: fall.id });
+  await departementRepo.update({ id: ma.id }, { chefId: sow.id });
 
   const classe = (nom: string, filiere: string, niveau: ClasseEntity["niveau"], departementId: string, codeMatricule: string): ClasseEntity =>
     ({ id: genererId("cls"), nom, filiere, niveau, departementId, codeMatricule } as ClasseEntity);
@@ -256,8 +306,8 @@ async function main() {
   await salleRepo.insert([s102, s105, s204, labo1, labo2]);
 
   const chapitresAInserer: ChapitreEntity[] = [];
-  const ue = (code: string, nom: string, volumeHoraire: number, departementId: string, titulaireId: string | null): UeEntity => {
-    const u = { id: genererId("ue"), code, nom, volumeHoraire, departementId, titulaireId } as UeEntity;
+  const ue = (code: string, nom: string, semestreLmd: number, volumeHoraire: number, departementId: string, titulaireId: string | null): UeEntity => {
+    const u = { id: genererId("ue"), code, nom, semestreLmd, volumeHoraire, departementId, titulaireId } as UeEntity;
     let ordre = 1;
     for (const [titre, objectif, sous] of PROGRAMMES[code] ?? []) {
       const parent = { id: genererId("chp"), ueId: u.id, parentId: null, titre, objectifPedagogique: objectif, ordre: ordre++ } as ChapitreEntity;
@@ -266,18 +316,28 @@ async function main() {
     }
     return u;
   };
-  const gl301 = ue("GL-301", "Algorithmique avancée", 45, gl.id, ndiaye.id);
-  const gl305 = ue("GL-305", "Génie logiciel et UML", 40, gl.id, sylla.id);
-  const gl310 = ue("GL-310", "Bases de données avancées", 40, gl.id, diop.id);
-  const gl320 = ue("GL-320", "Recherche opérationnelle", 30, gl.id, sow.id);
-  const gl401 = ue("GL-401", "Architecture logicielle", 50, gl.id, sylla.id);
-  const gl410 = ue("GL-410", "Ingénierie des données", 40, gl.id, diop.id);
-  const gl420 = ue("GL-420", "Cloud et DevOps", 40, gl.id, toure.id);
-  const gl430 = ue("GL-430", "Sécurité applicative", 30, gl.id, null);
-  const rt201 = ue("RT-201", "Mathématiques discrètes", 30, rt.id, sow.id);
-  const rt210 = ue("RT-210", "Réseaux avancés", 50, rt.id, fall.id);
-  const rt220 = ue("RT-220", "Systèmes d'exploitation", 40, rt.id, toure.id);
-  await ueRepo.insert([gl301, gl305, gl310, gl320, gl401, gl410, gl420, gl430, rt201, rt210, rt220]);
+  // Une UE = un semestre du parcours : L2 en S3/S4, L3 en S5/S6, M1 en S7/S8.
+  const gl301 = ue("GL-301", "Algorithmique avancée", 5, 45, gl.id, ndiaye.id);
+  const gl305 = ue("GL-305", "Génie logiciel et UML", 5, 40, gl.id, sylla.id);
+  const gl310 = ue("GL-310", "Bases de données avancées", 5, 40, gl.id, diop.id);
+  const gl320 = ue("GL-320", "Recherche opérationnelle", 5, 30, ma.id, sow.id);
+  const gl330 = ue("GL-330", "Développement web avancé", 6, 45, gl.id, ndiaye.id);
+  const gl340 = ue("GL-340", "Compilation", 6, 40, gl.id, sylla.id);
+  const gl350 = ue("GL-350", "Systèmes distribués", 6, 40, gl.id, diop.id);
+  const ma360 = ue("MA-360", "Probabilités et statistique", 6, 30, ma.id, sow.id);
+  const gl401 = ue("GL-401", "Architecture logicielle", 7, 50, gl.id, sylla.id);
+  const gl410 = ue("GL-410", "Ingénierie des données", 7, 40, gl.id, diop.id);
+  const gl420 = ue("GL-420", "Cloud et DevOps", 7, 40, gl.id, toure.id);
+  const gl430 = ue("GL-430", "Sécurité applicative", 8, 40, gl.id, mabiala.id);
+  const gl440 = ue("GL-440", "Gestion de projet agile", 8, 50, gl.id, sylla.id);
+  const gl450 = ue("GL-450", "Intelligence artificielle", 8, 40, gl.id, diop.id);
+  const rt201 = ue("RT-201", "Mathématiques discrètes", 3, 30, ma.id, sow.id);
+  const rt210 = ue("RT-210", "Réseaux avancés", 3, 50, rt.id, fall.id);
+  const rt220 = ue("RT-220", "Systèmes d'exploitation", 3, 40, rt.id, toure.id);
+  const ma250 = ue("MA-250", "Analyse numérique", 4, 30, ma.id, sow.id);
+  const rt230 = ue("RT-230", "Transmission et signaux", 4, 40, rt.id, toure.id);
+  const rt240 = ue("RT-240", "Programmation réseau", 4, 50, rt.id, fall.id);
+  await ueRepo.insert([gl301, gl305, gl310, gl320, gl330, gl340, gl350, ma360, gl401, gl410, gl420, gl430, gl440, gl450, rt201, rt210, rt220, ma250, rt230, rt240]);
   await chapitreRepo.insert(chapitresAInserer.filter((c) => c.parentId === null));
   await chapitreRepo.insert(chapitresAInserer.filter((c) => c.parentId !== null));
 
@@ -398,7 +458,17 @@ async function main() {
     ["vendredi", A, rt201, sow, l2rt, s105],
     ["vendredi", C, rt210, fall, l2rt, labo2],
   ];
-  void gl430;
+  // 2e période : mêmes heures, UE du semestre pair (S4, S6, S8). Chaque UE remplace celle de la 1re période
+  // au même enseignant, sauf Sécurité applicative (Mabiala, à la place de Touré) : aucun enseignant en double.
+  const enSemestrePair = new Map<UeEntity, [UeEntity, EnseignantEntity]>([
+    [gl301, [gl330, ndiaye]], [gl305, [gl340, sylla]], [gl310, [gl350, diop]], [gl320, [ma360, sow]],
+    [gl401, [gl440, sylla]], [gl410, [gl450, diop]], [gl420, [gl430, mabiala]],
+    [rt201, [ma250, sow]], [rt210, [rt240, fall]], [rt220, [rt230, toure]],
+  ]);
+  const grille2: Ligne[] = grille.map(([jour, heures, u, , cls, sal]) => {
+    const [u2, ens2] = enSemestrePair.get(u)!;
+    return [jour, heures, u2, ens2, cls, sal];
+  });
 
   const statutPour = (semestre: SemestreEntity) => (semestre.dateDebut <= aujourdhui ? "publie" : "brouillon");
   // Chaque créneau pointe vers le semestre du CYCLE de sa classe : m1gl (master) sur sm1/sm2, l3gl/l2rt
@@ -406,7 +476,7 @@ async function main() {
   const semestreDeLaClasse = (cls: ClasseEntity, ordreDansLeCycle: 1 | 2) => (cycleDuNiveau(cls.niveau) === "master" ? (ordreDansLeCycle === 1 ? sm1 : sm2) : ordreDansLeCycle === 1 ? s1 : s2);
   const creneaux: EmploiDuTempsEntity[] = [];
   for (const ordreDansLeCycle of [1, 2] as const) {
-    for (const [jour, [heureDebut, heureFin], u, ens, cls, sal] of grille) {
+    for (const [jour, [heureDebut, heureFin], u, ens, cls, sal] of ordreDansLeCycle === 1 ? grille : grille2) {
       const semestre = semestreDeLaClasse(cls, ordreDansLeCycle);
       creneaux.push({
         id: genererId("edt"),
@@ -572,7 +642,7 @@ async function main() {
 
   // ---- Séance de démonstration du jour (CU23), prête à être démarrée ----
   const semestreDuJour = [s1, s2].find((s) => s.dateDebut <= aujourdhui && aujourdhui <= s.dateFin) ?? s1;
-  const creneauDemo = creneaux.find((e) => e.ueId === gl301.id && e.classeId === l3gl.id && e.semestreId === semestreDuJour.id);
+  const creneauDemo = creneaux.find((e) => (e.ueId === gl301.id || e.ueId === gl330.id) && e.classeId === l3gl.id && e.semestreId === semestreDuJour.id);
   if (creneauDemo) {
     const debutDemo = new Date(maintenant.getTime() - 5 * 60_000);
     debutDemo.setSeconds(0, 0);

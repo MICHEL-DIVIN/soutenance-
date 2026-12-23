@@ -18,6 +18,8 @@ import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
 import { periodeCourante } from "../regles.js";
 import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { semestreAnneeVue } from "./semestres-annee.js";
+import { ContenuNotionnelEntity } from "../entities/contenu-notionnel.entity.js";
+import { listerContenusNotionnels } from "../../suivi/services/contenus.service.js";
 
 /** Porte `Referentiel` de `lib/api-types.ts` - tout ce dont les clients ont besoin pour peupler leurs listes
  * déroulantes en une seule requête, mis en cache côté client. Structure LMD : cycles → filières → parcours (niveaux
@@ -40,11 +42,12 @@ export class ReferentielService {
     @InjectRepository(SalleEntity) private readonly salles: Repository<SalleEntity>,
     @InjectRepository(EnseignantEntity) private readonly enseignants: Repository<EnseignantEntity>,
     @InjectRepository(EvenementAcademiqueEntity) private readonly evenementsAcademiques: Repository<EvenementAcademiqueEntity>,
+    @InjectRepository(ContenuNotionnelEntity) private readonly contenus: Repository<ContenuNotionnelEntity>,
   ) {}
 
   async obtenir() {
     const maintenant = dateDuJour();
-    const [cycles, filieres, parcours, couvertures, niveaux, semestres, semestresAnnees, annees, classes, unites, ues, salles, enseignants, evenementsAcademiques] = await Promise.all([
+    const [cycles, filieres, parcours, couvertures, niveaux, semestres, semestresAnnees, annees, classes, unites, ues, salles, enseignants, evenementsAcademiques, contenus] = await Promise.all([
       this.cycles.find({ order: { nom: "ASC" } }),
       this.filieres.find({ order: { nom: "ASC" } }),
       this.parcours.find({ order: { nom: "ASC" } }),
@@ -60,6 +63,7 @@ export class ReferentielService {
       // Tri en mémoire : `nom` est chiffré au repos sur UtilisateurEntity, pas de ORDER BY SQL possible dessus.
       this.enseignants.find().then((l) => l.sort((a, b) => a.nom.localeCompare(b.nom))),
       this.evenementsAcademiques.find({ order: { dateDebut: "ASC" } }),
+      listerContenusNotionnels(this.contenus),
     ]);
 
     const catalogue = new Map(semestres.map((s) => [s.id, s]));
@@ -78,6 +82,7 @@ export class ReferentielService {
       annees: annees.map((a) => ({ ...a, semestres: vuesSemestresAnnees.filter((s) => s.anneeId === a.id) })),
       unites,
       ues,
+      contenus,
       classes,
       salles,
       enseignants: enseignants.map((e) => ({ id: e.id, nom: e.nom, prenom: e.prenom, specialite: e.specialite })),

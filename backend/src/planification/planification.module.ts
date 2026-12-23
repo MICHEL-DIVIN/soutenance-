@@ -1,3 +1,4 @@
+import { ContenuNotionnelEntity } from "./entities/contenu-notionnel.entity.js";
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { IdentityModule } from "../identity/identity.module.js";
@@ -71,6 +72,7 @@ import { AffectationsService } from "./services/affectations.service.js";
       InscriptionEntity,
       PresenceEntity,
       FicheDeCoursEntity,
+      ContenuNotionnelEntity,
     ]),
   ],
   controllers: [ReferentielController, StructureController, ClassesSallesController, CreneauxController, SemestresController, SeancesController, ChargeController, EvenementsAcademiquesController, AffectationsController],
