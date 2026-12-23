@@ -71,9 +71,12 @@ const schema = z
     CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
 
-    // Modèle de langage de l'assistant d'avancement (CU25). Sans clé, l'assistant répond seul à partir des calculs.
-    GEMINI_API_KEY: z.string().trim().min(1).optional(),
-    GEMINI_MODELE: z.string().trim().min(1).default("gemini-3.5-flash-lite"),
+    // Modèle de langage de l'assistant d'avancement (CU25) : Qwen sur notre propre serveur, API compatible OpenAI
+    // (vLLM, Ollama, llama.cpp). Sans LLM_URL, l'assistant répond seul à partir des calculs.
+    LLM_URL: z.string().trim().url().optional(),
+    LLM_MODELE: z.string().trim().min(1).default("qwen2.5-7b-instruct"),
+    LLM_CLE: z.string().trim().min(1).optional(),
+    LLM_DELAI_MS: z.coerce.number().int().min(1000).max(120_000).default(12_000),
   })
   // Gesflow et D7 n'ont qu'une clé (CIRAS_SMS_SECRET) : pas de compte à fournir.
   .refine(
