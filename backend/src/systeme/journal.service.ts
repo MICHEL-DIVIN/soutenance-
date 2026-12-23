@@ -33,7 +33,6 @@ export const ACTIONS_JOURNAL = {
   creneau_supprime: "Emploi du temps : créneau supprimé",
   emploi_du_temps_publie: "Emploi du temps publié",
   seance_annulee: "Séance annulée",
-  seance_reportee: "Séance reportée",
   salle_seance_changee: "Salle d'une séance changée",
   remplacant_affecte: "Remplaçant affecté",
   classe_ajoutee: "Classe ajoutée",

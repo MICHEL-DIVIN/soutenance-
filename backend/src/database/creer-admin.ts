@@ -11,7 +11,6 @@ import { EtudiantEntity } from "../identity/entities/etudiant.entity.js";
 import { PersonnelAdministratifEntity } from "../identity/entities/personnel-administratif.entity.js";
 import { AdministrateurEntity } from "../identity/entities/administrateur.entity.js";
 import { ParentEntity } from "../identity/entities/parent.entity.js";
-import { DepartementEntity } from "../planification/entities/departement.entity.js";
 
 /**
  * Crée un compte administrateur. C'est la seule façon d'en créer un : l'application n'a aucun écran pour
@@ -46,7 +45,7 @@ async function main(): Promise<void> {
     url: process.env.DIRECT_URL,
     ssl: sslPourUrl(process.env.DIRECT_URL as string),
     synchronize: false,
-    entities: [UtilisateurEntity, EnseignantEntity, EtudiantEntity, PersonnelAdministratifEntity, AdministrateurEntity, ParentEntity, DepartementEntity],
+    entities: [UtilisateurEntity, EnseignantEntity, EtudiantEntity, PersonnelAdministratifEntity, AdministrateurEntity, ParentEntity],
   });
   await dataSource.initialize();
   try {

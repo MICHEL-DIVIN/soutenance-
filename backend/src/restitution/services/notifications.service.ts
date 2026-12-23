@@ -1,5 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
+import { CONDITION_SIGNATAIRE_SQL } from "../../suivi/contenus.js";
+import { CONDITION_REDACTEUR_SQL } from "../../suivi/redacteur.js";
 import { Between, IsNull, Repository } from "typeorm";
 import { EmploiDuTempsEntity } from "../../planification/entities/emploi-du-temps.entity.js";
 import { UeEntity } from "../../planification/entities/ue.entity.js";
@@ -25,7 +27,6 @@ const TON_PAR_TYPE: Record<string, Notification["ton"]> = {
   SEANCE_ANNULEE: "warning",
   SEANCES_SUSPENDUES: "warning",
   SALLE_CHANGEE: "warning",
-  SEANCE_REPORTEE: "warning",
   FICHE_A_SIGNER: "warning",
 };
 
@@ -114,7 +115,13 @@ export class NotificationsService {
         liste.push({ ton: "accent", texte: `Séance en cours : ${vue.ue.nom}, ${s.heureDebut}-${s.heureFin}.`, lien: `/enseignant/seances/${s.id}` });
       }
 
-      const aSigner = await this.fiches.count({ where: { signataireId: utilisateurId, statutSignature: "en_attente" } });
+      const aSigner = await this.fiches
+        .createQueryBuilder("f")
+        .innerJoin("f.seance", "s")
+        .innerJoin("s.emploiDuTemps", "edt")
+        .where(CONDITION_SIGNATAIRE_SQL, { enseignantId: utilisateurId })
+        .andWhere("f.statutSignature = 'en_attente'")
+        .getCount();
       if (aSigner) liste.push({ ton: "warning", texte: `${pluriel(aSigner, "fiche")} de cours à signer.`, lien: "/enseignant/fiches" });
 
       const depuis = ajouterJours(aujourdhui(), -7);
@@ -129,9 +136,13 @@ export class NotificationsService {
     }
 
     if (roles.includes("etudiant")) {
-      const estDelegue = (await this.bureaux.count({ where: { etudiantId: utilisateurId } })) > 0;
+      const estDelegue = (await this.bureaux.count({ where: { inscription: { etudiantId: utilisateurId } } })) > 0;
       if (estDelegue) {
-        const contestees = await this.fiches.count({ where: { redacteurId: utilisateurId, statutSignature: "conteste" } });
+        const contestees = await this.fiches
+          .createQueryBuilder("f")
+          .where(CONDITION_REDACTEUR_SQL, { etudiantId: utilisateurId })
+          .andWhere("f.statutSignature = 'conteste'")
+          .getCount();
         if (contestees) liste.push({ ton: "danger", texte: `${pluriel(contestees, "fiche")} de cours contestée${contestees > 1 ? "s" : ""} à corriger.`, lien: "/etudiant/fiches-de-cours" });
       }
 

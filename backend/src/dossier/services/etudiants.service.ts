@@ -481,9 +481,10 @@ export class EtudiantsService {
       .leftJoinAndSelect("p.pieces", "pieces")
       .innerJoin("p.seance", "seance")
       .innerJoin("seance.emploiDuTemps", "edt")
-      .innerJoin("edt.semestre", "semestre")
+      .innerJoin("edt.ue", "ecue")
+      .innerJoin("ecue.unite", "unite")
       .where("p.etudiantId = :id", { id });
-    if (anneeId) qb.andWhere("semestre.anneeId = :anneeId", { anneeId });
+    if (anneeId) qb.andWhere("unite.anneeId = :anneeId", { anneeId });
     if (filtres.du) qb.andWhere("seance.date >= :du", { du: filtres.du });
     if (filtres.au) qb.andWhere("seance.date <= :au", { au: filtres.au });
     const lignes = await qb.getMany();

@@ -1,4 +1,5 @@
 import { AvisPushService } from "../../push/avis-push.service.js";
+import { mandatActif as mandatActifDossier } from "../../dossier/mandat.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -97,19 +98,7 @@ export class SuiviService {
    * (bureaux_de_classe.inscriptionId → inscriptions : étudiant, classe, année).
    */
   async mandatActif(etudiantId: string, classeId: string, anneeId: string): Promise<string | null> {
-    const elections = await this.fiches.manager
-      .createQueryBuilder()
-      .from(BureauDeClasseEntity, "b")
-      .innerJoin(InscriptionEntity, "i", `"i"."id" = "b"."inscriptionId"`)
-      .where(`"i"."classeId" = :classeId AND "i"."anneeId" = :anneeId`, { classeId, anneeId })
-      .select(`"b"."id"`, "id")
-      .addSelect(`"b"."role"`, "role")
-      .addSelect(`"i"."etudiantId"`, "etudiantId")
-      .orderBy(`"b"."dateElection"`, "DESC")
-      .getRawMany<{ id: string; role: string; etudiantId: string }>();
-    const enExercice = new Map<string, { id: string; etudiantId: string }>();
-    for (const e of elections) if (!enExercice.has(e.role)) enExercice.set(e.role, e);
-    return [...enExercice.values()].find((e) => e.etudiantId === etudiantId)?.id ?? null;
+    return (await mandatActifDossier(this.fiches.manager, etudiantId, classeId, anneeId))?.id ?? null;
   }
 
   /** Le mandat au titre duquel l'étudiant rédige la fiche de cette séance (année courante, classe de la séance) ;
@@ -253,11 +242,13 @@ export class SuiviService {
       throw new InvalideException("La fiche ne peut être rédigée qu'une fois la séance commencée.");
     }
 
-    // Le texte rédigé par le délégué est l'élément obligatoire de la fiche ; cocher les contenus notionnels est
-    // facultatif (un ECUE peut ne pas avoir encore de contenus saisis). Chaque contenu coché devient une ligne
+    // La fiche doit contenir au moins un contenu coché ou un texte libre (un ECUE peut ne pas avoir encore de
+    // contenus saisis). Chaque contenu coché devient une ligne
     // « • titre » en tête du contenu traité : c'est elle qui compte dans l'avancement une fois la fiche signée.
-    if (!dto.contenuTraite.trim()) throw new InvalideException("Décrivez le contenu réellement traité pendant la séance.");
     const contenuIds = [...new Set(dto.contenuIds ?? [])];
+    if (!dto.contenuTraite.trim() && contenuIds.length === 0) {
+      throw new InvalideException("Cochez les contenus traités ou décrivez le contenu réellement traité pendant la séance.");
+    }
     const coches = contenuIds.length ? await this.contenus.find({ where: { id: In(contenuIds) }, order: { ordre: "ASC", titre: "ASC" } }) : [];
     if (coches.length !== contenuIds.length) throw new InvalideException("Un ou plusieurs contenus notionnels sont introuvables.");
     if (coches.some((c) => c.ecueId !== seance.emploiDuTemps.ueId)) {

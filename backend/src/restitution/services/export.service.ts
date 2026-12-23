@@ -132,13 +132,11 @@ export class ExportService {
       case "progression": {
         if (!ueId) throw new InvalideException("Le paramètre ueId est requis pour exporter la progression.");
         const p = await this.suivi.progression(ueId, { enseignantId: utilisateurId, estDirection: roles.includes("direction") }, classeId);
-        type ChapitrePlat = (typeof p.chapitres)[number];
-        const aplatir = (liste: ChapitrePlat[], niveau = 0): Record<string, unknown>[] =>
-          liste.flatMap((c) => [
-            { Chapitre: `${"  ".repeat(niveau)}${c.titre}`, Progression: c.statut.replace("_", " "), "Séances (fiches signées)": c.fiches.map((fi) => fi.date).join(", ") },
-            ...aplatir(c.sousChapitres, niveau + 1),
-          ]);
-        return aplatir(p.chapitres);
+        return p.contenus.map((c) => ({
+          "Contenu notionnel": c.titre,
+          Progression: c.traite ? "traité" : "non traité",
+          "Séances (fiches signées)": c.fiches.map((fi) => fi.date).join(", "),
+        }));
       }
       case "avancement": {
         const lignes = await this.suivi.avancement({ classeId, ueId, enseignantId, du, au });
@@ -148,8 +146,10 @@ export class ExportService {
           Enseignant: l.enseignant,
           "Avancement (%)": l.taux,
           "Heures effectuées": l.heuresEffectuees,
+          "Heures signées": l.heuresSignees,
           "Volume horaire": l.ue.volumeHoraire,
-          "Chapitres non traités": `${l.chapitresNonTraites}/${l.chapitresTotal}`,
+          "Contenus traités (%)": l.tauxContenus,
+          "Contenus non traités": `${l.contenusNonTraites}/${l.contenusTotal}`,
           "Séances sans fiche": l.seancesNonDocumentees,
           "Fiches en attente": l.fichesEnAttente,
           "Fiches contestées": l.fichesContestees,
