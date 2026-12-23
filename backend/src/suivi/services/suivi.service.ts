@@ -5,16 +5,17 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { FicheDeCoursEntity } from "../entities/fiche-de-cours.entity.js";
 import { SeanceEntity } from "../../planification/entities/seance.entity.js";
-import { ChapitreEntity } from "../../planification/entities/chapitre.entity.js";
+import { ContenuNotionnelEntity } from "../../planification/entities/contenu-notionnel.entity.js";
 import { UeEntity } from "../../planification/entities/ue.entity.js";
 import { AnneeAcademiqueEntity } from "../../planification/entities/annee-academique.entity.js";
 import { EmploiDuTempsEntity } from "../../planification/entities/emploi-du-temps.entity.js";
 import { EnseignantEntity } from "../../identity/entities/enseignant.entity.js";
+import { EtudiantEntity } from "../../identity/entities/etudiant.entity.js";
+import { BureauDeClasseEntity } from "../../dossier/entities/bureau-de-classe.entity.js";
+import { InscriptionEntity } from "../../dossier/entities/inscription.entity.js";
 import { InscriptionsService } from "../../dossier/services/inscriptions.service.js";
-import { BureauService } from "../../dossier/services/bureau.service.js";
 import { genererId } from "../../common/util/id-generator.js";
-import { filtresDefinis } from "../../common/util/filtres.js";
-import { minutes, aujourdhui as dateDuJour } from "../../common/util/dates.js";
+import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { empreinteSignature, erreurSignature, referenceSignature, signatureNettoyee, type SignatureManuscrite } from "../signature.js";
 import { nomComplet, periodeCourante } from "../../planification/regles.js";
@@ -23,37 +24,61 @@ import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/serv
 import type { SoumettreFicheDto } from "../dto/fiche.dto.js";
 import { CONSIGNE_MODELE, cibleUnique, donneesPourModele, repondre, validerReponseModele, type DetailModele, type LigneAssistant, type ReponseAssistant } from "../assistant.js";
 import { ModeleLangageService } from "../modele-langage.service.js";
+import {
+  CONDITION_SIGNATAIRE_SQL,
+  composerContenuTraite,
+  contenusCites,
+  dureeHeures,
+  enseignantSignataire,
+  tauxContenus,
+  tauxHoraire,
+  texteLibre,
+} from "../contenus.js";
 
-export type StatutProgression = "non_commence" | "en_cours" | "termine";
-export type ChapitreProgression = {
+/** Un contenu notionnel est traité (une fiche signée le cite) ou ne l'est pas encore. */
+export type StatutProgression = "non_commence" | "termine";
+export type ContenuProgression = {
   id: string;
   titre: string;
   objectifPedagogique: string;
   ordre: number;
   statut: StatutProgression;
+  traite: boolean;
+  /** Fiches signées qui citent ce contenu. */
   fiches: { id: string; date: string; classe: string }[];
-  sousChapitres: ChapitreProgression[];
 };
 
-/** Relations qu'une `FicheDeCoursEntity` doit porter avant `versFicheVue`. */
-const RELATIONS_FICHE_VUE = { seance: RELATIONS_SEANCE_VUE, redacteur: true, signataire: true, chapitres: true } as const;
+/** Relations qu'une `FicheDeCoursEntity` doit porter avant `versFichesVues` (le rédacteur et les contenus sont lus à
+ * part, par colonnes : voir `redacteursDe` et `contenusParEcue`). */
+const RELATIONS_FICHE_VUE = { seance: RELATIONS_SEANCE_VUE } as const;
+
+type Redacteur = { id: string; nom: string; role: string; mandatId: string };
+
+const arrondi1 = (n: number) => Math.round(n * 10) / 10;
 
 @Injectable()
 export class SuiviService {
   constructor(
     @InjectRepository(FicheDeCoursEntity) private readonly fiches: Repository<FicheDeCoursEntity>,
     @InjectRepository(SeanceEntity) private readonly seances: Repository<SeanceEntity>,
-    @InjectRepository(ChapitreEntity) private readonly chapitres: Repository<ChapitreEntity>,
     @InjectRepository(UeEntity) private readonly ues: Repository<UeEntity>,
     @InjectRepository(AnneeAcademiqueEntity) private readonly annees: Repository<AnneeAcademiqueEntity>,
     @InjectRepository(EmploiDuTempsEntity) private readonly creneaux: Repository<EmploiDuTempsEntity>,
     @InjectRepository(EnseignantEntity) private readonly enseignants: Repository<EnseignantEntity>,
     private readonly inscriptions: InscriptionsService,
-    private readonly bureau: BureauService,
     private readonly seanceVues: SeanceVueService,
     private readonly avis: AvisPushService,
     private readonly modele: ModeleLangageService,
   ) {}
+
+  // Dépôts lus par le gestionnaire d'entités : le service est aussi fourni par RestitutionModule, qui n'a pas à les
+  // déclarer (les entités sont chargées par autoLoadEntities).
+  private get contenus(): Repository<ContenuNotionnelEntity> {
+    return this.fiches.manager.getRepository(ContenuNotionnelEntity);
+  }
+  private get etudiants(): Repository<EtudiantEntity> {
+    return this.fiches.manager.getRepository(EtudiantEntity);
+  }
 
   private async anneeCouranteId(): Promise<string | null> {
     const annees = await this.annees.find();
@@ -66,34 +91,134 @@ export class SuiviService {
     return seance;
   }
 
-  /** Vérifie que l'étudiant détient un mandat (délégué/sous-délégué) pour la classe de cette séance,
-   * sur l'année académique courante - lève 403 sinon. */
-  private async exigerMandatPour(etudiantId: string, seance: SeanceEntity): Promise<void> {
+  /**
+   * Le mandat en exercice (délégué ou sous-délégué) de l'étudiant dans cette classe pour cette année, ou `null`.
+   * « En exercice » = l'élection la plus récente pour (classe, année, rôle) ; l'élu est désigné par son inscription
+   * (bureaux_de_classe.inscriptionId → inscriptions : étudiant, classe, année).
+   */
+  async mandatActif(etudiantId: string, classeId: string, anneeId: string): Promise<string | null> {
+    const elections = await this.fiches.manager
+      .createQueryBuilder()
+      .from(BureauDeClasseEntity, "b")
+      .innerJoin(InscriptionEntity, "i", `"i"."id" = "b"."inscriptionId"`)
+      .where(`"i"."classeId" = :classeId AND "i"."anneeId" = :anneeId`, { classeId, anneeId })
+      .select(`"b"."id"`, "id")
+      .addSelect(`"b"."role"`, "role")
+      .addSelect(`"i"."etudiantId"`, "etudiantId")
+      .orderBy(`"b"."dateElection"`, "DESC")
+      .getRawMany<{ id: string; role: string; etudiantId: string }>();
+    const enExercice = new Map<string, { id: string; etudiantId: string }>();
+    for (const e of elections) if (!enExercice.has(e.role)) enExercice.set(e.role, e);
+    return [...enExercice.values()].find((e) => e.etudiantId === etudiantId)?.id ?? null;
+  }
+
+  /** Le mandat au titre duquel l'étudiant rédige la fiche de cette séance (année courante, classe de la séance) ;
+   * lève 403 s'il n'en a pas. */
+  private async exigerMandatPour(etudiantId: string, seance: SeanceEntity): Promise<string> {
     const anneeId = await this.anneeCouranteId();
     if (!anneeId) throw new InterditException("Aucune année académique en cours.");
     const classeActuelle = await this.inscriptions.classeActuelle(etudiantId, anneeId);
     if (classeActuelle !== seance.emploiDuTemps.classeId) throw new InterditException();
-    if (!(await this.bureau.detientUnMandat(etudiantId, seance.emploiDuTemps.classeId, anneeId))) throw new InterditException();
+    const mandatId = await this.mandatActif(etudiantId, seance.emploiDuTemps.classeId, anneeId);
+    if (!mandatId) throw new InterditException();
+    return mandatId;
+  }
+
+  /** Rédacteurs (l'étudiant élu derrière chaque mandat), par id de mandat. */
+  private async redacteursDe(mandatIds: string[]): Promise<Map<string, Redacteur>> {
+    const ids = [...new Set(mandatIds)];
+    if (ids.length === 0) return new Map();
+    const lignes = await this.fiches.manager
+      .createQueryBuilder()
+      .from(BureauDeClasseEntity, "b")
+      .innerJoin(InscriptionEntity, "i", `"i"."id" = "b"."inscriptionId"`)
+      .where(`"b"."id" IN (:...ids)`, { ids })
+      .select(`"b"."id"`, "mandatId")
+      .addSelect(`"b"."role"`, "role")
+      .addSelect(`"i"."etudiantId"`, "etudiantId")
+      .getRawMany<{ mandatId: string; role: string; etudiantId: string }>();
+    // Noms chiffrés en base : lus par le dépôt (transformateur), jamais en SQL brut.
+    const etudiants = lignes.length ? await this.etudiants.find({ where: { id: In([...new Set(lignes.map((l) => l.etudiantId))]) } }) : [];
+    const parId = new Map(etudiants.map((e) => [e.id, e]));
+    return new Map(
+      lignes.map((l) => {
+        const e = parId.get(l.etudiantId);
+        return [l.mandatId, { id: l.etudiantId, nom: e ? nomComplet(e) : "-", role: l.role, mandatId: l.mandatId }];
+      }),
+    );
+  }
+
+  /** Contenus notionnels des ECUE, dans l'ordre du programme. */
+  private async contenusParEcue(ecueIds: string[]): Promise<Map<string, ContenuNotionnelEntity[]>> {
+    const ids = [...new Set(ecueIds)];
+    const tous = ids.length ? await this.contenus.find({ where: { ecueId: In(ids) }, order: { ordre: "ASC", titre: "ASC" } }) : [];
+    const parEcue = new Map<string, ContenuNotionnelEntity[]>(ids.map((id) => [id, []]));
+    for (const c of tous) parEcue.get(c.ecueId)!.push(c);
+    return parEcue;
+  }
+
+  /** Numéro du semestre (1 à 10) de chaque ECUE, lu dans son UE (RG3). */
+  private async semestresLmd(ecueIds: string[]): Promise<Map<string, number | null>> {
+    const ids = [...new Set(ecueIds)];
+    if (ids.length === 0) return new Map();
+    const lignes: { ueId: string; numero: number }[] = await this.ues.manager.query(
+      `SELECT ue."id" AS "ueId", s."numero" AS "numero"
+         FROM "ues" ue
+         JOIN "unites_enseignement" u ON u."id" = ue."uniteId"
+         JOIN "semestres" s ON s."id" = u."semestreId"
+        WHERE ue."id" = ANY($1)`,
+      [ids],
+    );
+    return new Map(lignes.map((l) => [l.ueId, l.numero === null || l.numero === undefined ? null : Number(l.numero)]));
+  }
+
+  private async vueEcue(ue: UeEntity) {
+    const semestre = (await this.semestresLmd([ue.id])).get(ue.id) ?? null;
+    return { id: ue.id, code: ue.code, nom: ue.nom, volumeHoraire: ue.volumeHoraire, semestreLmd: semestre };
+  }
+
+  /** Vues des fiches (chargées avec `RELATIONS_FICHE_VUE`), en lot. */
+  private async versFichesVues(fiches: FicheDeCoursEntity[]) {
+    if (fiches.length === 0) return [];
+    const [seances, redacteurs, contenus] = await Promise.all([
+      this.seanceVues.construire(fiches.map((f) => f.seance)),
+      this.redacteursDe(fiches.map((f) => f.redacteurId)),
+      this.contenusParEcue(fiches.map((f) => f.seance.emploiDuTemps.ueId)),
+    ]);
+    const seanceVue = new Map(seances.map((s) => [s.id, s]));
+    return fiches.map((fiche) => {
+      const duProgramme = contenus.get(fiche.seance.emploiDuTemps.ueId) ?? [];
+      const cites = contenusCites(fiche.contenuTraite, duProgramme);
+      const enseignant = fiche.seance.remplacant ?? fiche.seance.emploiDuTemps.enseignant;
+      return {
+        id: fiche.id,
+        seance: seanceVue.get(fiche.seance.id)!,
+        redacteur: redacteurs.get(fiche.redacteurId) ?? { id: "", nom: "-", role: "", mandatId: fiche.redacteurId },
+        /** L'enseignant qui a fait la séance, seul à pouvoir signer (déduit, jamais stocké). */
+        signataire: { id: enseignantSignataire(fiche.seance), nom: enseignant ? nomComplet(enseignant) : "-" },
+        contenuTraite: fiche.contenuTraite,
+        /** Le texte libre seul, sans les lignes « • titre » : pour rouvrir le formulaire. */
+        texteLibre: texteLibre(fiche.contenuTraite, duProgramme),
+        remarques: fiche.remarques,
+        dateSaisie: fiche.dateSaisie.toISOString(),
+        dateSignature: fiche.dateSignature ? fiche.dateSignature.toISOString() : null,
+        statutSignature: fiche.statutSignature,
+        motifContestation: fiche.motifContestation,
+        contenuIds: cites.map((c) => c.id),
+        contenus: cites.map((c) => ({ id: c.id, titre: c.titre })),
+        signature: fiche.signature ?? null,
+        referenceSignature: fiche.empreinteSignature ? referenceSignature(fiche.empreinteSignature) : null,
+        soumissionsRestantes: Math.max(0, NB_MAX_SOUMISSIONS_FICHE - fiche.nbSoumissions),
+      };
+    });
   }
 
   private async versFicheVue(fiche: FicheDeCoursEntity) {
-    const seance = await this.seanceVues.une(fiche.seance);
-    return {
-      id: fiche.id,
-      seance,
-      redacteur: { id: fiche.redacteur.id, nom: nomComplet(fiche.redacteur) },
-      signataire: { id: fiche.signataire.id, nom: nomComplet(fiche.signataire) },
-      contenuTraite: fiche.contenuTraite,
-      remarques: fiche.remarques,
-      dateSaisie: fiche.dateSaisie.toISOString(),
-      dateSignature: fiche.dateSignature ? fiche.dateSignature.toISOString() : null,
-      statutSignature: fiche.statutSignature,
-      motifContestation: fiche.motifContestation,
-      chapitres: fiche.chapitres.map((c) => ({ id: c.id, titre: c.titre })),
-      signature: fiche.signature ?? null,
-      referenceSignature: fiche.empreinteSignature ? referenceSignature(fiche.empreinteSignature) : null,
-      soumissionsRestantes: Math.max(0, NB_MAX_SOUMISSIONS_FICHE - fiche.nbSoumissions),
-    };
+    return (await this.versFichesVues([fiche]))[0];
+  }
+
+  private async rechargerVue(ficheId: string) {
+    return this.versFicheVue((await this.fiches.findOne({ where: { id: ficheId }, relations: RELATIONS_FICHE_VUE }))!);
   }
 
   // --- CU2 ---
@@ -101,23 +226,18 @@ export class SuiviService {
     const anneeId = await this.anneeCouranteId();
     if (!anneeId) return [];
     const classeId = await this.inscriptions.classeActuelle(etudiantId, anneeId);
-    if (!classeId || !(await this.bureau.detientUnMandat(etudiantId, classeId, anneeId))) return [];
+    if (!classeId || !(await this.mandatActif(etudiantId, classeId, anneeId))) return [];
 
-    const seances = await this.seances
+    const ids = await this.seances
       .createQueryBuilder("s")
-      .leftJoinAndSelect("s.emploiDuTemps", "edt")
-      .leftJoinAndSelect("edt.ue", "ue")
-      .leftJoinAndSelect("edt.classe", "classe")
-      .leftJoinAndSelect("edt.salle", "salleCreneau")
-      .leftJoinAndSelect("edt.enseignant", "titulaire")
-      .leftJoinAndSelect("edt.semestre", "semestre")
-      .leftJoinAndSelect("s.remplacant", "remplacant")
-      .leftJoinAndSelect("s.salle", "salle")
-      .leftJoinAndSelect("s.reportDe", "reportDe")
+      .innerJoin("s.emploiDuTemps", "edt")
       .where("edt.classeId = :classeId", { classeId })
       .andWhere("s.statut IN (:...statuts)", { statuts: ["effectuee", "en_cours"] })
-      .orderBy("s.date", "DESC")
-      .getMany();
+      .select("s.id", "id")
+      .getRawMany<{ id: string }>();
+    if (ids.length === 0) return [];
+    const seances = await this.seances.find({ where: { id: In(ids.map((r) => r.id)) }, relations: RELATIONS_SEANCE_VUE });
+    seances.sort((a, b) => b.date.localeCompare(a.date));
     return this.seanceVues.construire(seances);
   }
 
@@ -128,19 +248,20 @@ export class SuiviService {
 
   async soumettreFiche(seanceId: string, etudiantId: string, dto: SoumettreFicheDto) {
     const seance = await this.chargerSeance(seanceId);
-    await this.exigerMandatPour(etudiantId, seance);
+    const mandatId = await this.exigerMandatPour(etudiantId, seance);
     if (seance.statut !== "effectuee" && seance.statut !== "en_cours") {
       throw new InvalideException("La fiche ne peut être rédigée qu'une fois la séance commencée.");
     }
 
-    // Le texte rédigé par le délégué est l'élément obligatoire de la fiche ; cocher les chapitres est facultatif
-    // (une UE peut ne pas avoir encore de chapitres saisis). Seuls les chapitres cochés comptent dans l'avancement.
+    // Le texte rédigé par le délégué est l'élément obligatoire de la fiche ; cocher les contenus notionnels est
+    // facultatif (un ECUE peut ne pas avoir encore de contenus saisis). Chaque contenu coché devient une ligne
+    // « • titre » en tête du contenu traité : c'est elle qui compte dans l'avancement une fois la fiche signée.
     if (!dto.contenuTraite.trim()) throw new InvalideException("Décrivez le contenu réellement traité pendant la séance.");
-    const chapitreIds = [...new Set(dto.chapitreIds)];
-    const chapitres = chapitreIds.length ? await this.chapitres.find({ where: { id: In(chapitreIds) } }) : [];
-    if (chapitres.length !== chapitreIds.length) throw new InvalideException("Un ou plusieurs chapitres sont introuvables.");
-    if (chapitres.some((c) => c.ueId !== seance.emploiDuTemps.ueId)) {
-      throw new InvalideException("Les chapitres sélectionnés doivent appartenir à l'UE de la séance.");
+    const contenuIds = [...new Set(dto.contenuIds ?? [])];
+    const coches = contenuIds.length ? await this.contenus.find({ where: { id: In(contenuIds) }, order: { ordre: "ASC", titre: "ASC" } }) : [];
+    if (coches.length !== contenuIds.length) throw new InvalideException("Un ou plusieurs contenus notionnels sont introuvables.");
+    if (coches.some((c) => c.ecueId !== seance.emploiDuTemps.ueId)) {
+      throw new InvalideException("Les contenus notionnels cochés doivent appartenir à l'ECUE de la séance.");
     }
 
     let fiche = await this.fiches.findOne({ where: { seanceId } });
@@ -151,45 +272,53 @@ export class SuiviService {
       throw new InvalideException(`Cette fiche a déjà été soumise ${NB_MAX_SOUMISSIONS_FICHE} fois : elle n'est plus modifiable, l'enseignant doit la signer.`);
     }
 
-    if (!fiche) {
-      fiche = this.fiches.create({
-        id: genererId("fic"),
-        seanceId,
-        redacteurId: etudiantId,
-        signataireId: seance.remplacantId ?? seance.emploiDuTemps.enseignantId,
-        dateSaisie: new Date(),
-      });
-    }
-    fiche.redacteurId = etudiantId;
-    fiche.contenuTraite = dto.contenuTraite;
+    if (!fiche) fiche = this.fiches.create({ id: genererId("fic"), seanceId, dateSaisie: new Date() });
+    fiche.redacteurId = mandatId;
+    fiche.contenuTraite = composerContenuTraite(
+      coches.map((c) => c.titre),
+      dto.contenuTraite,
+    );
     fiche.remarques = dto.remarques;
-    fiche.chapitres = chapitres;
     fiche.statutSignature = "en_attente"; // toute (re)soumission relance le circuit de signature
     fiche.nbSoumissions = (fiche.nbSoumissions ?? 0) + 1;
     fiche.motifContestation = null;
     fiche.signature = null;
     fiche.empreinteSignature = null;
+    fiche.dateSignature = null;
     // L'index unique sur la séance tranche entre deux soumissions simultanées (délégué et sous-délégué) : la
     // seconde reçoit un 409 au lieu de créer une deuxième fiche pour la même séance.
-    const sauvegardee = await avecContrainteFk(() => this.fiches.save(fiche), "Une fiche vient d'être soumise pour cette séance : rechargez-la avant de la modifier.");
+    const aSauver = fiche;
+    const sauvegardee = await avecContrainteFk(() => this.fiches.save(aSauver), "Une fiche vient d'être soumise pour cette séance : rechargez-la avant de la modifier.");
     void this.avis.ficheASigner(sauvegardee.id);
-    return this.versFicheVue((await this.fiches.findOne({ where: { id: sauvegardee.id }, relations: RELATIONS_FICHE_VUE }))!);
+    return this.rechargerVue(sauvegardee.id);
   }
 
   // --- CU3 ---
+  /** Fiches des séances que l'enseignant a faites (remplaçant, sinon enseignant du créneau). */
   async fichesASigner(enseignantId: string, statut?: "en_attente" | "signe" | "conteste" | "toutes") {
-    const fiches = await this.fiches.find({
-      where: filtresDefinis({ signataireId: enseignantId, statutSignature: statut === "toutes" ? undefined : statut }),
-      relations: RELATIONS_FICHE_VUE,
-    });
-    const vues = await Promise.all(fiches.map((f) => this.versFicheVue(f)));
+    const qb = this.fiches
+      .createQueryBuilder("f")
+      .innerJoin("f.seance", "s")
+      .innerJoin("s.emploiDuTemps", "edt")
+      .where(CONDITION_SIGNATAIRE_SQL, { enseignantId })
+      .select("f.id", "id");
+    if (statut && statut !== "toutes") qb.andWhere("f.statutSignature = :statut", { statut });
+    const ids = (await qb.getRawMany<{ id: string }>()).map((r) => r.id);
+    if (ids.length === 0) return [];
+    const fiches = await this.fiches.find({ where: { id: In(ids) }, relations: RELATIONS_FICHE_VUE });
+    const vues = await this.versFichesVues(fiches);
     return vues.sort((a, b) => (a.statutSignature === "en_attente" ? -1 : 0) - (b.statutSignature === "en_attente" ? -1 : 0) || b.seance.date.localeCompare(a.seance.date));
   }
 
-  async signer(ficheId: string, enseignantId: string, signatureBrute: SignatureManuscrite) {
+  private async chargerFichePourEnseignant(ficheId: string, enseignantId: string): Promise<FicheDeCoursEntity> {
     const fiche = await this.fiches.findOne({ where: { id: ficheId }, relations: RELATIONS_FICHE_VUE });
     if (!fiche) throw new IntrouvableException("Fiche introuvable.");
-    if (fiche.signataireId !== enseignantId) throw new InterditException();
+    if (enseignantSignataire(fiche.seance) !== enseignantId) throw new InterditException("Seul l'enseignant qui a fait la séance signe sa fiche.");
+    return fiche;
+  }
+
+  async signer(ficheId: string, enseignantId: string, signatureBrute: SignatureManuscrite) {
+    const fiche = await this.chargerFichePourEnseignant(ficheId, enseignantId);
     if (fiche.statutSignature === "signe") throw new InvalideException("Cette fiche est déjà signée.");
 
     const erreur = erreurSignature(signatureBrute);
@@ -199,7 +328,7 @@ export class SuiviService {
     const dateSignature = new Date();
     fiche.signature = signature;
     fiche.empreinteSignature = empreinteSignature(
-      { id: fiche.id, seanceId: fiche.seanceId, signataireId: fiche.signataireId, contenuTraite: fiche.contenuTraite, remarques: fiche.remarques, chapitreIds: fiche.chapitres.map((c) => c.id) },
+      { id: fiche.id, seanceId: fiche.seanceId, redacteurId: fiche.redacteurId, signataireId: enseignantId, contenuTraite: fiche.contenuTraite, remarques: fiche.remarques },
       signature,
       dateSignature.toISOString(),
     );
@@ -211,9 +340,7 @@ export class SuiviService {
   }
 
   async contester(ficheId: string, enseignantId: string, motif: string) {
-    const fiche = await this.fiches.findOne({ where: { id: ficheId }, relations: RELATIONS_FICHE_VUE });
-    if (!fiche) throw new IntrouvableException("Fiche introuvable.");
-    if (fiche.signataireId !== enseignantId) throw new InterditException();
+    const fiche = await this.chargerFichePourEnseignant(ficheId, enseignantId);
     if (fiche.statutSignature !== "en_attente") throw new InvalideException("Seule une fiche en attente de signature peut être contestée.");
     if (fiche.nbSoumissions >= NB_MAX_SOUMISSIONS_FICHE) {
       throw new InvalideException(`Cette fiche a déjà été soumise ${NB_MAX_SOUMISSIONS_FICHE} fois : elle ne peut plus être contestée, il reste à la signer.`);
@@ -226,7 +353,7 @@ export class SuiviService {
     return this.versFicheVue(fiche);
   }
 
-  // --- CU21 : UE assurées par l'enseignant (titulaire, ou ayant déjà enseigné une séance de cette UE) ---
+  // --- CU21 : ECUE assurés par l'enseignant (titulaire, ou ayant déjà enseigné une séance de cet ECUE) ---
   private async uesEnseignees(enseignantId: string): Promise<UeEntity[]> {
     const titulaire = await this.ues.find({ where: { titulaireId: enseignantId } });
     const depuisSeances = await this.seances
@@ -243,23 +370,30 @@ export class SuiviService {
   async mesUEs(enseignantId: string) {
     const ues = await this.uesEnseignees(enseignantId);
     if (ues.length === 0) return [];
-    const creneaux = await this.creneaux.find({ where: { ueId: In(ues.map((u) => u.id)), statut: "publie" }, relations: { classe: true } });
+    const [creneaux, semestres] = await Promise.all([
+      this.creneaux.find({ where: { ueId: In(ues.map((u) => u.id)), statut: "publie" }, relations: { classe: true } }),
+      this.semestresLmd(ues.map((u) => u.id)),
+    ]);
     const classesParUe = new Map<string, Map<string, string>>();
     for (const c of creneaux) {
       if (!classesParUe.has(c.ueId)) classesParUe.set(c.ueId, new Map());
       classesParUe.get(c.ueId)!.set(c.classeId, c.classe.nom);
     }
     return ues.map((ue) => ({
-      ue: { id: ue.id, code: ue.code, nom: ue.nom, volumeHoraire: ue.volumeHoraire, semestreLmd: ue.semestreLmd ?? null },
+      ue: { id: ue.id, code: ue.code, nom: ue.nom, volumeHoraire: ue.volumeHoraire, semestreLmd: semestres.get(ue.id) ?? null },
       titulaire: ue.titulaireId === enseignantId,
       classes: [...(classesParUe.get(ue.id)?.entries() ?? [])].map(([id, nom]) => ({ id, nom })),
     }));
   }
 
-  // --- CU21, CU23 : progression dérivée (jamais saisie), même algorithme que lib/server/modules/suivi.ts ---
+  // --- CU21, CU23 : avancement d'un ECUE (ECUE.avancement()), dérivé des seules fiches signées, jamais saisi ---
+  /**
+   * Avancement horaire (`taux`) = heures des séances dont la fiche est signée / volume horaire (plafonné à 100 %).
+   * Un contenu notionnel est traité si une fiche signée de l'ECUE (dans le périmètre) contient sa ligne « • titre ».
+   */
   private async calculerProgression(ueId: string, perimetre: { classeIds?: string[]; du?: string; au?: string }) {
     const ue = await this.ues.findOne({ where: { id: ueId } });
-    if (!ue) throw new IntrouvableException("UE introuvable.");
+    if (!ue) throw new IntrouvableException("ECUE introuvable.");
 
     const qb = this.seances
       .createQueryBuilder("s")
@@ -271,75 +405,50 @@ export class SuiviService {
     if (perimetre.du) qb.andWhere("s.date >= :du", { du: perimetre.du });
     if (perimetre.au) qb.andWhere("s.date <= :au", { au: perimetre.au });
     const seancesDuPerimetre = await qb.getMany();
+    const seanceParId = new Map(seancesDuPerimetre.map((s) => [s.id, s]));
 
     const effectuees = seancesDuPerimetre.filter((s) => s.statut === "effectuee");
     const idsSeances = seancesDuPerimetre.map((s) => s.id);
-    const fiches = idsSeances.length ? await this.fiches.find({ where: { seanceId: In(idsSeances) }, relations: { chapitres: true } }) : [];
+    const fiches = idsSeances.length ? await this.fiches.find({ where: { seanceId: In(idsSeances) } }) : [];
     const signees = fiches.filter((f) => f.statutSignature === "signe");
-    const resteAPlanifier = seancesDuPerimetre.some((s) => s.statut === "prevue" || s.statut === "en_cours");
+    const heuresSignees = signees.reduce((t, f) => t + (seanceParId.has(f.seanceId) ? dureeHeures(seanceParId.get(f.seanceId)!) : 0), 0);
 
-    const tousChapitres = await this.chapitres.find({ where: { ueId }, order: { ordre: "ASC" } });
-    const feuilles = (parentId: string | null): ChapitreEntity[] =>
-      tousChapitres
-        .filter((c) => c.parentId === parentId)
-        .sort((a, b) => a.ordre - b.ordre)
-        .flatMap((c) => {
-          const enfants = feuilles(c.id);
-          return enfants.length ? enfants : [c];
-        });
-    const ordreFeuilles = feuilles(null);
-
-    const referencesPar = new Map<string, FicheDeCoursEntity[]>();
+    const programme = (await this.contenusParEcue([ueId])).get(ueId) ?? [];
+    const citations = new Map<string, FicheDeCoursEntity[]>();
     for (const fiche of signees) {
-      for (const chapitre of fiche.chapitres) referencesPar.set(chapitre.id, [...(referencesPar.get(chapitre.id) ?? []), fiche]);
+      for (const c of contenusCites(fiche.contenuTraite, programme)) citations.set(c.id, [...(citations.get(c.id) ?? []), fiche]);
     }
-    const positionMax = Math.max(-1, ...ordreFeuilles.map((c, i) => (referencesPar.has(c.id) ? i : -1)));
-
-    const statutFeuille = (c: ChapitreEntity): StatutProgression => {
-      const index = ordreFeuilles.findIndex((f) => f.id === c.id);
-      if (!referencesPar.has(c.id)) return "non_commence";
-      return index < positionMax || !resteAPlanifier ? "termine" : "en_cours";
-    };
-
-    const construire = (parentId: string | null): ChapitreProgression[] =>
-      tousChapitres
-        .filter((c) => c.ueId === ueId && c.parentId === parentId)
-        .sort((a, b) => a.ordre - b.ordre)
-        .map((c) => {
-          const sousChapitres = construire(c.id);
-          let statut: StatutProgression;
-          if (sousChapitres.length === 0) statut = statutFeuille(c);
-          else if (sousChapitres.every((s) => s.statut === "termine")) statut = "termine";
-          else if (sousChapitres.some((s) => s.statut !== "non_commence") || referencesPar.has(c.id)) statut = "en_cours";
-          else statut = "non_commence";
-          return {
-            id: c.id,
-            titre: c.titre,
-            objectifPedagogique: c.objectifPedagogique,
-            ordre: c.ordre,
-            statut,
-            fiches: (referencesPar.get(c.id) ?? []).map((f) => {
-              const s = seancesDuPerimetre.find((x) => x.id === f.seanceId);
-              return { id: f.id, date: s?.date ?? "", classe: s?.emploiDuTemps.classe.nom ?? "" };
-            }),
-            sousChapitres,
-          };
-        });
-
-    const chapitres = construire(null);
-    const statutsFeuilles = ordreFeuilles.map(statutFeuille);
-    const taux = ordreFeuilles.length
-      ? Math.round(((statutsFeuilles.filter((s) => s === "termine").length + statutsFeuilles.filter((s) => s === "en_cours").length * 0.5) / ordreFeuilles.length) * 100)
-      : 0;
+    const contenus: ContenuProgression[] = programme.map((c) => {
+      const traite = citations.has(c.id);
+      return {
+        id: c.id,
+        titre: c.titre,
+        objectifPedagogique: c.objectifPedagogique,
+        ordre: c.ordre,
+        statut: traite ? "termine" : "non_commence",
+        traite,
+        fiches: (citations.get(c.id) ?? []).map((f) => {
+          const s = seanceParId.get(f.seanceId);
+          return { id: f.id, date: s?.date ?? "", classe: s?.emploiDuTemps.classe.nom ?? "" };
+        }),
+      };
+    });
+    const contenusTraites = contenus.filter((c) => c.traite).length;
     const classesPresentes = new Map(seancesDuPerimetre.map((s) => [s.emploiDuTemps.classeId, s.emploiDuTemps.classe.nom]));
 
     return {
-      ue: { id: ue.id, code: ue.code, nom: ue.nom, volumeHoraire: ue.volumeHoraire, semestreLmd: ue.semestreLmd ?? null },
+      ue: await this.vueEcue(ue),
       classes: [...classesPresentes.entries()].map(([id, nom]) => ({ id, nom })),
-      chapitres,
-      taux,
+      contenus,
+      /** Avancement horaire, en % du volume horaire. */
+      taux: tauxHoraire(heuresSignees, ue.volumeHoraire),
+      /** Part des contenus notionnels traités, en %. */
+      tauxContenus: tauxContenus(contenusTraites, contenus.length),
+      heuresSignees: arrondi1(heuresSignees),
+      contenusTraites,
+      contenusTotal: contenus.length,
       seancesEffectuees: effectuees.length,
-      heuresEffectuees: Math.round(effectuees.reduce((t, s) => t + (minutes(s.heureFin) - minutes(s.heureDebut)) / 60, 0) * 10) / 10,
+      heuresEffectuees: arrondi1(effectuees.reduce((t, s) => t + dureeHeures(s), 0)),
       fichesSignees: signees.length,
       fichesEnAttente: fiches.filter((f) => f.statutSignature === "en_attente").length,
       fichesContestees: fiches.filter((f) => f.statutSignature === "conteste").length,
@@ -349,9 +458,9 @@ export class SuiviService {
 
   async progression(ueId: string, appelant: { enseignantId: string; estDirection: boolean }, classeId?: string) {
     const ue = await this.ues.findOne({ where: { id: ueId } });
-    if (!ue) throw new IntrouvableException("UE introuvable.");
+    if (!ue) throw new IntrouvableException("ECUE introuvable.");
     if (!appelant.estDirection && !(await this.uesEnseignees(appelant.enseignantId)).some((u) => u.id === ueId)) {
-      throw new InterditException("Vous n'assurez pas cette UE.");
+      throw new InterditException("Vous n'assurez pas cet ECUE.");
     }
     return this.calculerProgression(ueId, { classeIds: classeId ? [classeId] : undefined });
   }
@@ -377,7 +486,10 @@ export class SuiviService {
     if (seancesBrutes.length === 0) return [];
 
     const idsSeances = seancesBrutes.map((s) => s.id);
-    const fiches = await this.fiches.find({ where: { seanceId: In(idsSeances) }, relations: { chapitres: true } });
+    const [fiches, programmes] = await Promise.all([
+      this.fiches.find({ where: { seanceId: In(idsSeances) } }),
+      this.contenusParEcue(seancesBrutes.map((s) => s.emploiDuTemps.ueId)),
+    ]);
     const ficheParSeance = new Map(fiches.map((f) => [f.seanceId, f]));
 
     const seancesCompletes = await this.seances.find({ where: { id: In(idsSeances) }, relations: RELATIONS_SEANCE_VUE });
@@ -390,51 +502,53 @@ export class SuiviService {
       })
       .map((s) => {
         const f = ficheParSeance.get(s.id);
+        const cites = f ? contenusCites(f.contenuTraite, programmes.get(s.emploiDuTemps.ueId) ?? []) : [];
         return {
           seance: seanceVueParId.get(s.id)!,
-          fiche: f ? { contenuTraite: f.contenuTraite, remarques: f.remarques, dateSignature: f.dateSignature ? f.dateSignature.toISOString() : null, chapitres: f.chapitres.map((c) => ({ id: c.id, titre: c.titre })) } : null,
+          fiche: f
+            ? {
+                contenuTraite: f.contenuTraite,
+                remarques: f.remarques,
+                dateSignature: f.dateSignature ? f.dateSignature.toISOString() : null,
+                contenuIds: cites.map((c) => c.id),
+                contenus: cites.map((c) => ({ id: c.id, titre: c.titre })),
+              }
+            : null,
         };
       })
       .sort((a, b) => (b.seance.date + b.seance.heureDebut).localeCompare(a.seance.date + a.seance.heureDebut));
   }
 
   // --- CU23 : avancement des programmes (direction) ---
-  async avancement(filtres: { departementId?: string; classeId?: string; ueId?: string; enseignantId?: string; du?: string; au?: string }) {
-    const qb = this.creneaux.createQueryBuilder("edt").leftJoinAndSelect("edt.classe", "classe").leftJoin("edt.ue", "ue_dep").where("edt.statut = 'publie'");
-    // Un département voit ses classes ET ses UE enseignées ailleurs (les maths en L3 GL pour le département de maths).
-    if (filtres.departementId) qb.andWhere("(classe.departementId = :depId OR ue_dep.departementId = :depId)", { depId: filtres.departementId });
+  async avancement(filtres: { classeId?: string; ueId?: string; enseignantId?: string; du?: string; au?: string }) {
+    const qb = this.creneaux.createQueryBuilder("edt").leftJoinAndSelect("edt.classe", "classe").where("edt.statut = 'publie'");
     if (filtres.classeId) qb.andWhere("edt.classeId = :classeId", { classeId: filtres.classeId });
     if (filtres.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: filtres.ueId });
-    if (filtres.enseignantId) qb.andWhere("edt.enseignantId = :ens", { ens: filtres.enseignantId }); // titulaire de l'UE dans la classe
+    if (filtres.enseignantId) qb.andWhere("edt.enseignantId = :ens", { ens: filtres.enseignantId }); // titulaire de l'ECUE dans la classe
     const creneaux = await qb.getMany();
 
     const paires = new Map<string, { classeId: string; ueId: string; enseignantId: string; classeNom: string; classeNiveau: string }>();
-    for (const edt of creneaux) paires.set(`${edt.classeId}:${edt.ueId}`, { classeId: edt.classeId, ueId: edt.ueId, enseignantId: edt.enseignantId, classeNom: edt.classe.nom, classeNiveau: edt.classe.niveau });
+    for (const edt of creneaux) {
+      // Niveau court (« L1 », « M2 ») tiré de l'identifiant du catalogue (« niv_L1 ») : l'assistant le reconnaît.
+      const niveau = (edt.classe.niveauId ?? "").replace(/^niv_/, "");
+      paires.set(`${edt.classeId}:${edt.ueId}`, { classeId: edt.classeId, ueId: edt.ueId, enseignantId: edt.enseignantId, classeNom: edt.classe.nom, classeNiveau: niveau });
+    }
 
     const lignes = await Promise.all(
       [...paires.values()].map(async ({ classeId, ueId, enseignantId, classeNom, classeNiveau }) => {
         const p = await this.calculerProgression(ueId, { classeIds: [classeId], du: filtres.du, au: filtres.au });
-        const compter = (liste: ChapitreProgression[]): { total: number; nonTraites: number } =>
-          liste.reduce(
-            (acc, ch) => {
-              if (ch.sousChapitres.length) {
-                const sous = compter(ch.sousChapitres);
-                return { total: acc.total + sous.total, nonTraites: acc.nonTraites + sous.nonTraites };
-              }
-              return { total: acc.total + 1, nonTraites: acc.nonTraites + (ch.statut === "non_commence" ? 1 : 0) };
-            },
-            { total: 0, nonTraites: 0 },
-          );
-        const { total, nonTraites } = compter(p.chapitres);
         const enseignant = await this.enseignants.findOne({ where: { id: enseignantId } });
         return {
           classe: { id: classeId, nom: classeNom, niveau: classeNiveau },
           ue: p.ue,
           enseignant: enseignant ? nomComplet(enseignant) : "-",
           taux: p.taux,
+          tauxContenus: p.tauxContenus,
+          heuresSignees: p.heuresSignees,
           heuresEffectuees: p.heuresEffectuees,
-          chapitresNonTraites: nonTraites,
-          chapitresTotal: total,
+          contenusTraites: p.contenusTraites,
+          contenusNonTraites: p.contenusTotal - p.contenusTraites,
+          contenusTotal: p.contenusTotal,
           seancesEffectuees: p.seancesEffectuees,
           seancesNonDocumentees: p.seancesNonDocumentees,
           fichesEnAttente: p.fichesEnAttente,
@@ -445,8 +559,7 @@ export class SuiviService {
     return lignes.sort((a, b) => a.classe.nom.localeCompare(b.classe.nom) || a.ue.code.localeCompare(b.ue.code));
   }
 
-  /** CU23, détail : la progression d'une UE pour une classe, accompagnée des séances effectuées et de leur
-   * fiche (si rédigée) - vue « drill-down » depuis le tableau d'avancement. */
+  /** CU23, détail : l'avancement d'un ECUE pour une classe, avec les séances effectuées et leur fiche (si rédigée). */
   async detailAvancement(ueId: string, classeId: string, filtres: { du?: string; au?: string }) {
     const progression = await this.calculerProgression(ueId, { classeIds: [classeId], du: filtres.du, au: filtres.au });
 
@@ -458,19 +571,16 @@ export class SuiviService {
     if (filtres.du) qb.andWhere("s.date >= :du", { du: filtres.du });
     if (filtres.au) qb.andWhere("s.date <= :au", { au: filtres.au });
     const seancesBrutes = await qb.orderBy("s.date", "DESC").getMany();
+    if (seancesBrutes.length === 0) return { progression, seances: [] };
 
     const idsSeances = seancesBrutes.map((s) => s.id);
-    const fichesTrouvees = idsSeances.length ? await this.fiches.find({ where: { seanceId: In(idsSeances) }, relations: RELATIONS_FICHE_VUE }) : [];
-    const ficheParSeance = new Map(fichesTrouvees.map((f) => [f.seanceId, f]));
+    const fichesTrouvees = await this.fiches.find({ where: { seanceId: In(idsSeances) }, relations: RELATIONS_FICHE_VUE });
+    const vues = await this.versFichesVues(fichesTrouvees);
+    const vueParSeance = new Map(vues.map((v) => [v.seance.id, v]));
     const seancesCompletes = await this.seances.find({ where: { id: In(idsSeances) }, relations: RELATIONS_SEANCE_VUE });
     const seanceVueParId = new Map((await this.seanceVues.construire(seancesCompletes)).map((sv) => [sv.id, sv]));
 
-    const seances = await Promise.all(
-      seancesBrutes.map(async (s) => {
-        const f = ficheParSeance.get(s.id);
-        return { seance: seanceVueParId.get(s.id)!, fiche: f ? await this.versFicheVue(f) : null };
-      }),
-    );
+    const seances = seancesBrutes.map((s) => ({ seance: seanceVueParId.get(s.id)!, fiche: vueParSeance.get(s.id) ?? null }));
     return { progression, seances };
   }
 
@@ -503,10 +613,10 @@ export class SuiviService {
     const restantes = new Map<string, number>();
     for (const r of prevues) {
       const cle = `${r.classeId}:${r.ueId}`;
-      restantes.set(cle, (restantes.get(cle) ?? 0) + (minutes(r.heureFin) - minutes(r.heureDebut)) / 60);
+      restantes.set(cle, (restantes.get(cle) ?? 0) + dureeHeures(r));
     }
 
-    const completes: LigneAssistant[] = lignes.map((l) => ({ ...l, heuresRestantesPrevues: Math.round((restantes.get(`${l.classe.id}:${l.ue.id}`) ?? 0) * 10) / 10 }));
+    const completes: LigneAssistant[] = lignes.map((l) => ({ ...l, heuresRestantesPrevues: arrondi1(restantes.get(`${l.classe.id}:${l.ue.id}`) ?? 0) }));
     const calcul = repondre(question, completes, appelant.estDirection);
     if (!this.modele.disponible || completes.length === 0) return { ...calcul, source: "calcul" };
 
@@ -517,11 +627,11 @@ export class SuiviService {
     return paragraphes ? { paragraphes, suggestions: calcul.suggestions, source: "modele" } : { ...calcul, source: "calcul" };
   }
 
-  /** Programme (chapitres et statut) et fiches signées d'un cours dans une classe, pour le modèle : ni nom, ni remarque. */
+  /** Programme (contenus notionnels et statut) et fiches signées d'un cours dans une classe, pour le modèle : ni nom,
+   * ni remarque. */
   private async detailPourModele(ueId: string, classeId: string, periode: { du?: string; au?: string }): Promise<DetailModele> {
     const progression = await this.calculerProgression(ueId, { classeIds: [classeId], ...periode });
-    const aplatir = (liste: ChapitreProgression[]): { titre: string; statut: string }[] =>
-      liste.flatMap((c) => [{ titre: c.titre, statut: c.statut }, ...aplatir(c.sousChapitres)]);
+    const programme = progression.contenus.map((c) => ({ titre: c.titre }));
 
     const qb = this.seances
       .createQueryBuilder("s")
@@ -532,11 +642,11 @@ export class SuiviService {
     if (periode.au) qb.andWhere("s.date <= :au", { au: periode.au });
     const seances = await qb.getMany();
     const dateDe = new Map(seances.map((x) => [x.id, x.date]));
-    const fiches = seances.length ? await this.fiches.find({ where: { seanceId: In(seances.map((x) => x.id)), statutSignature: "signe" }, relations: { chapitres: true } }) : [];
+    const fiches = seances.length ? await this.fiches.find({ where: { seanceId: In(seances.map((x) => x.id)), statutSignature: "signe" } }) : [];
     return {
-      chapitres: aplatir(progression.chapitres),
+      contenus: progression.contenus.map((c) => ({ titre: c.titre, statut: c.statut })),
       fiches: fiches
-        .map((f) => ({ date: dateDe.get(f.seanceId) ?? "", contenu: f.contenuTraite, chapitres: f.chapitres.map((c) => c.titre) }))
+        .map((f) => ({ date: dateDe.get(f.seanceId) ?? "", contenu: texteLibre(f.contenuTraite, programme), contenus: contenusCites(f.contenuTraite, programme).map((c) => c.titre) }))
         .sort((a, b) => a.date.localeCompare(b.date)),
     };
   }

@@ -1,10 +1,11 @@
 /**
  * CU25 - Interroger l'assistant sur l'avancement d'un cours.
  *
- * L'assistant ne devine rien et n'appelle aucun service extérieur : il repère dans la question le cours (ECUE)
- * et la classe visés, puis rédige sa réponse à partir des chiffres de l'avancement (CU23), qui viennent des
- * seules fiches de cours signées. La prédiction compare le rythme déjà constaté (part du programme traitée par
- * heure de cours) aux heures de séances encore prévues à l'emploi du temps.
+ * L'assistant ne devine rien : il repère dans la question le cours (ECUE) et la classe visés, puis rédige sa
+ * réponse à partir des chiffres de l'avancement (CU23), qui viennent des seules fiches de cours signées :
+ * avancement horaire (heures des séances à fiche signée / volume horaire) et contenus notionnels traités (cités
+ * par une fiche signée). La prédiction compare le rythme déjà constaté (part des contenus traitée par heure
+ * signée) aux heures de séances encore prévues à l'emploi du temps.
  *
  * Fonctions pures, sans base de données : le service leur passe les lignes d'avancement déjà calculées.
  */
@@ -14,10 +15,15 @@ export type LigneAssistant = {
   classe: { id: string; nom: string; niveau?: string | null };
   ue: { id: string; code: string; nom: string; volumeHoraire: number };
   enseignant: string;
+  /** Avancement horaire : heures des séances dont la fiche est signée / volume horaire, en %. */
   taux: number;
+  /** Part des contenus notionnels traités, en %. */
+  tauxContenus: number;
+  heuresSignees: number;
   heuresEffectuees: number;
-  chapitresNonTraites: number;
-  chapitresTotal: number;
+  contenusTraites: number;
+  contenusNonTraites: number;
+  contenusTotal: number;
   seancesEffectuees: number;
   seancesNonDocumentees: number;
   fichesEnAttente: number;
@@ -37,7 +43,7 @@ const MOTS_VIDES = new Set(
     "ne nous on ou par pas pour quand que quel quelle quelles quels qui sa se ses son sont sur ta tes ton tu un une " +
     "vous va vont etre ete fait faite faits faites dit dire peux peut pourrais pourriez donne donner montre montrer " +
     "ou est en point etat ecue ue cours cour matiere programme programmes avancement avance avancer progression " +
-    "chapitre chapitres retard retards fini finir finira termine terminer terminera fin classe classes niveau " +
+    "chapitre chapitres contenu contenus notion notions notionnel notionnels retard retards fini finir finira termine terminer terminera fin classe classes niveau " +
     "semestre annee heure heures seance seances temps rythme bien encore deja combien aujourd hui moment situation"
   ).split(/\s+/),
 );
@@ -113,42 +119,47 @@ export function comprendre(question: string, lignes: LigneAssistant[]) {
 const pluriel = (n: number, singulier: string, plurielForme: string) => `${n} ${n > 1 ? plurielForme : singulier}`;
 const heures = (h: number) => `${String(Math.round(h * 10) / 10).replace(".", ",")} h`;
 
-/** Points de retard : part des heures déjà passées moins part du programme traitée (0 sous le seuil). */
-export function retard(l: Pick<LigneAssistant, "taux" | "heuresEffectuees" | "ue">): number {
-  if (l.ue.volumeHoraire <= 0 || l.heuresEffectuees <= 0) return 0;
-  const partHoraire = Math.min(100, (l.heuresEffectuees / l.ue.volumeHoraire) * 100);
-  const ecart = Math.round(partHoraire - l.taux);
+/** Points de retard : part des heures faites (fiches signées) moins part des contenus notionnels traités
+ * (0 sous le seuil, ou quand l'ECUE n'a pas encore de contenus notionnels). */
+export function retard(l: Pick<LigneAssistant, "taux" | "tauxContenus" | "contenusTotal" | "heuresSignees">): number {
+  if (l.contenusTotal <= 0 || l.heuresSignees <= 0) return 0;
+  const ecart = Math.round(l.taux - l.tauxContenus);
   return ecart >= SEUIL_RETARD_POINTS ? ecart : 0;
 }
 
 /** « À ce rythme… » : le cours sera-t-il fini avec les séances encore prévues ? */
 export function prediction(l: LigneAssistant): string {
-  if (l.chapitresTotal === 0) return "Le programme de ce cours n'a pas encore de chapitres : je ne peux pas prévoir sa fin.";
-  if (l.taux >= 100) return "Tout le programme est traité.";
   const reste = l.heuresRestantesPrevues;
-  if (l.heuresEffectuees <= 0 || l.taux <= 0) {
-    return reste > 0 ? `Le programme n'a pas encore commencé. Il reste ${heures(reste)} de séances prévues.` : "Le programme n'a pas encore commencé et aucune séance n'est prévue.";
+  if (l.contenusTotal === 0) {
+    const resteVolume = Math.max(0, l.ue.volumeHoraire - l.heuresSignees);
+    if (resteVolume <= 0) return "Tout le volume horaire est fait.";
+    if (reste >= resteVolume) return `Il reste ${heures(resteVolume)} du volume horaire à faire et ${heures(reste)} de séances prévues : il sera fini à temps.`;
+    return `Il reste ${heures(resteVolume)} du volume horaire à faire, mais seulement ${heures(reste)} de séances prévues : il ne sera pas fini à temps (il manque environ ${heures(resteVolume - reste)}).`;
   }
-  const besoin = Math.ceil((100 - l.taux) / (l.taux / l.heuresEffectuees));
+  if (l.tauxContenus >= 100) return "Tous les contenus notionnels sont traités.";
+  if (l.heuresSignees <= 0 || l.tauxContenus <= 0) {
+    return reste > 0 ? `Aucun contenu notionnel n'est encore traité. Il reste ${heures(reste)} de séances prévues.` : "Aucun contenu notionnel n'est encore traité et aucune séance n'est prévue.";
+  }
+  const besoin = Math.ceil((100 - l.tauxContenus) / (l.tauxContenus / l.heuresSignees));
   if (reste >= besoin) {
-    return `À ce rythme, il faut encore environ ${heures(besoin)} pour finir le programme. Il reste ${heures(reste)} de séances prévues : il sera fini à temps.`;
+    return `À ce rythme, il faut encore environ ${heures(besoin)} pour traiter tout le programme. Il reste ${heures(reste)} de séances prévues : il sera fini à temps.`;
   }
-  return `À ce rythme, il faut encore environ ${heures(besoin)} pour finir le programme, mais il ne reste que ${heures(reste)} de séances prévues : il ne sera pas fini à temps (il manque environ ${heures(besoin - reste)}).`;
+  return `À ce rythme, il faut encore environ ${heures(besoin)} pour traiter tout le programme, mais il ne reste que ${heures(reste)} de séances prévues : il ne sera pas fini à temps (il manque environ ${heures(besoin - reste)}).`;
 }
 
 /** Réponse complète sur un cours dans une classe. */
 export function decrire(l: LigneAssistant, avecEnseignant: boolean): string[] {
-  const paragraphes = [`${l.ue.nom} en ${l.classe.nom} : ${l.taux} % du programme est traité.`];
-  if (l.chapitresTotal > 0) {
-    const abordes = l.chapitresTotal - l.chapitresNonTraites;
-    paragraphes.push(`${pluriel(abordes, "chapitre abordé", "chapitres abordés")} sur ${l.chapitresTotal}, ${pluriel(l.chapitresNonTraites, "pas encore commencé", "pas encore commencés")}.`);
+  const paragraphes = [`${l.ue.nom} en ${l.classe.nom} : ${l.taux} % du volume horaire est fait.`];
+  if (l.contenusTotal > 0) {
+    paragraphes.push(`${pluriel(l.contenusTraites, "contenu notionnel traité", "contenus notionnels traités")} sur ${l.contenusTotal} (${l.tauxContenus} %), ${pluriel(l.contenusNonTraites, "pas encore traité", "pas encore traités")}.`);
   }
-  paragraphes.push(`${heures(l.heuresEffectuees)} faites sur ${heures(l.ue.volumeHoraire)} prévues, en ${pluriel(l.seancesEffectuees, "séance", "séances")}.${avecEnseignant ? ` Enseignant : ${l.enseignant}.` : ""}`);
+  paragraphes.push(
+    `${heures(l.heuresSignees)} attestées par des fiches signées sur ${heures(l.ue.volumeHoraire)} prévues ; ${heures(l.heuresEffectuees)} de cours faites, en ${pluriel(l.seancesEffectuees, "séance", "séances")}.${avecEnseignant ? ` Enseignant : ${l.enseignant}.` : ""}`,
+  );
   const points = retard(l);
   if (points > 0) {
-    const partHoraire = Math.round(Math.min(100, (l.heuresEffectuees / l.ue.volumeHoraire) * 100));
-    paragraphes.push(`Le cours a ${points} points de retard : ${partHoraire} % des heures sont passées, mais seulement ${l.taux} % du programme est traité.`);
-  } else if (l.heuresEffectuees > 0) {
+    paragraphes.push(`Le cours a ${points} points de retard : ${l.taux} % des heures sont faites, mais seulement ${l.tauxContenus} % des contenus notionnels sont traités.`);
+  } else if (l.heuresSignees > 0 && l.contenusTotal > 0) {
     paragraphes.push("Le programme avance au même rythme que les heures : pas de retard.");
   }
   paragraphes.push(prediction(l));
@@ -202,7 +213,7 @@ export function repondre(texte: string, lignes: LigneAssistant[], avecEnseignant
     const noms = [...new Set(deLaClasse.map((l) => l.classe.nom))].join(", ");
     return {
       paragraphes: [
-        `${noms} : ${pluriel(deLaClasse.length, "cours suivi", "cours suivis")}, ${moyenne} % du programme traité en moyenne.`,
+        `${noms} : ${pluriel(deLaClasse.length, "cours suivi", "cours suivis")}, ${moyenne} % du volume horaire fait en moyenne.`,
         enRetard.length ? `${pluriel(enRetard.length, "cours a", "cours ont")} du retard :` : "Aucun cours n'a de retard notable dans cette classe.",
         ...enRetard.slice(0, 6).map(resume),
       ],
@@ -213,7 +224,7 @@ export function repondre(texte: string, lignes: LigneAssistant[], avecEnseignant
   if (parleDeRetard) {
     const enRetard = parRetard.filter((l) => retard(l) > 0);
     if (enRetard.length === 0) {
-      return { paragraphes: ["Aucun cours n'a de retard notable : partout, le programme avance au rythme des heures faites."], suggestions: parRetard.slice(0, 2).map(question) };
+      return { paragraphes: ["Aucun cours n'a de retard notable : partout, les contenus notionnels avancent au rythme des heures faites."], suggestions: parRetard.slice(0, 2).map(question) };
     }
     return {
       paragraphes: [`${pluriel(enRetard.length, "cours a", "cours ont")} du retard, du plus en retard au moins en retard :`, ...enRetard.slice(0, 6).map(resume)],
@@ -238,8 +249,8 @@ Tu réponds au chef de la division des affaires pédagogiques, ou à un enseigna
 Règles :
 1. Réponds uniquement à partir des données fournies. Si la réponse n'y est pas, dis-le simplement.
 2. Ne modifie jamais un chiffre : recopie tels quels les pourcentages, les heures et les points de retard fournis. N'en calcule pas de nouveaux.
-3. Quand tu dis qu'un chapitre est traité, cite la fiche de cours signée qui le prouve, par sa date (par exemple « fiche du 12 novembre »).
-4. Un cours n'est en retard que si pointsDeRetard est supérieur à 0. Pour dire s'il sera fini à temps, reprends la phrase "prediction" fournie.
+3. Quand tu dis qu'un contenu notionnel est traité, cite la fiche de cours signée qui le prouve, par sa date (par exemple « fiche du 12 novembre »).
+4. pourcentageDuVolumeHoraire est la part des heures faites (fiches signées), pourcentageContenusTraites la part des contenus notionnels traités. Un cours n'est en retard que si pointsDeRetard est supérieur à 0. Pour dire s'il sera fini à temps, reprends la phrase "prediction" fournie.
 5. Écris en français simple, en phrases courtes, cinq phrases au plus. Pas de titre, pas de liste, pas de tiret, pas de mise en forme.
 6. Si la question ne porte pas sur l'avancement des cours, réponds que tu ne traites que ce sujet.
 Réponds en JSON : {"paragraphes": ["...", "..."]}`;
@@ -253,13 +264,13 @@ export function cibleUnique(texte: string, lignes: LigneAssistant[]): LigneAssis
   return choisies.length === 1 ? choisies[0] : null;
 }
 
-/** Programme et fiches signées du cours visé : titres, dates et contenu traité, jamais de nom. */
+/** Programme et fiches signées du cours visé : titres des contenus notionnels, dates et texte traité, jamais de nom. */
 export type DetailModele = {
-  chapitres: { titre: string; statut: string }[];
-  fiches: { date: string; contenu: string; chapitres: string[] }[];
+  contenus: { titre: string; statut: string }[];
+  fiches: { date: string; contenu: string; contenus: string[] }[];
 };
 
-const LIBELLE_STATUT: Record<string, string> = { termine: "terminé", en_cours: "en cours", non_commence: "pas commencé" };
+const LIBELLE_STATUT: Record<string, string> = { termine: "traité", non_commence: "pas encore traité" };
 
 /** Données envoyées au modèle : la question, les chiffres déjà calculés et, si un cours est visé, son détail. */
 export function donneesPourModele(texte: string, lignes: LigneAssistant[], cible: LigneAssistant | null, detail: DetailModele | null): string {
@@ -267,13 +278,16 @@ export function donneesPourModele(texte: string, lignes: LigneAssistant[], cible
     cours: l.ue.nom,
     code: l.ue.code,
     classe: l.classe.nom,
-    pourcentageTraite: l.taux,
+    pourcentageDuVolumeHoraire: l.taux,
+    pourcentageContenusTraites: l.tauxContenus,
     pointsDeRetard: retard(l),
+    heuresSignees: l.heuresSignees,
     heuresFaites: l.heuresEffectuees,
     heuresPrevuesAuProgramme: l.ue.volumeHoraire,
     heuresDeSeancesEncorePrevues: l.heuresRestantesPrevues,
-    chapitresTotal: l.chapitresTotal,
-    chapitresPasCommences: l.chapitresNonTraites,
+    contenusNotionnelsTotal: l.contenusTotal,
+    contenusNotionnelsTraites: l.contenusTraites,
+    contenusNotionnelsPasTraites: l.contenusNonTraites,
     fichesEnAttenteDeSignature: l.fichesEnAttente,
     prediction: prediction(l),
   }));
@@ -282,8 +296,8 @@ export function donneesPourModele(texte: string, lignes: LigneAssistant[], cible
       ? {
           cours: cible.ue.nom,
           classe: cible.classe.nom,
-          chapitres: detail.chapitres.map((c) => ({ titre: c.titre, statut: LIBELLE_STATUT[c.statut] ?? c.statut })),
-          fichesSignees: detail.fiches.slice(-20).map((f) => ({ date: f.date, contenu: f.contenu.slice(0, 400), chapitres: f.chapitres })),
+          contenusNotionnels: detail.contenus.map((c) => ({ titre: c.titre, statut: LIBELLE_STATUT[c.statut] ?? c.statut })),
+          fichesSignees: detail.fiches.slice(-20).map((f) => ({ date: f.date, contenu: f.contenu.slice(0, 400), contenusNotionnels: f.contenus })),
         }
       : null;
   return JSON.stringify({ question: texte.slice(0, 300), cours, coursVise });

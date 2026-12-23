@@ -27,7 +27,7 @@ export class SuiviController {
     return this.suivi.delegueSeances(etudiant.id);
   }
 
-  /** Direction, enseignant assigné à la séance, ou délégué de sa classe. */
+  /** Direction, enseignant qui fait la séance (titulaire du créneau ou remplaçant), ou étudiant. */
   @Get("seances/:id/fiche")
   async ficheDeSeance(@Param("id") seanceId: string, @CurrentUser() utilisateur: UtilisateurEntity, @Req() requete: RequeteAuthentifiee) {
     const roles = requete.roles ?? [];
@@ -90,16 +90,16 @@ export class SuiviController {
 
   @Roles("direction")
   @Get("avancement")
-  avancement(@Query("departementId") departementId?: string, @Query("classeId") classeId?: string, @Query("ueId") ueId?: string, @Query("du") du?: string, @Query("au") au?: string) {
+  avancement(@Query("classeId") classeId?: string, @Query("ueId") ueId?: string, @Query("du") du?: string, @Query("au") au?: string) {
     ({ du, au } = periodeFiltre(du, au));
-    return this.suivi.avancement({ departementId, classeId, ueId, du, au });
+    return this.suivi.avancement({ classeId, ueId, du, au });
   }
 
   @Roles("direction")
   @Get("avancement/detail")
   detailAvancement(@Query("ueId") ueId?: string, @Query("classeId") classeId?: string, @Query("du") du?: string, @Query("au") au?: string) {
     ({ du, au } = periodeFiltre(du, au));
-    if (!ueId || !classeId) throw new InvalideException("Précisez l'UE et la classe.");
+    if (!ueId || !classeId) throw new InvalideException("Précisez l'ECUE et la classe.");
     return this.suivi.detailAvancement(ueId, classeId, { du, au });
   }
 

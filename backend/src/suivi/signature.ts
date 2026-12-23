@@ -62,14 +62,15 @@ export function signatureNettoyee(brut: SignatureManuscrite): SignatureManuscrit
 
 /**
  * Lie la signature au contenu EXACT de la fiche au moment de la signature : toute modification ultérieure du
- * contenu (ou de la liste de chapitres) change ce hash, rendant une falsification détectable sans PKI.
+ * contenu (dont les lignes « • titre » des contenus notionnels), du rédacteur ou du signataire change ce hash,
+ * rendant une falsification détectable sans PKI. `signataireId` = l'enseignant qui a fait la séance et signe.
  */
 export function empreinteSignature(
-  fiche: { id: string; seanceId: string; signataireId: string; contenuTraite: string; remarques: string; chapitreIds: string[] },
+  fiche: { id: string; seanceId: string; redacteurId: string; signataireId: string; contenuTraite: string; remarques: string },
   signature: SignatureManuscrite,
   dateSignature: string,
 ): string {
-  const contenu = JSON.stringify([fiche.id, fiche.seanceId, fiche.signataireId, fiche.contenuTraite, fiche.remarques, [...fiche.chapitreIds].sort(), dateSignature, signature.traits]);
+  const contenu = JSON.stringify([fiche.id, fiche.seanceId, fiche.redacteurId, fiche.signataireId, fiche.contenuTraite, fiche.remarques, dateSignature, signature.traits]);
   return createHash("sha256").update(contenu).digest("hex");
 }
 
