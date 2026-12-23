@@ -194,6 +194,21 @@ export function compteDansLeVolume(seance: { statut: string; date: string; heure
 }
 
 /**
+ * Heures déjà consommées sur le volume horaire, pour l'année académique publiée seulement : une séance datée hors
+ * des bornes de l'année (année précédente, données reprises de l'ancien modèle) ne consomme rien du volume de
+ * cette année. Sans cette borne, le volume paraîtrait déjà atteint et la publication ne créerait aucune séance.
+ */
+export function heuresConsommeesDansLAnnee(
+  seances: { statut: string; date: string; heureDebut: string; heureFin: string }[],
+  annee: { dateDebut: string; dateFin: string },
+  maintenant: Date = new Date(),
+): number {
+  return seances
+    .filter((s) => annee.dateDebut <= s.date && s.date <= annee.dateFin && compteDansLeVolume(s, maintenant))
+    .reduce((t, s) => t + dureeEnHeures(s.heureDebut, s.heureFin), 0);
+}
+
+/**
  * Garde, dans l'ordre chronologique, les séances candidates d'une ECUE pour une classe jusqu'à atteindre son
  * volume horaire : on en ajoute tant que les heures déjà planifiées n'atteignent pas le volume. La dernière
  * séance retenue peut donc le compléter en le dépassant de moins d'une séance ; au-delà, rien n'est généré.

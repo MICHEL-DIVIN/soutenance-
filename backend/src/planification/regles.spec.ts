@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chevauche, compteDansLeVolume, dansValidite, dureeEnHeures, plafonnerAuVolume, datesDesSeances, estNonAssuree, incoherenceClasseUe, incoherenceSemestresAnnee, ordreNiveauDuSemestre, periodesSeRecouvrent, typeDuSemestre, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
+import { chevauche, compteDansLeVolume, heuresConsommeesDansLAnnee, dansValidite, dureeEnHeures, plafonnerAuVolume, datesDesSeances, estNonAssuree, incoherenceClasseUe, incoherenceSemestresAnnee, ordreNiveauDuSemestre, periodesSeRecouvrent, typeDuSemestre, periodeCourante, periodeCouranteOuProchaine, validitesSeRecouvrent } from "./regles.js";
 
 const annees = [
   { id: "a2024", dateDebut: "2024-09-01", dateFin: "2025-07-31" },
@@ -216,5 +216,26 @@ describe("dureeEnHeures et compteDansLeVolume", () => {
     expect(compteDansLeVolume({ ...base, statut: "effectuee" }, maintenant)).toBe(true);
     expect(compteDansLeVolume({ ...base, statut: "annulee" }, maintenant)).toBe(false);
     expect(compteDansLeVolume({ date: "2026-10-01", heureFin: "10:00", statut: "prevue" }, maintenant)).toBe(false);
+  });
+});
+
+describe("heuresConsommeesDansLAnnee (passage d'une année à l'autre)", () => {
+  const annee = { dateDebut: "2026-10-01", dateFin: "2027-07-31" };
+  const maintenant = new Date(2026, 9, 15, 12, 0);
+  const seance = (date: string, statut = "effectuee") => ({ date, statut, heureDebut: "08:00", heureFin: "10:00" });
+
+  it("ne compte que les séances datées dans l'année publiée, bornes comprises", () => {
+    expect(heuresConsommeesDansLAnnee([seance("2026-10-01"), seance("2027-07-31", "prevue")], annee, maintenant)).toBe(4);
+  });
+
+  it("ignore les séances de l'année précédente : le volume de la nouvelle année reste entier", () => {
+    const anneePrecedente = Array.from({ length: 20 }, (_, i) => seance(`2026-0${1 + (i % 6)}-${String(10 + i).padStart(2, "0")}`));
+    expect(heuresConsommeesDansLAnnee(anneePrecedente, annee, maintenant)).toBe(0);
+    const candidates = Array.from({ length: 10 }, (_, i) => ({ date: `2026-10-${String(i + 1).padStart(2, "0")}`, heureDebut: "08:00", heureFin: "10:00" }));
+    expect(plafonnerAuVolume(candidates, heuresConsommeesDansLAnnee(anneePrecedente, annee, maintenant), 20)).toHaveLength(10);
+  });
+
+  it("ne compte ni les séances annulées ni celles de l'année suivante", () => {
+    expect(heuresConsommeesDansLAnnee([seance("2026-11-02", "annulee"), seance("2027-10-04", "prevue")], annee, maintenant)).toBe(0);
   });
 });

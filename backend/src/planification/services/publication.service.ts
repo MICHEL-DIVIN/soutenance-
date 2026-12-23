@@ -8,7 +8,7 @@ import { UeEntity } from "../entities/ue.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { IntrouvableException } from "../../common/exceptions/domain-exception.js";
 import { exigerAnneeOuverte } from "../../systeme/annee-ouverte.js";
-import { compteDansLeVolume, dansValidite, datesDesSeances, dureeEnHeures, plafonnerAuVolume } from "../regles.js";
+import { dansValidite, datesDesSeances, heuresConsommeesDansLAnnee, plafonnerAuVolume } from "../regles.js";
 import { catalogueSemestres, creneauxDuSemestreAnnee } from "./semestres-annee.js";
 
 export type BilanPublication = { creneauxPublies: number; seancesCreees: number; horsVolume: number; libelle: string };
@@ -20,10 +20,9 @@ export type BilanPublication = { creneauxPublies: number; seancesCreees: number;
  * ses créneaux produire des séances dans chacun, jusqu'au volume horaire de l'ECUE. Publie les créneaux au brouillon puis matérialise les séances manquantes de TOUS
  * ces créneaux entre les dates du semestre - idempotent, ne régénère jamais une date existante.
  *
- * Saute les dates couvertes par un congé ou une session d'examens/de rattrapage du calendrier académique qui concerne
- * la parité du semestre (ou tout le monde). Plafonnée au volume horaire : pour un ECUE et une classe, la génération
- * s'arrête dès que les séances prévues ou faites couvrent le volume de l'ECUE ; les dates restantes sont comptées dans
- * `horsVolume`.
+ * Plafonnée au volume horaire : pour un ECUE et une classe, la génération s'arrête dès que les séances prévues ou
+ * faites de cette année académique couvrent le volume de l'ECUE ; les dates restantes sont comptées dans `horsVolume`.
+ * Une séance datée hors de l'année publiée ne consomme rien de son volume.
  */
 @Injectable()
 export class PublicationService {
@@ -65,9 +64,13 @@ export class PublicationService {
       const maintenant = new Date();
       for (const creneaux of groupes.values()) {
         const idsDuGroupe = new Set(creneaux.map((c) => c.id));
-        const dejaPlanifiees = seancesExistantes
-          .filter((s) => idsDuGroupe.has(s.emploiDuTempsId) && compteDansLeVolume(s, maintenant))
-          .reduce((t, s) => t + dureeEnHeures(s.heureDebut, s.heureFin), 0);
+        // Seules les séances de l'année publiée consomment son volume : celles d'une autre année (même classe,
+        // données reprises) ne doivent pas faire croire le volume déjà atteint.
+        const dejaPlanifiees = heuresConsommeesDansLAnnee(
+          seancesExistantes.filter((s) => idsDuGroupe.has(s.emploiDuTempsId)),
+          annee ?? periode,
+          maintenant,
+        );
 
         const candidates: { creneau: EmploiDuTempsEntity; date: string; heureDebut: string; heureFin: string }[] = [];
         for (const creneau of creneaux) {

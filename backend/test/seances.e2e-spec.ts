@@ -191,6 +191,25 @@ describe("Créneaux & séances (e2e)", () => {
     expect(rejouee.body.seancesCreees).toBe(0);
   });
 
+  it("passage d'année : les séances d'une autre année ne consomment pas le volume de l'année publiée", async () => {
+    const [{ id: creneauId }] = (await dataSource.query(`SELECT "id" FROM "emplois_du_temps" WHERE "ueId" = $1 AND "classeId" = $2 ORDER BY "id" LIMIT 1`, [ueId, classeId])) as { id: string }[];
+    const [{ debut }] = (await dataSource.query(`SELECT to_char("dateDebut", 'YYYY-MM-DD') AS debut FROM "annees_academiques" WHERE "id" = $1`, [maquette!.anneeId])) as { debut: string }[];
+    // 30 séances de 2 h effectuées l'année précédente, sur le même créneau : 60 h, plus que les 40 h de l'ECUE.
+    const anciennes = Array.from({ length: 30 }, (_, i) => ({ id: genererId("sea"), date: formatDate(ajouterJours(new Date(`${debut}T12:00:00`), -7 * (i + 1))) }));
+    for (const s of anciennes) {
+      await dataSource.query(`INSERT INTO "seances" ("id", "emploiDuTempsId", "date", "heureDebut", "heureFin", "statut") VALUES ($1, $2, $3, '08:00', '10:00', 'effectuee')`, [s.id, creneauId, s.date]);
+    }
+    try {
+      // On retire les séances de cette année (encore sans présence ni fiche) : la publication doit les recréer toutes.
+      const avant = (await dataSource.query(`SELECT "id" FROM "seances" WHERE "emploiDuTempsId" IN (SELECT "id" FROM "emplois_du_temps" WHERE "ueId" = $1) AND "date" >= $2`, [ueId, debut])) as { id: string }[];
+      await dataSource.query(`DELETE FROM "seances" WHERE "id" = ANY($1)`, [avant.map((s) => s.id)]);
+      const republiee = await request(app.getHttpServer()).post(`/semestres-annees/${semestreId}/publication`).set("Cookie", cookieDirection).expect(200);
+      expect(republiee.body.seancesCreees).toBe(avant.length);
+    } finally {
+      await dataSource.query(`DELETE FROM "seances" WHERE "id" = ANY($1)`, [anciennes.map((s) => s.id)]);
+    }
+  });
+
   it("un enseignant sans rôle administratif ne voit que ses propres séances", async () => {
     const cookieEns = await connexion((await utilisateurs.findOneOrFail({ where: { id: enseignantId } })).identifiant);
     const r = await request(app.getHttpServer())
