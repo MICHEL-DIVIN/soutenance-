@@ -9,8 +9,10 @@ import { PresenceEntity } from "../pointage/entities/presence.entity.js";
 import { FicheDeCoursEntity } from "../suivi/entities/fiche-de-cours.entity.js";
 import { BureauDeClasseEntity } from "../dossier/entities/bureau-de-classe.entity.js";
 import { aujourdhui } from "../common/util/dates.js";
+import { anneeDeLaSeance } from "../pointage/regles.js";
 
-const RELATIONS = { emploiDuTemps: { ue: true, classe: true, semestre: true } } as const;
+/** L'UE de l'ECUE porte l'année et le semestre de la séance (RG3). */
+const RELATIONS = { emploiDuTemps: { ue: { unite: true }, classe: true } } as const;
 
 /** « lundi 20 octobre » - la date d'une séance telle qu'un étudiant la dit. */
 function jour(dateIso: string): string {
@@ -86,7 +88,8 @@ export class AvisPushService {
       const f = await this.fiches.findOne({ where: { id: ficheId }, relations: { seance: RELATIONS } });
       if (!f) return;
       const edt = f.seance.emploiDuTemps;
-      await this.envoyer([f.signataireId], {
+      // Signe la fiche l'enseignant qui a fait la séance : le remplaçant s'il y en a un, sinon le titulaire du créneau.
+      await this.envoyer([f.seance.remplacantId ?? edt.enseignantId], {
         titre: "Fiche de cours à signer",
         corps: `Le délégué de ${edt.classe.nom} a rédigé la fiche de ${edt.ue.nom} du ${jour(f.seance.date)}.`,
         lien: "/enseignant/fiches",
@@ -101,7 +104,10 @@ export class AvisPushService {
       const f = await this.fiches.findOne({ where: { id: ficheId }, relations: { seance: RELATIONS } });
       if (!f) return;
       const motif = f.motifContestation ? ` : « ${tronquer(f.motifContestation)} »` : ".";
-      await this.envoyer([f.redacteurId], {
+      // Le rédacteur est un mandat du bureau de classe : son inscription donne l'étudiant à prévenir.
+      const mandat = await this.bureaux.findOne({ where: { id: f.redacteurId }, relations: { inscription: true } });
+      if (!mandat) return;
+      await this.envoyer([mandat.inscription.etudiantId], {
         titre: "Fiche de cours contestée",
         corps: `La fiche de ${f.seance.emploiDuTemps.ue.nom} du ${jour(f.seance.date)} est à corriger${motif}`,
         lien: "/etudiant/fiches-de-cours",
@@ -149,24 +155,6 @@ export class AvisPushService {
       const s = await this.charger(seanceId);
       if (!s) return;
       await this.prevenirSeance(s, "SEANCE_ANNULEE", "Séance annulée", `${s.emploiDuTemps.ue.nom} du ${jour(s.date)} (${s.heureDebut}-${s.heureFin}) n'aura pas lieu.`);
-    });
-  }
-
-  /** Séance reportée à une autre date. */
-  seanceReportee(origineId: string, nouvelleId: string): Promise<void> {
-    return this.sansErreur("séance reportée", async () => {
-      const [origine, nouvelle] = await Promise.all([this.charger(origineId), this.charger(nouvelleId)]);
-      if (!origine || !nouvelle) return;
-      // L'origine encore « prévue » est une séance non assurée : la nouvelle séance en est le rattrapage.
-      const rattrapage = origine.statut === "prevue";
-      await this.prevenirSeance(
-        nouvelle,
-        "SEANCE_REPORTEE",
-        rattrapage ? "Séance de rattrapage" : "Séance reportée",
-        rattrapage
-          ? `${nouvelle.emploiDuTemps.ue.nom} du ${jour(origine.date)}, non assurée, est rattrapée le ${jour(nouvelle.date)} (${nouvelle.heureDebut}-${nouvelle.heureFin}).`
-          : `${nouvelle.emploiDuTemps.ue.nom} du ${jour(origine.date)} est reportée au ${jour(nouvelle.date)} (${nouvelle.heureDebut}-${nouvelle.heureFin}).`,
-      );
     });
   }
 
@@ -233,7 +221,7 @@ export class AvisPushService {
       for (const s of seances) {
         if (avecFiche.has(s.id)) continue;
         const cle = s.emploiDuTemps.classeId;
-        const entree = parClasse.get(cle) ?? { anneeId: s.emploiDuTemps.semestre.anneeId, ues: [] };
+        const entree = parClasse.get(cle) ?? { anneeId: anneeDeLaSeance(s), ues: [] };
         entree.ues.push(s.emploiDuTemps.ue.nom);
         parClasse.set(cle, entree);
       }
@@ -279,11 +267,16 @@ export class AvisPushService {
     });
   }
 
-  /** Délégué et sous-délégué en exercice : pour chaque rôle, l'élection la plus récente de la classe et de l'année. */
+  /** Délégué et sous-délégué en exercice : pour chaque rôle, l'élection la plus récente de la classe et de l'année.
+   * La classe et l'année d'un mandat se lisent dans l'inscription de l'élu. */
   private async deleguesEnExercice(classeId: string, anneeId: string): Promise<string[]> {
-    const mandats = await this.bureaux.find({ where: { classeId, anneeId, role: In(["delegue", "sous_delegue"] as const) }, order: { dateElection: "DESC" } });
+    const mandats = await this.bureaux.find({
+      where: { role: In(["delegue", "sous_delegue"] as const), inscription: { classeId, anneeId } },
+      relations: { inscription: true },
+      order: { dateElection: "DESC" },
+    });
     const parRole = new Map<string, string>();
-    for (const m of mandats) if (!parRole.has(m.role)) parRole.set(m.role, m.etudiantId);
+    for (const m of mandats) if (!parRole.has(m.role)) parRole.set(m.role, m.inscription.etudiantId);
     return [...parRole.values()];
   }
 
@@ -293,10 +286,10 @@ export class AvisPushService {
     return this.seances.findOne({ where: { id: seanceId }, relations: RELATIONS });
   }
 
-  /** Étudiants inscrits (actifs ou redoublants) dans la classe de la séance, pour l'année de son semestre. */
+  /** Étudiants inscrits (actifs ou redoublants) dans la classe de la séance, pour l'année de son UE. */
   private async etudiantsDe(s: SeanceEntity): Promise<string[]> {
     const lignes = await this.inscriptions.find({
-      where: { classeId: s.emploiDuTemps.classeId, anneeId: s.emploiDuTemps.semestre.anneeId, statut: In(["actif", "redoublant"]) },
+      where: { classeId: s.emploiDuTemps.classeId, anneeId: anneeDeLaSeance(s), statut: In(["actif", "redoublant"]) },
       select: { etudiantId: true },
     });
     return lignes.map((l) => l.etudiantId);

@@ -18,7 +18,7 @@ export type Jour = (typeof JOURS)[number];
 export const STATUT_EMPLOI_DU_TEMPS = ["brouillon", "publie"] as const;
 export type StatutEmploiDuTemps = (typeof STATUT_EMPLOI_DU_TEMPS)[number];
 
-export const STATUT_SEANCE = ["prevue", "en_cours", "effectuee", "annulee", "reportee"] as const;
+export const STATUT_SEANCE = ["prevue", "en_cours", "effectuee", "annulee"] as const;
 export type StatutSeance = (typeof STATUT_SEANCE)[number];
 
 /**

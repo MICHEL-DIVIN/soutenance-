@@ -3,7 +3,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req } 
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { Journaliser } from "../systeme/journaliser.js";
 import { SeancesService } from "./services/seances.service.js";
-import { AffecterRemplacantDto, ChangerSalleDto, ReporterSeanceDto } from "./dto/seance-actions.dto.js";
+import { AffecterRemplacantDto, ChangerSalleDto } from "./dto/seance-actions.dto.js";
 import type { RequeteAuthentifiee } from "../auth/types.js";
 import { lirePerimetre } from "./perimetre.js";
 
@@ -44,15 +44,6 @@ export class SeancesController {
   @HttpCode(HttpStatus.OK)
   annuler(@Param("id") id: string) {
     return this.seances.annuler(id);
-  }
-
-  @Roles("direction")
-  // Reporter une séance.
-  @Post(":id/report")
-  @Journaliser({ action: "seance_reportee", cible: (c) => c.decrire.seance(c.params.id), details: (c) => `au ${String(c.body.date ?? "")}` })
-  @HttpCode(HttpStatus.CREATED)
-  reporter(@Param("id") id: string, @Body() dto: ReporterSeanceDto) {
-    return this.seances.reporter(id, dto.date, dto.motif);
   }
 
   @Roles("direction")

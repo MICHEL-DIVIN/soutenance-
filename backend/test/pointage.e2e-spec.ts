@@ -8,13 +8,13 @@ import { PersonnelAdministratifEntity } from "../src/identity/entities/personnel
 import { EnseignantEntity } from "../src/identity/entities/enseignant.entity.js";
 import { EtudiantEntity } from "../src/identity/entities/etudiant.entity.js";
 import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.js";
-import { DepartementEntity } from "../src/planification/entities/departement.entity.js";
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 import { SeanceEntity } from "../src/planification/entities/seance.entity.js";
 import { combinerDateHeure, construireQRSigne, trancheTemporelle } from "../src/pointage/regles.js";
 import { calculerHmacQR, genererSecretSeance } from "../src/pointage/qr-code.js";
 import { numeroTest } from "./utils/numeros.js";
+import { creerMaquette, supprimerMaquettes, type Maquette } from "./utils/maquette.js";
 
 const JOURS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
 function formatDate(d: Date): string {
@@ -45,13 +45,13 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
   const sco = async () => (cookieSco ??= await connexionScolarite(app));
   let dataSource: DataSource;
   let utilisateurs: Repository<UtilisateurEntity>;
-  let departements: Repository<DepartementEntity>;
+  let maquette: Maquette | undefined;
+  let salleId: string | undefined;
 
   const idsUtilisateurs: string[] = [];
   let cookieDirection: string;
   let cookieScolarite: string;
   let cookieEnseignant: string;
-  let departementId: string;
   let classeId: string;
   let anneeId: string;
   let seanceId: string;
@@ -130,33 +130,36 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
     app = await creerAppDeTest();
     dataSource = app.get<DataSource>(getDataSourceToken());
     utilisateurs = dataSource.getRepository(UtilisateurEntity);
-    departements = dataSource.getRepository(DepartementEntity);
 
     cookieDirection = await connexion(await creerPersonnel("Direction"));
     cookieScolarite = await connexion(await creerPersonnel("Gestionnaire de scolarité"));
     const enseignant = await creerEnseignant();
     cookieEnseignant = await connexion(enseignant.identifiant);
 
-    const dep = await request(app.getHttpServer()).post("/departements").set("Cookie", cookieDirection).send({ nom: "Info", code: `E2EPT-${Date.now()}` }).expect(201);
-    departementId = dep.body.id;
-
-    const classe = await request(app.getHttpServer()).post("/classes").set("Cookie", await sco()).send({ codeMatricule: "LC", nom: "L3 GL", filiere: "GL", niveau: "L3", departementId }).expect(201);
-    classeId = classe.body.id;
-    const ue = await request(app.getHttpServer()).post("/ues").set("Cookie", cookieDirection).send({ nom: "Réseaux", code: `RESPT-${Date.now()}`, volumeHoraire: 40, semestreLmd: 5, departementId }).expect(201);
-    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: "A101PT", capacite: 30, batiment: "A" }).expect(201);
-    const annee = await request(app.getHttpServer()).post("/annees").set("Cookie", cookieDirection).send({ libelle: "Test", dateDebut: "2020-01-01", dateFin: "2030-12-31" }).expect(201);
-    anneeId = annee.body.id;
-
     const maintenant = new Date();
     const debut = new Date(maintenant.getTime() - 5 * 60_000);
     const fin = new Date(maintenant.getTime() + 55 * 60_000);
     const aujourdhui = formatDate(maintenant);
 
-    const semestre = await request(app.getHttpServer())
-      .post("/semestres")
-      .set("Cookie", cookieDirection)
-      .send({ anneeId: annee.body.id, libelle: "S-test", cycle: "licence", ordre: 1, dateDebut: aujourdhui, dateFin: aujourdhui })
-      .expect(201);
+    // Maquette du mémoire : classe de L3, année 2020-2030 dont le semestre S5 ne dure qu'aujourd'hui, UE de S5 et
+    // son ECUE (le semestre du créneau se lit dans l'UE de l'ECUE).
+    maquette = await creerMaquette(app, {
+      direction: cookieDirection,
+      scolarite: await sco(),
+      suffixe: `PT${Date.now()}`,
+      niveau: "L3",
+      numeroSemestre: 5,
+      dateDebut: aujourdhui,
+      dateFin: aujourdhui,
+      anneeDebut: "2020-01-01",
+      anneeFin: "2030-12-31",
+      nomEcue: "Réseaux",
+      volumeHoraire: 40,
+    });
+    classeId = maquette.classeId;
+    anneeId = maquette.anneeId;
+    const salle = await request(app.getHttpServer()).post("/salles").set("Cookie", await sco()).send({ nom: `A101PT ${Date.now()}`, capacite: 30, batiment: "A" }).expect(201);
+    salleId = salle.body.id as string;
 
     const creneau = await request(app.getHttpServer())
       .post("/creneaux")
@@ -165,18 +168,17 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
         jour: JOURS_FR[maintenant.getDay()],
         heureDebut: formatHeure(debut),
         heureFin: formatHeure(fin),
-        ueId: ue.body.id,
+        ueId: maquette.ueId,
         enseignantId: enseignant.id,
-        classeId: classe.body.id,
-        salleId: salle.body.id,
-        semestreId: semestre.body.id,
+        classeId,
+        salleId,
       })
       .expect(201);
     emploiDuTempsId = creneau.body.id;
 
-    const publication = await request(app.getHttpServer()).post(`/semestres/${semestre.body.id}/publication`).set("Cookie", cookieDirection).expect(200);
+    const publication = await request(app.getHttpServer()).post(`/semestres-annees/${maquette.semestreAnneeId}/publication`).set("Cookie", cookieDirection).expect(200);
     expect(publication.body.seancesCreees).toBe(1);
-    const seances = await request(app.getHttpServer()).get(`/seances?semestreId=${semestre.body.id}`).set("Cookie", cookieDirection).expect(200);
+    const seances = await request(app.getHttpServer()).get(`/seances?semestreId=${maquette.semestreAnneeId}`).set("Cookie", cookieDirection).expect(200);
     seanceId = seances.body[0].id;
 
     etudiant1 = await creerEtudiant("1");
@@ -186,22 +188,14 @@ describe.skipIf(new Date().getDay() === 0)("Pointage (e2e)", () => {
       await request(app.getHttpServer())
         .post("/inscriptions")
         .set("Cookie", cookieScolarite)
-        .send({ etudiantId: e.id, classeId: classe.body.id, anneeId: annee.body.id, dateInscription: "2020-01-01" })
+        .send({ etudiantId: e.id, classeId, anneeId, dateInscription: "2020-01-01" })
         .expect(201);
     }
   });
 
   afterAll(async () => {
-    await dataSource.query('DELETE FROM "presences"');
-    await dataSource.query('DELETE FROM "inscriptions"');
-    await dataSource.query('DELETE FROM "seances"');
-    await dataSource.query('DELETE FROM "emplois_du_temps"');
-    await dataSource.query('DELETE FROM "ues"');
-    await dataSource.query('DELETE FROM "classes"');
-    await dataSource.query('DELETE FROM "semestres"');
-    await dataSource.query('DELETE FROM "annees_academiques"');
-    await dataSource.query('DELETE FROM "salles"');
-    if (departementId) await departements.delete({ id: departementId });
+    if (maquette) await supprimerMaquettes((sql, p) => dataSource.query(sql, p), [maquette]);
+    if (salleId) await dataSource.query('DELETE FROM "salles" WHERE "id" = $1', [salleId]);
     if (idsUtilisateurs.length > 0) await utilisateurs.delete(idsUtilisateurs);
     await app.close();
   });
