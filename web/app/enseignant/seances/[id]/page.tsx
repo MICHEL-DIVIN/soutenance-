@@ -69,7 +69,7 @@ function ModeTablette({ qr, seance, onFermer }: { qr: QRCourant | null; seance: 
           {seance.ue.nom}
         </p>
         <p className="mt-1 text-ink-muted">
-          {seance.classe.nom} · {seance.salle.nom} · jusqu&apos;à {seance.heureFin}
+          {seance.classe.nom} · {seance.salle?.nom ?? "Salle à définir"} · jusqu&apos;à {seance.heureFin}
         </p>
       </div>
       <QRDynamique qr={qr} seanceId={seance.id} taille={Math.min(460, typeof window !== "undefined" ? window.innerHeight - 300 : 460)} />
@@ -191,7 +191,7 @@ export default function PageSeance() {
           <Users size={14} /> {seance.classe.nom}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <MapPin size={14} /> {seance.salle.nom}
+          <MapPin size={14} /> {seance.salle?.nom ?? "Salle à définir"}
         </span>
         {seance.horodatageDemarrage && <span>Démarrée le {formatHorodatage(seance.horodatageDemarrage)}</span>}
         {seance.horodatageCloture && <span>Clôturée le {formatHorodatage(seance.horodatageCloture)}</span>}

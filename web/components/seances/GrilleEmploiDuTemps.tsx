@@ -73,7 +73,7 @@ export function GrilleEmploiDuTemps({
             <p className="truncate text-[11px] font-semibold leading-tight text-ink">{s.ue.nom}</p>
           </div>
           <p className="tabular truncate text-[10px] leading-tight text-ink-muted">{s.heureDebut}–{s.heureFin}</p>
-          <p className="truncate text-[10px] leading-tight text-ink-muted">{perspective === "enseignant" ? s.classe.nom : s.enseignant.nom} · {s.salle.nom}</p>
+          <p className="truncate text-[10px] leading-tight text-ink-muted">{perspective === "enseignant" ? s.classe.nom : s.enseignant.nom} · {s.salle?.nom ?? "Salle à définir"}</p>
         </>
       ),
     };

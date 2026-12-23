@@ -131,7 +131,7 @@ function MesClasses({ classes, moi }: { classes: Classe[]; moi?: string }) {
               {maintenant.ue.nom} · {maintenant.classe.nom}
             </p>
             <p className="text-sm text-ink-muted">
-              {quand(maintenant)} · {maintenant.salle.nom}
+              {quand(maintenant)} · {maintenant.salle?.nom ?? "Salle à définir"}
             </p>
           </div>
           <ActionAppel seance={maintenant} demarrage={enCours} onDemarrer={demarrer} />
@@ -182,7 +182,7 @@ function MesClasses({ classes, moi }: { classes: Classe[]; moi?: string }) {
                         <p className={`text-xs font-semibold ${enCoursIci ? "text-accent" : "text-ink-muted"}`}>{enCoursIci ? "Appel en cours" : "Prochaine séance"}</p>
                         <p className="font-medium text-ink">{quand(prochaine)}</p>
                         <p className="inline-flex items-center gap-1 text-xs text-ink-muted">
-                          <MapPin size={11} aria-hidden /> {prochaine.salle.nom} · {prochaine.ue.nom}
+                          <MapPin size={11} aria-hidden /> {prochaine.salle?.nom ?? "Salle à définir"} · {prochaine.ue.nom}
                         </p>
                       </>
                     ) : (
@@ -259,7 +259,7 @@ function TableauClasse({ classe, moi, ueInitiale }: { classe: Classe; moi?: stri
             <span className="flex-1">Pas de séance avec cette classe aujourd&apos;hui.</span>
             {prochaine && (
               <span className="text-ink">
-                Prochaine : <strong>{quand(prochaine)}</strong> · {prochaine.salle.nom}
+                Prochaine : <strong>{quand(prochaine)}</strong> · {prochaine.salle?.nom ?? "Salle à définir"}
               </span>
             )}
           </Card>
@@ -280,7 +280,7 @@ function TableauClasse({ classe, moi, ueInitiale }: { classe: Classe; moi?: stri
                     </div>
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink-muted">
                       <span className="inline-flex items-center gap-1">
-                        <MapPin size={13} aria-hidden /> {s.salle.nom}
+                        <MapPin size={13} aria-hidden /> {s.salle?.nom ?? "Salle à définir"}
                       </span>
                       {s.statut === "effectuee" && (
                         <span className="tabular">

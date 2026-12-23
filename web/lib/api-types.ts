@@ -1,6 +1,7 @@
 import type {
   AnneeAcademique,
   Classe,
+  ClasseAnnee,
   ContenuNotionnel,
   Cycle,
   EmploiDuTemps,
@@ -21,6 +22,7 @@ import type {
   StatutSignature,
   UE,
   UniteEnseignement,
+  UeAnnee,
 } from "./domain";
 import type { SignatureManuscrite } from "./signature";
 
@@ -39,11 +41,15 @@ export type Referentiel = {
   parcours: Parcours[];
   /** Catalogue fixe : Licence 1 à Master 2. */
   niveaux: Niveau[];
-  /** Semestres de tous les parcours (filtrer par `parcoursId` et `numero`). Les dates sont dans `annees[].semestres`. */
+  /** Semestres du catalogue (filtrer par `parcoursId`, `filiereId` et `numero`). Les dates sont dans `annees[].semestres`. */
   semestres: Semestre[];
   annees: AnneeReferentiel[];
   classes: Classe[];
+  /** Classes ouvertes pour une année (salle, effectif). */
+  classesAnnees: ClasseAnnee[];
   unites: UniteEnseignement[];
+  /** UE ouvertes pour une année. */
+  unitesAnnees: UeAnnee[];
   ues: UE[];
   /** Contenus notionnels des ECUE (aussi lisibles ECUE par ECUE : GET /contenus?ecueId=). */
   contenus?: ContenuNotionnel[];
@@ -66,9 +72,11 @@ export type SeanceVue = {
   /** Toujours « prévue » après son heure de fin : personne ne l'a démarrée, l'enseignant n'a pas fait cours. */
   nonAssuree?: boolean;
   ue: { id: string; code: string; nom: string };
-  classe: { id: string; nom: string };
-  /** Salle de la classe. */
-  salle: { id: string; nom: string };
+  /** `id` : classe du catalogue ; `classeAnneeId` : sa classe de l'année ; `nom` : libellé de la classe de l'année. */
+  classe: { id: string; nom: string; classeAnneeId?: string };
+  anneeId?: string;
+  /** Salle de la classe pour l'année (absente si la classe est itinérante). */
+  salle: { id: string; nom: string } | null;
   enseignant: { id: string; nom: string };
   titulaire: { id: string; nom: string };
   horodatageDemarrage: string | null;
@@ -80,16 +88,18 @@ export type SeanceVue = {
   nbAbsents: number;
 };
 
-/** `anneeId` et `semestreIds` sont lus dans l'UE de l'ECUE du créneau (ses semestres du niveau de la classe ;
- * `semestreId` : le premier). `salleId` et `salle` sont ceux de la classe. */
+/** `anneeId` est celle de la classe de l'année du créneau ; `semestreId` est le semestre de l'UE de l'ECUE
+ * (`semestreIds` : le même, en liste). `salleId` et `salle` sont ceux de la classe pour l'année. */
 export type CreneauVue = EmploiDuTemps & {
+  classeAnneeId: string;
+  classeId: string;
   anneeId?: string;
   semestreId?: string;
   semestreIds?: string[];
-  salleId: string;
+  salleId: string | null;
   ue: { id: string; code: string; nom: string; uniteId?: string };
-  classe: { id: string; nom: string };
-  salle: { id: string; nom: string; capacite: number };
+  classe: { id: string; nom: string; classeAnneeId?: string };
+  salle: { id: string; nom: string; capacite: number } | null;
   enseignant: { id: string; nom: string };
 };
 
@@ -218,7 +228,7 @@ export type CahierEntree = {
 };
 
 export type LigneAvancement = {
-  classe: { id: string; nom: string };
+  classe: { id: string; nom: string; niveau?: string; classeAnneeId?: string; anneeId?: string };
   ue: { id: string; code: string; nom: string; volumeHoraire: number };
   enseignant: string;
   /** Avancement horaire (en %), d'après les seules fiches signées. */
@@ -259,7 +269,7 @@ export type EtudiantVue = {
   appareilAssocie: boolean;
   /** Photo d'identité déposée par la Scolarité (lue sur `GET /etudiants/:id/photo`). */
   aPhoto: boolean;
-  inscription: { id: string; classeId: string; classe: string; statut: StatutInscription; dateInscription: string } | null;
+  inscription: { id: string; classeAnneeId?: string; classeId: string; anneeId?: string; classe: string; statut: StatutInscription; dateInscription: string } | null;
   parents: { id: string; nom: string; prenom: string; contact: string; lienFiliation: string }[];
 };
 
@@ -267,7 +277,7 @@ export type EtudiantVue = {
 export type AdoptionClasse = { classeId: string; classe: string; inscrits: number; actives: number; telephones: number; notifications: number };
 
 export type DossierEtudiant = EtudiantVue & {
-  inscriptions: { id: string; annee: string; anneeId: string; classe: string; classeId: string; statut: StatutInscription; dateInscription: string }[];
+  inscriptions: { id: string; annee: string; anneeId: string; classe: string; classeId: string; classeAnneeId?: string; statut: StatutInscription; dateInscription: string }[];
   mandats: { annee: string; classe: string; role: RoleBureau; dateElection: string }[];
   notifications: { id: string; date: string; destinataire: string; message: string; statut: StatutEnvoiSms; objet: string }[];
 };
@@ -284,6 +294,7 @@ export type MandatVue = {
   id: string;
   etudiantId: string;
   inscriptionId: string;
+  classeAnneeId?: string;
   classeId: string;
   anneeId: string;
   role: RoleBureau;

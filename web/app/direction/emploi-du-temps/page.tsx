@@ -11,7 +11,7 @@ import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api
 import type { CreneauVue } from "@/lib/api-types";
 import { JOURS, type Jour } from "@/lib/domain";
 import { chevauche, formatDateCourte, minutes } from "@/lib/dates";
-import { libelleNumero, semestreAnneeDe, semestreDeEcue, semestresDates, semestresDuNiveau, uniteDe } from "@/lib/lmd";
+import { libelleNumero, semestreAnneeDe, semestreDeEcue, semestresDates, semestresDeClasse, uniteDe } from "@/lib/lmd";
 import { GrilleHoraire, type BlocHoraire, type ColonneHoraire } from "@/components/ui/GrilleHoraire";
 import type { TileTone } from "@/components/ui/ToneBadge";
 import { attribuerTeintes, styleBlocTeinte } from "@/lib/teintes";
@@ -63,8 +63,10 @@ export default function PageEmploiDuTempsDirection() {
   const anneeId = anneeChoisie || referentiel?.anneeCouranteId || referentiel?.annees[0]?.id || "";
   // Les deux semestres du parcours de la classe à son niveau (S5 et S6 pour une Licence 3). Par défaut, celui qui
   // est en cours.
-  const semestresClasse = referentiel && classeActuelle ? semestresDuNiveau(referentiel, classeActuelle.niveauId, classeActuelle.parcoursId) : [];
-  const salleClasse = referentiel?.salles.find((s) => s.id === classeActuelle?.salleId);
+  const semestresClasse = referentiel ? semestresDeClasse(referentiel, classeActuelle) : [];
+  // La classe ouverte pour l'année affichée (classes_annees) : sa salle, et c'est elle qui reçoit les créneaux.
+  const classeAnnee = referentiel?.classesAnnees.find((ca) => ca.classeId === classeId && ca.anneeId === anneeId);
+  const salleClasse = classeAnnee?.salleId ? referentiel?.salles.find((s) => s.id === classeAnnee.salleId) : undefined;
   const aujourdhui = referentiel?.aujourdhui ?? "";
   const enCoursId = referentiel
     ? semestresClasse.find((s) => {
@@ -82,7 +84,7 @@ export default function PageEmploiDuTempsDirection() {
   // borné et un créneau jumeau prend le relais : la grille ne montre que le plus récent (avec « dès le … »).
   const deLAnnee = useMemo(() => {
     if (!referentiel) return [];
-    const liste = (creneaux ?? []).filter((c) => (c.anneeId ?? uniteDe(referentiel, referentiel.ues.find((u) => u.id === c.ueId))?.anneeId) === anneeId);
+    const liste = (creneaux ?? []).filter((c) => c.anneeId === anneeId);
     return liste.filter(
       (c) => !c.valableAu || !liste.some((x) => x.id !== c.id && x.classeId === c.classeId && x.jour === c.jour && x.heureDebut === c.heureDebut && x.ueId === c.ueId && !!x.valableDu && x.valableDu > c.valableAu!)
     );
@@ -110,12 +112,12 @@ export default function PageEmploiDuTempsDirection() {
   if (!referentiel) return <Chargement />;
 
   const ue = referentiel.ues.find((u) => u.id === formulaire?.ueId);
-  // ECUE proposés : ceux des UE du parcours de la classe, pour l'année et le semestre affichés (RG3).
+  // ECUE proposés : ceux des UE ouvertes pour l'année, du semestre affiché, communes à la filière ou du parcours de la classe (RG3).
   const ecuesProposes = referentiel.ues
     .filter((u) => {
       if (u.id === formulaire?.ueId) return true;
       const unite = uniteDe(referentiel, u);
-      return unite?.anneeId === anneeId && unite.semestreIds.includes(semestreId) && unite.parcoursId === classeActuelle?.parcoursId;
+      return !!unite && unite.anneeIds.includes(anneeId) && unite.semestreId === semestreId && (unite.parcoursId === null || unite.parcoursId === classeActuelle?.parcoursId);
     })
     .sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   const titulaire = referentiel.enseignants.find((e) => e.id === ue?.titulaireId);
@@ -129,7 +131,7 @@ export default function PageEmploiDuTempsDirection() {
         c.id !== formulaire.id &&
         c.jour === formulaire.jour &&
         chevauche(c.heureDebut, c.heureFin, formulaire.heureDebut, formulaire.heureFin) &&
-        (c.enseignantId === titulaire?.id || (!!classeActuelle?.salleId && c.salleId === classeActuelle.salleId) || c.classeId === classeId)
+        (c.enseignantId === titulaire?.id || (!!classeAnnee?.salleId && c.salleId === classeAnnee.salleId) || c.classeId === classeId)
     );
 
   const enregistrer = async () => {
@@ -144,7 +146,7 @@ export default function PageEmploiDuTempsDirection() {
     try {
       const { id, statut: _statut, ...corps } = formulaire;
       void _statut;
-      await api(id ? `creneaux/${id}` : "creneaux", { methode: id ? "PATCH" : "POST", corps: { ...corps, enseignantId: enseignant.id, classeId } });
+      await api(id ? `creneaux/${id}` : "creneaux", { methode: id ? "PATCH" : "POST", corps: { ...corps, enseignantId: enseignant.id, ...(classeAnnee ? { classeAnneeId: classeAnnee.id } : { classeId, anneeId }) } });
       notifier(id ? "Créneau modifié." : "Créneau ajouté au brouillon.");
       setFormulaire(null);
       await recharger();
@@ -257,7 +259,7 @@ export default function PageEmploiDuTempsDirection() {
               colonne: c.jour,
               heureDebut: c.heureDebut,
               heureFin: c.heureFin,
-              titre: `${c.ue.nom} · ${c.heureDebut}–${c.heureFin} · ${c.enseignant.nom} · ${c.salle.nom} · ${c.statut === "brouillon" ? "Brouillon" : "Publié"}`,
+              titre: `${c.ue.nom} · ${c.heureDebut}–${c.heureFin} · ${c.enseignant.nom} · ${c.salle?.nom ?? "salle à définir"} · ${c.statut === "brouillon" ? "Brouillon" : "Publié"}`,
               className,
               style,
               onClick: () => {
@@ -271,7 +273,7 @@ export default function PageEmploiDuTempsDirection() {
                     {c.statut === "brouillon" && <span className="shrink-0 text-[9px] font-semibold uppercase tracking-wide text-warning">Brouillon</span>}
                   </div>
                   <p className="tabular truncate text-[10px] leading-tight text-ink-muted">{c.heureDebut}–{c.heureFin}</p>
-                  <p className="truncate text-[10px] leading-tight text-ink-muted">{c.enseignant.nom} · {c.salle.nom}</p>
+                  <p className="truncate text-[10px] leading-tight text-ink-muted">{c.enseignant.nom} · {c.salle?.nom ?? "Salle à définir"}</p>
                   {(c.valableDu || c.valableAu) && (
                     <p className="truncate text-[10px] font-medium leading-tight text-warning">
                       {c.valableDu ? `Dès le ${formatDateCourte(c.valableDu)}` : ""}
@@ -334,7 +336,7 @@ export default function PageEmploiDuTempsDirection() {
               </FormField>
             </div>
             <p className="-mt-1 text-xs text-ink-muted">
-              Salle de la classe : <span className="font-medium text-ink">{salleClasse ? `${salleClasse.nom} (${salleClasse.capacite} places, ${salleClasse.batiment})` : "non attribuée"}</span>
+              Salle de la classe : <span className="font-medium text-ink">{salleClasse ? `${salleClasse.nom} (${salleClasse.capacite} places)` : classeAnnee ? "non attribuée (classe itinérante)" : "classe non ouverte pour cette année"}</span>
             </p>
             {conflitLocal && <Alerte ton="warning">Chevauchement probable avec {conflitLocal.ue.nom} ({conflitLocal.classe.nom}) le {conflitLocal.jour} {conflitLocal.heureDebut}-{conflitLocal.heureFin}.</Alerte>}
             <div className="flex items-center justify-between">

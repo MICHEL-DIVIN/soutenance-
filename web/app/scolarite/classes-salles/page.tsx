@@ -8,9 +8,9 @@ export default function PageClassesSalles() {
   return (
     <GestionStructure
       titre="Classes et salles"
-      description="Une classe est un parcours suivi à un niveau (le niveau doit être couvert par le parcours), dans une salle attitrée où ont lieu toutes ses séances. Les salles sont celles de l'établissement. La division des affaires pédagogiques les utilise pour construire l'emploi du temps."
-      sections={["classe", "salle"]}
-      modifiables={["classe", "salle"]}
+      description="Une classe du catalogue se rattache à une filière, un cycle, un niveau et un parcours. Elle est ouverte pour chaque année avec sa salle (ou itinérante) et son effectif maximal ; ses séances ont lieu dans cette salle. Les salles sont celles de l'établissement. La division des affaires pédagogiques les utilise pour construire l'emploi du temps."
+      sections={["classe", "classeAnnee", "salle"]}
+      modifiables={["classe", "classeAnnee", "salle"]}
     />
   );
 }

@@ -58,7 +58,7 @@ export function FenetreTransfert({
   // semestres_annees. On ne propose que ceux des parcours où l'enseignant a des créneaux ou des ECUE (tous à défaut).
   const siens = new Set<string>([
     ...partant.creneaux.flatMap((c) => c.semestreIds ?? (c.semestreId ? [c.semestreId] : [])),
-    ...partant.ues.flatMap((u) => u.semestreIds ?? referentiel.unites.find((x) => x.id === u.uniteId)?.semestreIds ?? []),
+    ...partant.ues.flatMap((u) => u.semestreIds ?? [referentiel.unites.find((x) => x.id === u.uniteId)?.semestreId].filter((x): x is string => !!x)),
   ]);
   const datesAnnee = semestresDates(referentiel, valeurs.anneeId);
   const semestres = (datesAnnee.some((s) => siens.has(s.semestreId)) ? datesAnnee.filter((s) => siens.has(s.semestreId)) : datesAnnee).sort(

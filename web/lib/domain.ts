@@ -45,43 +45,82 @@ export type Parent = {
   etudiantIds: string[];
 };
 
-/** Structure LMD (RG1) : un cycle (Licence, Master) regroupe des filières ; une filière se décline en parcours ;
- * un parcours couvre un ou plusieurs niveaux (Licence 1 à Master 2). */
-export type Cycle = { id: string; nom: string };
-export type Filiere = { id: string; nom: string; code: string; cycleId: string };
-/** `niveauIds` : niveaux couverts par le parcours, déduits de ses semestres (S1-S2 pour L1, ..., S9-S10 pour M2).
- * `semestres` : semestres propres au parcours (réponse des routes `/parcours`). */
+/** Structure académique (modèle du CFI) : catalogue de cycles, filières, parcours (d'une filière, d'un cycle
+ * facultatif), semestres, classes, UE, ECUE et salles ; chaque élément porte un commentaire et un état `actif`. */
+type ChampsCatalogue = { commentaire?: string | null; actif?: boolean };
+export type Cycle = { id: string; nom: string; code: string; nbAnnees: number } & ChampsCatalogue;
+export type Filiere = { id: string; nom: string; code: string } & ChampsCatalogue;
 export type Parcours = {
   id: string;
   nom: string;
+  code: string;
   troncCommun: boolean;
   filiereId: string;
-  niveauIds: string[];
-  semestres?: { id: string; numero: number; type: TypeSemestre; parcoursId: string }[];
-};
+  cycleId: string | null;
+} & ChampsCatalogue;
 
 /** Catalogue fixe des niveaux (« niv_L1 » à « niv_M2 », libellés « Licence 1 » à « Master 2 », ordre 1 à 5). */
 export type Niveau = { id: string; libelle: string; ordre: number };
 
-/** Semestre d'un parcours (numéro 1 à 10, unique dans le parcours) ; `niveauId` : niveau d'ordre ceil(numero / 2),
- * déduit du numéro. Les identifiants se lisent dans le référentiel : ne jamais les écrire en dur. */
+/** Semestre du catalogue (numéro 1 à 10, du niveau d'ordre ceil(numero / 2)) : une filière, un cycle, un niveau et,
+ * facultatif, un parcours. Les identifiants se lisent dans le référentiel : ne jamais les écrire en dur. */
 export type TypeSemestre = "impair" | "pair";
-export type Semestre = { id: string; numero: number; type: TypeSemestre; parcoursId: string; niveauId: string };
+export type Semestre = {
+  id: string;
+  code: string;
+  libelle: string;
+  numero: number;
+  type: TypeSemestre;
+  actif?: boolean;
+  filiereId: string;
+  cycleId: string;
+  niveauId: string;
+  parcoursId: string | null;
+};
 
-/** Un semestre d'un parcours dans une année académique, avec ses dates (table semestres_annees). */
+/** Un semestre du catalogue dans une année académique, avec ses dates (table semestres_annees). */
 export type SemestreAnnee = {
   id: string;
   anneeId?: string;
   semestreId: string;
   numero: number;
+  code?: string;
   parcoursId?: string | null;
+  filiereId?: string;
+  niveauId?: string;
+  ouvert?: boolean;
   dateDebut: string;
   dateFin: string;
 };
 
-/** Classe = un parcours à un niveau (le niveau doit être couvert par le parcours). `codeMatricule` : code
- * repris dans les matricules des étudiants de la classe. `salleId` : salle attitrée, où ont lieu toutes ses séances. */
-export type Classe = { id: string; nom: string; codeMatricule?: string | null; parcoursId: string; niveauId: string; salleId: string };
+/** Classe du catalogue : filière, cycle, niveau et parcours facultatifs (libellés recopiés). `codeMatricule` : code
+ * repris dans les matricules des étudiants de la classe. La salle se choisit pour chaque année (classe de l'année). */
+export type Classe = {
+  id: string;
+  nom: string;
+  codeMatricule?: string | null;
+  filiereId: string | null;
+  cycleId: string | null;
+  niveauId: string | null;
+  parcoursId: string | null;
+  libelleNiveau?: string | null;
+  libelleFiliere?: string | null;
+  libelleCycle?: string | null;
+  libelleParcours?: string | null;
+} & ChampsCatalogue;
+
+/** Classe ouverte pour une année (table classes_annees) : sa salle, son effectif, itinérante ou non. Les inscriptions,
+ * l'emploi du temps et le bureau de classe s'y rattachent. */
+export type ClasseAnnee = {
+  id: string;
+  classeId: string;
+  anneeId: string;
+  salleId: string | null;
+  libelle: string;
+  effectifMax: number;
+  itinerante: boolean;
+  actif: boolean;
+};
 
 /** ECUE (élément constitutif d'une UE) : ce qu'on planifie et enseigne. Le type garde son nom technique
  * d'origine, `UE`, comme la table `ues` de la base. Il se déroule dans le semestre de son UE (RG3). */
@@ -93,18 +132,29 @@ export type UE = {
   titulaireId: string | null;
   /** UE qui regroupe cet ECUE. */
   uniteId: string;
-};
+  nbCredits?: number;
+  coef?: number;
+  notePlancher?: number | null;
+} & ChampsCatalogue;
 
-/** Unité d'enseignement : regroupe un ou plusieurs ECUE ; rattachée à un parcours, une année et un ou plusieurs
- * semestres de ce parcours (RG3). */
+/** Unité d'enseignement du catalogue : un seul semestre (qui donne sa filière, son cycle et son niveau), un parcours
+ * facultatif, des crédits ; `anneeIds` : années où elle est ouverte (table ues_annees). */
 export type UniteEnseignement = {
   id: string;
   nom: string;
   code: string;
-  parcoursId: string;
-  anneeId: string;
-  semestreIds: string[];
-};
+  semestreId: string;
+  filiereId: string;
+  cycleId: string;
+  niveauId: string;
+  parcoursId: string | null;
+  nbCredits: number;
+  creditsDisponibles: number;
+  anneeIds: string[];
+} & ChampsCatalogue;
+
+/** UE ouverte pour une année (table ues_annees). */
+export type UeAnnee = { id: string; uniteId: string; anneeId: string; nbCredits: number; creditsDisponibles: number; reconduite: boolean };
 
 /** Contenu notionnel d'un ECUE : une notion du programme, à la place que lui donne `ordre`. */
 export type ContenuNotionnel = {
@@ -115,12 +165,13 @@ export type ContenuNotionnel = {
   ordre: number;
 };
 
-export type AnneeAcademique = { id: string; libelle: string; dateDebut: string; dateFin: string };
+export type AnneeAcademique = { id: string; libelle: string; dateDebut: string; dateFin: string; enCours?: boolean; reconductible?: boolean };
 
 export type StatutInscription = "actif" | "redoublant" | "transfere" | "abandonne";
 export type Inscription = {
   id: string;
   etudiantId: string;
+  classeAnneeId: string;
   classeId: string;
   anneeId: string;
   dateInscription: string;
@@ -159,7 +210,7 @@ export type Seance = {
   qrGenereA: string | null;
 };
 
-export type Salle = { id: string; nom: string; capacite: number; batiment: string };
+export type Salle = { id: string; code: string; nom: string; capacite: number } & ChampsCatalogue;
 
 export type StatutPresence = "present" | "absent" | "absent_justifie";
 export type ModeValidation = "automatique" | "automatique_differe" | "manuel";
@@ -206,6 +257,8 @@ export type BureauDeClasse = {
   id: string;
   etudiantId: string;
   inscriptionId: string;
+  /** Classe de l'année où siège l'élu. */
+  classeAnneeId?: string;
   role: RoleBureau;
   dateElection: string;
 };
@@ -286,5 +339,7 @@ export type ProfilSession = {
   motDePasseAChanger: boolean;
   estDelegue: boolean;
   classeId: string | null;
+  /** Classe de l'année en cours (modèle du CFI). */
+  classeAnneeId?: string | null;
   fonction: string | null;
 };
