@@ -45,7 +45,7 @@ export class AssiduiteService {
       .andWhere("edt.enseignantId = :moi", { moi: enseignantId })
       .orderBy("s.date", "ASC")
       .addOrderBy("s.heureDebut", "ASC");
-    if (filtres.classeId) qb.andWhere('classeAnnee."classeId" = :classeId', { classeId: filtres.classeId });
+    if (filtres.classeId) qb.andWhere("classeAnnee.classeId = :classeId", { classeId: filtres.classeId });
     if (filtres.ueId) qb.andWhere("edt.ueId = :ueId", { ueId: filtres.ueId });
 
     const seances = await qb.getMany();
