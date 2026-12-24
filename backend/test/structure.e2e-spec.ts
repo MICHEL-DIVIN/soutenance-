@@ -175,8 +175,8 @@ describe("Structure académique (e2e)", () => {
     await http().delete(`/classes-annees/${ouverte.body.id}`).set("Cookie", scolarite).expect(204);
     await http().delete(`/classes/${c.body.id}`).set("Cookie", scolarite).expect(204);
     // Comparé sans l'ordre : l'horloge de la base de test (conteneur Docker) peut se recaler en arrière sur celle de
-    // l'hôte. L'ouverture pour l'année se journalise sous le libellé de la classe, comme la classe elle-même.
-    const traces = await dataSource.query(`SELECT "action", "cible" FROM "journal_actions" WHERE "cible" = $1`, [nomClasse]);
+    // l'hôte. L'ouverture pour l'année se journalise sous le libellé de la classe suivi de l'année (« L2 GL 2025-2026 »).
+    const traces = await dataSource.query(`SELECT "action", "cible" FROM "journal_actions" WHERE "cible" = $1 OR "cible" LIKE $1 || ' %'`, [nomClasse]);
     expect(traces.map((t: { action: string }) => t.action).sort()).toEqual(["classe_ajoutee", "classe_ajoutee", "classe_modifiee", "classe_supprimee", "classe_supprimee"]);
   });
 
