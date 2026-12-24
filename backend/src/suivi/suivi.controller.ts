@@ -1,3 +1,4 @@
+import { Throttle } from "@nestjs/throttler";
 import { periodeFiltre } from "../common/validation/decorateurs.js";
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -5,7 +6,7 @@ import { Repository } from "typeorm";
 import { Roles } from "../auth/decorators/roles.decorator.js";
 import { CurrentUser } from "../auth/decorators/current-user.decorator.js";
 import { SuiviService } from "./services/suivi.service.js";
-import { SoumettreFicheDto } from "./dto/fiche.dto.js";
+import { SoumettreFicheDto, SuggestionContenusDto } from "./dto/fiche.dto.js";
 import { ContesterFicheDto, SignerFicheDto } from "./dto/signature.dto.js";
 import { QuestionAssistantDto } from "./dto/assistant.dto.js";
 import { SeanceEntity } from "../planification/entities/seance.entity.js";
@@ -46,6 +47,15 @@ export class SuiviController {
   @HttpCode(HttpStatus.OK)
   soumettreFiche(@Param("id") seanceId: string, @CurrentUser() etudiant: EtudiantEntity, @Body() dto: SoumettreFicheDto) {
     return this.suivi.soumettreFiche(seanceId, etudiant.id, dto);
+  }
+
+  /** CU2 : contenus notionnels proposés d'après le texte libre (le délégué vérifie avant de soumettre). */
+  @Roles("etudiant")
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post("seances/:id/fiche/suggestion")
+  @HttpCode(HttpStatus.OK)
+  suggererContenus(@Param("id") seanceId: string, @CurrentUser() etudiant: EtudiantEntity, @Body() dto: SuggestionContenusDto) {
+    return this.suivi.suggererContenus(seanceId, etudiant.id, dto.texte);
   }
 
   @Roles("enseignant")

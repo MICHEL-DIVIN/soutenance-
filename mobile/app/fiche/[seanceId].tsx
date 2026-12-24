@@ -29,6 +29,7 @@ export default function FicheScreen() {
   const [selection, setSelection] = useState<string[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
+  const [proposition, setProposition] = useState<{ enCours: boolean; message: string | null }>({ enCours: false, message: null });
 
   const contenus = useMemo(() => contenusDeEcue(referentiel?.contenus, seance?.ue.id), [referentiel, seance]);
 
@@ -41,6 +42,26 @@ export default function FicheScreen() {
   }, [fiche, contenus]);
 
   const basculer = (c: ContenuNotionnel) => setSelection((s) => (s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id]));
+
+  // L'IA pré-coche les contenus que le texte décrit ; le délégué vérifie, puis l'enseignant valide en signant.
+  const proposer = async () => {
+    setErreur(null);
+    setProposition({ enCours: true, message: null });
+    try {
+      const { contenuIds } = await api<{ contenuIds: string[] }>(`seances/${seanceId}/fiche/suggestion`, { methode: "POST", corps: { texte } });
+      const nouveaux = contenuIds.filter((id) => !selection.includes(id));
+      setSelection((s) => [...s, ...nouveaux.filter((id) => !s.includes(id))]);
+      setProposition({
+        enCours: false,
+        message: nouveaux.length
+          ? `${nouveaux.length} contenu${nouveaux.length > 1 ? "s" : ""} coché${nouveaux.length > 1 ? "s" : ""} d'après votre texte : vérifiez la liste avant d'envoyer.`
+          : "Aucun autre contenu du programme ne correspond à votre texte.",
+      });
+    } catch (e) {
+      setProposition({ enCours: false, message: null });
+      setErreur(messageErreur(e));
+    }
+  };
 
   const soumettre = async () => {
     setErreur(null);
@@ -86,6 +107,12 @@ export default function FicheScreen() {
       </Carte>
 
       <Input label="Précisions sur la séance" multiline value={texte} onChangeText={setTexte} placeholder="Exercices, travaux demandés, points restés en suspens…" />
+      {contenus.length > 0 && (
+        <View style={{ marginBottom: 14 }}>
+          <Button label="Cocher les contenus d'après mon texte" icon="sparkles-outline" variant="soft" loading={proposition.enCours} disabled={!texte.trim()} onPress={proposer} />
+          {proposition.message && <Text style={[styles.aide, { marginTop: 6 }]}>{proposition.message}</Text>}
+        </View>
+      )}
       <Input label="Remarques (facultatif)" value={remarques} onChangeText={setRemarques} placeholder="Ex. vidéoprojecteur en panne" />
       <Text style={styles.aide}>La fiche sera signée par {signataire.nom}, qui a fait la séance.</Text>
       <Button label="Soumettre à la signature" icon="send-outline" loading={enCours} disabled={!texte.trim() && selection.length === 0} onPress={soumettre} />

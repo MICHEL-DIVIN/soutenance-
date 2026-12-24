@@ -24,6 +24,7 @@ import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/serv
 import type { SoumettreFicheDto } from "../dto/fiche.dto.js";
 import { CONSIGNE_MODELE, cibleUnique, donneesPourModele, repondre, validerReponseModele, type DetailModele, type LigneAssistant, type ReponseAssistant } from "../assistant.js";
 import { ModeleLangageService } from "../modele-langage.service.js";
+import { CONSIGNE_SUGGESTION, suggererParMotsCles, validerSuggestionModele } from "../suggestion.js";
 import {
   CONDITION_SIGNATAIRE_SQL,
   composerContenuTraite,
@@ -280,6 +281,24 @@ export class SuiviService {
     const sauvegardee = await avecContrainteFk(() => this.fiches.save(aSauver), "Une fiche vient d'être soumise pour cette séance : rechargez-la avant de la modifier.");
     void this.avis.ficheASigner(sauvegardee.id);
     return this.rechargerVue(sauvegardee.id);
+  }
+
+  /**
+   * CU2 - Contenus notionnels proposés au délégué d'après le texte libre de sa fiche (cases pré-cochées, à vérifier).
+   * Réservé au délégué ou sous-délégué de la classe de la séance. Le modèle de langage choisit parmi les contenus de
+   * l'ECUE ; sans modèle (ou s'il ne répond pas), rapprochement par mots-clés.
+   */
+  async suggererContenus(seanceId: string, etudiantId: string, texte: string): Promise<{ contenuIds: string[]; source: "modele" | "calcul" }> {
+    const seance = await this.chargerSeance(seanceId);
+    await this.exigerMandatPour(etudiantId, seance);
+    const programme = (await this.contenusParEcue([seance.emploiDuTemps.ueId])).get(seance.emploiDuTemps.ueId) ?? [];
+    const contenus = programme.map((c) => ({ id: c.id, titre: c.titre, objectifPedagogique: c.objectifPedagogique }));
+    if (!texte.trim() || contenus.length === 0) return { contenuIds: [], source: "calcul" };
+    if (this.modele.disponible) {
+      const ids = validerSuggestionModele(await this.modele.generer(CONSIGNE_SUGGESTION, JSON.stringify({ texte: texte.trim(), contenus })), contenus);
+      if (ids) return { contenuIds: ids, source: "modele" };
+    }
+    return { contenuIds: suggererParMotsCles(texte, contenus), source: "calcul" };
   }
 
   // --- CU3 ---
