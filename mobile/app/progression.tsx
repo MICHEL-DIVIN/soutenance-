@@ -13,7 +13,7 @@ import { Bandeau, Chargement, Ecran, Pastille } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { useFiltresEnseignement } from "@/lib/filtresEnseignement";
 import { formatCourt } from "@/lib/dates";
-import { normaliserProgression } from "@/lib/contenus";
+import { normaliserProgression, sousContenusTraites } from "@/lib/contenus";
 import type { ContenuProgression, ProgressionUE } from "@/lib/types";
 import { colors } from "@/theme/colors";
 import { cardRaised } from "@/theme/layout";
@@ -45,10 +45,10 @@ function DatesFiches({ c }: { c: ContenuProgression }) {
 }
 
 /** Contenu notionnel : nœud de la timeline (comme l'emploi du temps) et carte avec son objectif et ses fiches. */
-function ContenuLigne({ c, numero, dernier }: { c: ContenuProgression; numero: number; dernier: boolean }) {
+function ContenuLigne({ c, numero, dernier, sous }: { c: ContenuProgression; numero: string; dernier: boolean; sous?: { traites: number; total: number } }) {
   const s = c.traite ? STATUT.traite : STATUT.non_traite;
   return (
-    <View style={styles.ligne}>
+    <View style={[styles.ligne, { marginLeft: (c.niveau ?? 0) * 18 }]}>
       <View style={styles.colNoeud}>
         <View style={[styles.noeud, c.traite ? { backgroundColor: s.couleur } : styles.noeudVide]}>
           <Ionicons name={s.icone} size={c.traite ? 13 : 14} color={c.traite ? colors.white : colors.inkMuted} />
@@ -62,7 +62,13 @@ function ContenuLigne({ c, numero, dernier }: { c: ContenuProgression; numero: n
         </View>
         <Text style={styles.titre}>{c.titre}</Text>
         {c.objectifPedagogique ? <Text style={styles.objectif}>{c.objectifPedagogique}</Text> : null}
-        <DatesFiches c={c} />
+        {c.decoupe && sous ? (
+          <Text style={styles.objectif}>
+            {sous.traites}/{sous.total} sous-contenus traités
+          </Text>
+        ) : (
+          <DatesFiches c={c} />
+        )}
       </View>
     </View>
   );
@@ -83,10 +89,23 @@ export default function ProgressionScreen() {
 
   const p = useMemo(() => normaliserProgression(brute), [brute]);
 
+  // Le décompte porte sur les contenus qui se cochent (sans sous-contenus), comme le taux calculé par le serveur.
   const compte = useMemo(() => {
-    const liste = p?.contenus ?? [];
+    const liste = (p?.contenus ?? []).filter((c) => !c.decoupe);
     const traites = liste.filter((c) => c.traite).length;
     return { tous: liste.length, traite: traites, non_traite: liste.length - traites };
+  }, [p]);
+  // Numéro dans le programme : « 2 » au premier niveau, « 2.1 » pour son premier sous-contenu.
+  const numeros = useMemo(() => {
+    const m = new Map<string, string>();
+    const rang = new Map<string, number>();
+    for (const c of p?.contenus ?? []) {
+      const parent = c.contenuParentId && m.has(c.contenuParentId) ? c.contenuParentId : "";
+      const n = (rang.get(parent) ?? 0) + 1;
+      rang.set(parent, n);
+      m.set(c.id, parent ? `${m.get(parent)}.${n}` : String(n));
+    }
+    return m;
   }, [p]);
   const visibles = useMemo(() => (p ? p.contenus.filter((c) => filtre === "tous" || (filtre === "traite") === c.traite) : []), [p, filtre]);
 
@@ -173,7 +192,13 @@ export default function ProgressionScreen() {
           ) : (
             <View>
               {visibles.map((c, i) => (
-                <ContenuLigne key={c.id} c={c} numero={p.contenus.findIndex((x) => x.id === c.id) + 1} dernier={i === visibles.length - 1} />
+                <ContenuLigne
+                  key={c.id}
+                  c={c}
+                  numero={numeros.get(c.id) ?? String(i + 1)}
+                  dernier={i === visibles.length - 1}
+                  sous={c.decoupe ? sousContenusTraites(p.contenus, c.id) : undefined}
+                />
               ))}
             </View>
           )}

@@ -6,6 +6,11 @@
  * Un contenu notionnel est « traité » dès qu'une fiche SIGNÉE de l'ECUE contient sa ligne « • <titre> » (comparaison
  * sans casse ni espaces de bord).
  *
+ * Sous-contenus (association réflexive « contient ») : un contenu peut se découper en sous-contenus, comme un
+ * chapitre en sections. Seuls les contenus sans sous-contenus (les « feuilles ») se cochent dans une fiche ; un
+ * contenu découpé n'est traité que lorsque tous ses sous-contenus le sont. La part des contenus traités se calcule
+ * sur les feuilles, pour ne pas compter deux fois un chapitre et ses sections.
+ *
  * Fonctions pures, sans base de données.
  */
 
@@ -53,6 +58,78 @@ export function texteLibre(contenuTraite: string, contenus: { titre: string }[])
     })
     .join("\n")
     .trim();
+}
+
+/** Ce qu'il faut d'un contenu pour le placer dans l'arbre du programme. */
+export type NoeudContenu = { id: string; contenuParentId?: string | null; ordre: number; titre: string };
+
+/**
+ * Programme d'un ECUE dans l'ordre de lecture : chaque contenu suivi de ses sous-contenus (ordre, puis titre), avec
+ * sa profondeur (`niveau`, 0 pour un contenu de premier niveau). Un contenu dont le parent est absent de la liste est
+ * traité comme un contenu de premier niveau ; une boucle éventuelle est coupée.
+ */
+export function ordonnerEnArbre<T extends NoeudContenu>(contenus: T[]): (T & { niveau: number })[] {
+  const ids = new Set(contenus.map((c) => c.id));
+  const enfants = new Map<string | null, T[]>();
+  for (const c of contenus) {
+    const parent = c.contenuParentId && ids.has(c.contenuParentId) && c.contenuParentId !== c.id ? c.contenuParentId : null;
+    enfants.set(parent, [...(enfants.get(parent) ?? []), c]);
+  }
+  const tri = (a: T, b: T) => a.ordre - b.ordre || a.titre.localeCompare(b.titre, "fr");
+  const sortie: (T & { niveau: number })[] = [];
+  const vus = new Set<string>();
+  const parcourir = (parent: string | null, niveau: number) => {
+    for (const c of [...(enfants.get(parent) ?? [])].sort(tri)) {
+      if (vus.has(c.id)) continue;
+      vus.add(c.id);
+      sortie.push({ ...c, niveau });
+      parcourir(c.id, niveau + 1);
+    }
+  };
+  parcourir(null, 0);
+  // Contenus pris dans une boucle (jamais atteints depuis le premier niveau) : remis au premier niveau.
+  for (const c of contenus) if (!vus.has(c.id)) { vus.add(c.id); sortie.push({ ...c, niveau: 0 }); }
+  return sortie;
+}
+
+/** Identifiants des contenus qui ont au moins un sous-contenu dans la liste. */
+export function contenusDecoupes(contenus: { id: string; contenuParentId?: string | null }[]): Set<string> {
+  const ids = new Set(contenus.map((c) => c.id));
+  return new Set(contenus.map((c) => c.contenuParentId).filter((p): p is string => !!p && ids.has(p)));
+}
+
+/** Les contenus qui se cochent dans une fiche : ceux qui n'ont pas de sous-contenus. */
+export function feuilles<T extends { id: string; contenuParentId?: string | null }>(contenus: T[]): T[] {
+  const decoupes = contenusDecoupes(contenus);
+  return contenus.filter((c) => !decoupes.has(c.id));
+}
+
+/**
+ * Contenus traités du programme. Une feuille est traitée si une fiche signée la cite (`citesIds`) ; un contenu
+ * découpé l'est lorsque tous ses sous-contenus le sont (la citation directe d'un contenu découpé ne compte pas).
+ */
+export function contenusTraites(contenus: { id: string; contenuParentId?: string | null }[], citesIds: Set<string>): Set<string> {
+  const ids = new Set(contenus.map((c) => c.id));
+  const enfants = new Map<string, string[]>();
+  for (const c of contenus) {
+    if (c.contenuParentId && ids.has(c.contenuParentId) && c.contenuParentId !== c.id) {
+      enfants.set(c.contenuParentId, [...(enfants.get(c.contenuParentId) ?? []), c.id]);
+    }
+  }
+  const memo = new Map<string, boolean>();
+  const traite = (id: string, chemin: Set<string>): boolean => {
+    if (memo.has(id)) return memo.get(id)!;
+    const sous = enfants.get(id);
+    let r: boolean;
+    if (!sous?.length || chemin.has(id)) r = citesIds.has(id);
+    else {
+      const suite = new Set(chemin).add(id);
+      r = sous.every((e) => traite(e, suite));
+    }
+    memo.set(id, r);
+    return r;
+  };
+  return new Set(contenus.filter((c) => traite(c.id, new Set())).map((c) => c.id));
 }
 
 /** Durée d'une séance en heures (« 08:00 »-« 10:30 » → 2,5). */

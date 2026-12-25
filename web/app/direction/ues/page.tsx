@@ -11,12 +11,14 @@ import { LibelleFiltre } from "@/components/ui/BarreFiltres";
 import { useConfirmation } from "@/components/ui/Confirmation";
 import { api, messageErreur, useDonnees, useReferentiel } from "@/lib/client/api";
 import type { ContenuNotionnel, UE, UniteEnseignement } from "@/lib/domain";
+import { decoupes, descendance, enArbre } from "@/lib/contenus-arbre";
 import { libelleNumero, libelleSemestreCatalogue, libelleSemestresUnite, semestresDeUnite, semestresDuParcours } from "@/lib/lmd";
 
 /** `parcoursId` vide : UE commune à la filière du semestre. `anneeId` : année où l'UE est ouverte dès sa création. */
 type EditionUnite = { id?: string; code: string; nom: string; semestreId: string; parcoursId: string; nbCredits: string; anneeId: string };
 type EditionEcue = { id?: string; uniteId: string; code: string; nom: string; volumeHoraire: string; titulaireId: string; nbCredits: string; coef: string };
-type EditionContenu = { id?: string; ecueId: string; titre: string; objectifPedagogique: string };
+/** `contenuParentId` vide : contenu de premier niveau ; sinon, sous-contenu de ce contenu. */
+type EditionContenu = { id?: string; ecueId: string; titre: string; objectifPedagogique: string; contenuParentId: string };
 
 /**
  * UE et ECUE. Une UE du catalogue appartient à un seul semestre (qui donne sa filière, son cycle et son niveau) et,
@@ -93,7 +95,10 @@ export default function PageUEs() {
 
   const ecue = referentiel.ues.find((u) => u.id === ecueSelectionne) ?? null;
   const tousContenus = referentiel.contenus ?? [];
-  const contenus = [...(contenusEcue ?? tousContenus.filter((c) => c.ecueId === ecue?.id))].sort((a, b) => a.ordre - b.ordre);
+  // Programme en arbre : chaque contenu suivi de ses sous-contenus, numérotés « 1 », « 1.1 »…
+  const contenus = enArbre(contenusEcue ?? tousContenus.filter((c) => c.ecueId === ecue?.id));
+  const contenusDecoupes = decoupes(contenus);
+  const freresDe = (c: ContenuNotionnel) => contenus.filter((f) => (f.contenuParentId ?? null) === (c.contenuParentId ?? null));
   const nbContenus = (id: string) => (id === ecue?.id ? contenus.length : tousContenus.filter((c) => c.ecueId === id).length);
 
   const affecter = (u: UE, titulaireId: string) =>
@@ -111,7 +116,7 @@ export default function PageUEs() {
     const ok = await confirmer({ titre: `Supprimer « ${c.titre} » ?`, texte: <>Le contenu notionnel disparaît du programme de l&apos;ECUE. Les fiches déjà rédigées gardent leur texte.</>, bouton: "Supprimer", danger: true });
     if (ok) await executer(() => api(`contenus/${c.id}`, { methode: "DELETE" }), "Contenu notionnel supprimé.");
   };
-  /** `ordre` : la nouvelle place du contenu dans le programme, 1 pour la première. */
+  /** `ordre` : la nouvelle place du contenu parmi les contenus de même parent, 1 pour la première. */
   const deplacer = (c: ContenuNotionnel, ordre: number) => executer(() => api(`contenus/${c.id}/deplacement`, { methode: "POST", corps: { ordre } }), "Ordre mis à jour.");
 
   const ouvrir = (u: UniteEnseignement) =>
@@ -265,27 +270,34 @@ export default function PageUEs() {
                 <p className="py-3 text-sm text-ink-muted">Aucun contenu notionnel pour l&apos;instant.</p>
               ) : (
                 <ol className="divide-y divide-line">
-                  {contenus.map((c, i) => (
-                    <li key={c.id} className="flex items-center gap-2 py-2.5">
-                      <span className="tabular w-6 shrink-0 text-right text-xs font-semibold text-ink-muted">{i + 1}.</span>
+                  {contenus.map((c) => {
+                    const freres = freresDe(c);
+                    const i = freres.findIndex((f) => f.id === c.id);
+                    return (
+                    <li key={c.id} className="flex items-center gap-2 py-2.5" style={{ paddingLeft: `${c.niveau * 1.5}rem` }}>
+                      <span className="tabular w-8 shrink-0 text-right text-xs font-semibold text-ink-muted">{c.numero}.</span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-ink">{c.titre}</p>
+                        <p className={`text-sm text-ink ${c.niveau === 0 ? "font-semibold" : "font-medium"}`}>{c.titre}</p>
                         {c.objectifPedagogique && <p className="text-xs text-ink-muted">{c.objectifPedagogique}</p>}
+                        {contenusDecoupes.has(c.id) && <p className="text-[11px] text-ink-muted">Traité quand tous ses sous-contenus le sont.</p>}
                       </div>
                       <div className="flex shrink-0 items-center">
+                        <button type="button" aria-label="Ajouter un sous-contenu" title="Ajouter un sous-contenu" onClick={() => setEditionContenu({ ecueId: c.ecueId, titre: "", objectifPedagogique: "", contenuParentId: c.id })} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
+                          <Plus size={13} />
+                        </button>
                         <button type="button" aria-label="Monter" disabled={i === 0} onClick={() => deplacer(c, i)} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink disabled:opacity-30">
                           <ArrowUp size={13} />
                         </button>
                         <button
                           type="button"
                           aria-label="Descendre"
-                          disabled={i === contenus.length - 1}
+                          disabled={i === freres.length - 1}
                           onClick={() => deplacer(c, i + 2)}
                           className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink disabled:opacity-30"
                         >
                           <ArrowDown size={13} />
                         </button>
-                        <button type="button" aria-label="Modifier" onClick={() => setEditionContenu({ id: c.id, ecueId: c.ecueId, titre: c.titre, objectifPedagogique: c.objectifPedagogique })} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
+                        <button type="button" aria-label="Modifier" onClick={() => setEditionContenu({ id: c.id, ecueId: c.ecueId, titre: c.titre, objectifPedagogique: c.objectifPedagogique, contenuParentId: c.contenuParentId ?? "" })} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink">
                           <Pencil size={13} />
                         </button>
                         <button type="button" aria-label="Supprimer" onClick={() => supprimerContenu(c)} className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-danger-soft hover:text-danger">
@@ -293,10 +305,11 @@ export default function PageUEs() {
                         </button>
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ol>
               )}
-              <Bouton className="mt-4" taille="sm" variante="secondaire" icone={<Plus size={13} />} onClick={() => setEditionContenu({ ecueId: ecue.id, titre: "", objectifPedagogique: "" })}>
+              <Bouton className="mt-4" taille="sm" variante="secondaire" icone={<Plus size={13} />} onClick={() => setEditionContenu({ ecueId: ecue.id, titre: "", objectifPedagogique: "", contenuParentId: "" })}>
                 Ajouter un contenu notionnel
               </Bouton>
             </>
@@ -450,6 +463,18 @@ export default function PageUEs() {
             <FormField label="Objectif pédagogique">
               <input className={inputClasses} value={editionContenu.objectifPedagogique} onChange={(e) => setEditionContenu({ ...editionContenu, objectifPedagogique: e.target.value })} placeholder="Savoir parcourir et modifier une liste chaînée" />
             </FormField>
+            <FormField label="Sous-contenu de">
+              <Select
+                value={editionContenu.contenuParentId}
+                onChange={(v) => setEditionContenu({ ...editionContenu, contenuParentId: v })}
+                options={[
+                  { value: "", label: "Aucun (contenu de premier niveau)" },
+                  ...contenus
+                    .filter((c) => !editionContenu.id || !descendance(contenus, editionContenu.id).has(c.id))
+                    .map((c) => ({ value: c.id, label: `${c.numero}. ${c.titre}` })),
+                ]}
+              />
+            </FormField>
           </div>
         )}
         <ModalFooter>
@@ -462,9 +487,9 @@ export default function PageUEs() {
             onClick={async () => {
               if (!editionContenu) return;
               const { id, ...reste } = editionContenu;
-              const corps = { ...reste, titre: reste.titre.trim(), objectifPedagogique: reste.objectifPedagogique.trim() };
-              // Un nouveau contenu se range à la fin du programme.
-              const ordre = id ? undefined : Math.max(0, ...contenus.map((c) => c.ordre)) + 1;
+              const corps = { ...reste, titre: reste.titre.trim(), objectifPedagogique: reste.objectifPedagogique.trim(), contenuParentId: reste.contenuParentId || null };
+              // Un nouveau contenu se range après les contenus de même parent.
+              const ordre = id ? undefined : Math.max(0, ...contenus.filter((c) => (c.contenuParentId ?? "") === reste.contenuParentId).map((c) => c.ordre)) + 1;
               const ok = await executer(() => api(id ? `contenus/${id}` : "contenus", { methode: id ? "PATCH" : "POST", corps: { ...corps, ...(ordre !== undefined && { ordre }) } }), id ? "Contenu notionnel modifié." : "Contenu notionnel ajouté.");
               if (ok) setEditionContenu(null);
             }}

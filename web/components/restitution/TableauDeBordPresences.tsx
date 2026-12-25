@@ -151,7 +151,7 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
             espace === "scolarite" ? (
               <ActionBandeau href="/scolarite/justificatifs">Traiter les justificatifs</ActionBandeau>
             ) : (
-              <ActionBandeau href="/direction/avancement">Avancement des programmes</ActionBandeau>
+              <ActionBandeau href="/direction/avancement">Retour à l&apos;avancement des programmes</ActionBandeau>
             )
           }
         />
@@ -159,11 +159,11 @@ export function TableauDeBordPresences({ espace }: { espace: "scolarite" | "dire
       </div>
       <PageHeader
         titre="Tableau de bord des présences"
-        cas="CU22 · CU24"
+        cas="CU21 · CU23"
         description={
           espace === "scolarite"
             ? "Suivi agrégé de l'assiduité pour le dossier administratif des étudiants."
-            : "Indicateurs d'assiduité pour le pilotage pédagogique - consultation seule, aucune donnée étudiant n'est modifiable ici."
+            : "Tableau de bord de la division de la scolarité et des examens, ouvert ici en lecture seule : aucune donnée étudiant n'est modifiable."
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">

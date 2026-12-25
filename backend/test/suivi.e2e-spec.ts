@@ -11,6 +11,7 @@ import { UtilisateurEntity } from "../src/identity/entities/utilisateur.entity.j
 import { hacherMotDePasse } from "../src/auth/securite.js";
 import { genererId } from "../src/common/util/id-generator.js";
 import { SeanceEntity } from "../src/planification/entities/seance.entity.js";
+import { ContenuNotionnelEntity } from "../src/planification/entities/contenu-notionnel.entity.js";
 import { numeroTest } from "./utils/numeros.js";
 
 const JOURS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
@@ -42,6 +43,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
 
   const idsUtilisateurs: string[] = [];
   let ueId: string;
+  let uniteId: string;
   let contenuId: string;
   let inscriptionId: string;
   let cookieDirection: string;
@@ -175,6 +177,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       .set("Cookie", cookieDirection)
       .send({ parcoursId: parcours.body.id, anneeId, semestreId: s5, code: `UESV-${suffixe}`, nom: `Réseaux et systèmes ${suffixe}` })
       .expect(201);
+    uniteId = unite.body.id;
     const ue = await request(app.getHttpServer())
       .post("/ues")
       .set("Cookie", cookieDirection)
@@ -418,5 +421,69 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     expect(sansContenu.body.statutSignature).toBe("en_attente");
     expect(sansContenu.body.contenuIds).toEqual([]);
     expect(sansContenu.body.contenuTraite).toBe("Correction du devoir et révision du modèle OSI");
+  });
+  it("Sous-contenus : création sous un contenu du même ECUE, sans boucle ni changement d'ECUE", async () => {
+    const http = () => request(app.getHttpServer());
+    const ecue = (await http().post("/ues").set("Cookie", cookieDirection).send({ uniteId, nom: "Systèmes", code: `SYSSV-${Date.now()}`, volumeHoraire: 20 }).expect(201)).body;
+    const autre = (await http().post("/ues").set("Cookie", cookieDirection).send({ uniteId, nom: "Bases de données", code: `BDDSV-${Date.now()}`, volumeHoraire: 20 }).expect(201)).body;
+    const chapitre = (await http().post("/contenus").set("Cookie", cookieDirection).send({ ecueId: ecue.id, titre: "Processus", objectifPedagogique: "x", ordre: 1 }).expect(201)).body;
+    expect(chapitre.contenuParentId).toBeNull();
+    const section = (
+      await http().post("/contenus").set("Cookie", cookieDirection).send({ ecueId: ecue.id, titre: "Ordonnancement", objectifPedagogique: "x", ordre: 1, contenuParentId: chapitre.id }).expect(201)
+    ).body;
+    expect(section.contenuParentId).toBe(chapitre.id);
+
+    // Parent d'un autre ECUE, parent inconnu, boucle : refusés.
+    expect((await http().post("/contenus").set("Cookie", cookieDirection).send({ ecueId: autre.id, titre: "Jointures", objectifPedagogique: "x", ordre: 1, contenuParentId: chapitre.id }).expect(400)).body.code).toBe("INVALIDE");
+    await http().post("/contenus").set("Cookie", cookieDirection).send({ ecueId: ecue.id, titre: "Fantôme", objectifPedagogique: "x", ordre: 2, contenuParentId: "cnt_inconnu" }).expect(404);
+    expect((await http().patch(`/contenus/${chapitre.id}`).set("Cookie", cookieDirection).send({ contenuParentId: section.id }).expect(400)).body.code).toBe("INVALIDE");
+
+    // La liste range la section sous son chapitre, avec sa profondeur.
+    const liste = (await http().get(`/contenus?ecueId=${ecue.id}`).set("Cookie", cookieDirection).expect(200)).body as { id: string; niveau: number }[];
+    expect(liste.map((c) => [c.id, c.niveau])).toEqual([
+      [chapitre.id, 0],
+      [section.id, 1],
+    ]);
+
+    // La section remonte au premier niveau ; supprimer un chapitre supprime ses sous-contenus.
+    expect((await http().patch(`/contenus/${section.id}`).set("Cookie", cookieDirection).send({ contenuParentId: null }).expect(200)).body.contenuParentId).toBeNull();
+    await http().patch(`/contenus/${section.id}`).set("Cookie", cookieDirection).send({ contenuParentId: chapitre.id }).expect(200);
+    await http().delete(`/contenus/${chapitre.id}`).set("Cookie", cookieDirection).expect(204);
+    expect((await http().get(`/contenus?ecueId=${ecue.id}`).set("Cookie", cookieDirection).expect(200)).body).toEqual([]);
+  });
+
+  it("Sous-contenus : un contenu découpé ne se coche pas et n'est traité que lorsque tous ses sous-contenus le sont", async () => {
+    const http = () => request(app.getHttpServer());
+    // Programme figé (une séance a eu lieu) : le chapitre et ses sections sont posés directement en base.
+    const repo = dataSource.getRepository(ContenuNotionnelEntity);
+    const chapitre = await repo.save(repo.create({ id: genererId("cnt"), ecueId: ueId, contenuParentId: null, titre: "Adressage", objectifPedagogique: "x", ordre: 2 }));
+    const ipv4 = await repo.save(repo.create({ id: genererId("cnt"), ecueId: ueId, contenuParentId: chapitre.id, titre: "Adressage IPv4", objectifPedagogique: "x", ordre: 1 }));
+    const ipv6 = await repo.save(repo.create({ id: genererId("cnt"), ecueId: ueId, contenuParentId: chapitre.id, titre: "Adressage IPv6", objectifPedagogique: "x", ordre: 2 }));
+    const seances = dataSource.getRepository(SeanceEntity);
+    const nouvelle = (date: string) =>
+      seances.save(seances.create({ id: genererId("sea"), emploiDuTempsId, date, heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }));
+    const signer = async (seance: { id: string }, contenuIds: string[]) => {
+      const fiche = (await http().post(`/seances/${seance.id}/fiche`).set("Cookie", cookieEtudiant).send({ contenuTraite: "", remarques: "", contenuIds }).expect(200)).body;
+      await http().post(`/fiches/${fiche.id}/signature`).set("Cookie", cookieEnseignant).send({ traits: traitValide() }).expect(200);
+    };
+
+    const s1 = await nouvelle("2021-03-24");
+    const refus = await http().post(`/seances/${s1.id}/fiche`).set("Cookie", cookieEtudiant).send({ contenuTraite: "", remarques: "", contenuIds: [chapitre.id] }).expect(400);
+    expect(refus.body.code).toBe("INVALIDE");
+
+    await signer(s1, [ipv4.id]);
+    let p = (await http().get(`/progression?ueId=${ueId}`).set("Cookie", cookieEnseignant).expect(200)).body;
+    const etat = (id: string) => p.contenus.find((c: { id: string }) => c.id === id);
+    expect(etat(chapitre.id)).toMatchObject({ decoupe: true, traite: false, niveau: 0 });
+    expect(etat(ipv4.id)).toMatchObject({ traite: true, niveau: 1, contenuParentId: chapitre.id });
+    // Contenus à cocher : Introduction (traitée), IPv4 (traitée), IPv6 (pas encore).
+    expect(p.contenusTotal).toBe(3);
+    expect(p.contenusTraites).toBe(2);
+    expect(p.tauxContenus).toBe(67);
+
+    await signer(await nouvelle("2021-03-31"), [ipv6.id]);
+    p = (await http().get(`/progression?ueId=${ueId}`).set("Cookie", cookieEnseignant).expect(200)).body;
+    expect(etat(chapitre.id)).toMatchObject({ traite: true, statut: "termine" });
+    expect(p.tauxContenus).toBe(100);
   });
 });

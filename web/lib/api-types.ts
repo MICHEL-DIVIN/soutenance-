@@ -195,6 +195,12 @@ export type StatutProgression = "non_commence" | "en_cours" | "termine";
 /** Un contenu notionnel est « traité » (`termine`) dès qu’une fiche signée de l’ECUE contient sa ligne « • titre ». */
 export type ContenuProgression = {
   id: string;
+  /** Contenu dont celui-ci est un sous-contenu ; `null` au premier niveau. */
+  contenuParentId?: string | null;
+  /** Profondeur dans le programme (0 au premier niveau). */
+  niveau?: number;
+  /** Vrai si le contenu a des sous-contenus : il est traité quand tous le sont. */
+  decoupe?: boolean;
   titre: string;
   objectifPedagogique: string;
   ordre: number;

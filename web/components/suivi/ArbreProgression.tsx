@@ -4,22 +4,32 @@ import { Card } from "@/components/ui/Card";
 import { BarreProgression } from "@/components/ui/Kit";
 import { formatDateCourte } from "@/lib/dates";
 import { retardProgramme } from "@/lib/progression";
+import { enArbre } from "@/lib/contenus-arbre";
 
-/** Un contenu notionnel est traité dès qu'une fiche signée de l'ECUE porte sa ligne « • titre ». */
+/** Un contenu notionnel est traité dès qu'une fiche signée de l'ECUE porte sa ligne « • titre » ; un contenu découpé
+ * en sous-contenus l'est quand tous ses sous-contenus le sont. */
 const STATUT: Record<StatutProgression, { libelle: string; classe: string; icone: typeof CheckCircle2 }> = {
   termine: { libelle: "Traité", classe: "text-success", icone: CheckCircle2 },
   en_cours: { libelle: "En cours", classe: "text-accent", icone: CircleDot },
   non_commence: { libelle: "Non traité", classe: "text-ink-muted", icone: CircleDashed },
 };
 
-function LigneContenu({ contenu }: { contenu: ContenuProgression }) {
-  const { libelle, classe, icone: Icone } = STATUT[contenu.traite ? "termine" : contenu.statut === "termine" ? "non_commence" : contenu.statut];
+function LigneContenu({ contenu, niveau, numero, sousContenus }: { contenu: ContenuProgression; niveau: number; numero: string; sousContenus?: { traites: number; total: number } }) {
+  const { libelle, classe, icone: Icone } = STATUT[contenu.traite ? "termine" : sousContenus && sousContenus.traites > 0 ? "en_cours" : contenu.statut === "termine" ? "non_commence" : contenu.statut];
   return (
-    <li className="flex flex-wrap items-start gap-3 py-3">
+    <li className="flex flex-wrap items-start gap-3 py-3" style={{ paddingLeft: `${niveau * 1.5}rem` }}>
       <Icone size={18} className={`mt-0.5 shrink-0 ${classe}`} />
       <div className="min-w-[200px] flex-1">
-        <p className="text-sm font-semibold text-ink">{contenu.titre}</p>
+        <p className={`text-sm text-ink ${niveau === 0 ? "font-semibold" : "font-medium"}`}>
+          {numero && <span className="tabular mr-1.5 text-ink-muted">{numero}.</span>}
+          {contenu.titre}
+        </p>
         {contenu.objectifPedagogique && <p className="text-xs text-ink-muted">{contenu.objectifPedagogique}</p>}
+        {sousContenus && (
+          <p className="text-[11px] text-ink-muted">
+            {sousContenus.traites} / {sousContenus.total} sous-contenu(s) traité(s)
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-1.5">
         {contenu.fiches.map((f) => (
@@ -74,21 +84,25 @@ export function ResumeProgression({ progression }: { progression: ProgressionUE 
 
 /** Contenus notionnels de l'ECUE, dans l'ordre du programme, avec les fiches signées qui les ont traités. */
 export function ArbreProgression({ progression }: { progression: ProgressionUE }) {
-  const contenus = [...progression.contenus].sort((a, b) => a.ordre - b.ordre);
-  const traites = contenus.filter((c) => c.traite).length;
+  // Programme en arbre ; les totaux portent sur les contenus qui se cochent (sans sous-contenus), comme le serveur.
+  const contenus = enArbre(progression.contenus);
+  const enfants = (id: string) => contenus.filter((c) => c.contenuParentId === id);
+  const aCocher = contenus.filter((c) => enfants(c.id).length === 0);
+  const traites = aCocher.filter((c) => c.traite).length;
   return (
     <Card>
       <h2 className="mb-1 text-base font-semibold text-ink">Contenus notionnels prévus / traités</h2>
       <p className="mb-2 text-xs text-ink-muted">
-        {traites} sur {contenus.length} traité(s). Un contenu est traité dès qu&apos;une fiche signée le coche : rien n&apos;est saisi à la main.
+        {traites} sur {aCocher.length} traité(s). Un contenu est traité dès qu&apos;une fiche signée le coche, un contenu découpé quand tous ses sous-contenus le sont : rien n&apos;est saisi à la main.
       </p>
       {contenus.length === 0 ? (
         <p className="py-3 text-sm text-ink-muted">Aucun contenu notionnel n&apos;est encore défini pour cet ECUE.</p>
       ) : (
         <ul className="divide-y divide-line">
-          {contenus.map((c) => (
-            <LigneContenu key={c.id} contenu={c} />
-          ))}
+          {contenus.map((c) => {
+            const sous = enfants(c.id);
+            return <LigneContenu key={c.id} contenu={c} niveau={c.niveau} numero={c.numero} sousContenus={sous.length ? { traites: sous.filter((e) => e.traite).length, total: sous.length } : undefined} />;
+          })}
         </ul>
       )}
     </Card>

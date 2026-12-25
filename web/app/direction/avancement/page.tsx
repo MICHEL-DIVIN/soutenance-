@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, SlidersHorizontal, X } from "lucide-react";
+import Link from "next/link";
+import { BarChart3, LayoutGrid, SlidersHorizontal, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { TraceSignature } from "@/components/ui/BlocSignature";
 import { ArbreProgression, ResumeProgression } from "@/components/suivi/ArbreProgression";
@@ -74,11 +75,16 @@ export default function PageAvancement() {
     <div>
       <PageHeader
         titre="Avancement des programmes"
-        cas="CU23 · CU24 · CU25"
+        cas="CU22 · CU23 · CU24"
         description="Contenus notionnels prévus au programme confrontés aux fiches de cours signées. Les fiches en attente ou contestées sont comptées à part : seul le contenu validé fait foi."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <AssistantAvancement />
+            {/* CU21 appartient à la scolarité : la division des affaires pédagogiques le consulte en lecture seule. */}
+            <Link href="/direction/tableau-de-bord" className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-medium text-ink transition hover:bg-paper">
+              <LayoutGrid size={15} />
+              <span>Voir les présences</span>
+            </Link>
             <div ref={filtresRef} className="relative">
               <button type="button" aria-expanded={filtresOuverts} onClick={() => setFiltresOuverts((ouvert) => !ouvert)} className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition ${filtresOuverts ? "border-accent/40 bg-accent-soft/50 text-accent" : "border-border bg-surface text-ink hover:bg-paper"}`}>
                 <SlidersHorizontal size={15} /><span>Filtres</span>

@@ -125,8 +125,10 @@ export type FicheVue = {
   soumissionsRestantes?: number;
 };
 
-/** Contenu notionnel d'un ECUE (table `contenus_notionnels`) : remplace les chapitres, sans sous-niveau. */
-export type ContenuNotionnel = { id: string; ecueId: string; titre: string; objectifPedagogique: string; ordre: number };
+/** Contenu notionnel d'un ECUE (table `contenus_notionnels`). Un contenu peut se découper en sous-contenus
+ * (`contenuParentId`, nul au premier niveau) ; `niveau` est sa profondeur (0 au premier niveau). Le serveur renvoie
+ * les contenus dans l'ordre de lecture : chaque contenu suivi de ses sous-contenus. */
+export type ContenuNotionnel = { id: string; ecueId: string; titre: string; objectifPedagogique: string; ordre: number; contenuParentId?: string | null; niveau?: number };
 
 /** Semestre du catalogue (S1 à S10) : propre à une filière, un cycle et un niveau, et facultativement à un parcours
  * (`parcoursId` nul : commun à la filière). Les identifiants se lisent dans le référentiel : ne jamais les écrire en dur. */
@@ -162,9 +164,13 @@ export type CahierEntree = {
   fiche: { contenuTraite: string; remarques: string; dateSignature: string | null; contenus?: ContenuCite[]; contenuIds?: string[] } | null;
 };
 
-/** Un contenu notionnel est « traité » dès qu'une fiche signée de l'ECUE le cite (calcul du serveur). */
+/** Un contenu notionnel sans sous-contenus est « traité » dès qu'une fiche signée de l'ECUE le cite ; un contenu
+ * découpé (`decoupe`) l'est quand tous ses sous-contenus le sont (calcul du serveur). */
 export type ContenuProgression = {
   id: string;
+  contenuParentId?: string | null;
+  niveau?: number;
+  decoupe?: boolean;
   titre: string;
   objectifPedagogique: string;
   ordre: number;

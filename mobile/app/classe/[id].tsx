@@ -228,7 +228,9 @@ export default function ClasseScreen() {
 function ProgressionUeClasse({ ue, classeId }: { ue: { id: string; nom: string }; classeId: string }) {
   const { donnees: brute } = useApi<ProgressionUE>(`progression?ueId=${ue.id}&classeId=${classeId}`);
   const p = normaliserProgression(brute);
-  const traites = p?.contenus.filter((c) => c.traite).length ?? 0;
+  // Contenus qui se cochent (sans sous-contenus), comme le taux du serveur.
+  const aCocher = p?.contenus.filter((c) => !c.decoupe) ?? [];
+  const traites = aCocher.filter((c) => c.traite).length;
   return (
     <Pressable onPress={() => router.push({ pathname: "/progression", params: { ueId: ue.id, classeId } })} style={({ pressed }) => pressed && { opacity: 0.7 }}>
       <View style={styles.progressionTete}>
@@ -242,7 +244,7 @@ function ProgressionUeClasse({ ue, classeId }: { ue: { id: string; nom: string }
       </View>
       {p && (
         <Text style={styles.etudiantDetail}>
-          {traites}/{p.contenus.length} contenus traités · {p.heuresEffectuees} h sur {p.ue.volumeHoraire} h
+          {traites}/{aCocher.length} contenus traités · {p.heuresEffectuees} h sur {p.ue.volumeHoraire} h
           {p.fichesEnAttente > 0 && <Text style={{ color: colors.warningInk }}> · {p.fichesEnAttente} fiche{p.fichesEnAttente > 1 ? "s" : ""} à signer</Text>}
           {p.seancesNonDocumentees > 0 && <Text style={{ color: colors.warningInk }}> · {p.seancesNonDocumentees} séance{p.seancesNonDocumentees > 1 ? "s" : ""} sans fiche</Text>}
         </Text>

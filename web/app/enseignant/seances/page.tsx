@@ -229,7 +229,7 @@ function TableauClasse({ classe, moi, ueInitiale }: { classe: Classe; moi?: stri
       <Link href="/enseignant/seances" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-accent">
         <ArrowLeft size={15} aria-hidden /> Mes classes
       </Link>
-      <PageHeader titre={classe.nom} cas="CU4 · CU8 · CU15" description="L'appel du jour et le suivi de vos cours avec cette classe." />
+      <PageHeader titre={classe.nom} cas="CU4 · CU8 · CU14" description="L'appel du jour et le suivi de vos cours avec cette classe." />
 
       {classe.ues.length > 1 && (
         <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Filtrer par unité d'enseignement">

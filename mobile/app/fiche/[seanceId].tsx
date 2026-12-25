@@ -7,7 +7,7 @@ import { Input } from "@/components/Input";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Bandeau, Carte, Chargement, Ecran } from "@/components/Ui";
 import { api, messageErreur, useApi } from "@/lib/api";
-import { contenusDeEcue, selectionDeFiche, texteLibreDeFiche } from "@/lib/contenus";
+import { contenusDecoupes, contenusDeEcue, selectionDeFiche, texteLibreDeFiche } from "@/lib/contenus";
 import { formatJour } from "@/lib/dates";
 import type { ContenuNotionnel, FicheVue, Referentiel, SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
@@ -32,14 +32,16 @@ export default function FicheScreen() {
   const [proposition, setProposition] = useState<{ enCours: boolean; message: string | null }>({ enCours: false, message: null });
 
   const contenus = useMemo(() => contenusDeEcue(referentiel?.contenus, seance?.ue.id), [referentiel, seance]);
+  // Un contenu découpé en sous-contenus ne se coche pas : il est traité quand tous ses sous-contenus le sont.
+  const decoupes = useMemo(() => contenusDecoupes(contenus), [contenus]);
 
   useEffect(() => {
     if (!fiche) return;
     // Le texte libre seul revient dans la zone de saisie : les lignes « • » sont reconstituées par les cases cochées.
     setTexte(texteLibreDeFiche(fiche));
     setRemarques(fiche.remarques);
-    setSelection(selectionDeFiche(fiche, contenus));
-  }, [fiche, contenus]);
+    setSelection(selectionDeFiche(fiche, contenus).filter((id) => !decoupes.has(id)));
+  }, [fiche, contenus, decoupes]);
 
   const basculer = (c: ContenuNotionnel) => setSelection((s) => (s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id]));
 
@@ -49,7 +51,7 @@ export default function FicheScreen() {
     setProposition({ enCours: true, message: null });
     try {
       const { contenuIds } = await api<{ contenuIds: string[] }>(`seances/${seanceId}/fiche/suggestion`, { methode: "POST", corps: { texte } });
-      const nouveaux = contenuIds.filter((id) => !selection.includes(id));
+      const nouveaux = contenuIds.filter((id) => !selection.includes(id) && !decoupes.has(id));
       setSelection((s) => [...s, ...nouveaux.filter((id) => !s.includes(id))]);
       setProposition({
         enCours: false,
@@ -68,7 +70,7 @@ export default function FicheScreen() {
     setEnCours(true);
     try {
       // Les contenus suivent l'ordre du programme, quel que soit l'ordre dans lequel ils ont été cochés.
-      const contenuIds = contenus.filter((c) => selection.includes(c.id)).map((c) => c.id);
+      const contenuIds = contenus.filter((c) => selection.includes(c.id) && !decoupes.has(c.id)).map((c) => c.id);
       await api(`seances/${seanceId}/fiche`, { methode: "POST", corps: { contenuIds, contenuTraite: texte.trim(), remarques } });
       router.back();
     } catch (e) {
@@ -93,9 +95,22 @@ export default function FicheScreen() {
       <Carte style={{ paddingVertical: 6, marginBottom: 16 }}>
         {contenus.length === 0 && <Text style={styles.aucun}>Aucun contenu notionnel n&apos;est encore défini pour cet ECUE : décrivez simplement la séance ci-dessous.</Text>}
         {contenus.map((c) => {
+          const retrait = { paddingLeft: c.niveau * 22 };
+          if (decoupes.has(c.id)) {
+            // Intitulé de groupe : ses sous-contenus, en retrait juste en dessous, se cochent un par un.
+            return (
+              <View key={c.id} style={[styles.contenu, retrait]} accessibilityRole="header">
+                <Ionicons name="folder-open-outline" size={20} color={colors.inkMuted} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.groupeTitre}>{c.titre}</Text>
+                  {c.objectifPedagogique ? <Text style={styles.objectif}>{c.objectifPedagogique}</Text> : null}
+                </View>
+              </View>
+            );
+          }
           const coche = selection.includes(c.id);
           return (
-            <Pressable key={c.id} onPress={() => basculer(c)} style={styles.contenu} accessibilityRole="checkbox" accessibilityState={{ checked: coche }}>
+            <Pressable key={c.id} onPress={() => basculer(c)} style={[styles.contenu, retrait]} accessibilityRole="checkbox" accessibilityState={{ checked: coche }}>
               <Ionicons name={coche ? "checkbox" : "square-outline"} size={22} color={coche ? colors.primary : colors.inkMuted} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.contenuTitre}>{c.titre}</Text>
@@ -115,7 +130,7 @@ export default function FicheScreen() {
       )}
       <Input label="Remarques (facultatif)" value={remarques} onChangeText={setRemarques} placeholder="Ex. vidéoprojecteur en panne" />
       <Text style={styles.aide}>La fiche sera signée par {signataire.nom}, qui a fait la séance.</Text>
-      <Button label="Soumettre à la signature" icon="send-outline" loading={enCours} disabled={!texte.trim() && selection.length === 0} onPress={soumettre} />
+      <Button label="Soumettre à la signature" icon="send-outline" loading={enCours} disabled={!texte.trim() && selection.filter((id) => !decoupes.has(id)).length === 0} onPress={soumettre} />
     </Ecran>
   );
 }
@@ -126,5 +141,6 @@ const styles = StyleSheet.create({
   aucun: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkSecondary, paddingVertical: 10 },
   contenu: { flexDirection: "row", gap: 10, paddingVertical: 10, alignItems: "flex-start" },
   contenuTitre: { fontFamily: fontFamily.bodySemiBold, fontSize: 14.5, color: colors.ink },
+  groupeTitre: { fontFamily: fontFamily.bodySemiBold, fontSize: 14.5, color: colors.inkSecondary },
   objectif: { fontFamily: fontFamily.body, fontSize: 12, color: colors.inkMuted, marginTop: 1 },
 });

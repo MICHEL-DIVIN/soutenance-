@@ -10,26 +10,33 @@ import type { FicheVue, SeanceVue } from "@/lib/api-types";
 import type { ContenuNotionnel } from "@/lib/domain";
 import { formatDateLongue } from "@/lib/dates";
 import { texteLibre } from "@/lib/fiche";
+import { decoupes, enArbre } from "@/lib/contenus-arbre";
 import { ErreurChargement } from "@/components/ui/EcranErreur";
 
 type Onglet = "a_rediger" | "conteste" | "en_attente" | "signe";
 
-/** Contenus notionnels de l'ECUE, dans l'ordre du programme, à cocher. */
+/** Contenus notionnels de l'ECUE, dans l'ordre du programme, à cocher. Un contenu découpé en sous-contenus est un
+ * intitulé de groupe : on coche ses sous-contenus, il est traité quand tous le sont. */
 function SelecteurContenus({ contenus, selection, onChange }: { contenus: ContenuNotionnel[]; selection: string[]; onChange: (ids: string[]) => void }) {
   const basculer = (id: string) => onChange(selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id]);
+  const groupes = decoupes(contenus);
   return (
     <div className="max-h-64 overflow-y-auto rounded-xl border border-border p-1">
-      {[...contenus]
-        .sort((a, b) => a.ordre - b.ordre)
-        .map((c) => (
-          <label key={c.id} className="flex cursor-pointer items-start gap-2.5 rounded-xl px-3 py-2 text-sm hover:bg-paper">
+      {enArbre(contenus).map((c) =>
+        groupes.has(c.id) ? (
+          <p key={c.id} className="px-3 pb-1 pt-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted" style={{ paddingLeft: `${0.75 + c.niveau * 1.25}rem` }}>
+            {c.numero}. {c.titre}
+          </p>
+        ) : (
+          <label key={c.id} className="flex cursor-pointer items-start gap-2.5 rounded-xl px-3 py-2 text-sm hover:bg-paper" style={{ paddingLeft: `${0.75 + c.niveau * 1.25}rem` }}>
             <input type="checkbox" className="mt-0.5 accent-[var(--color-accent)]" checked={selection.includes(c.id)} onChange={() => basculer(c.id)} />
             <span>
               <span className="font-medium text-ink">{c.titre}</span>
               {c.objectifPedagogique && <span className="block text-xs text-ink-muted">{c.objectifPedagogique}</span>}
             </span>
           </label>
-        ))}
+        ),
+      )}
     </div>
   );
 }
@@ -61,7 +68,9 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
     setErreur(null);
     setEnCours(true);
     try {
-      await api(`seances/${seance.id}/fiche`, { methode: "POST", corps: { contenuTraite: contenu, remarques, contenuIds } });
+      // Un contenu découpé ne se coche pas (le serveur le refuse) : seuls ses sous-contenus partent.
+      const groupes = decoupes(contenus);
+      await api(`seances/${seance.id}/fiche`, { methode: "POST", corps: { contenuTraite: contenu, remarques, contenuIds: contenuIds.filter((id) => !groupes.has(id)) } });
       notifier(`Fiche soumise à ${seance.enseignant.nom} pour signature.`);
       onSoumise();
     } catch (e) {

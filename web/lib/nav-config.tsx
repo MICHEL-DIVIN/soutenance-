@@ -35,7 +35,7 @@ const ETUDIANT: NavGroup[] = [
     label: "Scolarité",
     items: [
       { label: "Emploi du temps", href: "/etudiant/emploi-du-temps", icon: CalendarDays, cas: "CU5" },
-      { label: "Mes présences", href: "/etudiant/presences", icon: ListChecks, cas: "CU14 · CU17" },
+      { label: "Mes présences", href: "/etudiant/presences", icon: ListChecks, cas: "CU13 · CU16" },
       { label: "Cahier de texte", href: "/etudiant/cahier-de-texte", icon: NotebookText, cas: "CU6" },
     ],
   },
@@ -58,8 +58,8 @@ const ENSEIGNANT: NavGroup[] = [
   {
     label: "Suivi",
     items: [
-      { label: "Progression des UE", href: "/enseignant/progression", icon: TrendingUp, cas: "CU21 · CU25" },
-      { label: "Assiduité de mes cours", href: "/enseignant/assiduite", icon: ClipboardCheck, cas: "CU15" },
+      { label: "Progression des UE", href: "/enseignant/progression", icon: TrendingUp, cas: "CU20 · CU24" },
+      { label: "Assiduité de mes cours", href: "/enseignant/assiduite", icon: ClipboardCheck, cas: "CU14" },
     ],
   },
 ];
@@ -67,13 +67,13 @@ const ENSEIGNANT: NavGroup[] = [
 const SCOLARITE: NavGroup[] = [
   {
     label: "Pilotage",
-    items: [{ label: "Tableau de bord", href: "/scolarite/tableau-de-bord", icon: LayoutGrid, cas: "CU22" }],
+    items: [{ label: "Tableau de bord", href: "/scolarite/tableau-de-bord", icon: LayoutGrid, cas: "CU21" }],
   },
   {
     label: "Dossier étudiant",
     items: [
-      { label: "Inscriptions", href: "/scolarite/etudiants", icon: GraduationCap, cas: "CU16" },
-      { label: "Justificatifs", href: "/scolarite/justificatifs", icon: FileCheck2, cas: "CU18" },
+      { label: "Inscriptions", href: "/scolarite/etudiants", icon: GraduationCap, cas: "CU15" },
+      { label: "Justificatifs", href: "/scolarite/justificatifs", icon: FileCheck2, cas: "CU17" },
       { label: "Bureaux de classe", href: "/scolarite/bureaux", icon: Users, cas: "CU7" },
       { label: "Comptes étudiants", href: "/scolarite/comptes", icon: KeyRound, cas: "" },
     ],
@@ -88,8 +88,9 @@ const DIRECTION: NavGroup[] = [
   {
     label: "Pilotage",
     items: [
-      { label: "Tableau de bord", href: "/direction/tableau-de-bord", icon: LayoutGrid, cas: "CU22" },
-      { label: "Avancement des programmes", href: "/direction/avancement", icon: BarChart3, cas: "CU23 · CU25" },
+      // CU21 (tableau de bord des présences) appartient à la scolarité : la division des affaires pédagogiques le
+      // consulte en lecture seule, depuis le lien « Voir les présences » de la page d'avancement.
+      { label: "Avancement des programmes", href: "/direction/avancement", icon: BarChart3, cas: "CU22 · CU24" },
     ],
   },
   {

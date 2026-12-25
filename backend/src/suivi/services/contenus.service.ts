@@ -7,15 +7,19 @@ import { SeanceEntity } from "../../planification/entities/seance.entity.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { avecContrainteFk } from "../../common/util/avec-contrainte-fk.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
-import { cleTitre, PUCE } from "../contenus.js";
+import { cleTitre, ordonnerEnArbre, PUCE } from "../contenus.js";
 import type { CreerContenuDto, ModifierContenuDto } from "../dto/contenu.dto.js";
 
 /**
- * Liste des contenus notionnels, par ECUE puis dans l'ordre du programme. Exportée pour GET /referentiel (clé
- * `contenus`) : `contenus: await listerContenusNotionnels(repoContenus)`.
+ * Liste des contenus notionnels, par ECUE puis dans l'ordre du programme (chaque contenu suivi de ses sous-contenus,
+ * avec sa profondeur `niveau`). Exportée pour GET /referentiel (clé `contenus`) :
+ * `contenus: await listerContenusNotionnels(repoContenus)`.
  */
-export function listerContenusNotionnels(repo: Repository<ContenuNotionnelEntity>, ecueId?: string): Promise<ContenuNotionnelEntity[]> {
-  return repo.find({ where: ecueId ? { ecueId } : {}, order: { ecueId: "ASC", ordre: "ASC", titre: "ASC" } });
+export async function listerContenusNotionnels(repo: Repository<ContenuNotionnelEntity>, ecueId?: string): Promise<(ContenuNotionnelEntity & { niveau: number })[]> {
+  const tous = await repo.find({ where: ecueId ? { ecueId } : {}, order: { ecueId: "ASC", ordre: "ASC", titre: "ASC" } });
+  const parEcue = new Map<string, ContenuNotionnelEntity[]>();
+  for (const c of tous) parEcue.set(c.ecueId, [...(parEcue.get(c.ecueId) ?? []), c]);
+  return [...parEcue.values()].flatMap((liste) => ordonnerEnArbre(liste));
 }
 
 const MESSAGE_DOUBLON = "Un contenu notionnel de même titre existe déjà dans cet ECUE.";
@@ -43,8 +47,12 @@ export class ContenusService {
     await this.exigerProgrammeOuvert(dto.ecueId);
     this.exigerTitreValide(dto.titre);
     await this.exigerTitreLibre(dto.ecueId, dto.titre, null);
+    const contenuParentId = dto.contenuParentId ? await this.exigerParentValide(dto.ecueId, dto.contenuParentId, null) : null;
     return avecContrainteFk(
-      () => this.contenus.save(this.contenus.create({ id: genererId("cnt"), ecueId: dto.ecueId, titre: dto.titre, objectifPedagogique: dto.objectifPedagogique, ordre: dto.ordre })),
+      () =>
+        this.contenus.save(
+          this.contenus.create({ id: genererId("cnt"), ecueId: dto.ecueId, contenuParentId, titre: dto.titre, objectifPedagogique: dto.objectifPedagogique, ordre: dto.ordre }),
+        ),
       MESSAGE_DOUBLON,
     );
   }
@@ -60,6 +68,9 @@ export class ContenusService {
     }
     if (dto.objectifPedagogique !== undefined) c.objectifPedagogique = dto.objectifPedagogique;
     if (dto.ordre !== undefined) c.ordre = dto.ordre;
+    if (dto.contenuParentId !== undefined) {
+      c.contenuParentId = dto.contenuParentId ? await this.exigerParentValide(c.ecueId, dto.contenuParentId, id) : null;
+    }
     return avecContrainteFk(() => this.contenus.save(c), MESSAGE_DOUBLON);
   }
 
@@ -70,15 +81,18 @@ export class ContenusService {
   }
 
   /**
-   * Place le contenu à la position `ordre` (1 = premier ; 0 vaut 1 ; au-delà de la fin, dernier) dans le programme
-   * de son ECUE, puis renumérote tous les contenus de l'ECUE de 1 à n. Renvoie le programme réordonné.
+   * Place le contenu à la position `ordre` (1 = premier ; 0 vaut 1 ; au-delà de la fin, dernier) parmi les contenus
+   * de même parent (premier niveau ou sous-contenus d'un même contenu), puis les renumérote de 1 à n. Renvoie ces
+   * contenus réordonnés.
    */
   async deplacer(id: string, ordre: number) {
     const c = await this.trouver(id);
     await this.exigerProgrammeOuvert(c.ecueId);
     return this.contenus.manager.transaction(async (m) => {
       const repo = m.getRepository(ContenuNotionnelEntity);
-      const freres = (await repo.find({ where: { ecueId: c.ecueId }, order: { ordre: "ASC", titre: "ASC" } })).filter((f) => f.id !== id);
+      const freres = (await repo.find({ where: { ecueId: c.ecueId }, order: { ordre: "ASC", titre: "ASC" } })).filter(
+        (f) => f.id !== id && (f.contenuParentId ?? null) === (c.contenuParentId ?? null),
+      );
       const position = Math.min(Math.max(ordre - 1, 0), freres.length);
       freres.splice(position, 0, c);
       freres.forEach((f, i) => (f.ordre = i + 1));
@@ -91,6 +105,28 @@ export class ContenusService {
     const c = await this.contenus.findOne({ where: { id } });
     if (!c) throw new IntrouvableException("Contenu notionnel introuvable.");
     return c;
+  }
+
+  /**
+   * Le parent d'un sous-contenu existe, appartient au même ECUE et n'est ni le contenu lui-même ni l'un de ses
+   * sous-contenus (pas de boucle). Renvoie l'identifiant du parent.
+   */
+  private async exigerParentValide(ecueId: string, parentId: string, idContenu: string | null): Promise<string> {
+    const programme = await this.contenus.find({ where: { ecueId }, select: { id: true, contenuParentId: true } });
+    const parent = programme.find((p) => p.id === parentId);
+    if (!parent) {
+      const ailleurs = await this.contenus.exists({ where: { id: parentId } });
+      throw ailleurs
+        ? new InvalideException("Le contenu parent doit appartenir au même ECUE.")
+        : new IntrouvableException("Contenu parent introuvable.");
+    }
+    if (idContenu) {
+      const parentDe = new Map(programme.map((p) => [p.id, p.contenuParentId]));
+      for (let x: string | null | undefined = parentId, n = 0; x && n <= programme.length; x = parentDe.get(x), n++) {
+        if (x === idContenu) throw new InvalideException("Un contenu ne peut pas être rangé sous lui-même ni sous l'un de ses sous-contenus.");
+      }
+    }
+    return parentId;
   }
 
   /** Un titre qui commence par la puce serait recopié « • • titre » dans la fiche et ne serait plus reconnu. */

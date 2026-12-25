@@ -37,7 +37,7 @@ export default function PageAssiduiteCours() {
     <div>
       <PageHeader
         titre="Assiduité de mes cours"
-        cas="CU15 · CU24"
+        cas="CU14 · CU23"
         description="Historique nominatif des présences sur les seules séances que vous avez assurées. Lecture seule : la validation des justificatifs reste à la Scolarité."
         actions={
           <FenetreExport

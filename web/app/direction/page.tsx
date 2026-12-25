@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function Page() {
-  redirect("/direction/tableau-de-bord");
+  redirect("/direction/avancement");
 }

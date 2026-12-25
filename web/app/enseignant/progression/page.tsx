@@ -20,7 +20,7 @@ export default function PageProgression() {
     <div>
       <PageHeader
         titre="Progression du programme"
-        cas="CU21 · CU24 · CU25"
+        cas="CU20 · CU23 · CU24"
         description="Pour un ECUE que vous assurez : contenus notionnels prévus au programme comparés à ceux réellement traités en séance, d'après les fiches signées."
         actions={
           <>

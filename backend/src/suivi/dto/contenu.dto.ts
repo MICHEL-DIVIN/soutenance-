@@ -1,5 +1,5 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsInt, IsNotEmpty, IsString, Min } from "class-validator";
+import { IsInt, IsNotEmpty, IsOptional, IsString, Min, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 
 /** Contenu notionnel d'un ECUE (division des affaires pédagogiques). */
@@ -21,6 +21,13 @@ export class CreerContenuDto {
   @IsInt()
   @Min(0)
   ordre!: number;
+
+  /** Contenu dont celui-ci est un sous-contenu (même ECUE) ; absent ou `null` pour un contenu de premier niveau. */
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsString()
+  @IsNotEmpty()
+  contenuParentId?: string | null;
 }
 
 /** `ecueId` est accepté pour la forme mais un contenu ne change jamais d'ECUE. */

@@ -160,6 +160,10 @@ export type UeAnnee = { id: string; uniteId: string; anneeId: string; nbCredits:
 export type ContenuNotionnel = {
   id: string;
   ecueId: string;
+  /** Contenu dont celui-ci est un sous-contenu ; vide au premier niveau. */
+  contenuParentId?: string | null;
+  /** Profondeur dans le programme, donnée par le serveur (0 au premier niveau). */
+  niveau?: number;
   titre: string;
   objectifPedagogique: string;
   ordre: number;

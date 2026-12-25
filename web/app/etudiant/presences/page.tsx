@@ -159,7 +159,7 @@ export default function PageMesPresences() {
     <div>
       <PageHeader
         titre="Mes présences"
-        cas="CU14 · CU17"
+        cas="CU13 · CU16"
         description="Votre historique de présence séance par séance. Sélectionnez une absence non justifiée pour envoyer un justificatif."
       />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">

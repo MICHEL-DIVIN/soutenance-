@@ -29,6 +29,10 @@ import {
   CONDITION_SIGNATAIRE_SQL,
   composerContenuTraite,
   contenusCites,
+  contenusDecoupes,
+  contenusTraites as traitesDuProgramme,
+  feuilles,
+  ordonnerEnArbre,
   dureeHeures,
   enseignantSignataire,
   tauxContenus,
@@ -40,6 +44,12 @@ import {
 export type StatutProgression = "non_commence" | "termine";
 export type ContenuProgression = {
   id: string;
+  /** Contenu dont celui-ci est un sous-contenu ; `null` au premier niveau. */
+  contenuParentId: string | null;
+  /** Profondeur dans le programme (0 au premier niveau). */
+  niveau: number;
+  /** Vrai si le contenu a des sous-contenus : il est traité quand tous le sont, il ne se coche pas. */
+  decoupe: boolean;
   titre: string;
   objectifPedagogique: string;
   ordre: number;
@@ -136,13 +146,13 @@ export class SuiviService {
     );
   }
 
-  /** Contenus notionnels des ECUE, dans l'ordre du programme. */
-  private async contenusParEcue(ecueIds: string[]): Promise<Map<string, ContenuNotionnelEntity[]>> {
+  /** Contenus notionnels des ECUE, dans l'ordre du programme (chaque contenu suivi de ses sous-contenus). */
+  private async contenusParEcue(ecueIds: string[]): Promise<Map<string, (ContenuNotionnelEntity & { niveau: number })[]>> {
     const ids = [...new Set(ecueIds)];
     const tous = ids.length ? await this.contenus.find({ where: { ecueId: In(ids) }, order: { ordre: "ASC", titre: "ASC" } }) : [];
     const parEcue = new Map<string, ContenuNotionnelEntity[]>(ids.map((id) => [id, []]));
     for (const c of tous) parEcue.get(c.ecueId)!.push(c);
-    return parEcue;
+    return new Map([...parEcue].map(([id, liste]) => [id, ordonnerEnArbre(liste)]));
   }
 
   /** Numéro du semestre (1 à 10) de chaque ECUE, lu dans le semestre de son UE. */
@@ -253,6 +263,13 @@ export class SuiviService {
     if (coches.some((c) => c.ecueId !== seance.emploiDuTemps.ueId)) {
       throw new InvalideException("Les contenus notionnels cochés doivent appartenir à l'ECUE de la séance.");
     }
+    if (coches.length) {
+      // Un contenu découpé est traité quand tous ses sous-contenus le sont : ce sont eux que l'on coche.
+      const decoupes = contenusDecoupes(await this.contenus.find({ where: { ecueId: seance.emploiDuTemps.ueId }, select: { id: true, contenuParentId: true } }));
+      if (coches.some((c) => decoupes.has(c.id))) {
+        throw new InvalideException("Un contenu découpé en sous-contenus ne se coche pas : cochez ses sous-contenus traités.");
+      }
+    }
 
     let fiche = await this.fiches.findOne({ where: { seanceId } });
     if (fiche?.statutSignature === "signe") {
@@ -292,7 +309,8 @@ export class SuiviService {
     const seance = await this.chargerSeance(seanceId);
     await this.exigerMandatPour(etudiantId, seance);
     const programme = (await this.contenusParEcue([seance.emploiDuTemps.ueId])).get(seance.emploiDuTemps.ueId) ?? [];
-    const contenus = programme.map((c) => ({ id: c.id, titre: c.titre, objectifPedagogique: c.objectifPedagogique }));
+    // Seuls les contenus sans sous-contenus se cochent : ce sont les seuls proposés.
+    const contenus = feuilles(programme).map((c) => ({ id: c.id, titre: c.titre, objectifPedagogique: c.objectifPedagogique }));
     if (!texte.trim() || contenus.length === 0) return { contenuIds: [], source: "calcul" };
     if (this.modele.disponible) {
       const ids = validerSuggestionModele(await this.modele.generer(CONSIGNE_SUGGESTION, JSON.stringify({ texte: texte.trim(), contenus })), contenus);
@@ -397,7 +415,9 @@ export class SuiviService {
   // --- CU21, CU23 : avancement d'un ECUE (ECUE.avancement()), dérivé des seules fiches signées, jamais saisi ---
   /**
    * Avancement horaire (`taux`) = heures des séances dont la fiche est signée / volume horaire (plafonné à 100 %).
-   * Un contenu notionnel est traité si une fiche signée de l'ECUE (dans le périmètre) contient sa ligne « • titre ».
+   * Un contenu notionnel sans sous-contenus est traité si une fiche signée de l'ECUE (dans le périmètre) contient sa
+   * ligne « • titre » ; un contenu découpé l'est quand tous ses sous-contenus le sont. La part des contenus traités
+   * (`tauxContenus`) se calcule sur les contenus sans sous-contenus.
    */
   private async calculerProgression(ueId: string, perimetre: { classeIds?: string[]; classeAnneeIds?: string[]; du?: string; au?: string }) {
     const ue = await this.ues.findOne({ where: { id: ueId } });
@@ -427,10 +447,15 @@ export class SuiviService {
     for (const fiche of signees) {
       for (const c of contenusCites(fiche.contenuTraite, programme)) citations.set(c.id, [...(citations.get(c.id) ?? []), fiche]);
     }
+    const decoupes = contenusDecoupes(programme);
+    const traites = traitesDuProgramme(programme, new Set([...citations.keys()].filter((id) => !decoupes.has(id))));
     const contenus: ContenuProgression[] = programme.map((c) => {
-      const traite = citations.has(c.id);
+      const traite = traites.has(c.id);
       return {
         id: c.id,
+        contenuParentId: c.contenuParentId ?? null,
+        niveau: c.niveau,
+        decoupe: decoupes.has(c.id),
         titre: c.titre,
         objectifPedagogique: c.objectifPedagogique,
         ordre: c.ordre,
@@ -442,7 +467,8 @@ export class SuiviService {
         }),
       };
     });
-    const contenusTraites = contenus.filter((c) => c.traite).length;
+    const aCocher = contenus.filter((c) => !c.decoupe);
+    const contenusTraites = aCocher.filter((c) => c.traite).length;
     const classesPresentes = new Map(seancesDuPerimetre.map((s) => [s.emploiDuTemps.classeAnnee.classeId, s.emploiDuTemps.classeAnnee.libelle]));
 
     return {
@@ -452,10 +478,11 @@ export class SuiviService {
       /** Avancement horaire, en % du volume horaire. */
       taux: tauxHoraire(heuresSignees, ue.volumeHoraire),
       /** Part des contenus notionnels traités, en %. */
-      tauxContenus: tauxContenus(contenusTraites, contenus.length),
+      tauxContenus: tauxContenus(contenusTraites, aCocher.length),
       heuresSignees: arrondi1(heuresSignees),
+      /** Contenus sans sous-contenus traités, et leur nombre total. */
       contenusTraites,
-      contenusTotal: contenus.length,
+      contenusTotal: aCocher.length,
       seancesEffectuees: effectuees.length,
       heuresEffectuees: arrondi1(effectuees.reduce((t, s) => t + dureeHeures(s), 0)),
       fichesSignees: signees.length,
