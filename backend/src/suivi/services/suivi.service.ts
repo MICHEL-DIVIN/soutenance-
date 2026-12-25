@@ -22,7 +22,7 @@ import { anneeCourante, nomComplet } from "../../planification/regles.js";
 import { NB_MAX_SOUMISSIONS_FICHE } from "../../pointage/regles.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
 import type { SoumettreFicheDto } from "../dto/fiche.dto.js";
-import { CONSIGNE_MODELE, cibleUnique, donneesPourModele, repondre, validerReponseModele, type DetailModele, type LigneAssistant, type ReponseAssistant } from "../assistant.js";
+import { CONSIGNE_MODELE, CONSIGNE_MODELE_DIVISION, cibleAvecContexte, cibleUnique, decrire, donneesPourModele, repondre, validerReponseModele, type DetailModele, type LigneAssistant, type ReponseAssistant } from "../assistant.js";
 import { ModeleLangageService } from "../modele-langage.service.js";
 import { CONSIGNE_SUGGESTION, suggererParMotsCles, validerSuggestionModele } from "../suggestion.js";
 import {
@@ -637,7 +637,11 @@ export class SuiviService {
    * propres cours, la division des affaires pédagogiques tous les cours. Le modèle de langage rédige la réponse à
    * partir des chiffres calculés ici ; s'il ne répond pas, ou si sa réponse ne passe pas le contrôle, la réponse
    * calculée est renvoyée telle quelle. Aucun nom de personne n'est transmis au modèle. */
-  async assistantAvancement(question: string, appelant: { enseignantId: string; estDirection: boolean }): Promise<ReponseAssistant & { source: "modele" | "calcul" }> {
+  async assistantAvancement(
+    question: string,
+    appelant: { enseignantId: string; estDirection: boolean },
+    historique: string[] = [],
+  ): Promise<ReponseAssistant & { source: "modele" | "calcul" }> {
     const anneeId = await this.anneeCouranteId();
     const annee = anneeId ? await this.annees.findOne({ where: { id: anneeId } }) : null;
     const lignes = await this.avancement({
@@ -665,19 +669,30 @@ export class SuiviService {
     }
 
     const completes: LigneAssistant[] = lignes.map((l) => ({ ...l, heuresRestantesPrevues: arrondi1(restantes.get(`${l.classe.classeAnneeId}:${l.ue.id}`) ?? 0) }));
-    const calcul = repondre(question, completes, appelant.estDirection);
+    let calcul = repondre(question, completes, appelant.estDirection);
+    // Question de suite de la division (« et en L2 ? ») : sans modèle aussi, le cours repris du fil est décrit.
+    if (appelant.estDirection && historique.length && !cibleUnique(question, completes)) {
+      const suite = cibleAvecContexte(question, historique.filter((_, i) => i % 2 === 0), completes);
+      if (suite) calcul = { paragraphes: decrire(suite, true), suggestions: calcul.suggestions };
+    }
     if (!this.modele.disponible || completes.length === 0) return { ...calcul, source: "calcul" };
 
-    const cible = cibleUnique(question, completes);
-    const detail = cible ? await this.detailPourModele(cible.ue.id, cible.classe.classeAnneeId ?? cible.classe.id, annee ? { du: annee.dateDebut, au: annee.dateFin } : {}) : null;
-    const donnees = donneesPourModele(question, completes, cible, detail);
-    const paragraphes = validerReponseModele(await this.modele.generer(CONSIGNE_MODELE, donnees), donnees);
+    // Division des affaires pédagogiques : réponses plus complètes (synthèses par classe et par enseignant, séances
+    // sans fiche, prochaines séances, sous-contenus) et questions de suite comprises grâce à l'historique.
+    const division = appelant.estDirection;
+    const questionsPassees = historique.filter((_, i) => i % 2 === 0);
+    const cible = division ? cibleAvecContexte(question, questionsPassees, completes) : cibleUnique(question, completes);
+    const detail = cible
+      ? await this.detailPourModele(cible.ue.id, cible.classe.classeAnneeId ?? cible.classe.id, annee ? { du: annee.dateDebut, au: annee.dateFin } : {}, division)
+      : null;
+    const donnees = donneesPourModele(question, completes, cible, detail, division ? { historique } : undefined);
+    const paragraphes = validerReponseModele(await this.modele.generer(division ? CONSIGNE_MODELE_DIVISION : CONSIGNE_MODELE, donnees), donnees);
     return paragraphes ? { paragraphes, suggestions: calcul.suggestions, source: "modele" } : { ...calcul, source: "calcul" };
   }
 
   /** Programme (contenus notionnels et statut) et fiches signées d'un cours dans une classe, pour le modèle : ni nom,
    * ni remarque. */
-  private async detailPourModele(ueId: string, classeAnneeId: string, periode: { du?: string; au?: string }): Promise<DetailModele> {
+  private async detailPourModele(ueId: string, classeAnneeId: string, periode: { du?: string; au?: string }, division = false): Promise<DetailModele> {
     const progression = await this.calculerProgression(ueId, { classeAnneeIds: [classeAnneeId], ...periode });
     const programme = progression.contenus.map((c) => ({ titre: c.titre }));
 
@@ -691,8 +706,29 @@ export class SuiviService {
     const seances = await qb.getMany();
     const dateDe = new Map(seances.map((x) => [x.id, x.date]));
     const fiches = seances.length ? await this.fiches.find({ where: { seanceId: In(seances.map((x) => x.id)), statutSignature: "signe" } }) : [];
+    const titreDe = new Map(progression.contenus.map((c) => [c.id, c.titre]));
+    let prochainesSeances: string[] | undefined;
+    if (division) {
+      const prochaines = await this.seances
+        .createQueryBuilder("s")
+        .innerJoin("s.emploiDuTemps", "edt")
+        .where("edt.ueId = :ueId AND edt.classeAnneeId = :classeAnneeId", { ueId, classeAnneeId })
+        .andWhere("s.statut = 'prevue'")
+        .andWhere("s.date >= :jour", { jour: dateDuJour() })
+        .orderBy("s.date", "ASC")
+        .select(["s.id", "s.date", "s.heureDebut", "s.heureFin"])
+        .take(5)
+        .getMany();
+      prochainesSeances = prochaines.map((x) => `${x.date} ${x.heureDebut}-${x.heureFin}`);
+    }
     return {
-      contenus: progression.contenus.map((c) => ({ titre: c.titre, statut: c.statut })),
+      ...(prochainesSeances ? { prochainesSeances } : {}),
+      contenus: progression.contenus.map((c) => ({
+        titre: c.titre,
+        statut: c.statut,
+        niveau: c.niveau,
+        sousContenuDe: c.contenuParentId ? (titreDe.get(c.contenuParentId) ?? null) : null,
+      })),
       fiches: fiches
         .map((f) => ({ date: dateDe.get(f.seanceId) ?? "", contenu: texteLibre(f.contenuTraite, programme), contenus: contenusCites(f.contenuTraite, programme).map((c) => c.titre) }))
         .sort((a, b) => a.date.localeCompare(b.date)),

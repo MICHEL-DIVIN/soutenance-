@@ -131,6 +131,6 @@ export class SuiviController {
   @Post("assistant/avancement")
   @HttpCode(HttpStatus.OK)
   assistant(@CurrentUser() utilisateur: UtilisateurEntity, @Req() requete: RequeteAuthentifiee, @Body() dto: QuestionAssistantDto) {
-    return this.suivi.assistantAvancement(dto.question, { enseignantId: utilisateur.id, estDirection: (requete.roles ?? []).includes("direction") });
+    return this.suivi.assistantAvancement(dto.question, { enseignantId: utilisateur.id, estDirection: (requete.roles ?? []).includes("direction") }, dto.historique ?? []);
   }
 }

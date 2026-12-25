@@ -33,7 +33,12 @@ export function AssistantAvancement() {
     setSaisie("");
     setAttente(true);
     try {
-      const r = await api<Reponse>("assistant/avancement", { methode: "POST", corps: { question: texte } });
+      // Les derniers échanges accompagnent la question : « et en L2 ? » se comprend grâce à la question d'avant.
+      // Fil envoyé en paires (question, réponse) qui commencent toujours par une question : l'accueil est écarté.
+      const echanges = messages.slice(Math.max(0, messages.findIndex((m) => m.auteur === "vous")));
+      const fil = echanges[0]?.auteur === "vous" ? echanges.slice(-6) : [];
+      const historique = (fil[0]?.auteur === "vous" ? fil : fil.slice(1)).map((m) => m.paragraphes.join(" ").slice(0, 1500));
+      const r = await api<Reponse>("assistant/avancement", { methode: "POST", corps: { question: texte, ...(historique.length && { historique }) } });
       ajouter({ auteur: "assistant", paragraphes: r.paragraphes, suggestions: r.suggestions });
     } catch (e) {
       ajouter({ auteur: "assistant", paragraphes: [messageErreur(e)] });

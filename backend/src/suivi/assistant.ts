@@ -265,16 +265,84 @@ export function cibleUnique(texte: string, lignes: LigneAssistant[]): LigneAssis
   return choisies.length === 1 ? choisies[0] : null;
 }
 
+/**
+ * Division des affaires pédagogiques : cible d'une question de suite (« et en L2 ? », « et son enseignant ? »).
+ * Le cours ou la classe que la question ne nomme pas sont repris de la question précédente.
+ */
+export function cibleAvecContexte(texte: string, precedentes: string[], lignes: LigneAssistant[]): LigneAssistant | null {
+  const directe = cibleUnique(texte, lignes);
+  if (directe) return directe;
+  const actuelle = comprendre(texte, lignes);
+  for (const avant of [...precedentes].reverse()) {
+    const passee = comprendre(avant, lignes);
+    const ueIds = actuelle.ueIds.length ? actuelle.ueIds : passee.ueIds;
+    const classeIds = actuelle.classeIds.length ? actuelle.classeIds : passee.classeIds;
+    if (ueIds.length === 0) continue;
+    const choisies = lignes.filter((l) => ueIds.includes(l.ue.id) && (!classeIds.length || classeIds.includes(l.classe.id)));
+    if (choisies.length === 1) return choisies[0];
+  }
+  return null;
+}
+
+/** Synthèses calculées pour la division : par classe et par enseignant (chiffres recopiés tels quels par le modèle). */
+export function syntheses(lignes: LigneAssistant[]) {
+  const regrouper = (cle: (l: LigneAssistant) => string) => {
+    const groupes = new Map<string, LigneAssistant[]>();
+    for (const l of lignes) groupes.set(cle(l), [...(groupes.get(cle(l)) ?? []), l]);
+    return [...groupes.entries()].map(([nom, ls]) => {
+      const volume = ls.reduce((t, l) => t + l.ue.volumeHoraire, 0);
+      const signees = Math.round(ls.reduce((t, l) => t + l.heuresSignees, 0) * 10) / 10;
+      return {
+        nom,
+        nombreDeCours: ls.length,
+        heuresSignees: signees,
+        heuresPrevuesAuProgramme: volume,
+        pourcentageDuVolumeHoraire: volume > 0 ? Math.round(Math.min(100, (signees / volume) * 100)) : 0,
+        contenusNotionnelsTraites: ls.reduce((t, l) => t + l.contenusTraites, 0),
+        contenusNotionnelsTotal: ls.reduce((t, l) => t + l.contenusTotal, 0),
+        coursEnRetard: ls.filter((l) => retard(l) > 0).map((l) => l.ue.nom),
+        seancesSansFiche: ls.reduce((t, l) => t + l.seancesNonDocumentees, 0),
+        fichesEnAttenteDeSignature: ls.reduce((t, l) => t + l.fichesEnAttente, 0),
+        fichesContestees: ls.reduce((t, l) => t + l.fichesContestees, 0),
+      };
+    });
+  };
+  return { parClasse: regrouper((l) => l.classe.nom), parEnseignant: regrouper((l) => l.enseignant) };
+}
+
+/** Consigne de la division des affaires pédagogiques : mêmes garde-fous, réponses plus complètes et suivi de la
+ * conversation. Toujours en lecture seule : l'assistant n'agit sur rien. */
+export const CONSIGNE_MODELE_DIVISION = `Tu es l'assistant d'avancement d'eduKa, l'application de suivi des enseignements du CFI-CIRAS à Brazzaville.
+Tu réponds au chef de la division des affaires pédagogiques, qui pilote l'avancement de tous les cours. Tu ne fais que lire et expliquer : tu ne modifies rien et tu ne promets aucune action.
+Règles :
+1. Réponds uniquement à partir des données fournies. Si la réponse n'y est pas, dis-le simplement et indique quelle question poser à la place.
+2. Ne modifie jamais un chiffre : recopie tels quels les pourcentages, les heures et les points de retard fournis. N'en calcule pas de nouveaux. Pour une classe ou un enseignant, utilise les synthèses fournies (parClasse, parEnseignant).
+3. Quand tu dis qu'un contenu notionnel est traité, cite la fiche de cours signée qui le prouve, par sa date. Un contenu découpé en sous-contenus n'est traité que lorsque tous ses sous-contenus le sont.
+4. pourcentageDuVolumeHoraire est la part des heures faites (fiches signées), pourcentageContenusTraites la part des contenus notionnels traités. Un cours n'est en retard que si pointsDeRetard est supérieur à 0. Pour dire s'il sera fini à temps, reprends la phrase "prediction" fournie.
+5. La conversation précédente (historique) sert à comprendre les questions de suite (« et en L2 ? », « pourquoi ? ») ; les chiffres viennent toujours des données actuelles.
+6. Termine, si c'est utile, par un point d'attention concret pour la division : séances sans fiche, fiches en attente ou contestées, cours qui ne sera pas fini à temps.
+7. Écris en français simple, en phrases courtes, huit phrases au plus. Pas de titre, pas de liste, pas de tiret, pas de mise en forme.
+8. Si la question ne porte pas sur l'avancement des cours, réponds que tu ne traites que ce sujet.
+Réponds en JSON : {"paragraphes": ["...", "..."]}`;
+
 /** Programme et fiches signées du cours visé : titres des contenus notionnels, dates et texte traité, jamais de nom. */
 export type DetailModele = {
-  contenus: { titre: string; statut: string }[];
+  contenus: { titre: string; statut: string; niveau?: number; sousContenuDe?: string | null }[];
   fiches: { date: string; contenu: string; contenus: string[] }[];
+  /** Prochaines séances prévues du cours dans la classe (dates), pour la division. */
+  prochainesSeances?: string[];
 };
 
 const LIBELLE_STATUT: Record<string, string> = { termine: "traité", non_commence: "pas encore traité" };
 
 /** Données envoyées au modèle : la question, les chiffres déjà calculés et, si un cours est visé, son détail. */
-export function donneesPourModele(texte: string, lignes: LigneAssistant[], cible: LigneAssistant | null, detail: DetailModele | null): string {
+export function donneesPourModele(
+  texte: string,
+  lignes: LigneAssistant[],
+  cible: LigneAssistant | null,
+  detail: DetailModele | null,
+  division?: { historique: string[] },
+): string {
   const cours = lignes.slice(0, 60).map((l) => ({
     cours: l.ue.nom,
     code: l.ue.code,
@@ -291,17 +359,30 @@ export function donneesPourModele(texte: string, lignes: LigneAssistant[], cible
     contenusNotionnelsPasTraites: l.contenusNonTraites,
     fichesEnAttenteDeSignature: l.fichesEnAttente,
     prediction: prediction(l),
+    ...(division ? { enseignant: l.enseignant, niveau: l.classe.niveau ?? null, seancesFaites: l.seancesEffectuees, seancesSansFiche: l.seancesNonDocumentees, fichesContestees: l.fichesContestees } : {}),
   }));
   const coursVise =
     cible && detail
       ? {
           cours: cible.ue.nom,
           classe: cible.classe.nom,
-          contenusNotionnels: detail.contenus.map((c) => ({ titre: c.titre, statut: LIBELLE_STATUT[c.statut] ?? c.statut })),
+          contenusNotionnels: detail.contenus.map((c) => ({
+            titre: c.titre,
+            statut: LIBELLE_STATUT[c.statut] ?? c.statut,
+            ...(division && c.sousContenuDe ? { sousContenuDe: c.sousContenuDe } : {}),
+          })),
           fichesSignees: detail.fiches.slice(-20).map((f) => ({ date: f.date, contenu: f.contenu.slice(0, 400), contenusNotionnels: f.contenus })),
+          ...(division && detail.prochainesSeances ? { prochainesSeances: detail.prochainesSeances } : {}),
         }
       : null;
-  return JSON.stringify({ question: texte.slice(0, 300), cours, coursVise });
+  if (!division) return JSON.stringify({ question: texte.slice(0, 300), cours, coursVise });
+  return JSON.stringify({
+    question: texte.slice(0, 300),
+    historique: division.historique.slice(-6).map((t) => t.slice(0, 600)),
+    cours,
+    ...syntheses(lignes.slice(0, 60)),
+    coursVise,
+  });
 }
 
 const nombre = (s: string) => Number(s.replace(",", "."));
@@ -313,7 +394,7 @@ const nombre = (s: string) => Number(s.replace(",", "."));
 export function validerReponseModele(brut: unknown, donnees: string): string[] | null {
   if (!brut || typeof brut !== "object") return null;
   const paragraphes = (brut as { paragraphes?: unknown }).paragraphes;
-  if (!Array.isArray(paragraphes) || paragraphes.length === 0 || paragraphes.length > 6) return null;
+  if (!Array.isArray(paragraphes) || paragraphes.length === 0 || paragraphes.length > 8) return null;
   if (!paragraphes.every((p) => typeof p === "string" && p.trim().length > 0 && p.length <= 700)) return null;
   const propres = (paragraphes as string[]).map((p) => p.replace(/[*#`]/g, "").replace(/\s[—–]\s/g, ", ").trim());
 
