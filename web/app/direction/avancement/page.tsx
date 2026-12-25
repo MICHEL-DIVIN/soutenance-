@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { TraceSignature } from "@/components/ui/BlocSignature";
 import { ArbreProgression, ResumeProgression } from "@/components/suivi/ArbreProgression";
 import { FenetreExport } from "@/components/restitution/FenetreExport";
-import { AssistantAvancement } from "@/components/suivi/AssistantAvancement";
+import { AssistantAvancement, BoutonAssistant } from "@/components/suivi/AssistantAvancement";
 import { BadgeSignature, BarreProgression, Chargement, EtatVide, PageHeader } from "@/components/ui/Kit";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
@@ -58,14 +58,15 @@ function BlocClasse({ groupe, retardDe, onOuvrir }: { groupe: GroupeClasse; reta
 
   return (
     <Card className="mb-4 overflow-hidden p-0">
-      <button type="button" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)} className="flex w-full flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4 text-left hover:bg-paper/60">
+      <div className="flex items-start gap-2 px-3 py-3 sm:items-center sm:px-5 sm:py-4">
+      <button type="button" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl px-2 py-1 text-left hover:bg-paper/60">
         <div className="min-w-[200px] flex-1">
           <p className="text-base font-semibold text-ink">{groupe.classe.nom}</p>
           <p className="text-xs text-ink-muted">
             {groupe.lignes.length} ECUE · {heures} / {volume} h signées · {contenusTraites} / {contenusTotal} contenus traités
           </p>
         </div>
-        <div className="flex w-52 items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-52">
           <BarreProgression valeur={taux} ton={enRetard ? "warning" : "accent"} />
           <span className="tabular w-10 text-right font-semibold text-ink">{taux}%</span>
         </div>
@@ -77,6 +78,8 @@ function BlocClasse({ groupe, retardDe, onOuvrir }: { groupe: GroupeClasse; reta
         </div>
         <ChevronDown size={18} className={`shrink-0 text-ink-muted transition-transform ${ouvert ? "rotate-180" : ""}`} />
       </button>
+      <BoutonAssistant question={`Où en est la classe ${groupe.classe.nom} ?`} />
+      </div>
       {ouvert && (
         <div className="overflow-x-auto border-t border-line">
           <table className="data-table table-cartes w-full min-w-[980px] text-sm">
@@ -95,8 +98,13 @@ function BlocClasse({ groupe, retardDe, onOuvrir }: { groupe: GroupeClasse; reta
               {groupe.lignes.map((l) => (
                 <tr key={`${l.classe.id}-${l.ue.id}`} onClick={() => onOuvrir(l)} className="cursor-pointer border-b border-line last:border-0">
                   <td className="px-5 py-3">
-                    <p className="font-medium text-ink">{l.ue.nom}</p>
-                    <p className="text-xs text-ink-muted">{l.enseignant}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-medium text-ink">{l.ue.nom}</p>
+                        <p className="text-xs text-ink-muted">{l.enseignant}</p>
+                      </div>
+                      <BoutonAssistant compact question={`Où en est ${l.ue.nom} en ${l.classe.nom} ?`} />
+                    </div>
                   </td>
                   <td data-label="Avancement" className="cellule-bloc w-52 px-3 py-3">
                     <div className="flex items-center gap-2">
@@ -235,6 +243,11 @@ export default function PageAvancement() {
           <Chargement />
         ) : (
           <div className="flex flex-col gap-5">
+            {ouverte && (
+              <div className="flex justify-end">
+                <BoutonAssistant question={`Où en est ${ouverte.ue.nom} en ${ouverte.classe.nom} ?`} />
+              </div>
+            )}
             <ResumeProgression progression={detail.progression} />
             <ArbreProgression progression={detail.progression} />
             <Card>
