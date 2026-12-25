@@ -157,9 +157,8 @@ export function decrire(l: LigneAssistant, avecEnseignant: boolean): string[] {
   paragraphes.push(
     `${heures(l.heuresSignees)} attestées par des fiches signées sur ${heures(l.ue.volumeHoraire)} prévues ; ${heures(l.heuresEffectuees)} de cours faites, en ${pluriel(l.seancesEffectuees, "séance", "séances")}.${avecEnseignant ? ` Enseignant : ${l.enseignant}.` : ""}`,
   );
-  const points = retard(l);
-  if (points > 0) {
-    paragraphes.push(`Le cours a ${points} points de retard : ${l.taux} % des heures sont faites, mais seulement ${l.tauxContenus} % des contenus notionnels sont traités.`);
+  if (retard(l) > 0) {
+    paragraphes.push(`Le cours est en retard : ${l.taux} % des heures sont faites, mais seulement ${l.tauxContenus} % des contenus notionnels sont traités.`);
   } else if (l.heuresSignees > 0 && l.contenusTotal > 0) {
     paragraphes.push("Le programme avance au même rythme que les heures : pas de retard.");
   }
@@ -174,8 +173,7 @@ export function decrire(l: LigneAssistant, avecEnseignant: boolean): string[] {
 
 const question = (l: LigneAssistant) => `Où en est ${l.ue.nom} en ${l.classe.nom} ?`;
 const resume = (l: LigneAssistant) => {
-  const points = retard(l);
-  return `${l.ue.nom} en ${l.classe.nom} : ${l.taux} %${points > 0 ? `, ${points} points de retard` : ""}.`;
+  return `${l.ue.nom} en ${l.classe.nom} : ${l.taux} % des heures faites${retard(l) > 0 ? `, ${l.tauxContenus} % des contenus traités, en retard` : ""}.`;
 };
 const QUESTION_RETARD = "Quels cours sont en retard ?";
 
@@ -249,9 +247,9 @@ export const CONSIGNE_MODELE = `Tu es l'assistant d'avancement d'eduKa, l'applic
 Tu réponds au chef de la division des affaires pédagogiques, ou à un enseignant, qui t'interroge sur l'avancement des cours.
 Règles :
 1. Réponds uniquement à partir des données fournies. Si la réponse n'y est pas, dis-le simplement.
-2. Ne modifie jamais un chiffre : recopie tels quels les pourcentages, les heures et les points de retard fournis. N'en calcule pas de nouveaux.
+2. Ne modifie jamais un chiffre : recopie tels quels les pourcentages et les heures fournis. N'en calcule pas de nouveaux.
 3. Quand tu dis qu'un contenu notionnel est traité, cite la fiche de cours signée qui le prouve, par sa date (par exemple « fiche du 12 novembre »).
-4. pourcentageDuVolumeHoraire est la part des heures faites (fiches signées), pourcentageContenusTraites la part des contenus notionnels traités. Un cours n'est en retard que si pointsDeRetard est supérieur à 0. Pour dire s'il sera fini à temps, reprends la phrase "prediction" fournie.
+4. pourcentageDuVolumeHoraire est la part des heures faites (fiches signées), pourcentageContenusTraites la part des contenus notionnels traités. Un cours n'est en retard que si enRetard vaut true. Ne parle jamais de « points de retard » ni d'écart en points : pour expliquer un retard, compare seulement la part des heures faites et la part des contenus traités. Pour dire s'il sera fini à temps, reprends la phrase "prediction" fournie.
 5. Écris en français simple, en phrases courtes, cinq phrases au plus. Pas de titre, pas de liste, pas de tiret, pas de mise en forme.
 6. Si la question ne porte pas sur l'avancement des cours, réponds que tu ne traites que ce sujet.
 Réponds en JSON : {"paragraphes": ["...", "..."]}`;
@@ -316,9 +314,9 @@ export const CONSIGNE_MODELE_DIVISION = `Tu es l'assistant d'avancement d'eduKa,
 Tu réponds au chef de la division des affaires pédagogiques, qui pilote l'avancement de tous les cours. Tu ne fais que lire et expliquer : tu ne modifies rien et tu ne promets aucune action.
 Règles :
 1. Réponds uniquement à partir des données fournies. Si la réponse n'y est pas, dis-le simplement et indique quelle question poser à la place.
-2. Ne modifie jamais un chiffre : recopie tels quels les pourcentages, les heures et les points de retard fournis. N'en calcule pas de nouveaux. Pour une classe ou un enseignant, utilise les synthèses fournies (parClasse, parEnseignant).
+2. Ne modifie jamais un chiffre : recopie tels quels les pourcentages et les heures fournis. N'en calcule pas de nouveaux. Pour une classe ou un enseignant, utilise les synthèses fournies (parClasse, parEnseignant).
 3. Quand tu dis qu'un contenu notionnel est traité, cite la fiche de cours signée qui le prouve, par sa date. Un contenu découpé en sous-contenus n'est traité que lorsque tous ses sous-contenus le sont.
-4. pourcentageDuVolumeHoraire est la part des heures faites (fiches signées), pourcentageContenusTraites la part des contenus notionnels traités. Un cours n'est en retard que si pointsDeRetard est supérieur à 0. Pour dire s'il sera fini à temps, reprends la phrase "prediction" fournie.
+4. pourcentageDuVolumeHoraire est la part des heures faites (fiches signées), pourcentageContenusTraites la part des contenus notionnels traités. Un cours n'est en retard que si enRetard vaut true. Ne parle jamais de « points de retard » ni d'écart en points : pour expliquer un retard, compare seulement la part des heures faites et la part des contenus traités. Pour dire s'il sera fini à temps, reprends la phrase "prediction" fournie.
 5. La conversation précédente (historique) sert à comprendre les questions de suite (« et en L2 ? », « pourquoi ? ») ; les chiffres viennent toujours des données actuelles.
 6. Termine, si c'est utile, par un point d'attention concret pour la division : séances sans fiche, fiches en attente ou contestées, cours qui ne sera pas fini à temps.
 7. Écris en français simple, en phrases courtes, huit phrases au plus. Pas de titre, pas de liste, pas de tiret, pas de mise en forme.
@@ -349,7 +347,7 @@ export function donneesPourModele(
     classe: l.classe.nom,
     pourcentageDuVolumeHoraire: l.taux,
     pourcentageContenusTraites: l.tauxContenus,
-    pointsDeRetard: retard(l),
+    enRetard: retard(l) > 0,
     heuresSignees: l.heuresSignees,
     heuresFaites: l.heuresEffectuees,
     heuresPrevuesAuProgramme: l.ue.volumeHoraire,
@@ -388,7 +386,7 @@ export function donneesPourModele(
 const nombre = (s: string) => Number(s.replace(",", "."));
 
 /**
- * Garde-fou : la réponse doit avoir la forme demandée, et tout pourcentage, nombre d'heures ou de points qu'elle
+ * Garde-fou : la réponse doit avoir la forme demandée, et tout pourcentage ou nombre d'heures qu'elle
  * cite doit figurer dans les données envoyées. Sinon `null`, et l'application répond seule.
  */
 export function validerReponseModele(brut: unknown, donnees: string): string[] | null {
@@ -398,9 +396,12 @@ export function validerReponseModele(brut: unknown, donnees: string): string[] |
   if (!paragraphes.every((p) => typeof p === "string" && p.trim().length > 0 && p.length <= 700)) return null;
   const propres = (paragraphes as string[]).map((p) => p.replace(/[*#`]/g, "").replace(/\s[—–]\s/g, ", ").trim());
 
+  // Le retard ne s'exprime jamais en points : une réponse qui en parle est écartée.
+  if (propres.some((p) => /\bpoints?\b/i.test(p))) return null;
+
   const connus = new Set((donnees.match(/\d+(?:[.,]\d+)?/g) ?? []).map(nombre));
   for (const p of propres) {
-    for (const m of p.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:%|h\b|heures?\b|points?\b)/g)) {
+    for (const m of p.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:%|h\b|heures?\b)/g)) {
       if (!connus.has(nombre(m[1]))) return null;
     }
   }

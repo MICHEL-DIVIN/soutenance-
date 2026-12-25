@@ -93,7 +93,7 @@ describe("repondre", () => {
 
   it("liste les cours en retard, du plus en retard au moins en retard", () => {
     const r = repondre("Quels cours sont en retard ?", LIGNES, true);
-    expect(r.paragraphes).toEqual(["1 cours a du retard, du plus en retard au moins en retard :", "Systèmes d'exploitation en L3 Génie Logiciel : 80 %, 40 points de retard."]);
+    expect(r.paragraphes).toEqual(["1 cours a du retard, du plus en retard au moins en retard :", "Systèmes d'exploitation en L3 Génie Logiciel : 80 % des heures faites, 40 % des contenus traités, en retard."]);
   });
 
   it("explique ce qu'il sait faire quand la question ne désigne rien", () => {

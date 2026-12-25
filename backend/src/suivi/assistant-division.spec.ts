@@ -68,4 +68,11 @@ describe("assistant de la division : données transmises", () => {
     expect(validerReponseModele({ paragraphes: ["La L2 Réseaux & Télécoms a fait 63 % de son volume horaire."] }, donnees)).not.toBeNull();
     expect(validerReponseModele({ paragraphes: ["La L2 a fait 71 % de son volume horaire."] }, donnees)).toBeNull();
   });
+
+  it("écarte une réponse qui parle de points de retard", () => {
+    const donnees = donneesPourModele("Quels cours sont en retard ?", LIGNES, null, null, { historique: [] });
+    expect(JSON.parse(donnees).cours[1].enRetard).toBe(true);
+    expect(validerReponseModele({ paragraphes: ["Systèmes d'exploitation en L3 a 40 points de retard."] }, donnees)).toBeNull();
+    expect(validerReponseModele({ paragraphes: ["Systèmes d'exploitation en L3 est en retard : 80 % des heures faites, 40 % des contenus traités."] }, donnees)).not.toBeNull();
+  });
 });

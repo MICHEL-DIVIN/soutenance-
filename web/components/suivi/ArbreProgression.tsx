@@ -67,7 +67,7 @@ export function ResumeProgression({ progression }: { progression: ProgressionUE 
       {/* CU23, alternative 3 : le retard du programme est signalé, sans action automatique. */}
       {retard > 0 && (
         <p className="-mt-1 text-xs font-medium text-warning">
-          Programme en retard de {retard} points : {progression.taux} % des heures sont faites pour {progression.tauxContenus} % des contenus notionnels traités.
+          Programme en retard : {progression.taux} % des heures sont faites pour {progression.tauxContenus} % des contenus notionnels traités.
         </p>
       )}
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">

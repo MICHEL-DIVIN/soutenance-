@@ -70,7 +70,7 @@ function BlocClasse({ groupe, retardDe, onOuvrir }: { groupe: GroupeClasse; reta
           <span className="tabular w-10 text-right font-semibold text-ink">{taux}%</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {pastille(enRetard, enRetard > 1 ? "ECUE en retard" : "ECUE en retard", "bg-warning-soft text-warning")}
+          {pastille(enRetard, "ECUE en retard", "bg-warning-soft text-warning")}
           {pastille(sansFiche, sansFiche > 1 ? "séances sans fiche" : "séance sans fiche", "bg-danger-soft text-danger")}
           {pastille(enAttente, enAttente > 1 ? "fiches en attente" : "fiche en attente", "bg-warning-soft text-warning")}
           {pastille(contestees, contestees > 1 ? "contestées" : "contestée", "bg-danger-soft text-danger")}
@@ -106,7 +106,7 @@ function BlocClasse({ groupe, retardDe, onOuvrir }: { groupe: GroupeClasse; reta
                     {/* CU22, alternative : le retard est signalé, sans qu'aucune action n'en découle. */}
                     {retardDe(l) > 0 && (
                       <p className="mt-1 text-xs font-medium text-warning">
-                        Programme en retard de {retardDe(l)} points : {l.tauxContenus} % des contenus traités
+                        Programme en retard : {l.taux} % des heures faites, {l.tauxContenus} % des contenus traités
                       </p>
                     )}
                   </td>
