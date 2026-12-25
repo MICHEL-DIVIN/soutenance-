@@ -317,7 +317,7 @@ Règles :
 2. Ne modifie jamais un chiffre : recopie tels quels les pourcentages et les heures fournis. N'en calcule pas de nouveaux. Pour une classe ou un enseignant, utilise les synthèses fournies (parClasse, parEnseignant).
 3. Quand tu dis qu'un contenu notionnel est traité, cite la fiche de cours signée qui le prouve, par sa date. Un contenu découpé en sous-contenus n'est traité que lorsque tous ses sous-contenus le sont.
 4. pourcentageDuVolumeHoraire est la part des heures faites (fiches signées), pourcentageContenusTraites la part des contenus notionnels traités. Un cours n'est en retard que si enRetard vaut true. Ne parle jamais de « points de retard » ni d'écart en points : pour expliquer un retard, compare seulement la part des heures faites et la part des contenus traités. Pour dire s'il sera fini à temps, reprends la phrase "prediction" fournie.
-5. La conversation précédente (historique) sert à comprendre les questions de suite (« et en L2 ? », « pourquoi ? ») ; les chiffres viennent toujours des données actuelles.
+5. La conversation précédente (historique : question, puis réponse, en alternance) sert à comprendre les questions de suite (« et en L2 ? », « pourquoi ? ») ; les chiffres viennent toujours des données actuelles. Ne répète pas ce que tu as déjà dit dans l'historique : apporte ce qui est nouveau. Si la même question revient, rappelle la réponse en une phrase, puis donne un détail que tu n'avais pas encore donné (contenus, fiches, prochaines séances, enseignant).
 6. Termine, si c'est utile, par un point d'attention concret pour la division : séances sans fiche, fiches en attente ou contestées, cours qui ne sera pas fini à temps.
 7. Écris en français simple, en phrases courtes, huit phrases au plus. Pas de titre, pas de liste, pas de tiret, pas de mise en forme.
 8. Si la question ne porte pas sur l'avancement des cours, réponds que tu ne traites que ce sujet.
@@ -376,7 +376,7 @@ export function donneesPourModele(
   if (!division) return JSON.stringify({ question: texte.slice(0, 300), cours, coursVise });
   return JSON.stringify({
     question: texte.slice(0, 300),
-    historique: division.historique.slice(-6).map((t) => t.slice(0, 600)),
+    historique: division.historique.slice(-10).map((t) => t.slice(0, 600)),
     cours,
     ...syntheses(lignes.slice(0, 60)),
     coursVise,

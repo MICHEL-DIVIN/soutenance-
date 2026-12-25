@@ -11,7 +11,7 @@ export class QuestionAssistantDto {
    * Seule la division des affaires pédagogiques en tient compte. */
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(6)
+  @ArrayMaxSize(10)
   @IsString({ each: true })
   @MaxLength(1500, { each: true })
   historique?: string[];

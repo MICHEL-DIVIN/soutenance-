@@ -675,6 +675,10 @@ export class SuiviService {
       const suite = cibleAvecContexte(question, historique.filter((_, i) => i % 2 === 0), completes);
       if (suite) calcul = { paragraphes: decrire(suite, true), suggestions: calcul.suggestions };
     }
+    // Une question déjà posée dans la conversation n'est plus proposée en suggestion.
+    const cleQuestion = (t: string) => t.trim().toLocaleLowerCase("fr").replace(/\s+/g, " ");
+    const dejaPosees = new Set([question, ...historique.filter((_, i) => i % 2 === 0)].map(cleQuestion));
+    calcul = { ...calcul, suggestions: calcul.suggestions.filter((q) => !dejaPosees.has(cleQuestion(q))) };
     if (!this.modele.disponible || completes.length === 0) return { ...calcul, source: "calcul" };
 
     // Division des affaires pédagogiques : réponses plus complètes (synthèses par classe et par enseignant, séances

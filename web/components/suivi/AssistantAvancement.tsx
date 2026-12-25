@@ -36,7 +36,7 @@ export function AssistantAvancement() {
       // Les derniers échanges accompagnent la question : « et en L2 ? » se comprend grâce à la question d'avant.
       // Fil envoyé en paires (question, réponse) qui commencent toujours par une question : l'accueil est écarté.
       const echanges = messages.slice(Math.max(0, messages.findIndex((m) => m.auteur === "vous")));
-      const fil = echanges[0]?.auteur === "vous" ? echanges.slice(-6) : [];
+      const fil = echanges[0]?.auteur === "vous" ? echanges.slice(-10) : [];
       const historique = (fil[0]?.auteur === "vous" ? fil : fil.slice(1)).map((m) => m.paragraphes.join(" ").slice(0, 1500));
       const r = await api<Reponse>("assistant/avancement", { methode: "POST", corps: { question: texte, ...(historique.length && { historique }) } });
       ajouter({ auteur: "assistant", paragraphes: r.paragraphes, suggestions: r.suggestions });
@@ -75,6 +75,10 @@ export function AssistantAvancement() {
   };
 
   const derniere = [...messages].reverse().find((m) => m.auteur === "assistant");
+  // Une question déjà posée dans la conversation n'est plus proposée.
+  const cle = (t: string) => t.trim().toLocaleLowerCase("fr").replace(/\s+/g, " ");
+  const dejaPosees = new Set(messages.filter((m) => m.auteur === "vous").map((m) => cle(m.paragraphes[0] ?? "")));
+  const suggestionsNeuves = (derniere?.suggestions ?? []).filter((s) => !dejaPosees.has(cle(s)));
 
   return (
     <>
@@ -119,9 +123,9 @@ export function AssistantAvancement() {
                       </p>
                     ))}
                   </div>
-                  {m === derniere && m.suggestions && m.suggestions.length > 0 && (
+                  {m === derniere && suggestionsNeuves.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-2">
-                      {m.suggestions.map((s) => (
+                      {suggestionsNeuves.map((s) => (
                         <button key={s} type="button" disabled={attente} onClick={() => void interroger(s)} className="rounded-full border border-accent/25 bg-surface px-3.5 py-1.5 text-left text-xs font-medium text-accent transition hover:bg-accent-soft/60 disabled:opacity-50">
                           {s}
                         </button>
