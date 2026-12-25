@@ -32,8 +32,22 @@ const jours = (du: string, au: string) => Math.round((parseDate(au).getTime() - 
 function blocsDeType(semestres: SemestreDate[], type: "impair" | "pair") {
   const groupes = new Map<string, SemestreDate[]>();
   for (const s of semestres.filter((x) => x.type === type)) groupes.set(`${s.dateDebut}|${s.dateFin}`, [...(groupes.get(`${s.dateDebut}|${s.dateFin}`) ?? []), s]);
-  return [...groupes.values()].map((liste) => ({ id: liste[0].id, libelle: [...new Set(liste.map((s) => s.libelle))].join(" · "), dateDebut: liste[0].dateDebut, dateFin: liste[0].dateFin }));
+  const blocs = [...groupes.values()]
+    .map((liste) => ({ id: liste[0].id, libelle: [...new Set(liste.map((s) => s.libelle))].join(" · "), dateDebut: liste[0].dateDebut, dateFin: liste[0].dateFin }))
+    .sort((a, b) => a.dateDebut.localeCompare(b.dateDebut) || a.dateFin.localeCompare(b.dateFin));
+  // Des blocs aux dates différentes peuvent se chevaucher : chacun prend la première sous-ligne libre à sa date de
+  // début, pour que les barres et leurs libellés ne se recouvrent jamais.
+  const finsDesSousLignes: string[] = [];
+  return blocs.map((b) => {
+    let sousLigne = finsDesSousLignes.findIndex((fin) => fin < b.dateDebut);
+    if (sousLigne === -1) sousLigne = finsDesSousLignes.length;
+    finsDesSousLignes[sousLigne] = b.dateFin;
+    return { ...b, sousLigne };
+  });
 }
+
+/** Hauteur d'une sous-ligne de la frise, en pixels. */
+const HAUTEUR_SOUS_LIGNE = 26;
 
 /** Frise de l'année : une ligne pour les semestres impairs, une pour les pairs, et le repère d'aujourd'hui. */
 function FriseAnnee({ annee, semestres, aujourdhui }: { annee: AnneeAcademique; semestres: SemestreDate[]; aujourdhui: string }) {
@@ -68,16 +82,19 @@ function FriseAnnee({ annee, semestres, aujourdhui }: { annee: AnneeAcademique; 
           ))}
         </div>
         <div className="flex flex-col gap-2">
-          {types.map((type) => (
+          {types.map((type) => {
+            const blocs = blocsDeType(semestres, type);
+            const nbSousLignes = Math.max(1, ...blocs.map((b) => b.sousLigne + 1));
+            return (
             <div key={type} className="flex items-center gap-3">
               <span className="w-21 shrink-0 text-xs font-medium text-ink-muted">{type === "impair" ? "Impairs" : "Pairs"}</span>
-              <div className={`${ligne} flex-1`}>
-                {blocsDeType(semestres, type).map((s) => (
+              <div className={`${ligne} flex-1`} style={{ height: nbSousLignes * HAUTEUR_SOUS_LIGNE + 6 }}>
+                {blocs.map((s) => (
                     <div
                       key={s.id}
                       title={`${s.libelle} · ${formatDateCourte(s.dateDebut)} → ${formatDateCourte(s.dateFin)}`}
-                      className="absolute inset-y-1 flex items-center overflow-hidden rounded-md border border-accent/30 bg-accent/10 px-2 text-[11px] font-semibold text-accent"
-                      style={position(s.dateDebut, s.dateFin)}
+                      className="absolute flex items-center overflow-hidden rounded-md border border-accent/30 bg-accent/10 px-2 text-[11px] font-semibold text-accent"
+                      style={{ ...position(s.dateDebut, s.dateFin), top: 3 + s.sousLigne * HAUTEUR_SOUS_LIGNE, height: HAUTEUR_SOUS_LIGNE - 4 }}
                     >
                       <span className="truncate">{s.libelle}</span>
                     </div>
@@ -85,7 +102,8 @@ function FriseAnnee({ annee, semestres, aujourdhui }: { annee: AnneeAcademique; 
                 {dansAnnee && <span className="absolute inset-y-0 w-0.5 bg-danger" style={{ left: position(aujourdhui, aujourdhui).left }} title="Aujourd'hui" />}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
         <div className="ml-24 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-muted">
           {dansAnnee && (
