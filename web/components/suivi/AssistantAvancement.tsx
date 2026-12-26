@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Loader2, SendHorizontal, Sparkles, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useSidebar } from "@/components/layout/SidebarContext";
 import { Bouton } from "@/components/ui/Kit";
 import { api, messageErreur } from "@/lib/client/api";
 
@@ -18,7 +20,7 @@ export function demanderAssistant(question: string) {
 }
 
 /** Petit bouton « assistant » à placer sur une classe ou un ECUE : il ouvre le panneau avec la question donnée. */
-export function BoutonAssistant({ question, libelle = "Demander à l'assistant", compact = false }: { question: string; libelle?: string; compact?: boolean }) {
+export function BoutonAssistant({ question, libelle = "Demander à l'assistant", compact = false, avant }: { question: string; libelle?: string; compact?: boolean; /** Appelé avant d'ouvrir le panneau (fermer la fenêtre qui porte le bouton). */ avant?: () => void }) {
   return (
     <button
       type="button"
@@ -26,6 +28,7 @@ export function BoutonAssistant({ question, libelle = "Demander à l'assistant",
       aria-label={`${libelle} : ${question}`}
       onClick={(e) => {
         e.stopPropagation();
+        avant?.();
         demanderAssistant(question);
       }}
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/25 bg-surface text-xs font-medium text-accent transition hover:bg-accent-soft/60 ${compact ? "h-7 w-7 justify-center" : "h-8 px-3"}`}
@@ -43,6 +46,14 @@ export function BoutonAssistant({ question, libelle = "Demander à l'assistant",
  */
 export function AssistantAvancement() {
   const [ouvert, setOuvert] = useState(false);
+  const { reserverPanneau } = useSidebar();
+
+  // Grand écran : la page se resserre à gauche du panneau ; elle reprend sa place à la fermeture ou en quittant la page.
+  useEffect(() => {
+    if (!ouvert) return;
+    reserverPanneau(true);
+    return () => reserverPanneau(false);
+  }, [ouvert, reserverPanneau]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [saisie, setSaisie] = useState("");
   const [attente, setAttente] = useState(false);
@@ -136,13 +147,17 @@ export function AssistantAvancement() {
       <Bouton icone={<Sparkles size={15} />} onClick={basculer} aria-expanded={ouvert}>
         Assistant
       </Bouton>
-      {ouvert && (
+      {/* Rendu dans <body> : dans la page, l'animation d'entrée (transform) calerait le panneau sur la page et non
+          sur l'écran, avec le haut caché sous l'en-tête. */}
+      {ouvert && createPortal(
+        <>
+        <div className="modal-backdrop-enter fixed inset-0 z-[54] hidden bg-accent/25 backdrop-blur-[3px] sm:block xl:hidden print:hidden" onClick={() => setOuvert(false)} />
         <section
           role="dialog"
           aria-label="Assistant d'avancement"
-          // Téléphone : plein écran (hauteur dynamique, zones sûres). Tablette et ordinateur : colonne à droite, sur
-          // toute la hauteur, qui laisse la page lisible à gauche.
-          className="fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-2xl sm:inset-auto sm:bottom-4 sm:right-4 sm:top-4 sm:h-auto sm:w-[420px] sm:rounded-3xl sm:border sm:border-border sm:pb-0 sm:pt-0 lg:w-[460px] print:hidden"
+          // Téléphone : plein écran (hauteur dynamique, zones sûres). Tablette : volet à droite sur un voile. Grand
+          // écran : colonne à droite, à côté de la page qui se resserre (largeurs liées à AppShellBody).
+          className="fixed inset-0 z-[55] flex h-[100dvh] flex-col overflow-hidden bg-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-2xl sm:inset-auto sm:bottom-4 sm:right-4 sm:top-4 sm:h-auto sm:w-[420px] sm:rounded-3xl sm:border sm:border-border sm:pb-0 sm:pt-0 xl:w-[380px] xl:shadow-lg 2xl:w-[440px] print:hidden"
         >
           <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
             <div className="flex items-center gap-3">
@@ -210,6 +225,8 @@ export function AssistantAvancement() {
             </button>
           </form>
         </section>
+        </>,
+        document.body,
       )}
     </>
   );

@@ -11,6 +11,7 @@ import { HomeHeader } from "@/components/HomeHeader";
 import { AttendanceList, libelleStatut } from "@/components/AttendanceRow";
 import { SubjectGrid, type UERate } from "@/components/SubjectGrid";
 import { EmptyState } from "@/components/EmptyState";
+import { Segments } from "@/components/Segments";
 import { SearchBar } from "@/components/SearchBar";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SqueletteGrille, SqueletteLignes } from "@/components/Squelette";
@@ -18,7 +19,7 @@ import { Carte } from "@/components/Ui";
 import { useApi } from "@/lib/api";
 import { useAvatar } from "@/lib/avatar";
 import { dateHeure, dateISO, formatCourt, libelleRelatif, nomJour } from "@/lib/dates";
-import { libelleSemestre, semestreCourantDeClasse } from "@/lib/lmd";
+import { libelleSemestre, semestreCourantDeClasse, semestresDeClasse } from "@/lib/lmd";
 import { useSession } from "@/lib/session";
 import type { Notification, PresenceEtudiantVue, Referentiel, SeanceVue } from "@/lib/types";
 import { colors } from "@/theme/colors";
@@ -47,6 +48,8 @@ export default function AccueilEtudiant() {
   const [scrolled, setScrolled] = useState(false);
   const [rafraichissement, setRafraichissement] = useState(false);
   const [query, setQuery] = useState("");
+  // Semestre choisi dans « Mes matières » ; sans choix, le semestre en cours.
+  const [semestreChoisi, setSemestreChoisi] = useState<string | null>(null);
   const [heroIndex, setHeroIndex] = useState(0);
 
   const { donnees: seances, erreur, nature, recharger: rechargerSeances } = useApi<SeanceVue[]>(`seances?du=${aujourdhui}&au=${aujourdhui}`, 20_000);
@@ -64,7 +67,10 @@ export default function AccueilEtudiant() {
   const semestreActuel = referentiel ? semestreCourantDeClasse(referentiel, profil?.classeId) : null;
   const semestreLibelle = semestreActuel ? libelleSemestre(semestreActuel) : "ce semestre";
 
-  // "Mes matières" et "Dernières séances" ne portent que sur le semestre en cours ;
+  const semestres = referentiel ? semestresDeClasse(referentiel, profil?.classeId) : [];
+  const semestreMatieres = semestres.find((s) => s.id === semestreChoisi) ?? semestreActuel;
+
+  // La carte d'assiduité et « Dernières séances » portent sur le semestre en cours, « Mes matières » sur le semestre choisi ;
   // la recherche, elle, porte sur tout l'historique (comme sur l'ancien accueil).
   const presencesPeriode = useMemo(
     () => (semestreActuel ? (presences ?? []).filter((p) => p.seance.date >= semestreActuel.dateDebut && p.seance.date <= semestreActuel.dateFin) : presences ?? []),
@@ -73,7 +79,11 @@ export default function AccueilEtudiant() {
 
   const subjectRates: UERate[] = useMemo(() => {
     const parUE = new Map<string, { ue: { code: string; nom: string }; presents: number; total: number }>();
-    for (const p of presencesPeriode) {
+    // Toutes les matières du semestre, même sans séance (taux « - ») : l'ECUE se déroule dans le semestre de son UE (RG3).
+    const unites = new Set((referentiel?.unites ?? []).filter((u) => u.semestreId === semestreMatieres?.semestreId).map((u) => u.id));
+    for (const e of referentiel?.ues ?? []) if (unites.has(e.uniteId)) parUE.set(e.code, { ue: { code: e.code, nom: e.nom }, presents: 0, total: 0 });
+    const duSemestre = (presences ?? []).filter((p) => !semestreMatieres || (p.seance.date >= semestreMatieres.dateDebut && p.seance.date <= semestreMatieres.dateFin));
+    for (const p of duSemestre) {
       const cle = p.seance.ue.code;
       const cur = parUE.get(cle) ?? { ue: p.seance.ue, presents: 0, total: 0 };
       cur.total++;
@@ -81,7 +91,7 @@ export default function AccueilEtudiant() {
       parUE.set(cle, cur);
     }
     return [...parUE.values()].map((v) => ({ ue: v.ue, rate: v.total ? Math.round((v.presents / v.total) * 100) : null }));
-  }, [presencesPeriode]);
+  }, [presences, referentiel, semestreMatieres]);
 
   const total = presencesPeriode.length;
   const presents = presencesPeriode.filter((p) => p.statut === "present").length;
@@ -229,12 +239,25 @@ export default function AccueilEtudiant() {
 
             <Apparition delai={PAS_CASCADE * 4} style={styles.section}>
               <SectionHeader title="Mes matières" onAction={subjectRates.length > 0 ? () => router.push("/(etudiant)/presences") : undefined} />
+              {semestres.length > 1 && semestreMatieres && (
+                <View style={styles.semestres}>
+                  <Segments
+                    options={semestres.map((s) => ({ value: s.id, label: s.dateDebut <= aujourdhui && aujourdhui <= s.dateFin ? `${libelleSemestre(s)} · en cours` : libelleSemestre(s) }))}
+                    selected={semestreMatieres.id}
+                    onSelect={setSemestreChoisi}
+                  />
+                </View>
+              )}
               {chargementPresences ? (
                 <SqueletteGrille />
               ) : subjectRates.length === 0 ? (
-                <EmptyState icon="book-outline" title="Aucune séance sur ce semestre" />
+                <EmptyState
+                  icon="book-outline"
+                  title={semestreMatieres ? `Aucune matière au ${libelleSemestre(semestreMatieres)}` : "Aucune séance sur ce semestre"}
+                  text={semestreMatieres && semestreMatieres.dateDebut > aujourdhui ? `Ce semestre commence le ${formatCourt(semestreMatieres.dateDebut)}` : undefined}
+                />
               ) : (
-                <SubjectGrid items={subjectRates} onPress={(ue) => router.push({ pathname: "/(etudiant)/presences", params: { ue: ue.code } })} />
+                <SubjectGrid items={subjectRates} legende="Pourcentage : taux de présence du semestre choisi. Touchez une matière pour le détail." onPress={(ue) => router.push({ pathname: "/(etudiant)/presences", params: { ue: ue.code } })} />
               )}
             </Apparition>
 
@@ -281,6 +304,7 @@ const styles = StyleSheet.create({
   container: { paddingHorizontal: SCREEN_PADDING, paddingTop: 4, paddingBottom: 96 },
   hero: { marginTop: 8 },
   section: { marginTop: 24 },
+  semestres: { marginBottom: 14 },
   resultCount: { fontFamily: fontFamily.body, fontSize: 13, color: colors.inkMuted, marginBottom: 10 },
   delegue: { flexDirection: "row", alignItems: "center", gap: 14 },
   delegueIcone: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" },

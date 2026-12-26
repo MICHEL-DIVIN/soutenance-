@@ -679,6 +679,9 @@ export class SuiviService {
     const cleQuestion = (t: string) => t.trim().toLocaleLowerCase("fr").replace(/\s+/g, " ");
     const dejaPosees = new Set([question, ...historique.filter((_, i) => i % 2 === 0)].map(cleQuestion));
     calcul = { ...calcul, suggestions: calcul.suggestions.filter((q) => !dejaPosees.has(cleQuestion(q))) };
+    // Ouverture du panneau (« ? ») : l'assistant se présente avec le texte prévu, sans passer par le modèle, qui
+    // prenait ce signe pour une question hors sujet.
+    if (!/[\p{L}\p{N}]/u.test(question)) return { ...calcul, source: "calcul" };
     if (!this.modele.disponible || completes.length === 0) return { ...calcul, source: "calcul" };
 
     // Division des affaires pédagogiques : réponses plus complètes (synthèses par classe et par enseignant, séances

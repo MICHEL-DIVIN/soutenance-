@@ -102,6 +102,11 @@ describe("repondre", () => {
     expect(r.suggestions[0]).toBe("Quels cours sont en retard ?");
   });
 
+  it("se présente à l'ouverture du panneau (« ? »), même avec un seul cours", () => {
+    const lignes = LIGNES.slice(0, 1);
+    expect(repondre("?", lignes, false).paragraphes[0]).toContain("Je réponds aux questions sur l'avancement des cours");
+  });
+
   it("le dit quand il n'y a aucun cours à analyser", () => {
     expect(repondre("Où en est Réseaux ?", [], false).paragraphes[0]).toContain("Aucun cours n'est encore planifié");
   });

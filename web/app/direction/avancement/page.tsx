@@ -82,22 +82,22 @@ function BlocClasse({ groupe, retardDe, onOuvrir }: { groupe: GroupeClasse; reta
       </div>
       {ouvert && (
         <div className="overflow-x-auto border-t border-line">
-          <table className="data-table table-cartes w-full min-w-[980px] text-sm">
+          <table className="data-table table-cartes w-full min-w-[680px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
-                <th className="px-5 py-3 font-medium">ECUE</th>
-                <th className="px-3 py-3 font-medium">Avancement</th>
-                <th className="px-3 py-3 text-right font-medium">Heures</th>
-                <th className="px-3 py-3 text-right font-medium">Contenus non traités</th>
-                <th className="px-3 py-3 text-right font-medium">Séances sans fiche</th>
-                <th className="px-3 py-3 text-right font-medium">Fiches en attente</th>
-                <th className="px-5 py-3 text-right font-medium">Contestées</th>
+                <th className="px-3 py-3 lg:px-5 font-medium">ECUE</th>
+                <th className="px-2 py-3 font-medium">Avancement</th>
+                <th className="px-2 py-3 text-right font-medium">Heures</th>
+                <th className="px-2 py-3 text-right font-medium">Contenus non traités</th>
+                <th className="px-2 py-3 text-right font-medium">Séances sans fiche</th>
+                <th className="px-2 py-3 text-right font-medium">Fiches en attente</th>
+                <th className="px-3 py-3 lg:px-5 text-right font-medium">Contestées</th>
               </tr>
             </thead>
             <tbody>
               {groupe.lignes.map((l) => (
                 <tr key={`${l.classe.id}-${l.ue.id}`} onClick={() => onOuvrir(l)} className="cursor-pointer border-b border-line last:border-0">
-                  <td className="px-5 py-3">
+                  <td className="px-3 py-3 lg:px-5 sm:min-w-[185px]">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-medium text-ink">{l.ue.nom}</p>
@@ -106,7 +106,7 @@ function BlocClasse({ groupe, retardDe, onOuvrir }: { groupe: GroupeClasse; reta
                       <BoutonAssistant compact question={`Où en est ${l.ue.nom} en ${l.classe.nom} ?`} />
                     </div>
                   </td>
-                  <td data-label="Avancement" className="cellule-bloc w-52 px-3 py-3">
+                  <td data-label="Avancement" className="cellule-bloc w-44 px-2 py-3">
                     <div className="flex items-center gap-2">
                       <BarreProgression valeur={l.taux} ton={retardDe(l) ? "warning" : "accent"} />
                       <span className="tabular w-10 text-right font-semibold text-ink">{l.taux}%</span>
@@ -118,15 +118,15 @@ function BlocClasse({ groupe, retardDe, onOuvrir }: { groupe: GroupeClasse; reta
                       </p>
                     )}
                   </td>
-                  <td data-label="Heures" className="tabular px-3 py-3 text-right text-ink">
+                  <td data-label="Heures" className="tabular whitespace-nowrap px-2 py-3 text-right text-ink">
                     {l.heuresSignees} / {l.ue.volumeHoraire} h
                   </td>
-                  <td data-label="Contenus non traités" className="tabular px-3 py-3 text-right text-ink">
+                  <td data-label="Contenus non traités" className="tabular whitespace-nowrap px-2 py-3 text-right text-ink">
                     {l.contenusNonTraites} / {l.contenusTotal}
                   </td>
-                  <td data-label="Séances sans fiche" className={`tabular px-3 py-3 text-right ${l.seancesNonDocumentees ? "font-semibold text-danger" : "text-ink-muted"}`}>{l.seancesNonDocumentees}</td>
-                  <td data-label="Fiches en attente" className={`tabular px-3 py-3 text-right ${l.fichesEnAttente ? "font-semibold text-warning" : "text-ink-muted"}`}>{l.fichesEnAttente}</td>
-                  <td data-label="Contestées" className={`tabular px-5 py-3 text-right ${l.fichesContestees ? "font-semibold text-danger" : "text-ink-muted"}`}>{l.fichesContestees}</td>
+                  <td data-label="Séances sans fiche" className={`tabular px-2 py-3 text-right ${l.seancesNonDocumentees ? "font-semibold text-danger" : "text-ink-muted"}`}>{l.seancesNonDocumentees}</td>
+                  <td data-label="Fiches en attente" className={`tabular px-2 py-3 text-right ${l.fichesEnAttente ? "font-semibold text-warning" : "text-ink-muted"}`}>{l.fichesEnAttente}</td>
+                  <td data-label="Contestées" className={`tabular px-3 py-3 lg:px-5 text-right ${l.fichesContestees ? "font-semibold text-danger" : "text-ink-muted"}`}>{l.fichesContestees}</td>
                 </tr>
               ))}
             </tbody>
@@ -245,7 +245,7 @@ export default function PageAvancement() {
           <div className="flex flex-col gap-5">
             {ouverte && (
               <div className="flex justify-end">
-                <BoutonAssistant question={`Où en est ${ouverte.ue.nom} en ${ouverte.classe.nom} ?`} />
+                <BoutonAssistant avant={() => setOuverte(null)} question={`Où en est ${ouverte.ue.nom} en ${ouverte.classe.nom} ?`} />
               </div>
             )}
             <ResumeProgression progression={detail.progression} />

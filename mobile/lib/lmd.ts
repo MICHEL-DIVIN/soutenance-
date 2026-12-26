@@ -65,6 +65,12 @@ export function semestreCourantDeClasse(referentiel: RefLmd & Pick<Referentiel, 
   return classe ? semestreCourantDuNiveau(referentiel, classe.niveauId, classe.parcoursId, classe.filiereId) : null;
 }
 
+/** Semestres de l'année courante d'une classe du référentiel (S1 et S2 pour une Licence 1), dans l'ordre. */
+export function semestresDeClasse(referentiel: RefLmd & Pick<Referentiel, "classes">, classeId: string | null | undefined): SemestreAnnee[] {
+  const classe = referentiel.classes.find((c) => c.id === classeId);
+  return classe?.niveauId ? semestresDuNiveau(referentiel, classe.niveauId, classe.parcoursId, classe.filiereId) : [];
+}
+
 /** Pour un enseignant, dont les classes peuvent relever de plusieurs niveaux et parcours : début de la période « ce semestre »
  * pour ses propres statistiques, assez tôt pour ne rater les séances d'aucun niveau. */
 export function debutPeriodeTousNiveaux(referentiel: RefLmd): string | undefined {

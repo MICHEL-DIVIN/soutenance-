@@ -15,6 +15,8 @@ export function rateTone(rate: number | null) {
   return { bg: colors.warningSoft, fg: colors.warningInk, bar: colors.warning };
 }
 
+const COLONNES = 3;
+
 // Grille "Mes matières" / "Mes UE" : 3 colonnes de cartes blanches ; chaque matière a sa couleur (disque, icône et
 // jauge), pour la reconnaître d'un coup d'œil ; son nom, puis son code en petit ; le taux de présence du semestre en
 // pastille (vert, bleu ou orange selon le taux) et en jauge. Une légende sous la grille dit ce que signifie le %.
@@ -55,7 +57,7 @@ export function SubjectGrid({
             </View>
             {/* Android coupe un mot trop long au milieu ("Algorithmiqu/e") :
                 on réduit plutôt la police pour qu'il tienne entier. */}
-            <Text style={styles.label} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} textBreakStrategy="simple">
+            <Text style={styles.label} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.8} textBreakStrategy="simple">
               {ue.nom}
             </Text>
             <Text style={styles.code} numberOfLines={1}>
@@ -67,6 +69,10 @@ export function SubjectGrid({
           </Pressable>
         );
       })}
+      {/* Dernière rangée incomplète : des cases vides gardent les cartes à gauche, au même écart que les autres. */}
+      {Array.from({ length: (COLONNES - (items.length % COLONNES)) % COLONNES }, (_, i) => (
+        <View key={`vide-${i}`} style={styles.vide} />
+      ))}
       {!!legende && <Text style={styles.legende}>{legende}</Text>}
     </View>
   );
@@ -92,6 +98,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     alignItems: "center",
   },
+  vide: { width: "31.5%" },
   pressed: { borderColor: colors.primary, opacity: 0.92, transform: [{ scale: 0.98 }] },
   iconArea: { width: 96, alignItems: "center" },
   circle: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: colors.primarySoft },
@@ -116,9 +123,9 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     paddingHorizontal: 4,
   },
-  code: { fontFamily: fontFamily.body, fontSize: 10.5, color: colors.inkMuted, marginTop: 1 },
+  code: { fontFamily: fontFamily.body, fontSize: 10.5, color: colors.inkMuted, marginTop: 1, marginBottom: 8 },
   legende: { width: "100%", fontFamily: fontFamily.body, fontSize: 11.5, color: colors.inkMuted, marginTop: 2 },
   // Jauge de présence : piste grise, remplissage vert ; vide quand il n'y a pas encore de séance.
-  jauge: { width: "62%", height: 4, borderRadius: 2, backgroundColor: colors.surfaceMuted, marginTop: 8, overflow: "hidden" },
+  jauge: { width: "62%", height: 4, borderRadius: 2, backgroundColor: colors.surfaceMuted, marginTop: "auto", overflow: "hidden" },
   jaugeRemplie: { height: 4, borderRadius: 2, backgroundColor: colors.primary },
 });

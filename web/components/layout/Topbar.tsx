@@ -26,7 +26,7 @@ function dateDuJour() {
 export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSession; roles: Role[] }) {
   // Enseignant qui cumule la Scolarité ou la Direction : les autres espaces du même compte.
   const autresEspaces = roles.filter((r) => r !== role);
-  const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
+  const { isMobileOpen, toggleSidebar, toggleMobileSidebar, panneauOuvert } = useSidebar();
   const { lancer: lancerVisite } = useVisiteGuidee();
   const [notifOpen, setNotifOpen] = useState(false);
   const [ongletNotifs, setOngletNotifs] = useState<"nouvelles" | "archives">("nouvelles");
@@ -201,7 +201,7 @@ export function Topbar({ role, profil, roles }: { role: Role; profil: ProfilSess
             className={`flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2.5 transition-colors ${profileOpen ? "bg-paper" : "hover:bg-paper"}`}
           >
             <Avatar name={nomComplet} />
-            <div className="hidden leading-tight lg:block">
+            <div className={`hidden leading-tight ${panneauOuvert ? "lg:block xl:hidden" : "lg:block"}`}>
               <p className="text-[13px] font-semibold text-ink">{nomComplet}</p>
               <p className="text-[11px] text-ink-muted">{libelleRole}</p>
             </div>
