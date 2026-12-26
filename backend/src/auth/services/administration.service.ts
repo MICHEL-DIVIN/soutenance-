@@ -11,6 +11,7 @@ import { typeDe, type TypeUtilisateur } from "../../identity/profil.js";
 import { SequenceService } from "../../common/services/sequence.service.js";
 import { genererId } from "../../common/util/id-generator.js";
 import { aujourdhui } from "../../common/util/dates.js";
+import { codeDivision, formaterMatriculePersonnel } from "../../dossier/matricule.js";
 import { ConflitException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { deriverRoles, type Role } from "../roles.js";
 import { erreurFormatTelephone, hacherMotDePasse, normaliserTelephone } from "../securite.js";
@@ -81,8 +82,8 @@ export class AdministrationService {
   }
 
   /**
-   * Crée le compte d'un membre de la division de la scolarité ou de la division des affaires pédagogiques. Identifiant `PERS-{n}`
-   * (compteur global) ; mot de passe temporaire envoyé par SMS, à changer à la première connexion. Même règle
+   * Crée le compte d'un membre de la division de la scolarité ou de la division des affaires pédagogiques. Matricule de connexion
+   * « DAP-MB-01-26 » (division, initiales, numéro dans la division, année) ; mot de passe temporaire envoyé par SMS, à changer à la première connexion. Même règle
    * que pour un enseignant : si le SMS ne part pas, la création est annulée.
    */
   async creerPersonnel(donnees: { nom: string; prenom: string; contact: string; fonction: FonctionAdministrative }, auteur: AuteurAction): Promise<{ identifiant: string }> {
@@ -95,8 +96,9 @@ export class AdministrationService {
       if (await manager.getRepository(UtilisateurEntity).exists({ where: { contact } })) {
         throw new ConflitException("Ce numéro de téléphone est déjà associé à un compte.");
       }
-      const n = await this.sequences.prochaineValeur(manager, "personnel_identifiant");
-      const identifiant = `PERS-${String(n).padStart(4, "0")}`;
+      const division = codeDivision(donnees.fonction);
+      const n = await this.sequences.prochaineValeur(manager, `personnel_${division}`);
+      const identifiant = formaterMatriculePersonnel(division, donnees.nom, donnees.prenom, n, Number(aujourdhui().slice(0, 4)));
       await manager.save(
         manager.create(PersonnelAdministratifEntity, {
           id: genererId("usr"),

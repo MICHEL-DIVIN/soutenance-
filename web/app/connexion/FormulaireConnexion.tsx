@@ -11,8 +11,8 @@ import { ROLE_ESPACE, type ProfilSession } from "@/lib/domain";
 
 const MOT_DE_PASSE_DEMO = "Demo2026!";
 const COMPTES_DEMO = [
-  { identifiant: "DIRECTION", role: "Affaires pédagogiques" },
-  { identifiant: "SCOLARITE", role: "Scolarité et examens" },
+  { identifiant: "DAP-DC-01-26", role: "Affaires pédagogiques" },
+  { identifiant: "DSE-SC-01-26", role: "Scolarité et examens" },
   { identifiant: "ENS-0001", role: "Enseignant" },
   { identifiant: "CIRAS-0001", role: "Étudiant" },
   { identifiant: "CIRAS-2026-0002", role: "Délégué" },

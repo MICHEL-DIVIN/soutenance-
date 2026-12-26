@@ -268,8 +268,8 @@ async function main() {
   const ficheRepo = dataSource.getRepository(FicheDeCoursEntity);
 
   // ---- Comptes de démo déjà créés par `npm run seed` - on les récupère plutôt que d'en recréer. ----
-  const direction = await utilisateursRepo.findOneOrFail({ where: { identifiant: "DIRECTION" } });
-  const scolarite = await utilisateursRepo.findOneOrFail({ where: { identifiant: "SCOLARITE" } });
+  const direction = await utilisateursRepo.findOneOrFail({ where: { identifiant: "DAP-DC-01-26" } });
+  const scolarite = await utilisateursRepo.findOneOrFail({ where: { identifiant: "DSE-SC-01-26" } });
   const ens0001 = await enseignantRepo.findOneOrFail({ where: { identifiant: "ENS-0001" } });
   const ciras0001 = await etudiantRepo.findOneOrFail({ where: { identifiant: "CIRAS-0001" } });
   void direction;

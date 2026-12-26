@@ -46,6 +46,38 @@ export function lireMatricule(brut: string): string | null {
   return m ? `${m[1]}-${m[2]}-${m[3]}-${m[4].padStart(2, "0")}-${m[5]}` : null;
 }
 
+/**
+ * Matricule de connexion du personnel des deux divisions, sur le modèle de celui des étudiants : « DAP-MB-01-26 ».
+ * - `DAP` ou `DSE` : division des affaires pédagogiques, ou division de la scolarité et des examens ;
+ * - `MB`  : initiales, première lettre du nom puis du prénom (MBEMBA Bruno → MB) ;
+ * - `01`  : numéro d'ordre dans la division, sur deux chiffres au moins ;
+ * - `26`  : année de création du compte.
+ */
+export const FORMAT_MATRICULE_PERSONNEL = /^(DAP|DSE)-([A-Z]{2})-(\d{2,})-(\d{2})$/;
+
+/** Code de la division dans le matricule du personnel. */
+export function codeDivision(fonction: "Direction" | "Gestionnaire de scolarité"): "DAP" | "DSE" {
+  return fonction === "Direction" ? "DAP" : "DSE";
+}
+
+/** Deux initiales en majuscules sans accent ; « X » remplace une lettre manquante. */
+export function initiales(nom: string, prenom: string): string {
+  const lettre = (t: string) => t.normalize("NFD").replace(/[^A-Za-z]/g, "").charAt(0).toUpperCase() || "X";
+  return `${lettre(nom)}${lettre(prenom)}`;
+}
+
+/** « DAP-MB-01-26 » : voir `FORMAT_MATRICULE_PERSONNEL`. */
+export function formaterMatriculePersonnel(division: "DAP" | "DSE", nom: string, prenom: string, numero: number, annee: number): string {
+  return `${division}-${initiales(nom, prenom)}-${String(numero).padStart(2, "0")}-${String(annee % 100).padStart(2, "0")}`;
+}
+
+/** Matricule du personnel tapé librement (« dap mb 1 26 ») ramené à sa forme enregistrée ; `null` sinon. */
+export function lireMatriculePersonnel(brut: string): string | null {
+  const t = brut.trim().toUpperCase().replace(/[\s._\-‐‑‒–—]+/g, "-").replace(/^-+|-+$/g, "");
+  const m = /^(DAP|DSE)-([A-Z]{2})-(\d{1,})-(\d{2})$/.exec(t);
+  return m ? `${m[1]}-${m[2]}-${m[3].padStart(2, "0")}-${m[4]}` : null;
+}
+
 /** Matricule absent : l'application n'en attribue jamais. */
 export const MESSAGE_MATRICULE_OBLIGATOIRE = "Le matricule de la liste de la Scolarité est obligatoire : l'application n'en attribue pas.";
 
@@ -57,7 +89,7 @@ export function MESSAGE_MATRICULE_ILLISIBLE(brut: string): string {
 /** Identifiant de connexion tel que l'étudiant le tape : un matricule est normalisé (casse, espaces, tirets),
  * tout autre identifiant (ENS-0001, DIRECTION…) est seulement débarrassé de ses espaces de bord. */
 export function normaliserIdentifiant(brut: string): string {
-  return lireMatricule(brut) ?? brut.trim();
+  return lireMatricule(brut) ?? lireMatriculePersonnel(brut) ?? brut.trim();
 }
 
 /** « 24LC » : année d'entrée et code de la classe - jeu de démonstration seulement (voir l'en-tête). */

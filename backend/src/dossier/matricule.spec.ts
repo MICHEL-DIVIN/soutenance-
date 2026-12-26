@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formaterMatricule, lireMatricule, normaliserIdentifiant, prefixeMatricule } from "./matricule.js";
+import { FORMAT_MATRICULE_PERSONNEL, formaterMatricule, formaterMatriculePersonnel, lireMatricule, normaliserIdentifiant, prefixeMatricule } from "./matricule.js";
 
 const rentree2023 = { dateFin: "2024-07-31" };
 const rentree2024 = { dateFin: "2025-07-31" };
@@ -81,5 +81,19 @@ describe("normaliserIdentifiant (connexion)", () => {
     expect(normaliserIdentifiant(" ENS-0001 ")).toBe("ENS-0001");
     expect(normaliserIdentifiant("DIRECTION")).toBe("DIRECTION");
     expect(normaliserIdentifiant("CIRAS-0001")).toBe("CIRAS-0001");
+  });
+});
+
+describe("matricule du personnel", () => {
+  it("division, initiales, numéro et année", () => {
+    expect(formaterMatriculePersonnel("DAP", "Mbemba", "Bruno", 1, 2026)).toBe("DAP-MB-01-26");
+    expect(formaterMatriculePersonnel("DSE", "Évouna", "Ève", 12, 2027)).toBe("DSE-EE-12-27");
+    expect(FORMAT_MATRICULE_PERSONNEL.test("DAP-MB-01-26")).toBe(true);
+  });
+
+  it("se tape librement à la connexion", () => {
+    expect(normaliserIdentifiant(" dap mb 1 26 ")).toBe("DAP-MB-01-26");
+    expect(normaliserIdentifiant("dse–ee–12–27")).toBe("DSE-EE-12-27");
+    expect(lireMatricule("DAP-MB-01-26")).toBeNull();
   });
 });

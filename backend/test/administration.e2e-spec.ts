@@ -117,7 +117,7 @@ describe("Administrateur et expiration des comptes (e2e)", () => {
         .send({ nom: "Mabiala", prenom: "Test", contact: numeroTest(), fonction: "Gestionnaire de scolarité" })
         .expect(201);
       const identifiant = creation.body.identifiant as string;
-      expect(identifiant).toMatch(/^PERS-\d{4}$/);
+      expect(identifiant).toMatch(/^DSE-MT-\d{2,}-\d{2}$/);
       const cree = await utilisateurs.findOneOrFail({ where: { identifiant } });
       idsUtilisateurs.push(cree.id);
 

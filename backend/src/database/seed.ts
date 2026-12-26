@@ -125,9 +125,9 @@ async function main() {
     motDePasseHash,
   }));
 
-  await creerSiAbsent(dataSource.getRepository(PersonnelAdministratifEntity), "DIRECTION", async (): Promise<Partial<PersonnelAdministratifEntity>> => ({
+  await creerSiAbsent(dataSource.getRepository(PersonnelAdministratifEntity), "DAP-DC-01-26", async (): Promise<Partial<PersonnelAdministratifEntity>> => ({
     id: genererId("usr"),
-    identifiant: "DIRECTION",
+    identifiant: "DAP-DC-01-26",
     nom: "Direction",
     prenom: "CIRAS",
     contact: "+242060000101",
@@ -136,9 +136,9 @@ async function main() {
     motDePasseHash,
   }));
 
-  await creerSiAbsent(dataSource.getRepository(PersonnelAdministratifEntity), "SCOLARITE", async (): Promise<Partial<PersonnelAdministratifEntity>> => ({
+  await creerSiAbsent(dataSource.getRepository(PersonnelAdministratifEntity), "DSE-SC-01-26", async (): Promise<Partial<PersonnelAdministratifEntity>> => ({
     id: genererId("usr"),
-    identifiant: "SCOLARITE",
+    identifiant: "DSE-SC-01-26",
     nom: "Scolarité",
     prenom: "CIRAS",
     contact: "+242060000102",
@@ -146,6 +146,11 @@ async function main() {
     statutCompte: "actif",
     motDePasseHash,
   }));
+
+  // les deux comptes ci-dessus portent le numéro 01 de leur division : le prochain compte créé aura 02
+  for (const cle of ["personnel_DAP", "personnel_DSE"]) {
+    await dataSource.query(`INSERT INTO sequences (key, value) VALUES ($1, 1) ON CONFLICT (key) DO UPDATE SET value = GREATEST(sequences.value, 1)`, [cle]);
+  }
 
   await creerSiAbsent(dataSource.getRepository(EnseignantEntity), "ENS-0001", async (): Promise<Partial<EnseignantEntity>> => ({
     id: genererId("usr"),
