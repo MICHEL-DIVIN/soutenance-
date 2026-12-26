@@ -49,13 +49,13 @@ export function FormulaireMotDePasse({ impose = false, cadreAuth = false }: { im
       {impose && <Alerte ton="warning">Vous utilisez un mot de passe temporaire : remplacez-le avant d&apos;accéder à votre espace.</Alerte>}
       {erreur && <Alerte>{erreur}</Alerte>}
       <FormField label={impose ? "Mot de passe temporaire reçu par SMS" : "Mot de passe actuel"}>
-        <input className={champ} type="password" value={actuel} onChange={(e) => setActuel(e.target.value)} autoComplete="current-password" required />
+        <input maxLength={128} className={champ} type="password" value={actuel} onChange={(e) => setActuel(e.target.value)} autoComplete="current-password" required />
       </FormField>
       <FormField label="Nouveau mot de passe (8 caractères, lettres et chiffres)">
-        <input className={champ} type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
+        <input maxLength={128} className={champ} type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
       </FormField>
       <FormField label="Confirmation du nouveau mot de passe">
-        <input className={champ} type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required />
+        <input maxLength={128} className={champ} type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required />
       </FormField>
       <Bouton type="submit" chargement={enCours} icone={<KeyRound size={15} />} className={bouton}>
         Changer le mot de passe

@@ -302,7 +302,7 @@ export default function PageCalendrierAcademique() {
         {editionPeriode?.type === "annee" && (
           <div className="grid gap-4 sm:grid-cols-3">
             <FormField label="Libellé">
-              <input className={inputClasses} value={editionPeriode.valeurs.libelle} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, libelle: e.target.value } })} placeholder="2026-2027" />
+              <input maxLength={30} className={inputClasses} value={editionPeriode.valeurs.libelle} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, libelle: e.target.value } })} placeholder="2026-2027" />
             </FormField>
             <FormField label="Début">
               <input type="date" className={inputClasses} value={editionPeriode.valeurs.dateDebut} onChange={(e) => setEditionPeriode({ ...editionPeriode, valeurs: { ...editionPeriode.valeurs, dateDebut: e.target.value } })} />

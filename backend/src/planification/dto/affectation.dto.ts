@@ -1,4 +1,4 @@
-import { IsBoolean, IsNotEmpty, IsOptional, IsString, Matches } from "class-validator";
+import { IsBoolean, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from "class-validator";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -7,6 +7,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export class TransfertEnseignantDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   remplacantId!: string;
 
   @Matches(DATE, { message: "aPartirDu doit être une date AAAA-MM-JJ." })
@@ -14,22 +15,27 @@ export class TransfertEnseignantDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   semestreAnneeId?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   anneeId?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   ueId?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   classeId?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   classeAnneeId?: string;
 
   @IsOptional()
@@ -41,6 +47,7 @@ export class TransfertEnseignantDto {
 export class RetraitEnseignantDto {
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   remplacantId?: string;
 
   @Matches(DATE, { message: "aPartirDu doit être une date AAAA-MM-JJ." })

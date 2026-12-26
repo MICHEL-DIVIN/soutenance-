@@ -63,7 +63,7 @@ export function FormulaireConnexion({ demonstration }: { demonstration: boolean 
           <FormField label="Identifiant ou matricule" htmlFor="identifiant" labelClassName="text-[13px] font-bold tracking-[-0.01em] text-[#153c70] 2xl:text-[15px]" className="2xl:gap-2">
           <div className="relative">
             <UserRound aria-hidden="true" size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#6682a8]" />
-            <input id="identifiant" className={`${inputClasses} ${champ}`} value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} autoComplete="username" required placeholder="Ex. LIC-INFO1A-AP-01-26" />
+            <input maxLength={128} id="identifiant" className={`${inputClasses} ${champ}`} value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} autoComplete="username" required placeholder="Ex. LIC-INFO1A-AP-01-26" />
           </div>
         </FormField>
         <div>
@@ -75,7 +75,7 @@ export function FormulaireConnexion({ demonstration }: { demonstration: boolean 
           </div>
             <div className="relative">
             <KeyRound aria-hidden="true" size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#6682a8]" />
-            <input id="mot-de-passe" className={`${inputClasses} ${champ} pr-12`} type={visible ? "text" : "password"} value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} autoComplete="current-password" required />
+            <input maxLength={128} id="mot-de-passe" className={`${inputClasses} ${champ} pr-12`} type={visible ? "text" : "password"} value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} autoComplete="current-password" required />
             <button type="button" onClick={() => setVisible((v) => !v)} aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"} className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#6682a8] transition-colors hover:text-[#153c70] focus-visible:outline-2 focus-visible:outline-accent">
               {visible ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>

@@ -56,6 +56,7 @@ export function Input({ label, error, icon, style, onFocus, onBlur, onContentSiz
               setFocused(false);
               onBlur?.(e);
             }}
+            maxLength={secureTextEntry ? 128 : multiline ? 1000 : 120}
             {...rest}
           />
         </View>

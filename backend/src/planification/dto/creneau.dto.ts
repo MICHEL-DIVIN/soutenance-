@@ -1,5 +1,5 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, ValidateIf } from "class-validator";
+import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, ValidateIf, MaxLength } from "class-validator";
 import { JOURS, type Jour } from "../entities/enums.js";
 
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -19,25 +19,30 @@ export class CreerCreneauDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   ueId!: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   enseignantId!: string;
 
   @ValidateIf((o: CreerCreneauDto) => o.classeId === undefined)
   @IsString()
   @IsNotEmpty({ message: "Choisissez la classe de l'année (classeAnneeId), ou la classe et l'année." })
+  @MaxLength(64)
   classeAnneeId?: string;
 
   @ValidateIf((o: CreerCreneauDto) => o.classeAnneeId === undefined)
   @IsString()
   @IsNotEmpty({ message: "Choisissez la classe." })
+  @MaxLength(64)
   classeId?: string;
 
   @IsOptional()
   @IsString()
   @IsNotEmpty({ message: "Choisissez l'année académique de la classe." })
+  @MaxLength(64)
   anneeId?: string;
 }
 

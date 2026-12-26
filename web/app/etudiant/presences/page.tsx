@@ -67,7 +67,7 @@ function ModalJustification({ presence, onFermer, onSoumis }: { presence: Presen
         {erreur && <Alerte>{erreur}</Alerte>}
         {presence?.statutValidationJustificatif === "refuse" && <Alerte ton="warning">Votre précédent justificatif a été refusé : vous pouvez en soumettre un nouveau.</Alerte>}
         <FormField label="Motif">
-          <textarea className={`${inputClasses} min-h-24`} value={motif} onChange={(e) => setMotif(e.target.value)} required />
+          <textarea maxLength={500} className={`${inputClasses} min-h-24`} value={motif} onChange={(e) => setMotif(e.target.value)} required />
         </FormField>
         <FormField label={`Pièces justificatives (jusqu'à ${NB_MAX_PIECES} : PDF, JPEG, PNG ou WebP, 5 Mo chacune)`}>
           {fichiers.length > 0 && (

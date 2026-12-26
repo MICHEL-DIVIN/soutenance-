@@ -62,10 +62,10 @@ export default function PageMotDePasseOublie() {
         {etape === "demande" && (
           <form onSubmit={demander} className="flex flex-col gap-4">
             <FormField label="Identifiant">
-              <input className={`${inputClasses} ${CHAMP_AUTH}`} value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} required autoFocus />
+              <input maxLength={128} className={`${inputClasses} ${CHAMP_AUTH}`} value={identifiant} onChange={(e) => setIdentifiant(e.target.value)} required autoFocus />
             </FormField>
             <FormField label="Numéro de téléphone enregistré sur le compte">
-              <input className={`${inputClasses} ${CHAMP_AUTH}`} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} required />
+              <input maxLength={30} className={`${inputClasses} ${CHAMP_AUTH}`} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} required />
             </FormField>
             <Bouton type="submit" chargement={enCours} icone={<Send size={15} />} className={BOUTON_AUTH}>
               Recevoir un code
@@ -80,10 +80,10 @@ export default function PageMotDePasseOublie() {
               <input className={`${inputClasses} ${CHAMP_AUTH} tabular tracking-[0.3em]`} value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} required />
             </FormField>
             <FormField label="Nouveau mot de passe (8 caractères, lettres et chiffres)">
-              <input className={`${inputClasses} ${CHAMP_AUTH}`} type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
+              <input maxLength={128} className={`${inputClasses} ${CHAMP_AUTH}`} type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
             </FormField>
             <FormField label="Confirmation">
-              <input className={`${inputClasses} ${CHAMP_AUTH}`} type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required />
+              <input maxLength={128} className={`${inputClasses} ${CHAMP_AUTH}`} type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required />
             </FormField>
             <Bouton type="submit" chargement={enCours} icone={<KeyRound size={15} />} className={BOUTON_AUTH}>
               Enregistrer le nouveau mot de passe

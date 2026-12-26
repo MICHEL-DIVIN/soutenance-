@@ -78,7 +78,7 @@ export default function ActivationScreen() {
         <ScreenHeader title="Activer mon compte" subtitle="Ce téléphone deviendra votre appareil de pointage." />
       </View>
       {erreur && <Bandeau texte={erreur} />}
-      <Input label="Matricule reçu à l'inscription" icon="id-card-outline" autoCapitalize="characters" autoCorrect={false} value={matricule} onChangeText={setMatricule} />
+      <Input label="Matricule reçu à l'inscription" maxLength={32} icon="id-card-outline" autoCapitalize="characters" autoCorrect={false} value={matricule} onChangeText={setMatricule} />
       {parCode ? (
         <Input label="Code d'activation remis par la scolarité" icon="keypad-outline" keyboardType="number-pad" maxLength={6} value={code} onChangeText={setCode} />
       ) : (

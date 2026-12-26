@@ -165,7 +165,7 @@ export default function PageFichesASigner() {
 
       <Modal open={contestation !== null} onClose={() => setContestation(null)} title="Contester la fiche" description={contestation ? `${contestation.seance.ue.nom} du ${contestation.seance.date}` : undefined}>
         <FormField label="Ce qui est inexact (transmis au délégué)">
-          <textarea className={`${inputClasses} min-h-28`} value={motif} onChange={(e) => setMotif(e.target.value)} />
+          <textarea maxLength={1000} className={`${inputClasses} min-h-28`} value={motif} onChange={(e) => setMotif(e.target.value)} />
         </FormField>
         <ModalFooter>
           <Bouton variante="secondaire" onClick={() => setContestation(null)}>

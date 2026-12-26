@@ -1,4 +1,4 @@
-import { IsIn, IsNotEmpty, IsOptional, IsString, ValidateIf } from "class-validator";
+import { IsIn, IsNotEmpty, IsOptional, IsString, ValidateIf, MaxLength } from "class-validator";
 import { STATUT_INSCRIPTION, type StatutInscription } from "../entities/enums.js";
 import { EstDate } from "../../common/validation/decorateurs.js";
 
@@ -7,21 +7,25 @@ import { EstDate } from "../../common/validation/decorateurs.js";
 export class CreerInscriptionDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   etudiantId!: string;
 
   @ValidateIf((o: CreerInscriptionDto) => o.classeId === undefined)
   @IsString()
   @IsNotEmpty({ message: "Choisissez la classe de l'année (classeAnneeId), ou la classe et l'année." })
+  @MaxLength(64)
   classeAnneeId?: string;
 
   @ValidateIf((o: CreerInscriptionDto) => o.classeAnneeId === undefined)
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   classeId?: string;
 
   @ValidateIf((o: CreerInscriptionDto) => o.classeAnneeId === undefined)
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   anneeId?: string;
 
   @EstDate()
@@ -38,12 +42,14 @@ export class ModifierInscriptionDto {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   classeAnneeId?: string;
 
   /** Classe du catalogue : sa classe de l'année de l'inscription. */
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   classeId?: string;
 
   @IsOptional()

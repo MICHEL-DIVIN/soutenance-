@@ -99,10 +99,10 @@ function ModalFiche({ seance, onFermer, onSoumise }: { seance: SeanceVue | null;
           )}
         </FormField>
         <FormField label={contenuIds.length ? "Précisions (facultatif)" : "Contenu réellement traité"}>
-          <textarea className={`${inputClasses} min-h-24`} value={contenu} onChange={(e) => setContenu(e.target.value)} placeholder="Exercices, travaux demandés, notions abordées hors programme…" />
+          <textarea maxLength={4000} className={`${inputClasses} min-h-24`} value={contenu} onChange={(e) => setContenu(e.target.value)} placeholder="Exercices, travaux demandés, notions abordées hors programme…" />
         </FormField>
         <FormField label="Remarques (facultatif)">
-          <input className={inputClasses} value={remarques} onChange={(e) => setRemarques(e.target.value)} placeholder="Ex. vidéoprojecteur en panne" />
+          <input maxLength={1000} className={inputClasses} value={remarques} onChange={(e) => setRemarques(e.target.value)} placeholder="Ex. vidéoprojecteur en panne" />
         </FormField>
       </div>
       <ModalFooter>

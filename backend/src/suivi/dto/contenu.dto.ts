@@ -18,6 +18,7 @@ export class CreerContenuDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(300)
   objectifPedagogique!: string;
 
   @IsInt()

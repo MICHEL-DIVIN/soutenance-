@@ -1,4 +1,4 @@
-import { IsIn, IsNotEmpty, IsString, ValidateIf } from "class-validator";
+import { IsIn, IsNotEmpty, IsString, ValidateIf, MaxLength } from "class-validator";
 import { ROLE_BUREAU, type RoleBureau } from "../entities/bureau-de-classe.entity.js";
 import { EstDate } from "../../common/validation/decorateurs.js";
 
@@ -9,11 +9,13 @@ export class CreerElectionDto {
   @ValidateIf((o: CreerElectionDto) => o.inscriptionId === undefined)
   @IsString()
   @IsNotEmpty({ message: "Choisissez l'étudiant élu." })
+  @MaxLength(64)
   etudiantId?: string;
 
   @ValidateIf((o: CreerElectionDto) => o.etudiantId === undefined)
   @IsString()
   @IsNotEmpty({ message: "Choisissez l'étudiant élu." })
+  @MaxLength(64)
   inscriptionId?: string;
 
   @IsIn(ROLE_BUREAU)

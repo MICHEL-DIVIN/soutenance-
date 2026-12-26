@@ -6,14 +6,17 @@ import { IsArray, IsOptional, IsString, MaxLength } from "class-validator";
  */
 export class SoumettreFicheDto {
   @IsString()
+  @MaxLength(4000)
   contenuTraite!: string;
 
   @IsString()
+  @MaxLength(1000)
   remarques!: string;
 
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
+  @MaxLength(64, { each: true })
   contenuIds?: string[];
 }
 

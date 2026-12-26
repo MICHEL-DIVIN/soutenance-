@@ -321,10 +321,10 @@ export default function PageUEs() {
         {editionUnite && (
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Code">
-              <input className={inputClasses} value={editionUnite.code} onChange={(e) => setEditionUnite({ ...editionUnite, code: e.target.value })} placeholder="UE51" />
+              <input maxLength={30} className={inputClasses} value={editionUnite.code} onChange={(e) => setEditionUnite({ ...editionUnite, code: e.target.value })} placeholder="UE51" />
             </FormField>
             <FormField label="Intitulé">
-              <input className={inputClasses} value={editionUnite.nom} onChange={(e) => setEditionUnite({ ...editionUnite, nom: e.target.value })} placeholder="Programmation" />
+              <input maxLength={120} className={inputClasses} value={editionUnite.nom} onChange={(e) => setEditionUnite({ ...editionUnite, nom: e.target.value })} placeholder="Programmation" />
             </FormField>
             <div className="sm:col-span-2">
               <FormField label="Semestre">
@@ -403,10 +403,10 @@ export default function PageUEs() {
         {editionEcue && (
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Code">
-              <input className={inputClasses} value={editionEcue.code} onChange={(e) => setEditionEcue({ ...editionEcue, code: e.target.value })} placeholder="ECUE511" />
+              <input maxLength={30} className={inputClasses} value={editionEcue.code} onChange={(e) => setEditionEcue({ ...editionEcue, code: e.target.value })} placeholder="ECUE511" />
             </FormField>
             <FormField label="Intitulé">
-              <input className={inputClasses} value={editionEcue.nom} onChange={(e) => setEditionEcue({ ...editionEcue, nom: e.target.value })} />
+              <input maxLength={120} className={inputClasses} value={editionEcue.nom} onChange={(e) => setEditionEcue({ ...editionEcue, nom: e.target.value })} />
             </FormField>
             {editionEcue.id && (
               <div className="sm:col-span-2">
@@ -458,10 +458,10 @@ export default function PageUEs() {
         {editionContenu && (
           <div className="flex flex-col gap-4">
             <FormField label="Titre">
-              <input className={inputClasses} value={editionContenu.titre} onChange={(e) => setEditionContenu({ ...editionContenu, titre: e.target.value })} placeholder="Les listes chaînées" />
+              <input maxLength={120} className={inputClasses} value={editionContenu.titre} onChange={(e) => setEditionContenu({ ...editionContenu, titre: e.target.value })} placeholder="Les listes chaînées" />
             </FormField>
             <FormField label="Objectif pédagogique">
-              <input className={inputClasses} value={editionContenu.objectifPedagogique} onChange={(e) => setEditionContenu({ ...editionContenu, objectifPedagogique: e.target.value })} placeholder="Savoir parcourir et modifier une liste chaînée" />
+              <input maxLength={300} className={inputClasses} value={editionContenu.objectifPedagogique} onChange={(e) => setEditionContenu({ ...editionContenu, objectifPedagogique: e.target.value })} placeholder="Savoir parcourir et modifier une liste chaînée" />
             </FormField>
             <FormField label="Sous-contenu de">
               <Select

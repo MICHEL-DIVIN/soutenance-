@@ -1,4 +1,4 @@
-import { IsIn, IsNotEmpty, IsString, ValidateIf } from "class-validator";
+import { IsIn, IsNotEmpty, IsString, ValidateIf, MaxLength } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 import { FONCTION_ADMINISTRATIVE, type FonctionAdministrative } from "../../identity/entities/enums.js";
 
@@ -7,16 +7,19 @@ export class CreerPersonnelDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   nom!: string;
 
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   prenom!: string;
 
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(30)
   contact!: string;
 
   @IsIn(FONCTION_ADMINISTRATIVE, { message: "Choisissez le service : scolarité ou pédagogique." })

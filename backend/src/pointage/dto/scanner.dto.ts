@@ -1,8 +1,9 @@
-import { IsLatitude, IsLongitude, IsNotEmpty, IsNumber, IsOptional, IsString } from "class-validator";
+import { IsLatitude, IsLongitude, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength } from "class-validator";
 
 export class ScannerDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(1024)
   contenu!: string;
 
   // Optionnels ici : une position manquante doit produire le code métier POSITION_REQUISE (voir
@@ -21,5 +22,6 @@ export class ScannerDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(256)
   identifiantAppareil!: string;
 }

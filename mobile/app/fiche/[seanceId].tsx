@@ -121,7 +121,7 @@ export default function FicheScreen() {
         })}
       </Carte>
 
-      <Input label="Précisions sur la séance" multiline value={texte} onChangeText={setTexte} placeholder="Exercices, travaux demandés, points restés en suspens…" />
+      <Input label="Précisions sur la séance" multiline maxLength={4000} value={texte} onChangeText={setTexte} placeholder="Exercices, travaux demandés, points restés en suspens…" />
       {contenus.length > 0 && (
         <View style={{ marginBottom: 14 }}>
           <Button label="Cocher les contenus d'après mon texte" icon="sparkles-outline" variant="soft" loading={proposition.enCours} disabled={!texte.trim()} onPress={proposer} />

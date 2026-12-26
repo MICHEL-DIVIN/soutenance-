@@ -368,10 +368,10 @@ export function GestionStructure({
         {edition?.type === "cycle" && (
           <div className="grid gap-4 sm:grid-cols-3">
             <FormField label="Nom">
-              <input className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} placeholder="Licence" />
+              <input maxLength={120} className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} placeholder="Licence" />
             </FormField>
             <FormField label="Code">
-              <input className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} placeholder="LIC" />
+              <input maxLength={30} className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} placeholder="LIC" />
             </FormField>
             <FormField label="Nombre d'années">
               <input type="number" min={1} max={8} className={inputClasses} value={edition.valeurs.nbAnnees} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nbAnnees: e.target.value } })} />
@@ -381,20 +381,20 @@ export function GestionStructure({
         {edition?.type === "filiere" && (
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Nom">
-              <input className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} placeholder="Informatique" />
+              <input maxLength={120} className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} placeholder="Informatique" />
             </FormField>
             <FormField label="Code">
-              <input className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} placeholder="INFO" />
+              <input maxLength={30} className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} placeholder="INFO" />
             </FormField>
           </div>
         )}
         {edition?.type === "parcours" && (
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Nom">
-              <input className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} placeholder="Génie logiciel" />
+              <input maxLength={120} className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} placeholder="Génie logiciel" />
             </FormField>
             <FormField label="Code">
-              <input className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} placeholder="GL-LIC" />
+              <input maxLength={30} className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} placeholder="GL-LIC" />
             </FormField>
             <FormField label="Filière">
               <Select value={edition.valeurs.filiereId} onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, filiereId: v } })} placeholder="Choisir la filière" options={optionsFilieres} />
@@ -441,20 +441,20 @@ export function GestionStructure({
               </FormField>
             </div>
             <FormField label="Code (facultatif)">
-              <input className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} placeholder="Calculé s'il est vide" />
+              <input maxLength={30} className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} placeholder="Calculé s'il est vide" />
             </FormField>
             <FormField label="Libellé (facultatif)">
-              <input className={inputClasses} value={edition.valeurs.libelle} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, libelle: e.target.value } })} placeholder="Semestre 5" />
+              <input maxLength={120} className={inputClasses} value={edition.valeurs.libelle} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, libelle: e.target.value } })} placeholder="Semestre 5" />
             </FormField>
           </div>
         )}
         {edition?.type === "classe" && (
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Nom">
-              <input className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} placeholder="L3 Génie logiciel" />
+              <input maxLength={120} className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} placeholder="L3 Génie logiciel" />
             </FormField>
             <FormField label="Code matricule">
-              <input className={inputClasses} value={edition.valeurs.codeMatricule} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, codeMatricule: e.target.value } })} placeholder="INFO3A" />
+              <input maxLength={2} className={inputClasses} value={edition.valeurs.codeMatricule} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, codeMatricule: e.target.value } })} placeholder="INFO3A" />
             </FormField>
             <FormField label="Filière">
               <Select value={edition.valeurs.filiereId} onChange={(v) => setEdition({ ...edition, valeurs: { ...edition.valeurs, filiereId: v, parcoursId: "" } })} options={[{ value: "", label: "Aucune" }, ...optionsFilieres]} />
@@ -513,17 +513,17 @@ export function GestionStructure({
         {edition?.type === "salle" && (
           <div className="grid gap-4 sm:grid-cols-3">
             <FormField label="Code">
-              <input className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} placeholder="A101" />
+              <input maxLength={30} className={inputClasses} value={edition.valeurs.code} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, code: e.target.value } })} placeholder="A101" />
             </FormField>
             <FormField label="Nom">
-              <input className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} />
+              <input maxLength={120} className={inputClasses} value={edition.valeurs.nom} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, nom: e.target.value } })} />
             </FormField>
             <FormField label="Capacité">
               <input type="number" min={1} className={inputClasses} value={edition.valeurs.capacite} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, capacite: e.target.value } })} />
             </FormField>
             <div className="sm:col-span-3">
               <FormField label="Commentaire">
-                <input className={inputClasses} value={edition.valeurs.commentaire} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, commentaire: e.target.value } })} placeholder="Bâtiment, étage, équipement" />
+                <input maxLength={500} className={inputClasses} value={edition.valeurs.commentaire} onChange={(e) => setEdition({ ...edition, valeurs: { ...edition.valeurs, commentaire: e.target.value } })} placeholder="Bâtiment, étage, équipement" />
               </FormField>
             </div>
           </div>

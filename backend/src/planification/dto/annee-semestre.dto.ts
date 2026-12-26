@@ -1,6 +1,6 @@
 import { PartialType, PickType } from "@nestjs/mapped-types";
 import { Type } from "class-transformer";
-import { IsArray, IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, ValidateIf, ValidateNested } from "class-validator";
+import { IsArray, IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, ValidateIf, ValidateNested, MaxLength } from "class-validator";
 import { EstDate, TexteNettoye } from "../../common/validation/decorateurs.js";
 
 /** Un semestre d'un parcours tenu dans une année, avec ses dates : soit un semestre précis (`semestreId`), soit un
@@ -9,6 +9,7 @@ export class SemestreAnneeDto {
   @ValidateIf((o: SemestreAnneeDto) => o.numero === undefined)
   @IsString()
   @IsNotEmpty({ message: "Choisissez le semestre (ou donnez son numéro, S1 à S10)." })
+  @MaxLength(64)
   semestreId?: string;
 
   @IsOptional()
@@ -28,6 +29,7 @@ export class CreerAnneeDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty({ message: "Donnez le libellé de l'année (2026-2027…)." })
+  @MaxLength(30)
   libelle!: string;
 
   @EstDate()

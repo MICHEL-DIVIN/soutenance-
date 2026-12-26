@@ -15,6 +15,7 @@ export class ChampsCatalogueDto {
   @commentaireLibre()
   @ValidateIf((_, v) => v !== null)
   @IsString()
+  @MaxLength(500)
   commentaire?: string | null;
 
   @IsOptional()

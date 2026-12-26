@@ -276,7 +276,7 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
         ) : (
           <div className="flex flex-col gap-4">
             <FormField label="Numéro">
-              <input className={inputClasses} value={telephone ?? ""} onChange={(e) => setTelephone(e.target.value)} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
+              <input maxLength={30} className={inputClasses} value={telephone ?? ""} onChange={(e) => setTelephone(e.target.value)} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
             </FormField>
             <ModalFooter>
               <Bouton variante="secondaire" onClick={() => setTelephone(null)}>
@@ -319,16 +319,16 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
       <Modal open={identiteOuverte} onClose={() => setIdentiteOuverte(false)} title="Modifier l'identité" description="Corrige une coquille à l'inscription - matricule et historique restent inchangés.">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Nom">
-            <input className={inputClasses} value={identite.nom} onChange={(e) => setIdentite({ ...identite, nom: e.target.value })} />
+            <input maxLength={120} className={inputClasses} value={identite.nom} onChange={(e) => setIdentite({ ...identite, nom: e.target.value })} />
           </FormField>
           <FormField label="Prénom">
-            <input className={inputClasses} value={identite.prenom} onChange={(e) => setIdentite({ ...identite, prenom: e.target.value })} />
+            <input maxLength={120} className={inputClasses} value={identite.prenom} onChange={(e) => setIdentite({ ...identite, prenom: e.target.value })} />
           </FormField>
           <FormField label="Date de naissance">
             <input type="date" className={inputClasses} value={identite.dateNaissance ?? ""} onChange={(e) => setIdentite({ ...identite, dateNaissance: e.target.value })} />
           </FormField>
           <FormField label="Téléphone">
-            <input className={inputClasses} value={identite.contact ?? ""} onChange={(e) => setIdentite({ ...identite, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
+            <input maxLength={30} className={inputClasses} value={identite.contact ?? ""} onChange={(e) => setIdentite({ ...identite, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
           </FormField>
         </div>
         <ModalFooter>
@@ -349,13 +349,13 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
       <Modal open={parentOuvert} onClose={() => setParentOuvert(false)} title="Ajouter un parent">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Nom">
-            <input className={inputClasses} value={parent.nom} onChange={(e) => setParent({ ...parent, nom: e.target.value })} />
+            <input maxLength={120} className={inputClasses} value={parent.nom} onChange={(e) => setParent({ ...parent, nom: e.target.value })} />
           </FormField>
           <FormField label="Prénom">
-            <input className={inputClasses} value={parent.prenom} onChange={(e) => setParent({ ...parent, prenom: e.target.value })} />
+            <input maxLength={120} className={inputClasses} value={parent.prenom} onChange={(e) => setParent({ ...parent, prenom: e.target.value })} />
           </FormField>
           <FormField label="Téléphone">
-            <input className={inputClasses} value={parent.contact} onChange={(e) => setParent({ ...parent, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
+            <input maxLength={30} className={inputClasses} value={parent.contact} onChange={(e) => setParent({ ...parent, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
           </FormField>
           <FormField label="Lien de filiation">
             <Select
@@ -390,13 +390,13 @@ function OngletDossier({ dossier, recharger }: { dossier: DossierEtudiant; recha
           <>
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Nom">
-                <input className={inputClasses} value={parentEnEdition.nom} onChange={(e) => setParentEnEdition({ ...parentEnEdition, nom: e.target.value })} />
+                <input maxLength={120} className={inputClasses} value={parentEnEdition.nom} onChange={(e) => setParentEnEdition({ ...parentEnEdition, nom: e.target.value })} />
               </FormField>
               <FormField label="Prénom">
-                <input className={inputClasses} value={parentEnEdition.prenom} onChange={(e) => setParentEnEdition({ ...parentEnEdition, prenom: e.target.value })} />
+                <input maxLength={120} className={inputClasses} value={parentEnEdition.prenom} onChange={(e) => setParentEnEdition({ ...parentEnEdition, prenom: e.target.value })} />
               </FormField>
               <FormField label="Téléphone">
-                <input className={inputClasses} value={parentEnEdition.contact} onChange={(e) => setParentEnEdition({ ...parentEnEdition, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
+                <input maxLength={30} className={inputClasses} value={parentEnEdition.contact} onChange={(e) => setParentEnEdition({ ...parentEnEdition, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
               </FormField>
               <FormField label="Lien de filiation">
                 <Select

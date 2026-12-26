@@ -74,7 +74,7 @@ function ChangementTelephone({ actuel, onChange }: { actuel: string; onChange: (
       {etape === "saisie" ? (
         <form onSubmit={demander} className="flex flex-col gap-4">
           <FormField label="Nouveau numéro">
-            <input className={inputClasses} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} required />
+            <input maxLength={30} className={inputClasses} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} required />
           </FormField>
           <Bouton type="submit" variante="secondaire" chargement={enCours}>
             Recevoir un code de vérification

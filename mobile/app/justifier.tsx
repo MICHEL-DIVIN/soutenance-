@@ -76,7 +76,7 @@ export default function JustifierScreen() {
     <Ecran bas={40}>
       <ScreenHeader back title="Justifier une absence" subtitle={libelle} />
       {erreur && <Bandeau texte={erreur} />}
-      <Input label="Motif" icon="chatbubble-ellipses-outline" multiline value={motif} onChangeText={setMotif} placeholder="Ex. consultation médicale" />
+      <Input label="Motif" icon="chatbubble-ellipses-outline" multiline maxLength={500} value={motif} onChangeText={setMotif} placeholder="Ex. consultation médicale" />
       <Text style={styles.label}>
         Pièces justificatives (photos) · {pieces.length}/{NB_MAX_PIECES}
       </Text>

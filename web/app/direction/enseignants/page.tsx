@@ -291,16 +291,16 @@ export default function PageEnseignants() {
             )}
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Nom">
-                <input className={inputClasses} value={enEdition.nom} onChange={(e) => setEnEdition({ ...enEdition, nom: e.target.value })} />
+                <input maxLength={120} className={inputClasses} value={enEdition.nom} onChange={(e) => setEnEdition({ ...enEdition, nom: e.target.value })} />
               </FormField>
               <FormField label="Prénom">
-                <input className={inputClasses} value={enEdition.prenom} onChange={(e) => setEnEdition({ ...enEdition, prenom: e.target.value })} />
+                <input maxLength={120} className={inputClasses} value={enEdition.prenom} onChange={(e) => setEnEdition({ ...enEdition, prenom: e.target.value })} />
               </FormField>
               <FormField label="Spécialité">
-                <input className={inputClasses} value={enEdition.specialite} onChange={(e) => setEnEdition({ ...enEdition, specialite: e.target.value })} />
+                <input maxLength={120} className={inputClasses} value={enEdition.specialite} onChange={(e) => setEnEdition({ ...enEdition, specialite: e.target.value })} />
               </FormField>
               <FormField label="Téléphone">
-                <input className={inputClasses} value={enEdition.contact} onChange={(e) => setEnEdition({ ...enEdition, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
+                <input maxLength={30} className={inputClasses} value={enEdition.contact} onChange={(e) => setEnEdition({ ...enEdition, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
               </FormField>
               <FormField label="Rôle administratif cumulé">
                 <Select

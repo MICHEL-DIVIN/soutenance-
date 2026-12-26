@@ -66,16 +66,16 @@ export function FenetreCreationEnseignant({ ouverte, onFermer, onCree }: { ouver
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Nom">
-              <input className={inputClasses} value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} />
+              <input maxLength={120} className={inputClasses} value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} />
             </FormField>
             <FormField label="Prénom">
-              <input className={inputClasses} value={form.prenom} onChange={(e) => setForm({ ...form, prenom: e.target.value })} />
+              <input maxLength={120} className={inputClasses} value={form.prenom} onChange={(e) => setForm({ ...form, prenom: e.target.value })} />
             </FormField>
             <FormField label="Spécialité">
-              <input className={inputClasses} value={form.specialite} onChange={(e) => setForm({ ...form, specialite: e.target.value })} />
+              <input maxLength={120} className={inputClasses} value={form.specialite} onChange={(e) => setForm({ ...form, specialite: e.target.value })} />
             </FormField>
             <FormField label="Téléphone">
-              <input className={inputClasses} value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
+              <input maxLength={30} className={inputClasses} value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} />
             </FormField>
           </div>
           <ModalFooter>

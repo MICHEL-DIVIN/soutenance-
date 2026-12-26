@@ -109,19 +109,19 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Nom">
-              <input className={inputClasses} {...champ("nom")} />
+              <input maxLength={120} className={inputClasses} {...champ("nom")} />
             </FormField>
             <FormField label="Prénom">
-              <input className={inputClasses} {...champ("prenom")} />
+              <input maxLength={120} className={inputClasses} {...champ("prenom")} />
             </FormField>
             <FormField label="Matricule de la liste">
-              <input className={`${inputClasses} font-mono uppercase`} placeholder="LIC-INFO1A-AP-01-26" autoCapitalize="characters" spellCheck={false} {...champ("matricule")} />
+              <input maxLength={32} className={`${inputClasses} font-mono uppercase`} placeholder="LIC-INFO1A-AP-01-26" autoCapitalize="characters" spellCheck={false} {...champ("matricule")} />
             </FormField>
             <FormField label="Date de naissance">
               <input type="date" className={inputClasses} {...champ("dateNaissance")} />
             </FormField>
             <FormField label="Téléphone de l'étudiant (facultatif)">
-              <input className={inputClasses} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} {...champ("contact")} />
+              <input maxLength={30} className={inputClasses} placeholder="06 123 45 67" inputMode="tel" pattern={MOTIF_TELEPHONE} title={MESSAGE_FORMAT_TELEPHONE} {...champ("contact")} />
             </FormField>
             <FormField label={`Classe (${referentiel?.annees.find((a) => a.id === referentiel.anneeCouranteId)?.libelle ?? "année en cours"})`}>
               <Select value={form.classeId} onChange={(v) => setForm({ ...form, classeId: v })} options={(referentiel?.classes ?? []).map((c) => ({ value: c.id, label: c.nom }))} />
@@ -140,7 +140,7 @@ function ModalInscription({ ouvert, onFermer, onInscrit }: { ouvert: boolean; on
             <div key={i} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_110px_auto]">
               {(["nom", "prenom", "contact"] as const).map((cle) => (
                 <FormField key={cle} label={cle === "contact" ? "Téléphone" : cle === "nom" ? "Nom" : "Prénom"}>
-                  <input className={inputClasses} value={p[cle]} onChange={(e) => setParents(parents.map((x, j) => (j === i ? { ...x, [cle]: e.target.value } : x)))} />
+                  <input maxLength={cle === "contact" ? 30 : 120} className={inputClasses} value={p[cle]} onChange={(e) => setParents(parents.map((x, j) => (j === i ? { ...x, [cle]: e.target.value } : x)))} />
                 </FormField>
               ))}
               <FormField label="Lien">

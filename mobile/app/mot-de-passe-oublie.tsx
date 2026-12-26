@@ -57,6 +57,7 @@ export default function MotDePasseOublieScreen() {
               label="Numéro de téléphone du compte"
               icon="call-outline"
               keyboardType="phone-pad"
+              maxLength={30}
               placeholder="06 123 45 67"
               value={contact}
               onChangeText={(v) => {
