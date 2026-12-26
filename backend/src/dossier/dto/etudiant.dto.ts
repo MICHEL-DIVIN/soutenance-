@@ -8,16 +8,19 @@ export class ParentSaisiDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   nom!: string;
 
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   prenom!: string;
 
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(30)
   contact!: string;
 
   @IsIn(LIENS_FILIATION)
@@ -30,11 +33,13 @@ export class InscrireEtudiantDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   nom!: string;
 
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   prenom!: string;
 
   @EstDate()
@@ -43,10 +48,12 @@ export class InscrireEtudiantDto {
   /** Facultatif : la secrétaire ne note pas toujours le numéro (complété plus tard, voir `renseignerTelephone`). */
   @IsOptional()
   @IsString()
+  @MaxLength(30)
   contact?: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   classeId!: string;
 
   @EstDate()
@@ -76,12 +83,14 @@ export class ModifierEtudiantDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   nom?: string;
 
   @IsOptional()
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   prenom?: string;
 
   @IsOptional()
@@ -92,6 +101,7 @@ export class ModifierEtudiantDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(30)
   contact?: string;
 }
 
@@ -114,6 +124,7 @@ export class MessageParentDto {
 export class RenseignerTelephoneDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(30)
   contact!: string;
 }
 
@@ -124,5 +135,6 @@ export class ModifierInscriptionExistanteDto {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   classeId?: string;
 }

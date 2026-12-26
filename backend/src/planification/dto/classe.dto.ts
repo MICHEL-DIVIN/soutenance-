@@ -1,6 +1,6 @@
 import { PartialType } from "@nestjs/mapped-types";
 import { Transform } from "class-transformer";
-import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Min, ValidateIf } from "class-validator";
+import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 import { ChampsCatalogueDto } from "./structure-lmd.dto.js";
 
@@ -16,19 +16,24 @@ export class CreerClasseDto extends ChampsCatalogueDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty({ message: "Donnez le nom de la classe." })
+  @MaxLength(120)
   nom!: string;
 
   @RefFacultative()
+  @MaxLength(64)
   filiereId?: string | null;
 
   @RefFacultative()
+  @MaxLength(64)
   cycleId?: string | null;
 
   /** Niveau (« niv_L1 »…). */
   @RefFacultative()
+  @MaxLength(64)
   niveauId?: string | null;
 
   @RefFacultative()
+  @MaxLength(64)
   parcoursId?: string | null;
 
   /** Code de la filière dans le matricule (LA, LC, AP, RT…), en majuscules ; vide → aucun. */
@@ -45,13 +50,16 @@ export class ModifierClasseDto extends PartialType(CreerClasseDto) {}
 export class CreerClasseAnneeDto {
   @IsString()
   @IsNotEmpty({ message: "Choisissez la classe." })
+  @MaxLength(64)
   classeId!: string;
 
   @IsString()
   @IsNotEmpty({ message: "Choisissez l'année académique." })
+  @MaxLength(64)
   anneeId!: string;
 
   @RefFacultative()
+  @MaxLength(64)
   salleId?: string | null;
 
   /** Par défaut, le nom de la classe. */
@@ -59,12 +67,14 @@ export class CreerClasseAnneeDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   libelle?: string;
 
   /** Par défaut, la capacité de la salle (0 sans salle). */
   @IsOptional()
   @IsInt({ message: "L'effectif maximal est un nombre entier." })
   @Min(0, { message: "L'effectif maximal ne peut pas être négatif." })
+  @Max(2000)
   effectifMax?: number;
 
   /** Par défaut : itinérante si aucune salle n'est donnée. */

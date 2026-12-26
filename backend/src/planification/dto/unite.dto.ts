@@ -1,6 +1,6 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, Max, Min, ValidateIf, IsBoolean } from "class-validator";
-import { TexteNettoye } from "../../common/validation/decorateurs.js";
+import { IsBoolean, IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from "class-validator";
+import { JsonBorne, TexteNettoye } from "../../common/validation/decorateurs.js";
 import { ChampsCatalogueDto, enMajuscules } from "./structure-lmd.dto.js";
 
 const CREDITS = { maxDecimalPlaces: 2 } as const;
@@ -11,21 +11,25 @@ export class CreerUniteDto extends ChampsCatalogueDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty({ message: "Donnez le nom de l'UE." })
+  @MaxLength(120)
   nom!: string;
 
   @enMajuscules()
   @IsString()
   @IsNotEmpty({ message: "Donnez le code de l'UE." })
+  @MaxLength(30)
   code!: string;
 
   @IsString()
   @IsNotEmpty({ message: "Choisissez le semestre de l'UE." })
+  @MaxLength(64)
   semestreId!: string;
 
   /** Par défaut, le parcours du semestre ; `null` : UE commune à la filière. */
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsString()
+  @MaxLength(64)
   parcoursId?: string | null;
 
   @IsOptional()
@@ -38,6 +42,7 @@ export class CreerUniteDto extends ChampsCatalogueDto {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   anneeId?: string;
 }
 
@@ -47,10 +52,12 @@ export class ModifierUniteDto extends PartialType(CreerUniteDto) {}
 export class CreerUeAnneeDto {
   @IsString()
   @IsNotEmpty({ message: "Choisissez l'UE." })
+  @MaxLength(64)
   uniteId!: string;
 
   @IsString()
   @IsNotEmpty({ message: "Choisissez l'année académique." })
+  @MaxLength(64)
   anneeId!: string;
 
   /** Par défaut, les crédits de l'UE du catalogue. */
@@ -67,6 +74,7 @@ export class CreerUeAnneeDto {
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsObject()
+  @JsonBorne(2000)
   ajustements?: Record<string, unknown> | null;
 }
 
@@ -84,5 +92,6 @@ export class ModifierUeAnneeDto {
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsObject()
+  @JsonBorne(2000)
   ajustements?: Record<string, unknown> | null;
 }

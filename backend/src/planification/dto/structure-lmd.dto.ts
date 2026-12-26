@@ -1,6 +1,6 @@
 import { PartialType } from "@nestjs/mapped-types";
 import { Transform } from "class-transformer";
-import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, ValidateIf } from "class-validator";
+import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 
 /** Code court en majuscules, sans espaces de bord (« info » → « INFO »). */
@@ -26,11 +26,13 @@ export class CreerCycleDto extends ChampsCatalogueDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty({ message: "Donnez le nom du cycle (Licence, Master…)." })
+  @MaxLength(120)
   nom!: string;
 
   @enMajuscules()
   @IsString()
   @IsNotEmpty({ message: "Donnez le code du cycle (LIC, MAS…)." })
+  @MaxLength(30)
   code!: string;
 
   @IsInt({ message: "Le nombre d'années du cycle est un entier." })
@@ -45,11 +47,13 @@ export class CreerFiliereDto extends ChampsCatalogueDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty({ message: "Donnez le nom de la filière." })
+  @MaxLength(120)
   nom!: string;
 
   @enMajuscules()
   @IsString()
   @IsNotEmpty({ message: "Donnez le code de la filière (INFO, RT…)." })
+  @MaxLength(30)
   code!: string;
 }
 
@@ -59,11 +63,13 @@ export class CreerParcoursDto extends ChampsCatalogueDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty({ message: "Donnez le nom du parcours." })
+  @MaxLength(120)
   nom!: string;
 
   @enMajuscules()
   @IsString()
   @IsNotEmpty({ message: "Donnez le code du parcours." })
+  @MaxLength(30)
   code!: string;
 
   @IsOptional()
@@ -72,12 +78,14 @@ export class CreerParcoursDto extends ChampsCatalogueDto {
 
   @IsString()
   @IsNotEmpty({ message: "Choisissez la filière du parcours." })
+  @MaxLength(64)
   filiereId!: string;
 
   /** Cycle du parcours (facultatif) ; `null` pour le retirer. */
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsString()
+  @MaxLength(64)
   cycleId?: string | null;
 }
 
@@ -88,19 +96,23 @@ export class ModifierParcoursDto extends PartialType(CreerParcoursDto) {}
 export class CreerSemestreDto {
   @IsString()
   @IsNotEmpty({ message: "Choisissez la filière du semestre." })
+  @MaxLength(64)
   filiereId!: string;
 
   @IsString()
   @IsNotEmpty({ message: "Choisissez le cycle du semestre." })
+  @MaxLength(64)
   cycleId!: string;
 
   @IsString()
   @IsNotEmpty({ message: "Choisissez le niveau du semestre." })
+  @MaxLength(64)
   niveauId!: string;
 
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsString()
+  @MaxLength(64)
   parcoursId?: string | null;
 
   @IsInt({ message: "Le numéro du semestre va de 1 à 10." })
@@ -113,6 +125,7 @@ export class CreerSemestreDto {
   @enMajuscules()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(30)
   code?: string;
 
   /** Facultatif : par défaut « Semestre n ». */
@@ -120,6 +133,7 @@ export class CreerSemestreDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   libelle?: string;
 
   @IsOptional()

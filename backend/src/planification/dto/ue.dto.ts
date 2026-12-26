@@ -1,5 +1,5 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, Max, Min, ValidateIf } from "class-validator";
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, Max, MaxLength, Min, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 import { ChampsCatalogueDto, enMajuscules } from "./structure-lmd.dto.js";
 
@@ -8,11 +8,13 @@ export class CreerUeDto extends ChampsCatalogueDto {
   @TexteNettoye()
   @IsString()
   @IsNotEmpty({ message: "Donnez le nom de l'ECUE." })
+  @MaxLength(120)
   nom!: string;
 
   @enMajuscules()
   @IsString()
   @IsNotEmpty({ message: "Donnez le code de l'ECUE." })
+  @MaxLength(30)
   code!: string;
 
   @IsInt({ message: "Le volume horaire est un nombre entier d'heures." })
@@ -21,12 +23,14 @@ export class CreerUeDto extends ChampsCatalogueDto {
 
   @IsString()
   @IsNotEmpty({ message: "Choisissez l'UE qui regroupe cet ECUE." })
+  @MaxLength(64)
   uniteId!: string;
 
   /** Enseignant titulaire ; `null` pour le retirer. */
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsString()
+  @MaxLength(64)
   titulaireId?: string | null;
 
   @IsOptional()

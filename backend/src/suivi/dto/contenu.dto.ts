@@ -1,16 +1,18 @@
 import { PartialType } from "@nestjs/mapped-types";
-import { IsInt, IsNotEmpty, IsOptional, IsString, Min, ValidateIf } from "class-validator";
+import { IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from "class-validator";
 import { TexteNettoye } from "../../common/validation/decorateurs.js";
 
 /** Contenu notionnel d'un ECUE (division des affaires pédagogiques). */
 export class CreerContenuDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   ecueId!: string;
 
   @TexteNettoye()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   titre!: string;
 
   @TexteNettoye()
@@ -20,6 +22,7 @@ export class CreerContenuDto {
 
   @IsInt()
   @Min(0)
+  @Max(10000)
   ordre!: number;
 
   /** Contenu dont celui-ci est un sous-contenu (même ECUE) ; absent ou `null` pour un contenu de premier niveau. */
@@ -27,6 +30,7 @@ export class CreerContenuDto {
   @ValidateIf((_o, v) => v !== null)
   @IsString()
   @IsNotEmpty()
+  @MaxLength(64)
   contenuParentId?: string | null;
 }
 
@@ -37,5 +41,6 @@ export class ModifierContenuDto extends PartialType(CreerContenuDto) {}
 export class DeplacerContenuDto {
   @IsInt()
   @Min(0)
+  @Max(10000)
   ordre!: number;
 }

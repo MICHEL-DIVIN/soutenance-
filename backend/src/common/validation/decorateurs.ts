@@ -39,3 +39,18 @@ export function periodeFiltre(du: string | undefined, au: string | undefined): {
   if (d && a && d > a) throw new InvalideException("La date de début de la période (« du ») est postérieure à sa date de fin (« au »).");
   return { du: d, au: a };
 }
+
+/** Objet JSON libre (par exemple les ajustements d'une UE de l'année) : au plus `max` caractères une fois écrit, pour
+ * qu'un client ne puisse pas stocker un document arbitrairement gros. */
+export function JsonBorne(max: number, options?: ValidationOptions): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: "jsonBorne",
+      validator: {
+        validate: (valeur) => valeur === null || valeur === undefined || JSON.stringify(valeur).length <= max,
+        defaultMessage: (args) => `${args?.property ?? "Le champ"} est trop volumineux (${max} caractères au plus).`,
+      },
+    },
+    options,
+  );
+}
