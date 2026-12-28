@@ -1,3 +1,4 @@
+import { ajouterJours, aujourdhui as dateDuJour } from "../src/common/util/dates.js";
 import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
@@ -353,7 +354,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     // Une deuxième séance du même créneau (date arbitraire), pour ne pas rejouer sur la fiche déjà signée.
     const seances = dataSource.getRepository(SeanceEntity);
     const seance2 = await seances.save(
-      seances.create({ id: genererId("sea"), emploiDuTempsId, date: "2021-03-10", heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
+      seances.create({ id: genererId("sea"), emploiDuTempsId, date: ajouterJours(dateDuJour(), -1), heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
     );
 
     const soumission = await request(app.getHttpServer())
@@ -401,7 +402,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
   it("CU2 : le délégué coche des contenus notionnels, écrit un texte libre, ou les deux ; jamais ni l'un ni l'autre", async () => {
     const seances = dataSource.getRepository(SeanceEntity);
     const seance3 = await seances.save(
-      seances.create({ id: genererId("sea"), emploiDuTempsId, date: "2021-03-17", heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
+      seances.create({ id: genererId("sea"), emploiDuTempsId, date: ajouterJours(dateDuJour(), -7), heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
     );
 
     // Ni texte (vide ou fait d'espaces) ni contenu coché : refusé.
@@ -422,6 +423,22 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     expect(sansContenu.body.contenuIds).toEqual([]);
     expect(sansContenu.body.contenuTraite).toBe("Correction du devoir et révision du modèle OSI");
   });
+
+  it("CU2 : au-delà de sept jours après la séance, la fiche ne se rédige plus et la séance quitte la liste du délégué", async () => {
+    const seances = dataSource.getRepository(SeanceEntity);
+    const ancienne = await seances.save(
+      seances.create({ id: genererId("sea"), emploiDuTempsId, date: ajouterJours(dateDuJour(), -8), heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
+    );
+    const refus = await request(app.getHttpServer())
+      .post(`/seances/${ancienne.id}/fiche`)
+      .set("Cookie", cookieEtudiant)
+      .send({ contenuTraite: "Trop tard", remarques: "", contenuIds: [] })
+      .expect(400);
+    expect(refus.body.erreur).toContain("7 jours");
+    const liste = await request(app.getHttpServer()).get("/delegue/seances").set("Cookie", cookieEtudiant).expect(200);
+    expect(liste.body.map((x: { id: string }) => x.id)).not.toContain(ancienne.id);
+  });
+
   it("Sous-contenus : création sous un contenu du même ECUE, sans boucle ni changement d'ECUE", async () => {
     const http = () => request(app.getHttpServer());
     const ecue = (await http().post("/ues").set("Cookie", cookieDirection).send({ uniteId, nom: "Systèmes", code: `SYSSV-${Date.now()}`, volumeHoraire: 20 }).expect(201)).body;
@@ -467,7 +484,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
       await http().post(`/fiches/${fiche.id}/signature`).set("Cookie", cookieEnseignant).send({ traits: traitValide() }).expect(200);
     };
 
-    const s1 = await nouvelle("2021-03-24");
+    const s1 = await nouvelle(ajouterJours(dateDuJour(), -3));
     const refus = await http().post(`/seances/${s1.id}/fiche`).set("Cookie", cookieEtudiant).send({ contenuTraite: "", remarques: "", contenuIds: [chapitre.id] }).expect(400);
     expect(refus.body.code).toBe("INVALIDE");
 
@@ -481,7 +498,7 @@ describe.skipIf(new Date().getDay() === 0)("Suivi (e2e)", () => {
     expect(p.contenusTraites).toBe(2);
     expect(p.tauxContenus).toBe(67);
 
-    await signer(await nouvelle("2021-03-31"), [ipv6.id]);
+    await signer(await nouvelle(ajouterJours(dateDuJour(), -2)), [ipv6.id]);
     p = (await http().get(`/progression?ueId=${ueId}`).set("Cookie", cookieEnseignant).expect(200)).body;
     expect(etat(chapitre.id)).toMatchObject({ traite: true, statut: "termine" });
     expect(p.tauxContenus).toBe(100);

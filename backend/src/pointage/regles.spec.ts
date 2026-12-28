@@ -3,6 +3,7 @@ import {
   analyserQRSigne,
   combinerDateHeure,
   construireQRSigne,
+  redactionFicheOuverte,
   dansFenetreDemarrage,
   dansFenetreSaisieManuelle,
   DELAI_JUSTIFICATIF_MS,
@@ -197,5 +198,13 @@ describe("limites du justificatif (RG24)", () => {
     expect(etatJustificatif(absence).depotsRestants).toBe(3);
     expect(etatJustificatif({ ...absence, nbDepotsJustificatif: 2 }).depotsRestants).toBe(1);
     expect(etatJustificatif({ ...absence, nbDepotsJustificatif: 5 }).depotsRestants).toBe(0);
+  });
+});
+
+describe("redactionFicheOuverte", () => {
+  it("laisse sept jours après la séance, le septième compris", () => {
+    expect(redactionFicheOuverte("2026-12-28", "2026-12-28")).toBe(true);
+    expect(redactionFicheOuverte("2026-12-28", "2027-01-04")).toBe(true);
+    expect(redactionFicheOuverte("2026-12-28", "2027-01-05")).toBe(false);
   });
 });

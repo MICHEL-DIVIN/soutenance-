@@ -1,3 +1,5 @@
+import { ajouterJours } from "../common/util/dates.js";
+
 /**
  * Règles métier du pointage (CU8 à CU13) - logique pure, aucune dépendance DB/HTTP, portée de
  * `lib/server/regles.ts` + `lib/server/modules/pointage.ts` (partie contrôles) côté Next.js.
@@ -176,3 +178,11 @@ export function etatJustificatif(p: AbsenceAJustifier): { depotsRestants: number
 
 /** RG27 : une fiche de cours est soumise au plus trois fois ; ensuite elle ne peut plus être contestée. */
 export const NB_MAX_SOUMISSIONS_FICHE = 3;
+
+/** Le délégué rédige la fiche au plus tard 7 jours après la séance : au-delà, il ne se souvient plus du contenu exact. */
+export const DELAI_REDACTION_FICHE_JOURS = 7;
+
+/** Vrai tant que la fiche d'une séance peut encore être rédigée ; le septième jour compte en entier. */
+export function redactionFicheOuverte(dateSeance: string, jour: string): boolean {
+  return jour <= ajouterJours(dateSeance, DELAI_REDACTION_FICHE_JOURS);
+}

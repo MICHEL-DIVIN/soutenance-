@@ -19,7 +19,7 @@ import { aujourdhui as dateDuJour } from "../../common/util/dates.js";
 import { InterditException, IntrouvableException, InvalideException } from "../../common/exceptions/domain-exception.js";
 import { empreinteSignature, erreurSignature, referenceSignature, signatureNettoyee, type SignatureManuscrite } from "../signature.js";
 import { anneeCourante, nomComplet } from "../../planification/regles.js";
-import { NB_MAX_SOUMISSIONS_FICHE } from "../../pointage/regles.js";
+import { DELAI_REDACTION_FICHE_JOURS, NB_MAX_SOUMISSIONS_FICHE, redactionFicheOuverte } from "../../pointage/regles.js";
 import { RELATIONS_SEANCE_VUE, SeanceVueService } from "../../planification/services/seance-vue.service.js";
 import type { SoumettreFicheDto } from "../dto/fiche.dto.js";
 import { CONSIGNE_MODELE, CONSIGNE_MODELE_DIVISION, cibleAvecContexte, cibleUnique, decrire, donneesPourModele, repondre, validerReponseModele, type DetailModele, type LigneAssistant, type ReponseAssistant } from "../assistant.js";
@@ -236,7 +236,9 @@ export class SuiviService {
     if (ids.length === 0) return [];
     const seances = await this.seances.find({ where: { id: In(ids.map((r) => r.id)) }, relations: RELATIONS_SEANCE_VUE });
     seances.sort((a, b) => b.date.localeCompare(a.date));
-    return this.seanceVues.construire(seances);
+    // Une séance sans fiche dont le délai de rédaction est passé n'est plus proposée au délégué.
+    const jour = dateDuJour();
+    return (await this.seanceVues.construire(seances)).filter((s) => s.fiche || redactionFicheOuverte(s.date, jour));
   }
 
   async ficheDeSeance(seanceId: string) {
@@ -274,6 +276,10 @@ export class SuiviService {
     let fiche = await this.fiches.findOne({ where: { seanceId } });
     if (fiche?.statutSignature === "signe") {
       throw new InvalideException("Cette fiche est déjà signée, elle n'est plus modifiable.");
+    }
+    // Une fiche contestée reste corrigeable après le délai : la correction répond à une demande de l'enseignant.
+    if (fiche?.statutSignature !== "conteste" && !redactionFicheOuverte(seance.date, dateDuJour())) {
+      throw new InvalideException(`Le délai de ${DELAI_REDACTION_FICHE_JOURS} jours après la séance pour rédiger cette fiche est dépassé.`);
     }
     if (fiche && fiche.nbSoumissions >= NB_MAX_SOUMISSIONS_FICHE) {
       throw new InvalideException(`Cette fiche a déjà été soumise ${NB_MAX_SOUMISSIONS_FICHE} fois : elle n'est plus modifiable, l'enseignant doit la signer.`);

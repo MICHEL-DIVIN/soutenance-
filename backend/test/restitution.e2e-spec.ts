@@ -1,3 +1,4 @@
+import { ajouterJours, aujourdhui as dateDuJour } from "../src/common/util/dates.js";
 import { INestApplication } from "@nestjs/common";
 import { getDataSourceToken } from "@nestjs/typeorm";
 import request from "supertest";
@@ -137,7 +138,7 @@ describe("Restitution (e2e)", () => {
     // Une séance déjà effectuée, directement en base (peu importe la date exacte pour ce module).
     const seances = dataSource.getRepository(SeanceEntity);
     const seance = await seances.save(
-      seances.create({ id: genererId("sea"), emploiDuTempsId: creneau.body.id, date: "2024-01-08", heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
+      seances.create({ id: genererId("sea"), emploiDuTempsId: creneau.body.id, date: ajouterJours(dateDuJour(), -2), heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
     );
 
     const presences = dataSource.getRepository(PresenceEntity);
@@ -190,7 +191,7 @@ describe("Restitution (e2e)", () => {
     const emploisDuTemps = dataSource.getRepository(EmploiDuTempsEntity);
     const creneauExistant = await emploisDuTemps.findOneOrFail({ where: { ueId } });
     const seanceNonSignee = await seances.save(
-      seances.create({ id: genererId("sea"), emploiDuTempsId: creneauExistant.id, date: "2024-02-05", heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
+      seances.create({ id: genererId("sea"), emploiDuTempsId: creneauExistant.id, date: ajouterJours(dateDuJour(), -1), heureDebut: "08:00", heureFin: "10:00", statut: "effectuee", horodatageCloture: new Date() }),
     );
     await request(app.getHttpServer())
       .post(`/seances/${seanceNonSignee.id}/fiche`)
@@ -229,13 +230,13 @@ describe("Restitution (e2e)", () => {
     await request(app.getHttpServer()).post(`/presences/${presenceId}/decision`).set("Cookie", cookieScolarite).send({ decision: "valide" }).expect(200);
 
     const notifsEtuApres = await request(app.getHttpServer()).get("/notifications").set("Cookie", cookieEtudiant).expect(200);
-    expect(notifsEtuApres.body).toContainEqual(expect.objectContaining({ ton: "accent", texte: "Justificatif validé pour l'absence du 2024-01-08.", lien: "/etudiant/presences" }));
+    expect(notifsEtuApres.body).toContainEqual(expect.objectContaining({ ton: "accent", texte: `Justificatif validé pour l'absence du ${ajouterJours(dateDuJour(), -2)}.`, lien: "/etudiant/presences" }));
   });
 
   it("CU15 : l'assiduité des cours de l'enseignant reflète le taux de présence réel", async () => {
     const r = await request(app.getHttpServer()).get("/assiduite-cours").set("Cookie", cookieEnseignant).expect(200);
-    // 2 séances "effectuee" réelles sur ce créneau à ce stade : celle posée en `beforeAll` (2024-01-08) et
-    // `seanceNonSignee` (2024-02-05, test précédent « notifications »), toutes deux dans la fenêtre du semestre.
+    // 2 séances "effectuee" réelles sur ce créneau à ce stade : celle posée en `beforeAll` (avant-hier) et
+    // `seanceNonSignee` (hier, test précédent « notifications »), toutes deux dans la fenêtre du semestre.
     expect(r.body.seances).toHaveLength(2);
     expect(r.body.etudiants).toHaveLength(1);
     expect(r.body.etudiants[0].taux).toBe(0); // absent sur l'unique séance où il a une présence enregistrée
