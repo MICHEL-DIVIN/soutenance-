@@ -116,6 +116,8 @@ jobs:
         run: |
           npm run build
           PORT=3099 node dist/main > serveur.log 2>&1 &
+          # Arrêté en sortie : resté allumé, il clôturait les séances des tests e2e (même base, autre fuseau).
+          trap 'kill '$! EXIT
           for i in $(seq 1 30); do
             if curl -sf http://localhost:3099/health; then echo; exit 0; fi
             sleep 1
